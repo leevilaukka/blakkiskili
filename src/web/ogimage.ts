@@ -11,7 +11,6 @@ export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
 const RED = "#52000a"; // --color-brand-4
-const RED_LIGHT = "#960f0f"; // --color-brand-3
 const INK_SOFT = "#f3d9db";
 const FONT = "DejaVu Sans, sans-serif";
 
@@ -48,11 +47,10 @@ function frame(body: string, { logo, host }: CardFrame): string {
        <image href="data:image/jpeg;base64,${Buffer.from(logo).toString("base64")}" x="80" y="80" width="200" height="200" clip-path="url(#r)" preserveAspectRatio="xMidYMid slice"/>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${RED_LIGHT}"/><stop offset="1" stop-color="${RED}"/></linearGradient></defs>
-  <rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="url(#g)"/>
+  <rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${RED}"/>
   ${image}
   ${body}
-  <text x="80" y="570" font-family="${FONT}" font-size="30" fill="${INK_SOFT}">${xml(host)}</text>
+  <text x="320" y="570" font-family="${FONT}" font-size="26" fill="${INK_SOFT}">${xml(host)}</text>
 </svg>`;
 }
 
@@ -60,9 +58,9 @@ function frame(body: string, { logo, host }: CardFrame): string {
 export function siteCardSvg(f: CardFrame): string {
   return frame(
     `<text x="320" y="200" font-family="${FONT}" font-size="96" font-weight="bold" fill="#fff">Bläkkiskili</text>
-  <text font-family="${FONT}" font-size="40" fill="${INK_SOFT}">
-    <tspan x="80" y="390">Promillearvio, juomapäiväkirja ja ryhmät.</tspan>
-    <tspan x="80" y="450">Telegram-botti ja nettisivu.</tspan>
+  <text font-family="${FONT}" font-size="34" fill="${INK_SOFT}">
+    <tspan x="320" y="350">Promillearvio, juomapäiväkirja</tspan>
+    <tspan x="320" y="395">ja ryhmät. Telegram-botti ja nettisivu.</tspan>
   </text>`,
     f,
   );
@@ -79,17 +77,17 @@ const until = new Intl.DateTimeFormat("fi-FI", { weekday: "short", hour: "numeri
 
 export function inviteCardSvg(c: InviteCard, f: CardFrame): string {
   const long = [...c.groupName].length > 18;
-  const size = long ? 64 : 88;
-  const name = wrap(c.groupName, long ? 26 : 18, 2);
+  const size = long ? 54 : 72;
+  const name = wrap(c.groupName, long ? 24 : 18, 2);
   const nameY = 400 - (name.length - 1) * size * 0.55;
   const inviter = wrap(`${c.inviter} kutsuu sinut ryhmään`, 40, 1)[0]!;
   return frame(
-    `<text x="320" y="150" font-family="${FONT}" font-size="34" font-weight="bold" fill="${INK_SOFT}" letter-spacing="3">PIKAKUTSU</text>
+    `<text x="320" y="150" font-family="${FONT}" font-size="30" font-weight="bold" fill="${INK_SOFT}">PIKAKUTSU</text>
   <text x="320" y="220" font-family="${FONT}" font-size="40" fill="#fff">${xml(inviter)}</text>
   <text font-family="${FONT}" font-size="${size}" font-weight="bold" fill="#fff">
-    ${name.map((l, i) => `<tspan x="80" y="${Math.round(nameY + i * size * 1.1)}">${xml(l)}</tspan>`).join("")}
+    ${name.map((l, i) => `<tspan x="320" y="${Math.round(nameY + i * size * 1.1)}">${xml(l)}</tspan>`).join("")}
   </text>
-  <text x="80" y="${Math.round(nameY + (name.length - 1) * size * 1.1 + 70)}" font-family="${FONT}" font-size="36" fill="${INK_SOFT}">${xml(
+  <text x="320" y="${Math.round(nameY + (name.length - 1) * size * 1.1 + 70)}" font-family="${FONT}" font-size="30" fill="${INK_SOFT}">${xml(
     `${c.memberCount} ${c.memberCount === 1 ? "jäsen" : "jäsentä"} · voimassa ${until.format(c.expiresAt)} asti`,
   )}</text>`,
     f,
