@@ -95,6 +95,7 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
         alcoholGrams: g.alcoholGrams,
         identityPlatforms: g.identityPlatforms,
         dailyActivity: services.stats.dailyActivity(),
+        commandUsage: services.stats.commandUsage(),
         top: g.top,
       },
       web: {

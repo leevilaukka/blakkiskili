@@ -75,7 +75,7 @@ export function webPrivacyText(config: Config) {
 
 /** The privacy text (bot help and the website's /privacy page), with the configured retention and contact details. */
 export function privacyHtml(config: Config): string {
-  return fmt(S.help.privacy.text, { ...contactExtras(config), retention: retentionText(config), web: webPrivacyText(config) });
+  return fmt(`${S.help.privacy.text}${S.help.privacy.command_usage}`, { ...contactExtras(config), retention: retentionText(config), web: webPrivacyText(config) });
 }
 
 /**

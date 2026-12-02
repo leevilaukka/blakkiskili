@@ -9,6 +9,23 @@ export interface TopEntry {
 export class Stats {
   constructor(private readonly deps: Deps) {}
 
+  /** Increment the anonymous lifetime total for one recognized bot command. */
+  recordCommand(command: string): void {
+    this.deps.db
+      .query(
+        `INSERT INTO command_usage (command, uses) VALUES (?, 1)
+         ON CONFLICT(command) DO UPDATE SET uses = uses + 1`,
+      )
+      .run(command);
+  }
+
+  /** Lifetime command totals since command tracking was introduced. */
+  commandUsage() {
+    return this.deps.db
+      .query("SELECT command AS name, uses AS count FROM command_usage ORDER BY uses DESC, command ASC")
+      .all() as { name: string; count: number }[];
+  }
+
   private top(rows: { name_enc: string; value: number }[]): TopEntry[] {
     return rows.map((r) => ({ name: this.deps.crypto.decrypt(r.name_enc), value: r.value }));
   }

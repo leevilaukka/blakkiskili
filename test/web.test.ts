@@ -278,6 +278,9 @@ describe("API: admin", () => {
     const { call, alice, bob, services, telegramCookie } = world({ adminIds: [1] });
     const cookie = telegramCookie(alice.id, 1);
     services.drinks.add(bob.id, findPreset("b33a")!.mg, "beer", { kcal: 120 });
+    services.stats.recordCommand("start");
+    services.stats.recordCommand("start");
+    services.stats.recordCommand("juoma");
     const saved = services.customProducts.save({ ean: "4006381333931", kind: "olut", name: "Bob's lager", sizeL: 0.33, abv: 4.7, kcal100: null }, bob.id, false);
     expect(saved.ok).toBe(true);
 
@@ -291,6 +294,10 @@ describe("API: admin", () => {
       drinks7: 1,
       drinks30: 1,
       identityPlatforms: [{ platform: "telegram", count: 2 }],
+      commandUsage: [
+        { name: "start", count: 2 },
+        { name: "juoma", count: 1 },
+      ],
     });
     expect(view.bot.dailyActivity).toHaveLength(30);
     expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2 });

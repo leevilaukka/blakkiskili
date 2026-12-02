@@ -290,6 +290,7 @@ export function registerCommands(bot: Bot<BotContext>) {
   for (const def of COMMANDS) {
     bot.command(def.name, async (ctx) => {
       if (!isEnabled(def, ctx.kili.config)) return ctx.chat?.type === "private" ? sendHtml(ctx, S.unknown_text) : undefined;
+      ctx.kili.services.stats.recordCommand(def.name);
       const priv = isPrivate(ctx);
       if (def.scope === "private" && !priv) return sendHtml(ctx, S.use_only_in_private);
       if (def.scope === "group" && priv) return sendHtml(ctx, S.use_only_in_chats);

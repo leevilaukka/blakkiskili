@@ -431,6 +431,7 @@ export interface AdminView {
     alcoholGrams: number;
     identityPlatforms: { platform: string; count: number }[];
     dailyActivity: { day: string; drinks: number; newUsers: number }[];
+    commandUsage: { name: string; count: number }[];
     /** Most drinks logged of all time (decrypted chart names, as in /admin_stats). */
     top: { name: string; value: number }[];
   };

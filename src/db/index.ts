@@ -296,6 +296,13 @@ const MIGRATIONS: string[] = [
     expires_at INTEGER NOT NULL                  -- epoch ms
   ) STRICT;
   `,
+  /* 18: anonymous command usage totals */ `
+  -- One cumulative counter per command. No user, chat, arguments or event timestamps are stored.
+  CREATE TABLE command_usage (
+    command TEXT PRIMARY KEY,
+    uses    INTEGER NOT NULL CHECK (uses > 0)
+  ) STRICT;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

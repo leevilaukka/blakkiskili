@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Update } from "grammy/types";
 import { ALLOWED_UPDATES, createBot } from "../src/bot/index.ts";
+import { privacyHtml } from "../src/bot/context.ts";
 import { RateLimiter } from "../src/bot/ratelimit.ts";
 import type { Announcement } from "../src/announcements.ts";
 import { Products } from "../src/services/products.ts";
@@ -233,6 +234,21 @@ afterAll(() => {
 });
 
 describe("bot end-to-end", () => {
+  test("tracks command totals without storing who sent them or their arguments", async () => {
+    const h = harness();
+    await h.send(1001, "/start");
+    await h.send(1002, "/start");
+    await h.send(1001, "/stats 7");
+    await h.send(1001, "not a command");
+    await h.press(1001, "m:r");
+
+    expect(h.services.stats.commandUsage()).toEqual([
+      { name: "start", count: 2 },
+      { name: "stats", count: 1 },
+    ]);
+    expect(privacyHtml(config)).toContain("Komentoja lasketaan komentokohtaisina kokonaismäärinä");
+  });
+
   test("registration, drinking, menus, groups, export, delete", async () => {
     const h = harness();
     const A = 1001;

@@ -188,6 +188,23 @@
           </div>
         </section>
 
+        <section class="card">
+          <h2 class="flex items-center gap-2">Botin komentojen käyttö</h2>
+          <p class="text-[0.9rem] text-secondary">Käyttökerrat yhteensä komennon mukaan. Tallennetaan vain komento ja kokonaismäärä.</p>
+          {#if view.bot.commandUsage.length}
+            <ol class="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+              {#each view.bot.commandUsage as command (command.name)}
+                <li class={[productRow, "items-center"]}>
+                  <code>/{command.name}</code>
+                  <strong class="tabular-nums">{n.format(command.count)}</strong>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="text-secondary">Komentokäyttöä ei ole vielä.</p>
+          {/if}
+        </section>
+
         <div class="grid gap-4 md:grid-cols-2">
           <section class="card">
             <h2 class="flex items-center gap-2">Linkitetyt kirjautumistilit</h2>
