@@ -133,8 +133,8 @@
   <div class="mb-5">
     <h1>Ylläpito</h1>
     <p class="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-secondary">
-      Näkyy vain ADMIN_IDS-listan Telegram-tunnuksille.
-      {#if view}Tilanne {clock(view.now)}.{/if}
+      Vain ADMIN_IDS-listassa olevat Telegram-tilit pääsevät tänne.
+      {#if view}Päivitetty {clock(view.now)}.{/if}
       <button class="btn btn-ghost btn-sm" disabled={busy} onclick={load}><Icon name="repeat" /> Päivitä</button>
     </p>
   </div>
@@ -143,54 +143,55 @@
   {#if view}
     <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Ylläpidon näkymät">
       <button id="admin-tab-overview" role="tab" aria-selected={activeTab === "overview"} aria-controls="admin-panel-overview" tabindex={activeTab === "overview" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "overview" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "overview")} onkeydown={(event) => moveTab(event, "overview")}>Yhteenveto</button>
-      <button id="admin-tab-products" role="tab" aria-selected={activeTab === "products"} aria-controls="admin-panel-products" tabindex={activeTab === "products" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "products" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "products")} onkeydown={(event) => moveTab(event, "products")}>Tuotteet{#if view.reported.length}<span class={count}>{n.format(view.reported.length)}</span>{/if}</button>
-      <button id="admin-tab-adders" role="tab" aria-selected={activeTab === "adders"} aria-controls="admin-panel-adders" tabindex={activeTab === "adders" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "adders" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "adders")} onkeydown={(event) => moveTab(event, "adders")}>Lisääjät</button>
+      <button id="admin-tab-products" role="tab" aria-selected={activeTab === "products"} aria-controls="admin-panel-products" tabindex={activeTab === "products" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "products" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "products")} onkeydown={(event) => moveTab(event, "products")}>Tuotteet ja ilmoitukset{#if view.reported.length}<span class={count} aria-label="Ilmoitettuja tuotteita: {n.format(view.reported.length)}">{n.format(view.reported.length)}</span>{/if}</button>
+      <button id="admin-tab-adders" role="tab" aria-selected={activeTab === "adders"} aria-controls="admin-panel-adders" tabindex={activeTab === "adders" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "adders" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "adders")} onkeydown={(event) => moveTab(event, "adders")}>Tuotteiden lisääjät</button>
     </div>
 
     {#if activeTab === "overview"}
       <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" tabindex="0" class="grid gap-4">
         <div class="grid gap-4 min-[62rem]:grid-cols-2">
           <section class="card">
-            <h2 class="flex items-center gap-2">Botti</h2>
+            <h2 class="flex items-center gap-2">Botin käyttö</h2>
             <div class={stats}>
-              <Stat label="Käyttäjiä" value={n.format(view.bot.users)} />
-              <Stat label="Uusia tunnuksia 7 pv" value={n.format(view.bot.newUsers7)} sub="30 pv: {n.format(view.bot.newUsers30)}" />
-              <Stat label="Aktiivisia 7 pv" value={n.format(view.bot.activeUsers7)} sub="30 pv: {n.format(view.bot.activeUsers30)}" />
-              <Stat label="Ryhmiä" value={n.format(view.bot.groups)} />
-              <Stat label="Aktiivisia ryhmiä 7 pv" value={n.format(view.bot.activeGroups7)} sub="30 pv: {n.format(view.bot.activeGroups30)}" />
-              <Stat label="Jäseniä ryhmissä" value={n.format(view.bot.groupMembers)} sub="Telegram-ryhmiä: {n.format(view.bot.telegramGroups)}" />
-              <Stat label="Juomia" value={n.format(view.bot.drinks)} />
-              <Stat label="Kirjauksia 24 h" value={n.format(view.bot.drinks24h)} sub="7 pv: {n.format(view.bot.drinks7)} · 30 pv: {n.format(view.bot.drinks30)}" />
-              <Stat label="Alkoholia kirjauksissa" value={`${n.format(Math.round(view.bot.alcoholGrams))} g`} />
+              <Stat label="Käyttäjätilejä yhteensä" value={n.format(view.bot.users)} />
+              <Stat label="Uusia käyttäjätilejä (7 vrk)" value={n.format(view.bot.newUsers7)} sub="30 vrk: {n.format(view.bot.newUsers30)}" />
+              <Stat label="Juomia kirjanneita käyttäjiä (7 vrk)" value={n.format(view.bot.activeUsers7)} sub="30 vrk: {n.format(view.bot.activeUsers30)}" />
+              <Stat label="Ryhmät yhteensä" value={n.format(view.bot.groups)} sub="Telegram: {n.format(view.bot.telegramGroups)} · verkko: {n.format(view.web.webGroups)}" />
+              <Stat label="Ryhmiä, joissa kirjauksia (7 vrk)" value={n.format(view.bot.activeGroups7)} sub="30 vrk: {n.format(view.bot.activeGroups30)}" />
+              <Stat label="Ryhmäjäsenyyksiä" value={n.format(view.bot.groupMembers)} sub="Jäsen–ryhmä-linkkejä, kaikki ryhmätyypit" />
+              <Stat label="Juomakirjauksia yhteensä" value={n.format(view.bot.drinks)} />
+              <Stat label="Juomakirjauksia (24 h)" value={n.format(view.bot.drinks24h)} sub="7 vrk: {n.format(view.bot.drinks7)} · 30 vrk: {n.format(view.bot.drinks30)}" />
+              <Stat label="Kirjattua alkoholia yhteensä" value={`${n.format(Math.round(view.bot.alcoholGrams))} g`} />
             </div>
           </section>
 
           <section class="card">
-            <h2 class="flex items-center gap-2">Verkkosivu</h2>
+            <h2 class="flex items-center gap-2">Verkkosivun käyttö</h2>
             <div class={stats}>
-              <Stat label="Voimassa olevia istuntoja" value={n.format(view.web.sessions)} sub="{n.format(view.web.accounts)} tunnuksella" />
-              <Stat label="Aktiivisia tunnuksia 24 h" value={n.format(view.web.activeAccounts1)} sub="7 pv: {n.format(view.web.activeAccounts7)} · 30 pv: {n.format(view.web.activeAccounts30)}" />
-              <Stat label="Uusia istuntoja 7 pv" value={n.format(view.web.sessions7)} sub="30 pv: {n.format(view.web.sessions30)}" />
-              <Stat label="Avoimia live-yhteyksiä" value={n.format(view.web.liveViewers)} />
-              <Stat label="Verkkoryhmiä" value={n.format(view.web.webGroups)} sub="Luotu 30 pv: {n.format(view.web.webGroups30)}" />
-              <Stat label="Aktiivisia pikakutsuja" value={n.format(view.web.activeJams)} />
-              <Stat label="Voimassa olevia näyttölinkkejä" value={n.format(view.web.screenLinks)} sub="Luotu 30 pv: {n.format(view.web.screenLinks30)}" />
-              <Stat label="Alkon katalogi" value={view.catalogue.ready ? n.format(view.catalogue.drinks) : "–"} sub={view.catalogue.ready ? "juomaa haettavissa" : "ei ladattu"} />
+              <Stat label="Voimassa olevia selainistuntoja" value={n.format(view.web.sessions)} sub="{n.format(view.web.accounts)} eri käyttäjätilillä" />
+              <Stat label="Verkkoa käyttäneitä tilejä (24 h)" value={n.format(view.web.activeAccounts1)} sub="7 vrk: {n.format(view.web.activeAccounts7)} · 30 vrk: {n.format(view.web.activeAccounts30)}" />
+              <Stat label="Luotuja selainistuntoja (7 vrk)" value={n.format(view.web.sessions7)} sub="30 vrk: {n.format(view.web.sessions30)}" />
+              <Stat label="Avoimia reaaliaikaisia yhteyksiä" value={n.format(view.web.liveViewers)} />
+              <Stat label="Verkkoryhmiä yhteensä" value={n.format(view.web.webGroups)} sub="Luotu viimeisen 30 vrk aikana: {n.format(view.web.webGroups30)}" />
+              <Stat label="Voimassa olevia ryhmän pikakutsuja" value={n.format(view.web.activeJams)} />
+              <Stat label="Voimassa olevia näyttölinkkejä" value={n.format(view.web.screenLinks)} sub="Luotu viimeisen 30 vrk aikana: {n.format(view.web.screenLinks30)}" />
+              <Stat label="Alkon tuotekatalogi" value={view.catalogue.ready ? n.format(view.catalogue.drinks) : "–"} sub={view.catalogue.ready ? "haettavia juomia" : "ei ladattu"} />
             </div>
           </section>
         </div>
 
         <section class="card">
-          <h2 class="flex items-center gap-2">Kehitys · 30 päivää</h2>
+          <h2 class="flex items-center gap-2">Päiväkohtainen kehitys · viimeiset 30 vrk</h2>
           <div class="grid gap-5 md:grid-cols-2">
-            <AdminTrend label="Kirjatut juomat päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />
-            <AdminTrend label="Uudet tunnukset päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.newUsers }))} />
+            <AdminTrend label="Juomakirjauksia päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />
+            <AdminTrend label="Uusia käyttäjätilejä päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.newUsers }))} />
           </div>
         </section>
 
         <div class="grid gap-4 md:grid-cols-2">
           <section class="card">
-            <h2 class="flex items-center gap-2">Kirjautumistavat</h2>
+            <h2 class="flex items-center gap-2">Linkitetyt kirjautumistilit</h2>
+            <p class="text-[0.9rem] text-secondary">Luku kertoo tileistä kirjautumistavan mukaan, ei kirjautumiskerroista.</p>
             {#if view.bot.identityPlatforms.length}
               <ul>
                 {#each view.bot.identityPlatforms as p (p.platform)}
@@ -198,11 +199,11 @@
                 {/each}
               </ul>
             {:else}
-              <p class="text-secondary">Ei kirjautumistapoja.</p>
+              <p class="text-secondary">Kirjautumistilejä ei ole vielä.</p>
             {/if}
           </section>
           <section class="card">
-            <h2 class="flex items-center gap-2">Eniten juomia</h2>
+            <h2 class="flex items-center gap-2">Eniten juomia kirjanneet käyttäjätilit</h2>
             {#if view.bot.top.length}
               <ol>
                 {#each view.bot.top as t, i (i)}
@@ -212,14 +213,14 @@
                 {/each}
               </ol>
             {:else}
-              <p class="text-secondary">Ei vielä juomia.</p>
+              <p class="text-secondary">Juomakirjauksia ei vielä ole.</p>
             {/if}
           </section>
         </div>
         <section class="card card-panel">
-          <h2 class="flex items-center gap-2">Muualla</h2>
+          <h2 class="flex items-center gap-2">Muut ylläpitotyökalut</h2>
           <p class="text-secondary">
-            Botin puolella: <code>/admin_stats</code> ja <code>/admin_kuvaaja</code>. Tuotteita voi korjata myös botissa skannaamalla viivakoodin.
+            Botin puolen tilastot: <code>/admin_stats</code> ja <code>/admin_kuvaaja</code>. Tuotteita voi korjata myös botissa skannaamalla viivakoodin.
             Varmuuskopiot, palvelin ja häiriöt: <code>deploy/RUNBOOK.md</code>.
           </p>
         </section>
@@ -228,8 +229,8 @@
       <div id="admin-panel-products" role="tabpanel" aria-labelledby="admin-tab-products" tabindex="0" class="grid gap-4">
         {#if view.reported.length}
           <section class="card">
-            <h2 class="flex items-center gap-2">Virheilmoitukset <span class={count}>{n.format(view.reported.length)}</span></h2>
-            <p class="text-[0.9rem] text-secondary">Korjaa tuote lukemalla sen viivakoodi botille tai Juo-sivulla, ja kuittaa sitten. Ilmoittajia ei näytetä.</p>
+            <h2 class="flex items-center gap-2">Ilmoitetut tuotteet <span class={count}>{n.format(view.reported.length)}</span></h2>
+            <p class="text-[0.9rem] text-secondary">Määrä on tuotteita, joista on avoin ilmoitus. Korjaa tuote lukemalla sen viivakoodi botille tai Juo-sivulla ja kuittaa ilmoitus. Ilmoittajia ei näytetä.</p>
             <ul>
               {#each view.reported as p (p.ean)}
                 <li class={[productRow, "items-start"]}>
@@ -309,7 +310,7 @@
               {/each}
             </ul>
           {:else}
-            <p class="text-secondary">Kukaan ei ole lähellä rajaa.</p>
+            <p class="text-secondary">Vahvistettuja lisääjiä ei ole, eikä kukaan ole lähellä tuotemäärän rajaa.</p>
           {/if}
         </section>
       </div>

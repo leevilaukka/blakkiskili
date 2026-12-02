@@ -40,7 +40,7 @@
     {/each}
   </svg>
   <details class="mt-1 text-xs text-secondary">
-    <summary>Päiväkohtaiset arvot</summary>
+    <summary>Näytä päiväkohtaiset arvot</summary>
     <ul class="mt-1 grid grid-cols-2 gap-x-4 sm:grid-cols-3">
       {#each points as point (point.day)}
         <li class="flex justify-between gap-2"><time datetime={point.day}>{point.day}</time><span class="tabular-nums">{n.format(point.value)}</span></li>
