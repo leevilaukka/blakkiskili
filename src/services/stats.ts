@@ -55,10 +55,38 @@ export class Stats {
       sessions: one("SELECT count(*) AS n FROM web_sessions WHERE expires_at > ?", now),
       accounts: one("SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE expires_at > ?", now),
       activeAccounts1: one("SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE last_seen_at > ?", now - DAY_MS),
+      activeAccounts7: one("SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE last_seen_at > ?", now - 7 * DAY_MS),
+      activeAccounts30: one("SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE last_seen_at > ?", now - 30 * DAY_MS),
+      sessions7: one("SELECT count(*) AS n FROM web_sessions WHERE created_at > ?", now - 7 * DAY_MS),
+      sessions30: one("SELECT count(*) AS n FROM web_sessions WHERE created_at > ?", now - 30 * DAY_MS),
       webGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'web'"),
+      webGroups30: one("SELECT count(*) AS n FROM groups WHERE kind = 'web' AND created_at > ?", now - 30 * DAY_MS),
       screenLinks: one("SELECT count(*) AS n FROM screen_tokens WHERE expires_at > ?", now),
+      screenLinks30: one("SELECT count(*) AS n FROM screen_tokens WHERE created_at > ?", now - 30 * DAY_MS),
+      activeJams: one("SELECT count(*) AS n FROM group_jams WHERE expires_at > ?", now),
       drinks24h: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - DAY_MS),
     };
+  }
+
+  /** Daily drinks and account registrations for the last `days` UTC dates, including today. */
+  dailyActivity(days = 30) {
+    const now = new Date(this.deps.now());
+    const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + DAY_MS;
+    const start = end - days * DAY_MS;
+    const grouped = (table: "drinks" | "users") =>
+      this.deps.db
+        .query(
+          `SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, count(*) AS value
+           FROM ${table} WHERE created_at >= ? AND created_at < ? GROUP BY day`,
+        )
+        .all(start, end) as { day: string; value: number }[];
+    const drinks = new Map(grouped("drinks").map((row) => [row.day, row.value]));
+    const newUsers = new Map(grouped("users").map((row) => [row.day, row.value]));
+
+    return Array.from({ length: days }, (_, i) => {
+      const day = new Date(start + i * DAY_MS).toISOString().slice(0, 10);
+      return { day, drinks: drinks.get(day) ?? 0, newUsers: newUsers.get(day) ?? 0 };
+    });
   }
 
   /** Bot-wide numbers for /admin_stats. */
@@ -81,7 +109,19 @@ export class Stats {
       groups: one("SELECT count(*) AS n FROM groups"),
       activeGroups7: activeGroups(7),
       activeGroups14: activeGroups(14),
+      activeGroups30: activeGroups(30),
+      groupMembers: one("SELECT count(*) AS n FROM group_members"),
+      telegramGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'telegram'"),
+      newUsers7: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 7 * DAY_MS),
+      newUsers30: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 30 * DAY_MS),
+      activeUsers30: activeUsers(30),
       drinks: one("SELECT count(*) AS n FROM drinks"),
+      drinks7: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - 7 * DAY_MS),
+      drinks30: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - 30 * DAY_MS),
+      alcoholGrams: (this.deps.db.query("SELECT coalesce(sum(alcohol_mg), 0) AS n FROM drinks").get() as { n: number }).n / 1000,
+      identityPlatforms: this.deps.db
+        .query("SELECT platform, count(*) AS count FROM identities GROUP BY platform ORDER BY platform")
+        .all() as { platform: string; count: number }[],
       top: this.top(
         this.deps.db
           .query(

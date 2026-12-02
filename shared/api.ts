@@ -413,13 +413,24 @@ export interface AdminView {
   now: number;
   bot: {
     users: number;
+    newUsers7: number;
+    newUsers30: number;
     activeUsers7: number;
     activeUsers14: number;
+    activeUsers30: number;
     groups: number;
+    telegramGroups: number;
     activeGroups7: number;
     activeGroups14: number;
+    activeGroups30: number;
+    groupMembers: number;
     drinks: number;
+    drinks7: number;
+    drinks30: number;
     drinks24h: number;
+    alcoholGrams: number;
+    identityPlatforms: { platform: string; count: number }[];
+    dailyActivity: { day: string; drinks: number; newUsers: number }[];
     /** Most drinks logged of all time (decrypted chart names, as in /admin_stats). */
     top: { name: string; value: number }[];
   };
@@ -429,10 +440,17 @@ export interface AdminView {
     accounts: number;
     /** Accounts that used the site in the last 24 hours. */
     activeAccounts1: number;
+    activeAccounts7: number;
+    activeAccounts30: number;
+    sessions7: number;
+    sessions30: number;
     /** Open live-update streams right now (pages and event screens). */
     liveViewers: number;
     webGroups: number;
+    webGroups30: number;
     screenLinks: number;
+    screenLinks30: number;
+    activeJams: number;
   };
   catalogue: { ready: boolean; drinks: number };
   customProducts: { total: number; items: AdminProduct[] };

@@ -277,14 +277,26 @@ describe("API: admin", () => {
   test("shows the numbers and lets an admin remove any user-added product", async () => {
     const { call, alice, bob, services, telegramCookie } = world({ adminIds: [1] });
     const cookie = telegramCookie(alice.id, 1);
-    services.drinks.add(bob.id, findPreset("b33a")!.mg, "beer");
+    services.drinks.add(bob.id, findPreset("b33a")!.mg, "beer", { kcal: 120 });
     const saved = services.customProducts.save({ ean: "4006381333931", kind: "olut", name: "Bob's lager", sizeL: 0.33, abv: 4.7, kcal100: null }, bob.id, false);
     expect(saved.ok).toBe(true);
 
     const view = (await (await call("GET", "/api/admin", { cookie })).json()) as any;
-    expect(view.bot).toMatchObject({ users: 2, drinks: 1, drinks24h: 1 });
+    expect(view.bot).toMatchObject({
+      users: 2,
+      newUsers7: 2,
+      activeUsers7: 1,
+      drinks: 1,
+      drinks24h: 1,
+      drinks7: 1,
+      drinks30: 1,
+      identityPlatforms: [{ platform: "telegram", count: 2 }],
+    });
+    expect(view.bot.dailyActivity).toHaveLength(30);
+    expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2 });
+    expect(view.bot.dailyActivity[0]).toMatchObject({ drinks: 0, newUsers: 0 });
     expect(view.bot.top).toEqual([{ name: "bob", value: 1 }]);
-    expect(view.web).toMatchObject({ sessions: 1, accounts: 1 });
+    expect(view.web).toMatchObject({ sessions: 1, accounts: 1, activeAccounts7: 1, sessions7: 1 });
     expect(view.customProducts.total).toBe(1);
     expect(view.customProducts.items[0]).toMatchObject({ ean: "4006381333931", name: "Bob's lager", orphan: false });
 
