@@ -26,7 +26,7 @@
 
   const count = "rounded-sm border border-line px-1.5 text-sm font-medium text-secondary";
   const productRow = "flex justify-between gap-3 border-t border-line-soft py-2.25";
-  const stats = "grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5";
+  const stats = "grid grid-cols-2 gap-2.5";
 
   const plural = (x: number, one: string, many: string) => `${n.format(x)} ${x === 1 ? one : many}`;
   const adderDetails = (a: AdminAdder) =>
@@ -150,31 +150,31 @@
     {#if activeTab === "overview"}
       <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" tabindex="0" class="grid gap-4">
         <div class="grid gap-4 min-[62rem]:grid-cols-2">
-          <section class="card">
+          <section class="min-w-0">
             <h2 class="flex items-center gap-2">Botin käyttö</h2>
             <div class={stats}>
-              <Stat label="Käyttäjätilejä yhteensä" value={n.format(view.bot.users)} />
-              <Stat label="Uusia käyttäjätilejä (7 vrk)" value={n.format(view.bot.newUsers7)} sub="30 vrk: {n.format(view.bot.newUsers30)}" />
-              <Stat label="Juomia kirjanneita käyttäjiä (7 vrk)" value={n.format(view.bot.activeUsers7)} sub="30 vrk: {n.format(view.bot.activeUsers30)}" />
-              <Stat label="Ryhmät yhteensä" value={n.format(view.bot.groups)} sub="Telegram: {n.format(view.bot.telegramGroups)} · verkko: {n.format(view.web.webGroups)}" />
-              <Stat label="Ryhmiä, joissa kirjauksia (7 vrk)" value={n.format(view.bot.activeGroups7)} sub="30 vrk: {n.format(view.bot.activeGroups30)}" />
-              <Stat label="Ryhmäjäsenyyksiä" value={n.format(view.bot.groupMembers)} sub="Jäsen–ryhmä-linkkejä, kaikki ryhmätyypit" />
-              <Stat label="Juomakirjauksia yhteensä" value={n.format(view.bot.drinks)} />
-              <Stat label="Juomakirjauksia (24 h)" value={n.format(view.bot.drinks24h)} sub="7 vrk: {n.format(view.bot.drinks7)} · 30 vrk: {n.format(view.bot.drinks30)}" />
-              <Stat label="Kirjattua alkoholia yhteensä" value={`${n.format(Math.round(view.bot.alcoholGrams))} g`} />
+              <Stat label="Käyttäjätilit" value={n.format(view.bot.users)} />
+              <Stat label="Uusia tilejä · 7 vrk" value={n.format(view.bot.newUsers7)} sub="30 vrk: {n.format(view.bot.newUsers30)}" />
+              <Stat label="Aktiivisia käyttäjiä · 7 vrk" value={n.format(view.bot.activeUsers7)} sub="Juoman kirjanneet · 30 vrk: {n.format(view.bot.activeUsers30)}" />
+              <Stat label="Ryhmät" value={n.format(view.bot.groups)} sub="Telegram {n.format(view.bot.telegramGroups)} · verkko {n.format(view.web.webGroups)}" />
+              <Stat label="Aktiivisia ryhmiä · 7 vrk" value={n.format(view.bot.activeGroups7)} sub="30 vrk: {n.format(view.bot.activeGroups30)}" />
+              <Stat label="Jäsenyyksiä" value={n.format(view.bot.groupMembers)} sub="Käyttäjä–ryhmä-pareja" />
+              <Stat label="Juomakirjauksia" value={n.format(view.bot.drinks)} />
+              <Stat label="Kirjauksia · 24 h" value={n.format(view.bot.drinks24h)} sub="7 vrk: {n.format(view.bot.drinks7)} · 30 vrk: {n.format(view.bot.drinks30)}" />
+              <Stat label="Alkoholia yhteensä" value={`${n.format(Math.round(view.bot.alcoholGrams))} g`} sub="Kaikista juomakirjauksista" />
             </div>
           </section>
 
-          <section class="card">
+          <section class="min-w-0">
             <h2 class="flex items-center gap-2">Verkkosivun käyttö</h2>
             <div class={stats}>
-              <Stat label="Voimassa olevia selainistuntoja" value={n.format(view.web.sessions)} sub="{n.format(view.web.accounts)} eri käyttäjätilillä" />
-              <Stat label="Verkkoa käyttäneitä tilejä (24 h)" value={n.format(view.web.activeAccounts1)} sub="7 vrk: {n.format(view.web.activeAccounts7)} · 30 vrk: {n.format(view.web.activeAccounts30)}" />
-              <Stat label="Luotuja selainistuntoja (7 vrk)" value={n.format(view.web.sessions7)} sub="30 vrk: {n.format(view.web.sessions30)}" />
-              <Stat label="Avoimia reaaliaikaisia yhteyksiä" value={n.format(view.web.liveViewers)} />
-              <Stat label="Verkkoryhmiä yhteensä" value={n.format(view.web.webGroups)} sub="Luotu viimeisen 30 vrk aikana: {n.format(view.web.webGroups30)}" />
-              <Stat label="Voimassa olevia ryhmän pikakutsuja" value={n.format(view.web.activeJams)} />
-              <Stat label="Voimassa olevia näyttölinkkejä" value={n.format(view.web.screenLinks)} sub="Luotu viimeisen 30 vrk aikana: {n.format(view.web.screenLinks30)}" />
+              <Stat label="Istuntoja voimassa" value={n.format(view.web.sessions)} sub="{n.format(view.web.accounts)} käyttäjätilillä" />
+              <Stat label="Aktiivisia tilejä · 24 h" value={n.format(view.web.activeAccounts1)} sub="7 vrk: {n.format(view.web.activeAccounts7)} · 30 vrk: {n.format(view.web.activeAccounts30)}" />
+              <Stat label="Uusia istuntoja · 7 vrk" value={n.format(view.web.sessions7)} sub="30 vrk: {n.format(view.web.sessions30)}" />
+              <Stat label="Live-yhteyksiä nyt" value={n.format(view.web.liveViewers)} />
+              <Stat label="Verkkoryhmiä" value={n.format(view.web.webGroups)} sub="Luotu 30 vrk: {n.format(view.web.webGroups30)}" />
+              <Stat label="Pikakutsuja voimassa" value={n.format(view.web.activeJams)} />
+              <Stat label="Näyttölinkkejä voimassa" value={n.format(view.web.screenLinks)} sub="Luotu 30 vrk: {n.format(view.web.screenLinks30)}" />
               <Stat label="Alkon tuotekatalogi" value={view.catalogue.ready ? n.format(view.catalogue.drinks) : "–"} sub={view.catalogue.ready ? "haettavia juomia" : "ei ladattu"} />
             </div>
           </section>
