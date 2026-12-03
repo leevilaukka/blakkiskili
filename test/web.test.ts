@@ -16,6 +16,7 @@ import { Barcodes } from "../src/services/barcodes.ts";
 import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
 import { ADDERS_SHOWN_FROM } from "../src/web/api/admin.ts";
 import { ProductPhotos } from "../src/web/photos.ts";
+import { adminCsv, adminExportSheets } from "../web/src/lib/admin-export.ts";
 import { catalogJson } from "./fixtures.ts";
 import { serveTestApp, setup, testConfig, tg } from "./helpers.ts";
 
@@ -294,6 +295,10 @@ describe("API: admin", () => {
       drinks7: 1,
       drinks30: 1,
       identityPlatforms: [{ platform: "telegram", count: 2 }],
+      distributions: {
+        drinksPerActiveUser30: { average: 1, median: 1, sampleSize: 1 },
+        membersPerGroup: { average: 0, median: 0, sampleSize: 0 },
+      },
       commandUsage: [
         { name: "start", count: 2 },
         { name: "juoma", count: 1 },
@@ -302,6 +307,18 @@ describe("API: admin", () => {
     expect(view.bot.dailyActivity).toHaveLength(30);
     expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2 });
     expect(view.bot.dailyActivity[0]).toMatchObject({ drinks: 0, newUsers: 0 });
+    const sheets = adminExportSheets(view);
+    expect(sheets.map((sheet) => sheet.name)).toEqual(["Yhteenveto", "Päiväkehitys", "Komennot", "Kirjautumistavat", "Jakaumat"]);
+    const workbookData = JSON.stringify(sheets);
+    expect(workbookData).not.toContain("bob");
+    expect(workbookData).not.toContain("Bob's lager");
+    expect(workbookData).not.toContain("4006381333931");
+    const csv = adminCsv(view);
+    expect(csv).toContain("Juomakirjaukset");
+    expect(csv).toContain("/start");
+    expect(csv).not.toContain("bob");
+    expect(csv).not.toContain("Bob's lager");
+    expect(csv).not.toContain("4006381333931");
     expect(view.bot.top).toEqual([{ name: "bob", value: 1 }]);
     expect(view.web).toMatchObject({ sessions: 1, accounts: 1, activeAccounts7: 1, sessions7: 1 });
     expect(view.customProducts.total).toBe(1);

@@ -1,4 +1,5 @@
 import { DAY_MS } from "../lib/units.ts";
+import { distribution } from "../lib/distribution.ts";
 import type { Deps } from "./index.ts";
 
 export interface TopEntry {
@@ -104,6 +105,24 @@ export class Stats {
       const day = new Date(start + i * DAY_MS).toISOString().slice(0, 10);
       return { day, drinks: drinks.get(day) ?? 0, newUsers: newUsers.get(day) ?? 0 };
     });
+  }
+
+  /** Aggregate distributions only; individual account and group counts are never returned. */
+  distributions30() {
+    const now = this.deps.now();
+    const drinksPerActiveUser = this.deps.db
+      .query("SELECT count(*) AS n FROM drinks WHERE created_at > ? GROUP BY user_id")
+      .all(now - 30 * DAY_MS) as { n: number }[];
+    const membersPerGroup = this.deps.db
+      .query(
+        `SELECT count(m.user_id) AS n FROM groups g
+         LEFT JOIN group_members m ON m.group_id = g.id GROUP BY g.id`,
+      )
+      .all() as { n: number }[];
+    return {
+      drinksPerActiveUser30: distribution(drinksPerActiveUser.map((row) => row.n)),
+      membersPerGroup: distribution(membersPerGroup.map((row) => row.n)),
+    };
   }
 
   /** Bot-wide numbers for /admin_stats. */

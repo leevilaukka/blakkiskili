@@ -96,6 +96,7 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
         identityPlatforms: g.identityPlatforms,
         dailyActivity: services.stats.dailyActivity(),
         commandUsage: services.stats.commandUsage(),
+        distributions: services.stats.distributions30(),
         top: g.top,
       },
       web: {

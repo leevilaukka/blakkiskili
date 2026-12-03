@@ -432,6 +432,10 @@ export interface AdminView {
     identityPlatforms: { platform: string; count: number }[];
     dailyActivity: { day: string; drinks: number; newUsers: number }[];
     commandUsage: { name: string; count: number }[];
+    distributions: {
+      drinksPerActiveUser30: { average: number; median: number; sampleSize: number };
+      membersPerGroup: { average: number; median: number; sampleSize: number };
+    };
     /** Most drinks logged of all time (decrypted chart names, as in /admin_stats). */
     top: { name: string; value: number }[];
   };

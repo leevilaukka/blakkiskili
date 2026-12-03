@@ -8,15 +8,17 @@
   import AdminTrend from "#lib/AdminTrend.svelte";
   import Stat from "#lib/Stat.svelte";
   import { session } from "#lib/session.svelte.ts";
+  import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 
-  type AdminTab = "overview" | "products" | "adders";
-  const TAB_ORDER: AdminTab[] = ["overview", "products", "adders"];
+  type AdminTab = "overview" | "analytics" | "products" | "adders";
+  const TAB_ORDER: AdminTab[] = ["overview", "analytics", "products", "adders"];
   let view = $state<AdminView | null>(null);
   let error = $state("");
   let busy = $state(false);
   let filter = $state("");
   let notice = $state("");
   let activeTab = $state<AdminTab>("overview");
+  let exporting = $state<"csv" | "xlsx" | null>(null);
   let hasLoaded = false;
 
   const KINDS: Record<AdminProduct["kind"], string> = { olut: "Olut", viini: "Viini", kuohu: "Kuohuviini", vakeva: "Väkevä", muu: "Muu" };
@@ -44,6 +46,53 @@
     const q = filter.trim().toLowerCase();
     return q ? items.filter((p) => p.name.toLowerCase().includes(q) || p.ean.includes(q) || p.adderName?.toLowerCase().includes(q)) : items;
   });
+  const metrics = $derived.by(() => (view ? adminMetrics(view) : []));
+
+  const formatMetric = (value: number) => n.format(Math.round(value * 100) / 100);
+
+  function saveFile(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function exportCsv() {
+    if (!view) return;
+    saveFile(new Blob([adminCsv(view)], { type: "text/csv;charset=utf-8" }), "blakkiskili-tilastot.csv");
+  }
+
+  async function exportExcel() {
+    if (!view) return;
+    exporting = "xlsx";
+    error = "";
+    try {
+      const { default: ExcelJS } = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "Bläkkiskili";
+      for (const table of adminExportSheets(view)) {
+        const sheet = workbook.addWorksheet(table.name);
+        sheet.columns = table.columns.map((column) => ({ width: Math.min(40, Math.max(14, column.length + 4)) }));
+        sheet.addRow(table.columns);
+        sheet.getRow(1).font = { bold: true };
+        for (const row of table.rows) sheet.addRow(row);
+        sheet.views = [{ state: "frozen", ySplit: 1 }];
+      }
+      const content = await workbook.xlsx.writeBuffer();
+      saveFile(
+        new Blob([new Uint8Array(content)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+        "blakkiskili-tilastot.xlsx",
+      );
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      exporting = null;
+    }
+  }
 
   async function load() {
     try {
@@ -143,6 +192,7 @@
   {#if view}
     <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Ylläpidon näkymät">
       <button id="admin-tab-overview" role="tab" aria-selected={activeTab === "overview"} aria-controls="admin-panel-overview" tabindex={activeTab === "overview" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "overview" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "overview")} onkeydown={(event) => moveTab(event, "overview")}>Yhteenveto</button>
+      <button id="admin-tab-analytics" role="tab" aria-selected={activeTab === "analytics"} aria-controls="admin-panel-analytics" tabindex={activeTab === "analytics" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "analytics" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "analytics")} onkeydown={(event) => moveTab(event, "analytics")}>Tunnusluvut ja vienti</button>
       <button id="admin-tab-products" role="tab" aria-selected={activeTab === "products"} aria-controls="admin-panel-products" tabindex={activeTab === "products" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "products" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "products")} onkeydown={(event) => moveTab(event, "products")}>Tuotteet ja ilmoitukset{#if view.reported.length}<span class={count} aria-label="Ilmoitettuja tuotteita: {n.format(view.reported.length)}">{n.format(view.reported.length)}</span>{/if}</button>
       <button id="admin-tab-adders" role="tab" aria-selected={activeTab === "adders"} aria-controls="admin-panel-adders" tabindex={activeTab === "adders" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "adders" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "adders")} onkeydown={(event) => moveTab(event, "adders")}>Tuotteiden lisääjät</button>
     </div>
@@ -298,7 +348,7 @@
           {/if}
         </section>
       </div>
-    {:else}
+    {:else if activeTab === "adders"}
       <div id="admin-panel-adders" role="tabpanel" aria-labelledby="admin-tab-adders" tabindex="0" class="grid gap-4">
         <section class="card">
           <h2 class="flex items-center gap-2">Tuotteiden lisääjät <span class={count}>{n.format(view.adders.items.length)}</span></h2>
@@ -330,6 +380,29 @@
             <p class="text-secondary">Vahvistettuja lisääjiä ei ole, eikä kukaan ole lähellä tuotemäärän rajaa.</p>
           {/if}
         </section>
+      </div>
+    {:else}
+      <div id="admin-panel-analytics" role="tabpanel" aria-labelledby="admin-tab-analytics" tabindex="0" class="grid gap-4">
+        <section class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2>Tarkemmat tunnusluvut</h2>
+            <p class="text-secondary">Keskiarvo ja mediaani. Otoskoko kertoo, monesta päivästä, tilistä, ryhmästä tai komennosta luku lasketaan.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-ghost" disabled={exporting !== null} onclick={exportCsv}><Icon name="download" /> CSV</button>
+            <button class="btn btn-ghost" disabled={exporting !== null} onclick={exportExcel}><Icon name="download" />{exporting === "xlsx" ? " Muodostetaan Exceliä…" : " Excel (.xlsx)"}</button>
+          </div>
+        </section>
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {#each metrics as metric (metric.label)}
+            <Stat
+              label={metric.label}
+              value={formatMetric(metric.average)}
+              unit={metric.unit}
+              sub="Mediaani: {formatMetric(metric.median)} · n = {n.format(metric.sampleSize)}"
+            />
+          {/each}
+        </div>
       </div>
     {/if}
   {:else if !error}

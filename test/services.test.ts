@@ -132,6 +132,25 @@ describe("groups", () => {
 });
 
 describe("stats", () => {
+  test("returns anonymous average and median distributions", () => {
+    const { crypto, services } = setup();
+    const a = crypto.identityKey("telegram", 1);
+    const b = crypto.identityKey("telegram", 2);
+    const c = crypto.identityKey("telegram", 3);
+    for (const id of [a, b, c]) services.accounts.upsert(id, profile);
+    services.groups.join(a, -100);
+    services.groups.join(b, -100);
+    services.groups.join(c, -200);
+    services.drinks.add(a, 1000, "first");
+    services.drinks.add(a, 1000, "second");
+    services.drinks.add(b, 1000, "third");
+
+    expect(services.stats.distributions30()).toEqual({
+      drinksPerActiveUser30: { average: 1.5, median: 1.5, sampleSize: 2 },
+      membersPerGroup: { average: 1.5, median: 1.5, sampleSize: 2 },
+    });
+  });
+
   test("group top list and totals", () => {
     const { crypto, services } = setup();
     const a = crypto.identityKey("telegram", 1);
