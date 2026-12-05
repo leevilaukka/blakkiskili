@@ -2,7 +2,7 @@ import type { Bot } from "grammy";
 import type { BotContext } from "./context.ts";
 import { contactExtras, isPrivate, termsHtml } from "./context.ts";
 import { anonymityView, importIntro, juoView, lateView, registerView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
-import { sendExport, sendHtml, sendView } from "./ui.ts";
+import { sendExport, sendGdprExport, sendHtml, sendView } from "./ui.ts";
 import { InputFile } from "grammy";
 import { buildPermilleChart, type ChartSeries } from "../lib/chart.ts";
 import { svgToPng } from "../lib/render.ts";
@@ -256,7 +256,8 @@ export const COMMANDS: CommandDef[] = [
       await sendView(ctx, registerView(S.register.on_select));
     } },
   { name: "tuo", description: "tuo tiedot vanhasta Bläkkisvuohesta", scope: "private", needsUser: false, run: (ctx) => sendView(ctx, importIntro(ctx)) },
-  { name: "data", description: "lataa omat tietosi", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },
+  { name: "data", description: "lataa vanhat CSV-tiedostot", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },
+  { name: "tiedot", description: "lataa kaikki tallennetut tietosi", scope: "private", needsUser: false, run: (ctx) => sendGdprExport(ctx) },
   { name: "yhdista", description: "yhdistä tunnus toisesta palvelusta koodilla", scope: "private", needsUser: false,
     enabled: (c) => c.accountLinking, run: (ctx, _p, args) => redeemLinkCode(ctx, args) },
   { name: "web", description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", scope: "all", needsUser: true,

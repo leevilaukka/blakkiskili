@@ -55,7 +55,7 @@ export function webPrivacyText(config: Config) {
   const t = S.privacy_logins;
   const auth = config.auth ?? { passkeys: false, local: false };
   const oidc = (["google", "microsoft"] as const).filter((p) => auth[p]);
-  const methods = [t.methods.telegram, ...oidc.map((p) => t.methods[p]), ...(auth.passkeys ? [t.methods.passkey] : [])];
+  const methods = [t.methods.telegram, ...(auth.discord ? [t.methods.discord] : []), ...oidc.map((p) => t.methods[p]), ...(auth.passkeys ? [t.methods.passkey] : [])];
   // "Telegramilla, Googlella" + " tai botin /web-linkillä" in the text itself.
   let logins = "";
   if (oidc.length) {
@@ -64,8 +64,9 @@ export function webPrivacyText(config: Config) {
       providers_subject: oidc.map((p) => PLATFORM_NAMES[p]).join(" tai "),
     });
   }
+  if (auth.discord) logins += t.discord;
   if (auth.passkeys) logins += t.passkey;
-  if (oidc.length || auth.passkeys) {
+  if (oidc.length || auth.discord || auth.passkeys) {
     const days = config.inactivity.deleteAfterDays;
     logins += days > 0 ? fmt(t.account, { days }) : t.account_forever;
   }

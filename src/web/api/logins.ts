@@ -24,7 +24,7 @@ import { isGender, isValidHeight, isValidWeight, webName, type NewProfile } from
 import { isPlatform, type Platform } from "../../lib/ids.ts";
 import type { LoginPlatform, LoginsView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { OidcPlatform } from "../oidc.ts";
+import type { OAuthPlatform } from "./context.ts";
 import { verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import { limitByIp, user } from "./guards.ts";
@@ -63,12 +63,12 @@ export function loginRoutes(api: Api): Routes {
   };
   const flowCookie = (name: string, key: string, ttlMs: number) => cookies.set(name, key, now() + ttlMs);
 
-  // ---------- Google and Microsoft ----------
+  // ---------- OAuth providers ----------
 
   const start =
-    (platform: OidcPlatform, link: boolean): Handler =>
+    (platform: OAuthPlatform, link: boolean): Handler =>
     (c) => {
-      const client = auth.oidc[platform]!;
+      const client = auth.oauth[platform]!;
       const s = client.start();
       const key = flows.oauth.put({
         platform,
@@ -81,7 +81,7 @@ export function loginRoutes(api: Api): Routes {
     };
 
   const callback =
-    (platform: OidcPlatform): Handler =>
+    (platform: OAuthPlatform): Handler =>
     async (c) => {
       const flow = flows.oauth.take(c.req.cookies.get(cookies.oauth));
       const clear = [cookies.clear(cookies.oauth)];
@@ -91,8 +91,9 @@ export function loginRoutes(api: Api): Routes {
       const code = q.get("code");
       if (!flow || flow.platform !== platform || q.get("state") !== flow.state) return failed("invalid_state");
       if (q.get("error") || !code || code.length > 2048) return failed("cancelled");
+      if (platform === "discord" && q.get("iss") !== "https://discord.com") return failed("provider_failed");
 
-      const result = await auth.oidc[platform]!.finish(code, flow.verifier, flow.nonce);
+      const result = await auth.oauth[platform]!.finish(code, flow.verifier, flow.nonce);
       if (!result.ok) return failed("provider_failed");
       const ref = { platform, platformUserId: result.sub };
 
@@ -112,7 +113,7 @@ export function loginRoutes(api: Api): Routes {
     };
 
   const oauthRoutes: Routes = {};
-  for (const platform of Object.keys(auth.oidc) as OidcPlatform[]) {
+  for (const platform of Object.keys(auth.oauth) as OAuthPlatform[]) {
     oauthRoutes[`/api/auth/${platform}/start`] = { POST: signInLimit(start(platform, false)) };
     oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(start(platform, true)) };
     oauthRoutes[`/api/auth/${platform}/callback`] = { GET: signInLimit(callback(platform)) };

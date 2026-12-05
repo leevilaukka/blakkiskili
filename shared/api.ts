@@ -41,9 +41,9 @@ export interface Me {
 }
 
 /** Ways to sign in to the website; the server lists the ones it has configured (Config.loginProviders). */
-export type LoginProvider = "telegram" | "google" | "microsoft" | "passkey";
+export type LoginProvider = "telegram" | "discord" | "google" | "microsoft" | "passkey";
 /** Every kind of login an account can have: the sign-in methods, plus chat platforms without one. */
-export type LoginPlatform = LoginProvider | "discord";
+export type LoginPlatform = LoginProvider;
 
 /** GET /api/auth/logins: the account's logins, for Settings. */
 export interface LoginsView {

@@ -75,7 +75,7 @@
     void loginAction(() => api.removePasskey(id), "Pääsyavain poistettu.");
   }
 
-  // Back from adding a login: Google and Microsoft through the server (#linked=… or #error=…),
+  // Back from adding a login: OAuth providers through the server (#linked=… or #error=…),
   // Telegram's page straight here (#tgAuthResult=…). Off the address bar right away.
   async function handleFragment() {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -84,7 +84,7 @@
     const linked = params.get("linked");
     const failed = params.get("error");
     const telegram = params.get("tgAuthResult");
-    if (linked === "google" || linked === "microsoft") loginMessage = `${LOGIN_NAMES[linked]} lisätty. Voit nyt kirjautua myös sillä.`;
+    if (linked === "discord" || linked === "google" || linked === "microsoft") loginMessage = `${LOGIN_NAMES[linked]} lisätty. Voit nyt kirjautua myös sillä.`;
     if (failed) loginError = errorText(new ApiError(0, failed));
     if (telegram !== null) {
       let data: unknown;
@@ -162,6 +162,7 @@
 
   // Download, import and delete the account's data.
   let exportBusy = $state(false);
+  let gdprExportBusy = $state(false);
   let dataError = $state("");
   let importResults = $state<{ name: string; ok: boolean; message: string }[]>([]);
   let importBusy = $state(false);
@@ -187,6 +188,42 @@
     } finally {
       exportBusy = false;
     }
+  }
+
+  async function downloadGdpr() {
+    gdprExportBusy = true;
+    dataError = "";
+    try {
+      const res = await fetch("/api/account/gdpr-export", { credentials: "same-origin" });
+      if (!res.ok) throw await responseError(res);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "blakkiskili-tiedot.zip";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      dataError = errorText(err);
+    } finally {
+      gdprExportBusy = false;
+    }
+  }
+
+  function downloadLocalGdpr() {
+    if (!localData) return;
+    const json = JSON.stringify({
+      format: "blakkiskili-local-gdpr-export",
+      exportedAt: new Date().toISOString(),
+      profile: localData.profile,
+      drinks: localData.drinks,
+      favorites: localData.favorites,
+    }, null, 2);
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "blakkiskili-tiedot.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   async function importFiles(e: Event) {
@@ -310,7 +347,10 @@
       <p class="text-secondary">
         Siirrä tiedot verkkoon, niin voit käyttää ryhmiä, Telegram-bottia ja muita laitteita. Kirjaudu tai luo tunnus, ja juomasi ja suosikkisi siirretään siihen.
       </p>
-      <button class="btn btn-primary" onclick={startMove}><Icon name="upload" /> Siirrä tiedot verkkoon</button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button class="btn btn-primary" onclick={startMove}><Icon name="upload" /> Siirrä tiedot verkkoon</button>
+        <button class="btn" onclick={downloadLocalGdpr}><Icon name="download" /> Lataa kaikki tiedot</button>
+      </div>
     </section>
   {:else}
   {#if localData}
@@ -397,8 +437,17 @@
   <section class="card card-panel mt-4">
     <h2>Tietosi</h2>
     <p class="text-secondary">
-      Voit ladata kaikki tallennetut tietosi CSV-tiedostoina (zip), kuten botin /data-komennolla. Samat tiedostot voi tuoda takaisin tai uuteen
-      Bläkkiskiliin, ja myös vanhan Bläkkisvuohen /data-tiedostot kelpaavat.
+      <strong>Täydellinen tietovienti</strong> sisältää kaikki tähän tunnukseen liittyvät tallennetut tiedot JSON-muodossa zip-paketissa.
+      Se toimii kaikilla kirjautumistavoilla eikä vaadi Telegramia.
+    </p>
+    <div class="flex items-center gap-4">
+      <button class="btn btn-primary" disabled={gdprExportBusy} onclick={downloadGdpr}><Icon name="download" /> Lataa kaikki tiedot</button>
+    </div>
+
+    <h3 class="mt-6 mb-1.5 text-lg">Vanhan Bläkkisvuohen tietojen vienti</h3>
+    <p class="text-secondary">
+      Tämä erillinen CSV-vienti on yhteensopiva botin /data-komennon ja vanhan Bläkkisvuohen tuonnin kanssa.
+      Se ei ole täydellinen tallennetuista henkilökohtaisista tiedoista.
     </p>
     {#if !me.telegram}
       <p class="notice">Lataus ja tuonti käyttävät Telegram-tunnistetta, joten ne toimivat, kun tunnukseen on lisätty Telegram (Kirjautumistavat).</p>

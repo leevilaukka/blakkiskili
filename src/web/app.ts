@@ -24,6 +24,8 @@ import { loginRoutes } from "./api/logins.ts";
 import { passkeyRoutes } from "./api/passkeys.ts";
 import { FlowStore } from "./authflows.ts";
 import { OidcClient, type OidcPlatform } from "./oidc.ts";
+import { DiscordClient } from "./discord.ts";
+import type { OAuthPlatform } from "./api/context.ts";
 import type { LoginProvider } from "../../shared/api.ts";
 import { MINUTE_MS } from "../lib/units.ts";
 import { meRoutes } from "./api/me.ts";
@@ -47,12 +49,13 @@ export function createWebApp(opts: WebAppOptions) {
   const groupAdmins = opts.groupAdmins ?? new GroupAdmins(services, { botToken: opts.botToken });
   const views = createViews(services, now, (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
   const auth = opts.auth ?? { passkeys: false, local: false };
-  const oidc: Partial<Record<OidcPlatform, OidcClient>> = {};
+  const oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient>> = {};
+  if (auth.discord) oauth.discord = new DiscordClient(auth.discord, `${opts.origin}/api/auth/discord/callback`, opts.discordFetch);
   for (const platform of ["google", "microsoft"] as const) {
     const client = auth[platform];
-    if (client) oidc[platform] = new OidcClient(platform, client, `${opts.origin}/api/auth/${platform}/callback`, now, opts.oidcFetch);
+    if (client) oauth[platform] = new OidcClient(platform, client, `${opts.origin}/api/auth/${platform}/callback`, now, opts.oidcFetch);
   }
-  const providers: LoginProvider[] = ["telegram", ...(Object.keys(oidc) as OidcPlatform[]), ...(auth.passkeys ? (["passkey"] as const) : [])];
+  const providers: LoginProvider[] = ["telegram", ...(Object.keys(oauth) as OAuthPlatform[]), ...(auth.passkeys ? (["passkey"] as const) : [])];
   const adminIdentities = new Set((opts.adminIds ?? []).map((id) => services.identities.key({ platform: "telegram", platformUserId: id })));
   const api: Api = {
     services,
@@ -66,7 +69,7 @@ export function createWebApp(opts: WebAppOptions) {
     groupAdmins,
     auth: {
       providers,
-      oidc,
+      oauth,
       local: auth.local,
       rpId: new URL(opts.origin).hostname,
       flows: {

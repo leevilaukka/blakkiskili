@@ -309,6 +309,272 @@ export class Accounts {
         : []),
     ];
   }
+
+  /**
+   * A complete, non-importable personal-data export. Unlike exportCsv(), this does not depend on
+   * a Telegram login and does not include a user's data held by another account or by the global
+   * catalogue. Stored credentials are represented by metadata only; token and HMAC values are not
+   * exported.
+   */
+  exportGdpr(userId: string): { filename: string; json: string } | null {
+    const row = this.deps.db
+      .query(
+        `SELECT id, name_enc, full_name_enc, chart_name, weight, height, gender, accepted_terms_at,
+                created_at, announcements_seen_at, last_active_at, inactivity_warned_at
+         FROM users WHERE id = ?`,
+      )
+      .get(userId) as
+      | {
+          id: string;
+          name_enc: string;
+          full_name_enc: string | null;
+          chart_name: ChartName;
+          weight: number;
+          height: number;
+          gender: Gender;
+          accepted_terms_at: number | null;
+          created_at: number;
+          announcements_seen_at: number;
+          last_active_at: number;
+          inactivity_warned_at: number | null;
+        }
+      | null;
+    if (!row) return null;
+
+    const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
+    const contacts = new Map(this.identities.contacts(userId).map((c) => [c.platform, c.address]));
+    const identities = this.identities.list(userId).map((i) => ({
+      platform: i.platform,
+      createdAt: iso(i.createdAt),
+      contact: i.platform === "telegram" || i.platform === "discord" ? (contacts.get(i.platform) ?? null) : null,
+    }));
+
+    const drinks = (
+      this.deps.db
+        .query("SELECT id, alcohol_mg, description, created_at, product_id, kcal FROM drinks WHERE user_id = ? ORDER BY created_at, id")
+        .all(userId) as { id: number; alcohol_mg: number; description: string; created_at: number; product_id: string | null; kcal: number | null }[]
+    ).map((d) => ({
+      id: d.id,
+      alcoholMg: d.alcohol_mg,
+      description: d.description,
+      createdAt: iso(d.created_at),
+      productId: d.product_id,
+      kcal: d.kcal,
+    }));
+
+    const favorites = (
+      this.deps.db
+        .query("SELECT id, description, alcohol_mg, product_id, kcal, created_at FROM favorites WHERE user_id = ? ORDER BY created_at, id")
+        .all(userId) as { id: number; description: string; alcohol_mg: number; product_id: string | null; kcal: number | null; created_at: number }[]
+    ).map((f) => ({
+      id: f.id,
+      description: f.description,
+      alcoholMg: f.alcohol_mg,
+      productId: f.product_id,
+      kcal: f.kcal,
+      createdAt: iso(f.created_at),
+    }));
+
+    const memberships = (
+      this.deps.db
+        .query(
+          `SELECT g.id, g.name_enc, g.kind, g.created_at, g.chat_enc, g.owner_id,
+                  m.joined_at, m.hide_on_screen
+           FROM group_members m JOIN groups g ON g.id = m.group_id
+           WHERE m.user_id = ? ORDER BY m.joined_at, g.id`,
+        )
+        .all(userId) as {
+          id: string;
+          name_enc: string | null;
+          kind: "telegram" | "web";
+          created_at: number;
+          chat_enc: string | null;
+          owner_id: string | null;
+          joined_at: number;
+          hide_on_screen: number;
+        }[]
+    ).map((g) => {
+      let telegramChatId: number | null = null;
+      if (g.chat_enc) {
+        try {
+          const value = Number(this.deps.crypto.decrypt(g.chat_enc));
+          if (Number.isSafeInteger(value)) telegramChatId = value;
+        } catch {}
+      }
+      return {
+        groupId: g.id,
+        kind: g.kind,
+        name: g.name_enc === null ? null : this.deps.crypto.decrypt(g.name_enc),
+        groupCreatedAt: iso(g.created_at),
+        joinedAt: iso(g.joined_at),
+        hideOnScreen: g.hide_on_screen === 1,
+        owned: g.owner_id === userId,
+        telegramChatId,
+      };
+    });
+
+    const legacyMemberships = (
+      this.deps.db
+        .query("SELECT legacy_group_id FROM legacy_group_memberships WHERE user_id = ? ORDER BY legacy_group_id")
+        .all(userId) as { legacy_group_id: string }[]
+    ).map((g) => g.legacy_group_id);
+
+    const pending = (
+      this.deps.db
+        .query(
+          `SELECT p.user_id, p.state, p.updated_at
+           FROM pending p
+           WHERE p.user_id = ? OR p.user_id IN (SELECT id FROM identities WHERE account_id = ?)`,
+        )
+        .all(userId, userId) as { user_id: string; state: string; updated_at: number }[]
+    ).map((p) => {
+      let state: unknown = p.state;
+      try { state = JSON.parse(p.state); } catch {}
+      return { identityId: p.user_id, state, updatedAt: iso(p.updated_at) };
+    });
+
+    const webSessions = (
+      this.deps.db
+        .query(
+          `SELECT w.created_at, w.last_seen_at, w.expires_at, i.platform
+           FROM web_sessions w LEFT JOIN identities i ON i.id = w.identity_id
+           WHERE w.account_id = ? ORDER BY w.created_at`,
+        )
+        .all(userId) as { created_at: number; last_seen_at: number; expires_at: number; platform: string | null }[]
+    ).map((s) => ({ loginPlatform: s.platform, createdAt: iso(s.created_at), lastSeenAt: iso(s.last_seen_at), expiresAt: iso(s.expires_at) }));
+
+    const loginLinks = (
+      this.deps.db
+        .query(
+          `SELECT w.expires_at, i.platform
+           FROM web_login_links w LEFT JOIN identities i ON i.id = w.identity_id
+           WHERE w.account_id = ? ORDER BY w.expires_at`,
+        )
+        .all(userId) as { expires_at: number; platform: string | null }[]
+    ).map((l) => ({ loginPlatform: l.platform, expiresAt: iso(l.expires_at) }));
+
+    const linkCodes = (
+      this.deps.db.query("SELECT expires_at FROM link_codes WHERE account_id = ?").all(userId) as { expires_at: number }[]
+    ).map((c) => ({ expiresAt: iso(c.expires_at) }));
+
+    const passkeys = this.passkeysExport(userId);
+    const trustedAdder = (
+      this.deps.db.query("SELECT granted_at FROM trusted_product_adders WHERE user_id = ?").get(userId) as { granted_at: number } | null
+    );
+
+    const addedProducts = (
+      this.deps.db
+        .query("SELECT ean, kind, name, size_l, abv, kcal100, created_at, updated_at FROM custom_products WHERE added_by = ? ORDER BY created_at")
+        .all(userId) as { ean: string; kind: string; name: string; size_l: number; abv: number; kcal100: number | null; created_at: number; updated_at: number }[]
+    ).map((p) => ({
+      ean: p.ean,
+      kind: p.kind,
+      name: p.name,
+      sizeLitres: p.size_l,
+      abv: p.abv,
+      kcalPer100Ml: p.kcal100,
+      createdAt: iso(p.created_at),
+      updatedAt: iso(p.updated_at),
+    }));
+
+    const reports = (
+      this.deps.db
+        .query("SELECT ean, message, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
+        .all(userId) as { ean: string; message: string; created_at: number }[]
+    ).map((r) => ({ ean: r.ean, message: r.message, createdAt: iso(r.created_at) }));
+
+    const screens = (
+      this.deps.db
+        .query("SELECT group_id, account_id, created_at, expires_at FROM screen_tokens WHERE created_by = ? ORDER BY created_at")
+        .all(userId) as { group_id: string | null; account_id: string | null; created_at: number; expires_at: number }[]
+    ).map((s) => ({
+      target: s.group_id !== null ? { type: "group", groupId: s.group_id } : { type: "account", accountId: s.account_id },
+      createdAt: iso(s.created_at),
+      expiresAt: iso(s.expires_at),
+    }));
+
+    const invites = (
+      this.deps.db
+        .query("SELECT group_id, expires_at FROM group_invites WHERE created_by = ? ORDER BY expires_at")
+        .all(userId) as { group_id: string; expires_at: number }[]
+    ).map((i) => ({ groupId: i.group_id, expiresAt: iso(i.expires_at) }));
+
+    const jams = (
+      this.deps.db
+        .query("SELECT group_id, started_at, expires_at FROM group_jams WHERE started_by = ? ORDER BY started_at")
+        .all(userId) as { group_id: string; started_at: number; expires_at: number }[]
+    ).map((j) => ({ groupId: j.group_id, startedAt: iso(j.started_at), expiresAt: iso(j.expires_at) }));
+
+    const data = {
+      format: "blakkiskili-gdpr-export",
+      exportedAt: iso(this.deps.now()),
+      account: {
+        opaqueId: row.id,
+        name: this.deps.crypto.decrypt(row.name_enc),
+        fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
+        chartName: row.chart_name,
+        weight: row.weight,
+        height: row.height,
+        gender: row.gender,
+        acceptedTermsAt: iso(row.accepted_terms_at),
+        createdAt: iso(row.created_at),
+        announcementsSeenAt: iso(row.announcements_seen_at),
+        lastActiveAt: iso(row.last_active_at),
+        inactivityWarnedAt: iso(row.inactivity_warned_at),
+      },
+      identities,
+      drinks,
+      favorites,
+      memberships,
+      legacyMembershipHashes: legacyMemberships,
+      pendingTypedInput: pending,
+      webSessions,
+      unusedWebLoginLinks: loginLinks,
+      activeAccountLinkCodes: linkCodes,
+      passkeys,
+      trustedProductAdderSince: trustedAdder ? iso(trustedAdder.granted_at) : null,
+      addedProducts,
+      openProductReports: reports,
+      createdScreenLinks: screens,
+      createdGroupInvites: invites,
+      startedJams: jams,
+    };
+    return { filename: "personal-data.json", json: JSON.stringify(data, null, 2) };
+  }
+
+  private passkeysExport(userId: string): unknown[] {
+    const rows = (
+      this.deps.db
+        .query(
+          `SELECT p.id, p.public_key, p.counter, p.transports, p.created_at, p.last_used_at
+           FROM passkeys p JOIN identities i ON i.id = p.identity_id
+           WHERE i.account_id = ? ORDER BY p.created_at, p.rowid`,
+        )
+        .all(userId) as {
+          id: string;
+          public_key: Uint8Array;
+          counter: number;
+          transports: string | null;
+          created_at: number;
+          last_used_at: number | null;
+        }[]
+    );
+    return rows.map((p) => {
+      let transports: string[] = [];
+      try {
+        const parsed = JSON.parse(p.transports ?? "[]");
+        if (Array.isArray(parsed)) transports = parsed.filter((t) => typeof t === "string");
+      } catch {}
+      return {
+        credentialId: p.id,
+        publicKeyBase64Url: Buffer.from(p.public_key).toString("base64url"),
+        signatureCounter: p.counter,
+        transports,
+        createdAt: new Date(p.created_at).toISOString(),
+        lastUsedAt: p.last_used_at === null ? null : new Date(p.last_used_at).toISOString(),
+      };
+    });
+  }
 }
 
 /** The name a chart shows for this account, per their choice. */

@@ -50,6 +50,22 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
   };
 
   return {
+    // Complete personal-data export (GDPR-style). It does not require a Telegram login.
+    "/api/account/gdpr-export": {
+      GET: user((c) => {
+        const exportData = services.accounts.exportGdpr(c.user.id);
+        if (!exportData) return fail(409, "no_account");
+        const archive = zip([{ name: exportData.filename, data: exportData.json }], now());
+        const day = new Date(now()).toISOString().slice(0, 10);
+        return new Response(archive, {
+          headers: {
+            "content-type": "application/zip",
+            "content-disposition": `attachment; filename="blakkiskili-gdpr-${day}.zip"`,
+            "cache-control": "no-store",
+          },
+        });
+      }),
+    },
     // All the account's data as CSV files in a zip, like /data in the bot.
     "/api/account/export": {
       GET: user((c) => {

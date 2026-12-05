@@ -393,6 +393,8 @@ describe("bot end-to-end", () => {
     // Export
     const exported = await h.send(A, "/data");
     expect(exported.filter((c) => c.method === "sendDocument")).toHaveLength(3);
+    const gdprExported = await h.send(A, "/tiedot");
+    expect(gdprExported.filter((c) => c.method === "sendDocument")).toHaveLength(1);
 
     // Admin only
     expect(textOf(await h.send(2002, "/admin_stats"))).toContain("Ei käyttöoikeutta");

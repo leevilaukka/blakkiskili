@@ -16,6 +16,8 @@ const BOT_TOKEN = "123:TEST";
 const ORIGIN = "https://kili.test";
 const GOOGLE = { clientId: "google-client", clientSecret: "google-secret" };
 const MICROSOFT = { clientId: "ms-client", clientSecret: "ms-secret" };
+const DISCORD = { clientId: "discord-client", clientSecret: "discord-secret" };
+const DISCORD_ID = "1234567890123456789";
 const MS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 // ---------- A fake OpenID provider ----------
@@ -39,6 +41,10 @@ function fakeProvider() {
     tokenStatus: 200,
     codes: new Map<string, string>(), // code → nonce
     tokenRequests: [] as URLSearchParams[],
+    discordId: DISCORD_ID as unknown,
+    discordTokenStatus: 200,
+    discordUserStatus: 200,
+    discordTokenRequests: [] as URLSearchParams[],
   };
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -49,6 +55,16 @@ function fakeProvider() {
       const nonce = state.codes.get(form.get("code") ?? "");
       if (state.tokenStatus !== 200 || nonce === undefined) return Response.json({ error: "invalid_grant" }, { status: state.tokenStatus === 200 ? 400 : state.tokenStatus });
       return Response.json({ id_token: jwt(state.claims(nonce), state.key) });
+    }
+    if (url === "https://discord.com/api/oauth2/token") {
+      state.discordTokenRequests.push(new URLSearchParams(String(init?.body)));
+      return state.discordTokenStatus === 200
+        ? Response.json({ access_token: "discord-access", token_type: "Bearer" })
+        : Response.json({ error: "invalid_grant" }, { status: state.discordTokenStatus });
+    }
+    if (url === "https://discord.com/api/v10/users/@me") {
+      if (new Headers(init?.headers).get("authorization") !== "Bearer discord-access") return Response.json({ message: "unauthorized" }, { status: 401 });
+      return Response.json({ id: state.discordId }, { status: state.discordUserStatus });
     }
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
@@ -152,7 +168,7 @@ function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, pa
   const w = setup();
   const provider = fakeProvider();
   const alice = w.services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen" }).profile;
-  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth, oidcFetch: provider.fetchFn });
+  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth, oidcFetch: provider.fetchFn, discordFetch: provider.fetchFn });
   apps.push(app);
 
   /** A browser: keeps its cookies, like the real one. */
@@ -182,7 +198,18 @@ function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, pa
       const res = await call("GET", `/api/auth/${platform}/callback?${q}`);
       return { res, location: res.headers.get("location"), authorize: a };
     };
-    return { call, jar, viaProvider, cookie: (name: string) => jar.get(name) };
+    const viaDiscord = async (kind: "start" | "link" = "start", tweak?: (q: URLSearchParams) => void) => {
+      const start = await call("POST", `/api/auth/discord/${kind}`, {});
+      expect(start.status).toBe(200);
+      const { url } = (await start.json()) as { url: string };
+      const q = new URL(url).searchParams;
+      const code = randomBytes(8).toString("hex");
+      const callback = new URLSearchParams({ code, state: q.get("state")!, iss: "https://discord.com" });
+      tweak?.(callback);
+      const res = await call("GET", `/api/auth/discord/callback?${callback}`);
+      return { res, location: res.headers.get("location"), url, query: q };
+    };
+    return { call, jar, viaProvider, viaDiscord, cookie: (name: string) => jar.get(name) };
   };
 
   const googleClaims = (sub: string, over: Record<string, unknown> = {}) => (nonce: string) => ({
@@ -207,14 +234,16 @@ describe("switches (Config.auth)", () => {
   });
   const load = (env: Record<string, string>) => {
     process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), ...env };
-    for (const k of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "PASSKEYS"]) {
+    for (const k of ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "PASSKEYS"]) {
       if (!(k in env)) delete process.env[k];
     }
     return loadConfig().auth;
   };
 
   test("a provider is on only with both of its variables; one alone stops the start", () => {
-    expect(load({})).toEqual({ google: undefined, microsoft: undefined, passkeys: false, local: false });
+    expect(load({})).toEqual({ discord: undefined, google: undefined, microsoft: undefined, passkeys: false, local: false });
+    expect(load({ DISCORD_CLIENT_ID: "id", DISCORD_CLIENT_SECRET: "s" }).discord).toEqual({ clientId: "id", clientSecret: "s" });
+    expect(() => load({ DISCORD_CLIENT_ID: "id" })).toThrow("DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET");
     expect(load({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).google).toEqual({ clientId: "id", clientSecret: "s" });
     expect(() => load({ GOOGLE_CLIENT_ID: "id" })).toThrow("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET");
     expect(() => load({ MICROSOFT_CLIENT_SECRET: "s" })).toThrow("MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET");
@@ -225,14 +254,19 @@ describe("switches (Config.auth)", () => {
   test("/api/config lists only what is configured; the others' routes don't exist", async () => {
     const off = world({ passkeys: false, local: false }).browser();
     expect(((await (await off.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram"]);
-    for (const path of ["/api/auth/google/start", "/api/auth/microsoft/start", "/api/auth/passkey/login/options", "/api/auth/passkey/signup/options"]) {
+    for (const path of ["/api/auth/discord/start", "/api/auth/google/start", "/api/auth/microsoft/start", "/api/auth/passkey/login/options", "/api/auth/passkey/signup/options"]) {
       expect((await off.call("POST", path, {})).status).toBe(404);
     }
+    expect((await off.call("GET", "/api/auth/discord/callback?code=x&state=y&iss=https%3A%2F%2Fdiscord.com")).status).toBe(404);
     expect((await off.call("GET", "/api/auth/google/callback?code=x&state=y")).status).toBe(404);
 
     const some = world({ microsoft: MICROSOFT, passkeys: false, local: false }).browser();
     expect(((await (await some.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "microsoft"]);
     expect((await some.call("POST", "/api/auth/google/start", {})).status).toBe(404);
+
+    const discord = world({ discord: DISCORD, passkeys: false, local: false }).browser();
+    expect(((await (await discord.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "discord"]);
+    expect((await discord.call("POST", "/api/auth/discord/start", {})).status).toBe(200);
 
     const all = world().browser();
     expect(((await (await all.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "google", "microsoft", "passkey"]);
@@ -256,10 +290,68 @@ describe("switches (Config.auth)", () => {
     expect(on).toContain("Google näkee");
     expect(on).not.toContain("Microsoft");
     expect(on).toContain("Pääsyavaimesta tallennetaan");
+    const discord = docsHtml({ ...web, auth: { discord: DISCORD, passkeys: false, local: false } }).privacy;
+    expect(discord).toContain("Discordilla");
+    expect(discord).toContain("Discord palauttaa profiilisi perustietoja");
+    expect(discord).not.toContain("Google");
     expect(on).toContain(`ei ole käytetty ${base.inactivity.deleteAfterDays} päivään`);
     const both = docsHtml({ ...web, auth: { google: GOOGLE, microsoft: MICROSOFT, passkeys: false, local: false } }).privacy;
     expect(both).toContain("Kun kirjaudut Googlella tai Microsoftilla");
     expect(both).toContain("Google tai Microsoft näkee");
+  });
+});
+
+describe("Discord", () => {
+  test("uses identify and PKCE, validates the issuer, then stores a derived identity and encrypted contact", async () => {
+    const w = world({ discord: DISCORD, passkeys: false, local: false });
+    const b = w.browser();
+    const start = await b.call("POST", "/api/auth/discord/start", {});
+    const { url } = (await start.json()) as { url: string };
+    const q = new URL(url).searchParams;
+    expect(url.startsWith("https://discord.com/oauth2/authorize?")).toBe(true);
+    expect(q.get("client_id")).toBe(DISCORD.clientId);
+    expect(q.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/discord/callback`);
+    expect(q.get("scope")).toBe("identify");
+    expect(q.get("code_challenge_method")).toBe("S256");
+    expect(b.cookie("__Host-kili-oauth")).toBeTruthy();
+
+    const state = q.get("state")!;
+    const wrongIssuer = await b.call("GET", `/api/auth/discord/callback?code=x&state=${state}&iss=https%3A%2F%2Fevil.example`);
+    expect(wrongIssuer.headers.get("location")).toBe("/login#error=provider_failed");
+    expect(w.provider.discordTokenRequests).toHaveLength(0);
+
+    const fresh = w.browser();
+    const signed = await fresh.viaDiscord();
+    expect(signed.location).toBe("/signup");
+    const tokenRequest = w.provider.discordTokenRequests[0]!;
+    expect(tokenRequest.get("client_id")).toBe(DISCORD.clientId);
+    expect(tokenRequest.get("client_secret")).toBe(DISCORD.clientSecret);
+    expect(createHash("sha256").update(tokenRequest.get("code_verifier")!).digest("base64url")).toBe(signed.query.get("code_challenge")!);
+    expect(await (await fresh.call("GET", "/api/auth/signup")).json()).toEqual({ method: "discord" });
+    expect((await fresh.call("POST", "/api/auth/signup", PROFILE)).status).toBe(200);
+
+    const row = w.db.query("SELECT id, platform, contact_enc FROM identities WHERE platform = 'discord'").get() as { id: string; platform: string; contact_enc: string | null };
+    expect(row.id).toBe(w.services.identities.key({ platform: "discord", platformUserId: DISCORD_ID }));
+    expect(row.platform).toBe("discord");
+    expect(row.contact_enc).not.toBeNull();
+    expect(w.crypto.decrypt(row.contact_enc!)).toBe(DISCORD_ID);
+    expect(row.id).not.toContain(DISCORD_ID);
+
+    const again = w.browser();
+    expect((await again.viaDiscord()).location).toBe("/login#signedin");
+    expect(((await (await again.call("GET", "/api/me")).json()) as { name: string }).name).toBe(PROFILE.name);
+  });
+
+  test("rejects failed token exchanges and malformed Discord user IDs", async () => {
+    const w = world({ discord: DISCORD, passkeys: false, local: false });
+    w.provider.discordTokenStatus = 500;
+    expect((await w.browser().viaDiscord()).location).toBe("/login#error=provider_failed");
+
+    w.provider.discordTokenStatus = 200;
+    w.provider.discordId = 123456789;
+    expect((await w.browser().viaDiscord()).location).toBe("/login#error=provider_failed");
+    w.provider.discordId = "not-a-snowflake";
+    expect((await w.browser().viaDiscord()).location).toBe("/login#error=provider_failed");
   });
 });
 

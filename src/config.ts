@@ -26,6 +26,7 @@ export interface Config {
    * Turning one off later leaves its logins on their accounts; they just can't be used until it's back.
    */
   auth: {
+    discord?: OAuthClient; // DISCORD_CLIENT_ID + DISCORD_CLIENT_SECRET
     google?: OAuthClient; // GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET
     microsoft?: OAuthClient; // MICROSOFT_CLIENT_ID + MICROSOFT_CLIENT_SECRET
     passkeys: boolean; // PASSKEYS
@@ -122,6 +123,7 @@ export function loadConfig(): Config {
       distDir: process.env.WEB_DIST || "./web/build",
     },
     auth: {
+      discord: oauthClient("DISCORD"),
       google: oauthClient("GOOGLE"),
       microsoft: oauthClient("MICROSOFT"),
       passkeys: isOn("PASSKEYS"),

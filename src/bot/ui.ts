@@ -2,6 +2,7 @@ import { InputFile } from "grammy";
 import type { InlineKeyboardButton } from "grammy/types";
 import type { BotContext } from "./context.ts";
 import { S } from "../strings.ts";
+import { zip } from "../lib/zip.ts";
 
 export interface View {
   text: string;
@@ -62,5 +63,19 @@ export async function sendExport(ctx: BotContext, telegramUserId: number): Promi
   for (const f of files) {
     await ctx.replyWithDocument(new InputFile(new TextEncoder().encode(f.csv), f.filename));
   }
+  return true;
+}
+
+/** /tiedot: sends a complete personal-data export independent of the legacy /data format. */
+export async function sendGdprExport(ctx: BotContext): Promise<boolean> {
+  const { profile, services } = ctx.kili;
+  const file = profile ? services.accounts.exportGdpr(profile.id) : null;
+  if (!file) {
+    await sendHtml(ctx, S.commands.data_none);
+    return false;
+  }
+  await sendHtml(ctx, S.commands.gdpr_reply);
+  const archive = zip([{ name: file.filename, data: file.json }], services.deps.now());
+  await ctx.replyWithDocument(new InputFile(archive, "blakkiskili-tiedot.zip"));
   return true;
 }

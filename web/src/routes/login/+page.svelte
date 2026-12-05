@@ -16,7 +16,7 @@
   let localAccounts = $state(false);
   // Moving this device's local account online ("Siirrä verkkoon" in Settings).
   const moving = isMoving();
-  const oauth = $derived(providers.filter((p): p is "google" | "microsoft" => p === "google" || p === "microsoft"));
+  const oauth = $derived(providers.filter((p): p is "discord" | "google" | "microsoft" => p === "discord" || p === "google" || p === "microsoft"));
   const passkeys = $derived(providers.includes("passkey") && passkeysSupported());
 
   async function done() {
@@ -61,7 +61,7 @@
     }
   }
 
-  async function withProvider(platform: "google" | "microsoft") {
+  async function withProvider(platform: "discord" | "google" | "microsoft") {
     working = true;
     error = "";
     try {
@@ -85,7 +85,7 @@
 
   // /web in the bot gives /login#t=TOKEN, and Telegram's sign-in comes back as
   // /login#tgAuthResult=…. Both are in the fragment so they never reach a server log; remove
-  // them from the address bar and history right away. Google and Microsoft come back through the
+  // them from the address bar and history right away. OAuth providers come back through the
   // server, which sends the browser to /login#signedin or /login#error=<code>.
   function takeFragment(): { token?: string; telegram?: string; signedIn: boolean; failed?: string } {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -196,7 +196,7 @@
         <div class="grid gap-2.5">
           <button class="btn btn-primary justify-center" disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
           {#each oauth as p (p)}
-            <button class="btn justify-center" onclick={() => withProvider(p)}>{p === "google" ? "Googlella" : "Microsoftilla"}</button>
+            <button class="btn justify-center" onclick={() => withProvider(p)}>{p === "discord" ? "Discordilla" : p === "google" ? "Googlella" : "Microsoftilla"}</button>
           {/each}
           {#if passkeys}
             <button class="btn justify-center" onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
@@ -217,7 +217,7 @@
               Luo tunnus Telegram-botissa
             {/if}
             {#if oauth.length}
-              tai kirjaudu {#each oauth as p, i}{#if i} tai {/if}{p === "google" ? "Googlella" : "Microsoftilla"}{/each} luodaksesi tunnuksen täällä.
+              tai kirjaudu {#each oauth as p, i}{#if i} tai {/if}{p === "discord" ? "Discordilla" : p === "google" ? "Googlella" : "Microsoftilla"}{/each} luodaksesi tunnuksen täällä.
             {/if}
           </p>
           {#if passkeys}

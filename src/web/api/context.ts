@@ -7,6 +7,7 @@ import type { IdentityRef } from "../../services/identities.ts";
 import type { LoginProvider } from "../../../shared/api.ts";
 import type { FlowStore } from "../authflows.ts";
 import type { OidcClient, OidcPlatform } from "../oidc.ts";
+import type { DiscordClient } from "../discord.ts";
 import type { RateLimiter } from "../../bot/ratelimit.ts";
 import type { Profile } from "../../services/accounts.ts";
 import type { Services } from "../../services/index.ts";
@@ -40,17 +41,21 @@ export interface WebAppOptions {
   docs?: Record<string, string>;
   /** Sign-in methods besides Telegram (Config.auth); none when left out. */
   auth?: Config["auth"];
-  /** The OpenID Connect providers' token and key endpoints; tests pass a fake. */
+  /** Google and Microsoft OIDC endpoints; tests pass a fake. */
   oidcFetch?: typeof fetch;
+  /** Discord OAuth and API endpoints; tests pass a fake. */
+  discordFetch?: typeof fetch;
   /** The site's logo (kili-256.jpg) for link preview cards (api/og.ts); cards without it otherwise. */
   ogLogo?: Uint8Array;
   /** Live-update timing; tests shorten it. */
   live?: { tickMs?: number; minGapMs?: number; maxTotal?: number; maxPerOwner?: number };
 }
 
-/** A Google or Microsoft sign-in on its way (see api/logins.ts). `link`: adding it to a signed-in account. */
+export type OAuthPlatform = OidcPlatform | "discord";
+
+/** An OAuth sign-in on its way (see api/logins.ts). `link`: adding it to a signed-in account. */
 export interface OAuthFlow {
-  platform: OidcPlatform;
+  platform: OAuthPlatform;
   state: string;
   nonce: string;
   verifier: string;
@@ -82,7 +87,7 @@ export interface Api {
   auth: {
     /** Configured sign-in methods, Telegram first (Config.loginProviders). */
     providers: LoginProvider[];
-    oidc: Partial<Record<OidcPlatform, OidcClient>>;
+    oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient>>;
     /** LOCAL_ACCOUNTS: signed-out visitors may search the catalogue (local accounts). */
     local: boolean;
     /** Passkeys' relying party id: the site's host name. */

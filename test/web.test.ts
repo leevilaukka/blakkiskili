@@ -1151,6 +1151,32 @@ describe("API: the account's data", () => {
   test("export needs a session", async () => {
     const { call } = world();
     expect((await call("GET", "/api/account/export")).status).toBe(401);
+    expect((await call("GET", "/api/account/gdpr-export")).status).toBe(401);
+  });
+
+  test("GDPR export includes account data and works without Telegram", async () => {
+    const { call, cookieOf, services } = world();
+    const account = services.accounts.upsert("no-telegram-account", {
+      name: "Paikallinen nimi",
+      fullName: "Paikallinen Nimi",
+      weight: 71,
+      height: 172,
+      gender: "mies",
+    }).profile;
+    services.drinks.add(account.id, 10000, "Yksi juoma", { kcal: 42 });
+    services.favorites.add(account.id, { description: "Yksi juoma", alcoholMg: 10000, productId: null, kcal: 42 });
+    const cookie = cookieOf(account.id);
+
+    const res = await call("GET", "/api/account/gdpr-export", { cookie });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="blakkiskili-gdpr-\d{4}-\d\d-\d\d\.zip"$/);
+    const files = unzip(new Uint8Array(await res.arrayBuffer()));
+    const data = JSON.parse(files["personal-data.json"]!) as any;
+    expect(data.format).toBe("blakkiskili-gdpr-export");
+    expect(data.account).toMatchObject({ name: "Paikallinen nimi", weight: 71, height: 172, gender: "mies" });
+    expect(data.drinks).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma", kcal: 42 })]);
+    expect(data.favorites).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma" })]);
+    expect(data.identities).toEqual([]);
   });
 
   test("import takes the old bot's files, and only the person's own", async () => {

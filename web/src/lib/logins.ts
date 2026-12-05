@@ -43,8 +43,8 @@ export function decodeTelegramResult(data: string): unknown {
   return user;
 }
 
-/** Google or Microsoft: the server gives the provider's address, and the browser goes there. */
-export async function goToProvider(platform: "google" | "microsoft", link: boolean) {
+/** Discord, Google or Microsoft: the server gives the provider's address, and the browser goes there. */
+export async function goToProvider(platform: "discord" | "google" | "microsoft", link: boolean) {
   const { url } = await api.oauthStart(platform, link);
   location.href = url;
 }
