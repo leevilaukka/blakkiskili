@@ -30,6 +30,7 @@ export const E = {
   tv: "📺",
   hidden: "🙈",
   favorite: "⭐",
+  web: "🌐",
 } as const;
 
 export const PLATFORM_NAMES = {
@@ -87,7 +88,7 @@ export const S = {
 
   start: {
     title: "Bläkkiskili",
-    web_button: "Web",
+    web_button: E.web + " Web",
     on_select:
       "Veressäsi on {grams} grammaa alkoholia, joka vastaa {standard_drinks} annosta. Olet selvinpäin {hours}h {minutes}min päästä.{energy}{drink_list}",
     drinks3h: "\n\n<b>Viimeisen kolmen tunnin tapahtumat:</b>\n{list}",
