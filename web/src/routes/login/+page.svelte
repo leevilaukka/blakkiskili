@@ -167,60 +167,67 @@
 <svelte:window onhashchange={onHashChange} />
 <svelte:document onvisibilitychange={onVisible} />
 
-<main class="page">
-  <div class="mx-auto max-w-[28rem] pt-10 text-center">
-    <img class="mx-auto mb-4 block size-[128px] rounded-xl" src="/kili-256.jpg" alt="" width="128" height="128" />
-    <h1 class="text-4xl font-medium text-wordmark">Bläkkiskili</h1>
-    <p class="mt-1.5 mb-6 text-lg text-secondary">Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.</p>
+<main class="page grid place-items-center">
+  <div class="grid w-full max-w-[64rem] items-center gap-8 py-6 min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] min-[52rem]:gap-16 min-[52rem]:py-12">
+    <section class="text-center min-[52rem]:text-left">
+      <img class="mx-auto mb-5 block size-24 rounded-2xl min-[52rem]:mx-0" src="/kili-256.jpg" alt="" width="96" height="96" />
+      <h1 class="mx-auto max-w-[13ch] text-4xl leading-tight tracking-tight text-wordmark min-[52rem]:mx-0 min-[52rem]:text-5xl">
+        Bläkkiskili
+      </h1>
+      <p class="mx-auto mt-3 max-w-[34rem] text-lg text-secondary min-[52rem]:mx-0">
+        Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.
+      </p>
+    </section>
 
-    <section class="card card-panel text-left">
+    <section class="card card-panel p-5 sm:p-7">
       {#if working}
-        <p>Kirjaudutaan…</p>
+        <p role="status">Kirjaudutaan…</p>
       {:else}
         {#if moving}
-          <div class="notice mb-4">
+          <div class="notice mb-5">
             <div>
-              <p class="mt-0">Kirjaudu tai luo tunnus: tämän laitteen juomat ja suosikit siirretään siihen.</p>
+              <p class="mt-0">Kirjaudu tai luo tunnus siirtääksesi tämän laitteen juomat ja suosikit.</p>
               <a href="/settings" onclick={() => setMoving(false)}>Peru siirto</a>
             </div>
           </div>
         {/if}
-        <h2>Kirjaudu</h2>
-        <div class="my-4 grid gap-2.5">
-          <button class="btn btn-primary justify-center" disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Kirjaudu Telegramilla</button>
+
+        <h2 class="mb-4 mt-0">Kirjaudu sisään</h2>
+        <div class="grid gap-2.5">
+          <button class="btn btn-primary justify-center" disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
           {#each oauth as p (p)}
-            <button class="btn justify-center" onclick={() => withProvider(p)}>Kirjaudu {p === "google" ? "Googlella" : "Microsoftilla"}</button>
+            <button class="btn justify-center" onclick={() => withProvider(p)}>{p === "google" ? "Googlella" : "Microsoftilla"}</button>
           {/each}
           {#if passkeys}
-            <button class="btn justify-center" onclick={withPasskey}><Icon name="key" /> Kirjaudu pääsyavaimella</button>
+            <button class="btn justify-center" onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
           {/if}
         </div>
-        <p class="text-sm text-secondary">
-          Jos Telegram-kirjautuminen ei toimi, lähetä botille <code>/web</code>, niin saat kertakäyttöisen kirjautumislinkin.
-        </p>
 
-        <h2 class="mt-6">Uusi käyttäjä?</h2>
-        <p class="text-secondary">
-          Telegramissa tunnus luodaan botin kanssa, ja sivusto käyttää samoja tietoja.
-          {#if botUsername}
-            <a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Avaa botti Telegramissa (@{botUsername})</a>.
-          {/if}
-          {#if oauth.length}
-            Voit myös kirjautua {oauth.map((p) => (p === "google" ? "Googlella" : "Microsoftilla")).join(" tai ")}, niin pääset luomaan tunnuksen suoraan täällä.
-          {/if}
-        </p>
-        {#if passkeys}
-          <a class="btn" href="/signup?passkey"><Icon name="key" /> Luo tunnus pääsyavaimella</a>
-          <p class="mt-2 mb-0 text-sm text-secondary">Pääsyavain toimii puhelimen tai tietokoneen lukituksella: ei salasanaa eikä muita palveluita.</p>
-        {/if}
-        {#if localAccounts && !session.local && !moving}
-          <h2 class="mt-6">Ilman tunnusta</h2>
-          <p class="text-secondary">
-            Voit käyttää Bläkkiskiliä myös ilman tunnusta: tiedot tallennetaan vain tähän selaimeen, eikä niitä lähetetä minnekään.
-            Ryhmät tarvitsevat tunnuksen, ja tiedot voi siirtää tunnukseen myöhemmin.
+        <details class="mt-4 text-sm text-secondary">
+          <summary class="cursor-pointer">Eikö Telegram-kirjautuminen toimi?</summary>
+          <p class="mb-0 mt-2">Lähetä botille <code>/web</code>, niin saat kertakäyttöisen kirjautumislinkin.</p>
+        </details>
+
+        <div class="mt-6 border-t border-line pt-5">
+          <h3 class="mb-2 text-base">Uusi käyttäjä?</h3>
+          <p class="text-sm text-secondary">
+            {#if botUsername}
+              <a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Luo tunnus Telegram-botissa</a>
+            {:else}
+              Luo tunnus Telegram-botissa
+            {/if}
+            {#if oauth.length}
+              tai kirjaudu {#each oauth as p, i}{#if i} tai {/if}{p === "google" ? "Googlella" : "Microsoftilla"}{/each} luodaksesi tunnuksen täällä.
+            {/if}
           </p>
-          <a class="btn" href="/signup?local"><Icon name="monitor" /> Käytä vain tällä laitteella</a>
-        {/if}
+          {#if passkeys}
+            <a class="btn mb-3 w-full" href="/signup?passkey"><Icon name="key" /> Luo tunnus pääsyavaimella</a>
+          {/if}
+          {#if localAccounts && !session.local && !moving}
+            <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> Käytä ilman tunnusta</a>
+            <p class="mb-0 mt-2 text-xs text-secondary">Tiedot tallentuvat vain tähän selaimeen. Ryhmien käyttöön tarvitaan tunnus.</p>
+          {/if}
+        </div>
       {/if}
       {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
     </section>
