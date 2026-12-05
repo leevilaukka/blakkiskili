@@ -16,6 +16,7 @@ import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { setup, TEST_SECRET } from "./helpers.ts";
 import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
+import { E } from "../src/strings.ts";
 
 const config: Config = {
   botToken: "123:TEST",
@@ -270,7 +271,7 @@ describe("bot end-to-end", () => {
     expect(buttonsOf(genderStep).map((b) => b.callback_data)).toContain("m:r:g:m");
     expect(textOf(await h.press(A, "m:r:g:m"))).toContain("Käyttöehdot");
     expect(textOf(await h.press(A, "m:r:t:y"))).toContain("Moikka user1001");
-    expect(urlButtonsOf(await h.send(A, "/start"))).toContainEqual({ text: "Web", url: "https://kili.test" });
+    expect(urlButtonsOf(await h.send(A, "/start"))).toContainEqual({ text: E.web + " Web", url: "https://kili.test" });
     const uid = h.account(A);
     expect(h.services.accounts.get(uid)).toMatchObject({ weight: 80, height: 180, gender: "mies" });
     // Registration stores the Telegram id (encrypted) for inactivity warnings
