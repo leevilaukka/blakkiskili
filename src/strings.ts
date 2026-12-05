@@ -91,7 +91,7 @@ export const S = {
       "Veressäsi on {grams} grammaa alkoholia, joka vastaa {standard_drinks} annosta. Olet selvinpäin {hours}h {minutes}min päästä.{energy}{drink_list}",
     drinks3h: "\n\n<b>Viimeisen kolmen tunnin tapahtumat:</b>\n{list}",
     on_select_nonuser:
-      "Bläkkiskili auttaa sinua ja ystäviäsi seuraamaan rippauksesi (lue: promillejesi) tasoa. Luo ensimmäiseksi tunnus valitsemalla <b>Luo tunnus</b>. Tunnuksen luomisen jälkeen voit alkaa kellottamaan juomia sisään juomavalikosta. Annan sinulle arvioita rippauksesta promillejen muodossa. Minut voi myös lisätä ryhmään, jolloin kerron /promillet-komennolla kaikkien ryhmässä olevien rippitasot. Jokaisen ryhmäläisen täytyy kuitenkin sanoa ryhmässä /moro, jotta he pääsevät rippilistaukseen mukaan.\n\nKäytitkö vanhaa Bläkkisvuohea? Voit tuoda tietosi valitsemalla <b>Tuo vanhat tiedot</b>.",
+      "Bläkkiskili auttaa sinua ja ystäviäsi seuraamaan rippauksesi (lue: promillejesi) tasoa. Luo ensimmäiseksi tunnus valitsemalla <b>Luo tunnus</b>. Tunnuksen luomisen jälkeen voit alkaa kellottamaan juomia sisään juomavalikosta. Annan sinulle arvioita rippauksesta promillejen muodossa. Minut voi myös lisätä ryhmään, jolloin kerron /promillet-komennolla kaikkien ryhmässä olevien rippitasot. Jokaisen ryhmäläisen täytyy kuitenkin sanoa ryhmässä /moro, jotta he pääsevät rippilistaukseen mukaan.\n\nKäytitkö vanhaa Bläkkisvuohea? Voit tuoda tietosi valitsemalla <b>Tuo vanhat tiedot</b>.\n\nTunnuksen luomisen jälkeen voit käyttää Bläkkiskiliä myös <a href=\"https://blakkiskili.party\">verkkokäyttöliittymän</a> kautta. Verkkokäyttöliittymä tarjoaa myös hieman lisäominaisuuksia, kuten juomapäiväkirjan sekä ryhmäkuvaajat isolla ruudulla. Kirjautumislinkin saa /web-komennolla.",
   },
 
   juo: {
