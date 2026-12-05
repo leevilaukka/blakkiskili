@@ -249,13 +249,19 @@ describe("API: sign-in", () => {
 });
 
 describe("API: admin", () => {
-  test("only a session signed in with a Telegram login in ADMIN_IDS is an admin", async () => {
-    const { call, alice, bob, cookieOf, telegramCookie } = world({ adminIds: [1] });
+  test("linked sign-in methods inherit admin access from the account's ADMIN_IDS Telegram login", async () => {
+    const { call, alice, bob, services, cookieOf, telegramCookie } = world({ adminIds: [1] });
     const admin = telegramCookie(alice.id, 1);
     expect(((await (await call("GET", "/api/me", { cookie: admin })).json()) as any).admin).toBe(true);
     expect((await call("GET", "/api/admin", { cookie: admin })).status).toBe(200);
 
-    // Not admins: another user, the admin's account without a known login, and no session.
+    const google = { platform: "google", platformUserId: "google-account" } as const;
+    expect(services.identities.link(alice.id, google)).toBe("ok");
+    const googleSession = cookieOf(alice.id, services.identities.key(google));
+    expect(((await (await call("GET", "/api/me", { cookie: googleSession })).json()) as any).admin).toBe(true);
+    expect((await call("GET", "/api/admin", { cookie: googleSession })).status).toBe(200);
+
+    // Not admins: another user, a session without a linked login, and no session.
     for (const cookie of [telegramCookie(bob.id, 2), cookieOf(alice.id)]) {
       expect(((await (await call("GET", "/api/me", { cookie })).json()) as any).admin).toBe(false);
       expect((await call("GET", "/api/admin", { cookie })).status).toBe(404);

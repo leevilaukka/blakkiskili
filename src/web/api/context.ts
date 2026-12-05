@@ -89,7 +89,7 @@ export interface Api {
     rpId: string;
     flows: { oauth: FlowStore<OAuthFlow>; passkey: FlowStore<PasskeyFlow>; signup: FlowStore<SignupTicket> };
   };
-  /** Signed in with a Telegram login in ADMIN_IDS that still belongs to the account. */
+  /** Signed in to an account that still has a linked Telegram login in ADMIN_IDS. */
   isAdmin: (s: WebSession) => boolean;
   limits: {
     /** Per client address. */
