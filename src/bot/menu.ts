@@ -89,6 +89,10 @@ export function shortPermilles(ctx: BotContext, profile: Profile): string {
 export function startView(ctx: BotContext, notice = ""): View {
   const p = ctx.kili.profile;
   const prefix = notice ? notice + "\n\n" : "";
+  const webButton =
+    ctx.kili.config.web.enabled && ctx.kili.config.web.origin.startsWith("https://")
+      ? [{ text: S.start.web_button, url: ctx.kili.config.web.origin }]
+      : [];
   if (!p) {
     return {
       text: header(S.start.title) + prefix + S.start.on_select_nonuser,
@@ -117,7 +121,11 @@ export function startView(ctx: BotContext, notice = ""): View {
       }),
     keyboard: [
       [btn(S.juo.button, "j"), btn(S.tilastoja.button, "t")],
-      [btn(S.asetukset.button, "a"), btn(S.help.button, "h")],
+      [
+        btn(S.asetukset.button, "a"),
+        btn(S.help.button, "h"),
+        ...webButton,
+      ],
     ],
   };
 }

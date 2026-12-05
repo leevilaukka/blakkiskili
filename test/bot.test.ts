@@ -217,6 +217,10 @@ function harness(
 const textOf = (calls: Call[]) => calls.filter((c) => typeof c.payload.text === "string").map((c) => c.payload.text as string).join("\n---\n");
 const buttonsOf = (calls: Call[]) =>
   calls.flatMap((c) => (c.payload.reply_markup?.inline_keyboard ?? []).flat()) as { text: string; callback_data: string }[];
+const urlButtonsOf = (calls: Call[]) =>
+  calls.flatMap((c) => (c.payload.reply_markup?.inline_keyboard ?? []).flat()).filter(
+    (b): b is { text: string; url: string } => typeof b.url === "string",
+  );
 
 // Files served by the fake Telegram file endpoint.
 const files = new Map<string, string>();
@@ -253,7 +257,9 @@ describe("bot end-to-end", () => {
     const h = harness();
     const A = 1001;
 
-    expect(textOf(await h.send(A, "/start"))).toContain("Luo tunnus");
+    const start = await h.send(A, "/start");
+    expect(textOf(start)).toContain("Luo tunnus");
+    expect(urlButtonsOf(start)).toEqual([]);
     expect(textOf(await h.send(A, "/juoma"))).toContain("Rekisteröidy");
 
     // Registration flow
@@ -264,6 +270,7 @@ describe("bot end-to-end", () => {
     expect(buttonsOf(genderStep).map((b) => b.callback_data)).toContain("m:r:g:m");
     expect(textOf(await h.press(A, "m:r:g:m"))).toContain("Käyttöehdot");
     expect(textOf(await h.press(A, "m:r:t:y"))).toContain("Moikka user1001");
+    expect(urlButtonsOf(await h.send(A, "/start"))).toContainEqual({ text: "Web", url: "https://kili.test" });
     const uid = h.account(A);
     expect(h.services.accounts.get(uid)).toMatchObject({ weight: 80, height: 180, gender: "mies" });
     // Registration stores the Telegram id (encrypted) for inactivity warnings
@@ -1071,6 +1078,14 @@ describe("/web", () => {
     expect(h.services.groups.get(groupId)).toBeDefined(); // the link leads to a group that exists
   });
 
+  test("/start omits the Web button for a localhost origin Telegram rejects", async () => {
+    const h = harness(undefined, [], undefined, {
+      web: { enabled: true, origin: "http://localhost:8081", port: 0, distDir: "" },
+    });
+    await registerUser(h, 7005);
+    expect(urlButtonsOf(await h.send(7005, "/start"))).toEqual([]);
+  });
+
   test("the privacy text describes the website only while it is on", async () => {
     const on = harness(undefined, [], undefined, { web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } });
     const privacyOn = textOf(await on.press(7010, "m:hp"));
@@ -1087,6 +1102,7 @@ describe("/web", () => {
 
   test("does not exist while the website is off", async () => {
     const h = harness(undefined, [], undefined, { web: { enabled: false, origin: "", port: 0, distDir: "" } });
+    expect(urlButtonsOf(await h.send(7003, "/start"))).toEqual([]);
     await registerUser(h, 7003);
     expect(textOf(await h.send(7003, "/web"))).not.toContain("login#t=");
     expect(textOf(await h.send(7003, "/komennot"))).not.toContain("/web");

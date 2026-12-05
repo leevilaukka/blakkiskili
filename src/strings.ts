@@ -87,6 +87,7 @@ export const S = {
 
   start: {
     title: "Bläkkiskili",
+    web_button: "Web",
     on_select:
       "Veressäsi on {grams} grammaa alkoholia, joka vastaa {standard_drinks} annosta. Olet selvinpäin {hours}h {minutes}min päästä.{energy}{drink_list}",
     drinks3h: "\n\n<b>Viimeisen kolmen tunnin tapahtumat:</b>\n{list}",
