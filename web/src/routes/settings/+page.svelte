@@ -447,7 +447,7 @@
     <h3 class="mt-6 mb-1.5 text-lg">Vanhan Bläkkisvuohen tietojen vienti</h3>
     <p class="text-secondary">
       Tämä erillinen CSV-vienti on yhteensopiva botin /data-komennon ja vanhan Bläkkisvuohen tuonnin kanssa.
-      Se ei ole täydellinen tallennetuista henkilökohtaisista tiedoista.
+      Se ei sisällä kaikkia tallennettuja henkilökohtaisia tiedoja.
     </p>
     {#if !me.telegram}
       <p class="notice">Lataus ja tuonti käyttävät Telegram-tunnistetta, joten ne toimivat, kun tunnukseen on lisätty Telegram (Kirjautumistavat).</p>
