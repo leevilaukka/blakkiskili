@@ -1,6 +1,21 @@
 import { DAY_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
+import { TIME_ZONE } from "../lib/format.ts";
 import type { Deps } from "./index.ts";
+
+const dayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** The calendar date in `TIME_ZONE` (Helsinki) for a timestamp, as "YYYY-MM-DD". */
+function dayKey(ms: number): string {
+  const out: Record<string, string> = {};
+  for (const part of dayFormat.formatToParts(new Date(ms))) out[part.type] = part.value;
+  return `${out.year}-${out.month}-${out.day}`;
+}
 
 export interface TopEntry {
   name: string;
@@ -86,23 +101,27 @@ export class Stats {
     };
   }
 
-  /** Daily drinks and account registrations for the last `days` UTC dates, including today. */
+  /** Daily drinks and account registrations for the last `days` Helsinki dates, including today. */
   dailyActivity(days = 30) {
-    const now = new Date(this.deps.now());
-    const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + DAY_MS;
-    const start = end - days * DAY_MS;
-    const grouped = (table: "drinks" | "users") =>
-      this.deps.db
-        .query(
-          `SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, count(*) AS value
-           FROM ${table} WHERE created_at >= ? AND created_at < ? GROUP BY day`,
-        )
-        .all(start, end) as { day: string; value: number }[];
-    const drinks = new Map(grouped("drinks").map((row) => [row.day, row.value]));
-    const newUsers = new Map(grouped("users").map((row) => [row.day, row.value]));
+    const now = this.deps.now();
+    const start = now - (days + 2) * DAY_MS;
+    const grouped = (table: "drinks" | "users") => {
+      const rows = this.deps.db
+        .query(`SELECT created_at FROM ${table} WHERE created_at >= ? AND created_at <= ?`)
+        .all(start, now + DAY_MS) as { created_at: number }[];
+      const counts = new Map<string, number>();
+      for (const row of rows) {
+        const day = dayKey(row.created_at);
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+      }
+      return counts;
+    };
+    const drinks = grouped("drinks");
+    const newUsers = grouped("users");
+    const today = Date.parse(`${dayKey(now)}T00:00:00Z`);
 
     return Array.from({ length: days }, (_, i) => {
-      const day = new Date(start + i * DAY_MS).toISOString().slice(0, 10);
+      const day = new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
       return { day, drinks: drinks.get(day) ?? 0, newUsers: newUsers.get(day) ?? 0 };
     });
   }

@@ -151,6 +151,19 @@ describe("stats", () => {
     });
   });
 
+  test("daily activity is bucketed by Helsinki days, not UTC days", () => {
+    const { crypto, services, clock } = setup();
+    const a = crypto.identityKey("telegram", 1);
+    services.accounts.upsert(a, profile);
+    // 00:30 on Nov 7 in Helsinki (EET) is still Nov 6 in UTC.
+    clock.now = Date.parse("2026-11-06T23:30:00Z");
+    services.drinks.add(a, 1000, "after midnight in Helsinki", { at: Date.parse("2026-11-06T22:30:00Z") });
+    const days = services.stats.dailyActivity(30);
+    expect(days.at(-1)).toEqual({ day: "2026-11-07", drinks: 1, newUsers: 0 });
+    expect(days.at(-2)?.day).toBe("2026-11-06");
+    expect(days.at(-2)?.drinks).toBe(0);
+  });
+
   test("group top list and totals", () => {
     const { crypto, services } = setup();
     const a = crypto.identityKey("telegram", 1);
