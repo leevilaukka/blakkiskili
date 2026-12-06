@@ -213,6 +213,7 @@ export class Stats {
       drinks: one("SELECT count(*) AS n FROM drinks"),
       drinks7: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - 7 * DAY_MS),
       drinks30: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - 30 * DAY_MS),
+      favorites: one("SELECT count(*) AS n FROM favorites"),
       alcoholGrams: (this.deps.db.query("SELECT coalesce(sum(alcohol_mg), 0) AS n FROM drinks").get() as { n: number }).n / 1000,
       identityPlatforms: this.deps.db
         .query("SELECT platform, count(*) AS count FROM identities GROUP BY platform ORDER BY platform")

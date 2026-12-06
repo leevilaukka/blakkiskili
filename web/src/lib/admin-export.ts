@@ -67,6 +67,7 @@ export function adminExportSheets(view: AdminView): AdminExportSheet[] {
     ["Juomakirjaukset · 24 h", view.bot.drinks24h, "kirjausta"],
     ["Juomakirjaukset · 7 vrk", view.bot.drinks7, "kirjausta"],
     ["Juomakirjaukset · 30 vrk", view.bot.drinks30, "kirjausta"],
+    ["Suosikkijuomat", view.bot.favorites, "suosikkia"],
     ["Kirjattu alkoholi", Math.round(view.bot.alcoholGrams), "grammaa"],
     ["Voimassa olevat selainistunnot", view.web.sessions, "istuntoa"],
     ["Käyttäjätilit voimassa olevissa istunnoissa", view.web.accounts, "tiliä"],

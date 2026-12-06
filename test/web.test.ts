@@ -300,6 +300,7 @@ describe("API: admin", () => {
       drinks24h: 1,
       drinks7: 1,
       drinks30: 1,
+      favorites: 0,
       identityPlatforms: [{ platform: "telegram", count: 2 }],
       distributions: {
         drinksPerActiveUser30: { average: 1, median: 1, sampleSize: 1 },

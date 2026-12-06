@@ -428,6 +428,7 @@ export interface AdminView {
     drinks7: number;
     drinks30: number;
     drinks24h: number;
+    favorites: number;
     alcoholGrams: number;
     identityPlatforms: { platform: string; count: number }[];
     dailyActivity: { day: string; drinks: number; newUsers: number }[];

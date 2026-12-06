@@ -92,6 +92,7 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
         drinks7: g.drinks7,
         drinks30: g.drinks30,
         drinks24h: w.drinks24h,
+        favorites: g.favorites,
         alcoholGrams: g.alcoholGrams,
         identityPlatforms: g.identityPlatforms,
         dailyActivity: services.stats.dailyActivity(),
