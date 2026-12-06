@@ -1,7 +1,15 @@
 <script lang="ts">
   import { seriesColor } from "../../../shared/colors.ts";
 
-  let { label, points }: { label: string; points: { day: string; value: number }[] } = $props();
+  let {
+    label,
+    points,
+    kind = "day",
+  }: {
+    label: string;
+    points: { day?: string; hour?: string; value: number }[];
+    kind?: "day" | "hour";
+  } = $props();
 
   const W = 640;
   const H = 220;
@@ -10,6 +18,17 @@
   const light = seriesColor(0, "light");
   const dark = seriesColor(0, "dark");
   let hoveredIndex = $state<number | null>(null);
+  const key = (point: { day?: string; hour?: string }) => point.hour ?? point.day ?? "";
+  const dateOf = (point: { day?: string; hour?: string }) =>
+    new Date(kind === "hour" ? `${point.hour}:00:00Z` : `${point.day}T12:00:00Z`);
+  const tickLabel = (point: { day?: string; hour?: string }) =>
+    kind === "hour"
+      ? dateOf(point).toLocaleString("fi-FI", { day: "numeric", month: "numeric", hour: "2-digit", timeZone: "UTC" })
+      : dateOf(point).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", timeZone: "UTC" });
+  const fullLabel = (point: { day?: string; hour?: string }) =>
+    kind === "hour"
+      ? dateOf(point).toLocaleString("fi-FI", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      : dateOf(point).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
   const maximum = $derived(Math.max(4, ...points.map((point) => point.value)));
   const yMax = $derived(Math.ceil(maximum / 4) * 4);
   const x = (index: number) => M.left + (index / Math.max(1, points.length - 1)) * (W - M.left - M.right);
@@ -18,9 +37,9 @@
   const path = $derived(points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" "));
   const dates = $derived([0, Math.floor((points.length - 1) / 2), points.length - 1].map((index) => ({
     x: x(index),
-    label: new Date(`${points[index]?.day}T12:00:00Z`).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", timeZone: "UTC" }),
+    label: tickLabel(points[index] ?? {}),
   })));
-  const summary = $derived(`${label}, viimeiset ${points.length} päivää. Suurin päiväarvo ${n.format(maximum)}.`);
+  const summary = $derived(`${label}, viimeiset ${points.length} ${kind === "hour" ? "tuntia" : "päivää"}. Suurin arvo ${n.format(maximum)}.`);
 </script>
 
 <figure class="m-0 min-w-0" style:--c-light={light} style:--c-dark={dark}>
@@ -33,14 +52,14 @@
       {/each}
       <path d={`${path} L${x(points.length - 1)},${H - M.bottom} L${x(0)},${H - M.bottom} Z`} class="fill-(--c) opacity-10" />
       <path d={path} class="series fill-none stroke-(--c) stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" />
-      {#each points as point, index (point.day)}
+      {#each points as point, index (key(point))}
         <circle
           class="cursor-help fill-transparent"
           cx={x(index)}
           cy={y(point.value)}
           r="10"
           role="img"
-          aria-label={`${point.day}: ${n.format(point.value)}`}
+          aria-label={`${fullLabel(point)}: ${n.format(point.value)}`}
           onpointerenter={() => (hoveredIndex = index)}
           onpointerleave={() => (hoveredIndex = null)}
         />
@@ -63,16 +82,16 @@
         style:top={`clamp(2.5rem, ${(y(hoveredPoint.value) / H) * 100}%, calc(100% - 2.5rem))`}
         aria-hidden="true"
       >
-        <time datetime={hoveredPoint.day}>{new Date(`${hoveredPoint.day}T12:00:00Z`).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" })}</time>
+        <time datetime={key(hoveredPoint)}>{fullLabel(hoveredPoint)}</time>
         <strong class="ml-2 tabular-nums">{n.format(hoveredPoint.value)}</strong>
       </div>
     {/if}
   </div>
   <details class="mt-1 text-xs text-secondary">
-    <summary>Näytä päiväkohtaiset arvot</summary>
+    <summary>{kind === "hour" ? "Näytä tuntikohtaiset arvot" : "Näytä päiväkohtaiset arvot"}</summary>
     <ul class="mt-1 grid grid-cols-2 gap-x-4 sm:grid-cols-3">
-      {#each points as point (point.day)}
-        <li class="flex justify-between gap-2"><time datetime={point.day}>{point.day}</time><span class="tabular-nums">{n.format(point.value)}</span></li>
+      {#each points as point (key(point))}
+        <li class="flex justify-between gap-2"><time datetime={key(point)}>{fullLabel(point)}</time><span class="tabular-nums">{n.format(point.value)}</span></li>
       {/each}
     </ul>
   </details>

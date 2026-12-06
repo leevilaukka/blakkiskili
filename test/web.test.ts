@@ -313,8 +313,11 @@ describe("API: admin", () => {
     expect(view.bot.dailyActivity).toHaveLength(30);
     expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2 });
     expect(view.bot.dailyActivity[0]).toMatchObject({ drinks: 0, newUsers: 0 });
+    expect(view.bot.hourlyActivity).toHaveLength(72);
+    expect(view.bot.hourlyActivity.at(-1)).toMatchObject({ drinks: 1, newUsers: 2 });
+    expect(view.bot.hourlyActivity[0]).toMatchObject({ drinks: 0, newUsers: 0 });
     const sheets = adminExportSheets(view);
-    expect(sheets.map((sheet) => sheet.name)).toEqual(["Yhteenveto", "Päiväkehitys", "Komennot", "Kirjautumistavat", "Jakaumat"]);
+    expect(sheets.map((sheet) => sheet.name)).toEqual(["Yhteenveto", "Tuntikehitys", "Päiväkehitys", "Komennot", "Kirjautumistavat", "Jakaumat"]);
     const workbookData = JSON.stringify(sheets);
     expect(workbookData).not.toContain("bob");
     expect(workbookData).not.toContain("Bob's lager");

@@ -1,4 +1,4 @@
-import { DAY_MS } from "../lib/units.ts";
+import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import type { Deps } from "./index.ts";
@@ -10,11 +10,27 @@ const dayFormat = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+const hourFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
 /** The calendar date in `TIME_ZONE` (Helsinki) for a timestamp, as "YYYY-MM-DD". */
 function dayKey(ms: number): string {
   const out: Record<string, string> = {};
   for (const part of dayFormat.formatToParts(new Date(ms))) out[part.type] = part.value;
   return `${out.year}-${out.month}-${out.day}`;
+}
+
+/** The hour in `TIME_ZONE` (Helsinki) for a timestamp, as "YYYY-MM-DDTHH". */
+function hourKey(ms: number): string {
+  const out: Record<string, string> = {};
+  for (const part of hourFormat.formatToParts(new Date(ms))) out[part.type] = part.value;
+  return `${out.year}-${out.month}-${out.day}T${out.hour}`;
 }
 
 export interface TopEntry {
@@ -123,6 +139,30 @@ export class Stats {
     return Array.from({ length: days }, (_, i) => {
       const day = new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
       return { day, drinks: drinks.get(day) ?? 0, newUsers: newUsers.get(day) ?? 0 };
+    });
+  }
+
+  /** Hourly drinks and account registrations for the last `hours` Helsinki hours, including the current hour. */
+  hourlyActivity(hours = 72) {
+    const now = this.deps.now();
+    const start = now - (hours + 2) * HOUR_MS;
+    const grouped = (table: "drinks" | "users") => {
+      const rows = this.deps.db
+        .query(`SELECT created_at FROM ${table} WHERE created_at >= ? AND created_at <= ?`)
+        .all(start, now + HOUR_MS) as { created_at: number }[];
+      const counts = new Map<string, number>();
+      for (const row of rows) {
+        const hour = hourKey(row.created_at);
+        counts.set(hour, (counts.get(hour) ?? 0) + 1);
+      }
+      return counts;
+    };
+    const drinks = grouped("drinks");
+    const newUsers = grouped("users");
+
+    return Array.from({ length: hours }, (_, i) => {
+      const key = hourKey(now - (hours - 1 - i) * HOUR_MS);
+      return { hour: key, drinks: drinks.get(key) ?? 0, newUsers: newUsers.get(key) ?? 0 };
     });
   }
 

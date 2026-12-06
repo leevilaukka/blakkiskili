@@ -431,6 +431,7 @@ export interface AdminView {
     alcoholGrams: number;
     identityPlatforms: { platform: string; count: number }[];
     dailyActivity: { day: string; drinks: number; newUsers: number }[];
+    hourlyActivity: { hour: string; drinks: number; newUsers: number }[];
     commandUsage: { name: string; count: number }[];
     distributions: {
       drinksPerActiveUser30: { average: number; median: number; sampleSize: number };

@@ -231,6 +231,14 @@
         </div>
 
         <section class="card">
+          <h2 class="flex items-center gap-2">Tuntikohtainen kehitys · viimeiset 72 h</h2>
+          <div class="grid gap-5 md:grid-cols-2">
+            <AdminTrend label="Juomakirjauksia tunnissa" kind="hour" points={view.bot.hourlyActivity.map((point) => ({ hour: point.hour, value: point.drinks }))} />
+            <AdminTrend label="Uusia käyttäjätilejä tunnissa" kind="hour" points={view.bot.hourlyActivity.map((point) => ({ hour: point.hour, value: point.newUsers }))} />
+          </div>
+        </section>
+
+        <section class="card">
           <h2 class="flex items-center gap-2">Päiväkohtainen kehitys · viimeiset 30 vrk</h2>
           <div class="grid gap-5 md:grid-cols-2">
             <AdminTrend label="Juomakirjauksia päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />

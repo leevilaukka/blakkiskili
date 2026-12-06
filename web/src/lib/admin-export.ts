@@ -84,6 +84,7 @@ export function adminExportSheets(view: AdminView): AdminExportSheet[] {
     ["Käyttäjien lisäämät tuotteet", view.customProducts.total, "tuotetta"],
     ["Ilmoitetut tuotteet", view.reported.length, "tuotetta"],
   ];
+  const hourly = view.bot.hourlyActivity.map((point) => [point.hour, point.drinks, point.newUsers]);
   const daily = view.bot.dailyActivity.map((day) => [day.day, day.drinks, day.newUsers]);
   const commands = view.bot.commandUsage.map((command) => [`/${command.name}`, command.count]);
   const platforms = view.bot.identityPlatforms.map((platform) => [platform.platform, platform.count]);
@@ -91,6 +92,7 @@ export function adminExportSheets(view: AdminView): AdminExportSheet[] {
 
   return [
     { name: "Yhteenveto", columns: ["Mittari", "Arvo", "Yksikkö"], rows: summary },
+    { name: "Tuntikehitys", columns: ["Tunti (UTC)", "Juomakirjaukset", "Uudet käyttäjätilit"], rows: hourly },
     { name: "Päiväkehitys", columns: ["Päivä (UTC)", "Juomakirjaukset", "Uudet käyttäjätilit"], rows: daily },
     { name: "Komennot", columns: ["Komento", "Käyttökerrat"], rows: commands },
     { name: "Kirjautumistavat", columns: ["Palvelu", "Tunnistetilit"], rows: platforms },
@@ -111,12 +113,16 @@ export function adminCsv(view: AdminView): string {
   ) => rows.push({ Taulukko: table, Mittari: metric, Päivä: date, Luokka: category, Arvo: value, Yksikkö: unit });
 
   for (const [label, value, unit] of sheets[0]!.rows) add("Yhteenveto", String(label), Number(value), String(unit));
+  for (const hour of view.bot.hourlyActivity) {
+    add("Tuntikehitys", "Juomakirjaukset", hour.drinks, "kirjausta", hour.hour);
+    add("Tuntikehitys", "Uudet käyttäjätilit", hour.newUsers, "tiliä", hour.hour);
+  }
   for (const day of view.bot.dailyActivity) {
     add("Päiväkehitys", "Juomakirjaukset", day.drinks, "kirjausta", day.day);
     add("Päiväkehitys", "Uudet käyttäjätilit", day.newUsers, "tiliä", day.day);
   }
-  for (const [command, count] of sheets[2]!.rows) add("Komennot", "Käyttökerrat", Number(count), "kertaa", "", String(command));
-  for (const [platform, count] of sheets[3]!.rows) add("Kirjautumistavat", "Tunnistetilit", Number(count), "tiliä", "", String(platform));
+  for (const [command, count] of sheets[3]!.rows) add("Komennot", "Käyttökerrat", Number(count), "kertaa", "", String(command));
+  for (const [platform, count] of sheets[4]!.rows) add("Kirjautumistavat", "Tunnistetilit", Number(count), "tiliä", "", String(platform));
   for (const metric of adminMetrics(view)) {
     add("Jakaumat", `${metric.label} · keskiarvo`, metric.average, metric.unit);
     add("Jakaumat", `${metric.label} · mediaani`, metric.median, metric.unit);
