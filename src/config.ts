@@ -20,6 +20,11 @@ export interface Config {
     origin: string; // public origin, e.g. "https://kili.example.com": CSRF check and login link base
     port: number;
     distDir: string; // the built SvelteKit app (web/build)
+    /**
+     * Web Push (VAPID), so inactive accounts with only website logins can be warned before
+     * deletion. Both keys are required to turn it on; see scripts/vapid.ts.
+     */
+    push?: { publicKey: string; privateKey: string };
   };
   /**
    * Website sign-in methods besides Telegram, each on only when configured (see .env.example).
@@ -57,6 +62,15 @@ function oauthClient(prefix: string): OAuthClient | undefined {
     throw new Error(`${prefix}_CLIENT_ID and ${prefix}_CLIENT_SECRET must be set together (or neither)`);
   }
   return { clientId, clientSecret };
+}
+
+/** The VAPID key pair (see scripts/vapid.ts): both set, or neither. */
+function vapidKeys(): Config["web"]["push"] {
+  const publicKey = (process.env.VAPID_PUBLIC_KEY ?? "").trim();
+  const privateKey = (process.env.VAPID_PRIVATE_KEY ?? "").trim();
+  if (!publicKey && !privateKey) return undefined;
+  if (!publicKey || !privateKey) throw new Error("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be set together (or neither)");
+  return { publicKey, privateKey };
 }
 
 function required(name: string): string {
@@ -121,6 +135,7 @@ export function loadConfig(): Config {
       origin: (process.env.WEB_ORIGIN ?? "").trim().replace(/\/+$/, ""),
       port: intEnv("WEB_PORT", 8081),
       distDir: process.env.WEB_DIST || "./web/build",
+      push: vapidKeys(),
     },
     auth: {
       discord: oauthClient("DISCORD"),

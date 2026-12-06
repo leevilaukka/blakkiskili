@@ -14,10 +14,19 @@
   let botId = $state(0);
   let providers = $state<LoginProvider[]>([]);
   let localAccounts = $state(false);
+  // Shown after a passkey sign-in that produced no session, so a first-time visitor isn't left
+  // with a silent no-op (there is no way to tell "no passkey here" from a cancelled dialog).
+  let passkeyOffer = $state(false);
   // Moving this device's local account online ("Siirrä verkkoon" in Settings).
   const moving = isMoving();
   const oauth = $derived(providers.filter((p): p is "discord" | "google" | "microsoft" => p === "discord" || p === "google" || p === "microsoft"));
   const passkeys = $derived(providers.includes("passkey") && passkeysSupported());
+  const oauthName = (p: "discord" | "google" | "microsoft") => (p === "discord" ? "Discordilla" : p === "google" ? "Googlella" : "Microsoftilla");
+  const oauthList = $derived.by(() => {
+    const names = oauth.map(oauthName);
+    if (!names.length) return "";
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} tai ${names.at(-1)}`;
+  });
 
   async function done() {
     session.local = false; // a server session now; a local account on the device stays until moved
@@ -75,8 +84,10 @@
   async function withPasskey() {
     working = true;
     error = "";
+    passkeyOffer = false;
     try {
       if (await signInWithPasskey()) return await done();
+      passkeyOffer = true;
     } catch (e) {
       error = errorText(e);
     }
@@ -168,68 +179,89 @@
 <svelte:document onvisibilitychange={onVisible} />
 
 <main class="page grid place-items-center">
-  <div class="grid w-full max-w-[64rem] items-center gap-8 py-6 min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] min-[52rem]:gap-16 min-[52rem]:py-12">
-    <section class="text-center min-[52rem]:text-left">
-      <img class="mx-auto mb-5 block size-24 rounded-2xl min-[52rem]:mx-0" src="/kili-256.jpg" alt="" width="96" height="96" />
-      <h1 class="mx-auto max-w-[13ch] text-4xl leading-tight tracking-tight text-wordmark min-[52rem]:mx-0 min-[52rem]:text-5xl">
-        Bläkkiskili
-      </h1>
-      <p class="mx-auto mt-3 max-w-[34rem] text-lg text-secondary min-[52rem]:mx-0">
-        Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.
-      </p>
-    </section>
+  <div class="grid w-full max-w-[64rem] gap-6 py-6">
+    <div class="grid items-center gap-8 min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] min-[52rem]:gap-16 min-[52rem]:py-6">
+      <section class="text-center min-[52rem]:text-left">
+        <img class="mx-auto mb-5 block size-24 rounded-2xl min-[52rem]:mx-0" src="/kili-256.jpg" alt="" width="96" height="96" />
+        <h1 class="mx-auto max-w-[13ch] text-4xl leading-tight tracking-tight text-wordmark min-[52rem]:mx-0 min-[52rem]:text-5xl">
+          Bläkkiskili
+        </h1>
+        <p class="mx-auto mt-3 max-w-[34rem] text-lg text-secondary min-[52rem]:mx-0">
+          Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.
+        </p>
+      </section>
 
-    <section class="card card-panel p-5 sm:p-7">
-      {#if working}
-        <p role="status">Kirjaudutaan…</p>
-      {:else}
-        {#if moving}
-          <div class="notice mb-5">
-            <div>
-              <p class="mt-0">Kirjaudu tai luo tunnus siirtääksesi tämän laitteen juomat ja suosikit.</p>
-              <a href="/settings" onclick={() => setMoving(false)}>Peru siirto</a>
+      <section class="card card-panel p-5 sm:p-7">
+        {#if working}
+          <p role="status">Kirjaudutaan…</p>
+        {:else}
+          {#if moving}
+            <div class="notice mb-5">
+              <div>
+                <p class="mt-0">Kirjaudu tai luo tunnus siirtääksesi tämän laitteen juomat ja suosikit.</p>
+                <a href="/settings" onclick={() => setMoving(false)}>Peru siirto</a>
+              </div>
             </div>
+          {/if}
+
+          <h2 class="mb-4 mt-0">Kirjaudu sisään tai luo tunnus</h2>
+          <div class="grid gap-2.5">
+            <button class="btn btn-primary justify-center" disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
+            {#each oauth as p (p)}
+              <button class="btn justify-center" onclick={() => withProvider(p)}>{oauthName(p)}</button>
+            {/each}
+            {#if passkeys}
+              <button class="btn justify-center" onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
+            {/if}
+          </div>
+
+          {#if passkeyOffer}
+            <div class="notice mt-3">
+              <div>
+                <p class="mt-0">Eikö sinulla ole vielä pääsyavainta?</p>
+                <a href="/signup?passkey"><Icon name="key" /> Luo tunnus pääsyavaimella</a>
+              </div>
+            </div>
+          {/if}
+
+          <details class="mt-4 text-sm text-secondary">
+            <summary class="cursor-pointer">Eikö Telegram-kirjautuminen toimi?</summary>
+            <p class="mb-0 mt-2">Lähetä botille <code>/web</code>, niin saat kertakäyttöisen kirjautumislinkin.</p>
+          </details>
+
+          <div class="mt-6 border-t border-line pt-5">
+            <h3 class="mb-2 text-base">Uusi käyttäjä?</h3>
+            <p class="text-sm text-secondary">
+              {#if botUsername}
+                <a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Luo tunnus Telegram-botissa</a>
+              {:else}
+                Luo tunnus Telegram-botissa
+              {/if}{#if oauthList || passkeys}{" tai luo tunnus täällä "}{oauthList}{#if oauthList && passkeys}{" tai "}{/if}{#if passkeys}<a href="/signup?passkey">pääsyavaimella</a>{/if}.{/if}
+            </p>
+            {#if localAccounts && !session.local && !moving}
+              <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> Käytä ilman tunnusta</a>
+              <p class="mb-0 mt-2 text-xs text-secondary">Tiedot tallentuvat vain tähän selaimeen. Ryhmien käyttöön tarvitaan tunnus.</p>
+            {/if}
           </div>
         {/if}
+        {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+      </section>
+    </div>
 
-        <h2 class="mb-4 mt-0">Kirjaudu sisään</h2>
-        <div class="grid gap-2.5">
-          <button class="btn btn-primary justify-center" disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
-          {#each oauth as p (p)}
-            <button class="btn justify-center" onclick={() => withProvider(p)}>{p === "discord" ? "Discordilla" : p === "google" ? "Googlella" : "Microsoftilla"}</button>
-          {/each}
-          {#if passkeys}
-            <button class="btn justify-center" onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
-          {/if}
-        </div>
-
-        <details class="mt-4 text-sm text-secondary">
-          <summary class="cursor-pointer">Eikö Telegram-kirjautuminen toimi?</summary>
-          <p class="mb-0 mt-2">Lähetä botille <code>/web</code>, niin saat kertakäyttöisen kirjautumislinkin.</p>
-        </details>
-
-        <div class="mt-6 border-t border-line pt-5">
-          <h3 class="mb-2 text-base">Uusi käyttäjä?</h3>
-          <p class="text-sm text-secondary">
-            {#if botUsername}
-              <a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Luo tunnus Telegram-botissa</a>
-            {:else}
-              Luo tunnus Telegram-botissa
-            {/if}
-            {#if oauth.length}
-              tai kirjaudu {#each oauth as p, i}{#if i} tai {/if}{p === "discord" ? "Discordilla" : p === "google" ? "Googlella" : "Microsoftilla"}{/each} luodaksesi tunnuksen täällä.
-            {/if}
-          </p>
-          {#if passkeys}
-            <a class="btn mb-3 w-full" href="/signup?passkey"><Icon name="key" /> Luo tunnus pääsyavaimella</a>
-          {/if}
-          {#if localAccounts && !session.local && !moving}
-            <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> Käytä ilman tunnusta</a>
-            <p class="mb-0 mt-2 text-xs text-secondary">Tiedot tallentuvat vain tähän selaimeen. Ryhmien käyttöön tarvitaan tunnus.</p>
-          {/if}
-        </div>
-      {/if}
-      {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+    <section class="card card-panel p-5 sm:p-7" aria-labelledby="overview-title">
+      <h2 id="overview-title" class="mt-0 mb-3 text-xl">Mikä ihmeen Bläkkiskili?</h2>
+      <p class="mt-0 text-secondary">
+        Bläkkiskili arvioi veren alkoholipitoisuutta kirjaamistasi juomista.
+      </p>
+      <ul class="m-0 grid gap-2 pl-5 text-secondary list-disc sm:grid-cols-2">
+        <li>Kirjaa juomat pikavalinnoilla, haulla tai viivakoodilla.</li>
+        <li>Seuraa illan annoksia, energiaa ja promillekäyrää.</li>
+        <li>Tee ryhmä ja seuraa yhteistä promillekäyrää livenä.</li>
+        <li>Käytä samalla tunnuksella selaimessa ja Telegram-botissa.</li>
+      </ul>
+      <p class="mb-0 mt-4 text-sm text-secondary">
+        Arviot ovat vain arvioita, eivät tarkkoja mittaustuloksia. Lue lisää <a href="/help">ohjeista</a>.
+      </p>
     </section>
   </div>
 </main>

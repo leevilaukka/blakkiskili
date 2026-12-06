@@ -303,6 +303,23 @@ const MIGRATIONS: string[] = [
     uses    INTEGER NOT NULL CHECK (uses > 0)
   ) STRICT;
   `,
+
+  /* 19: Web Push subscriptions */ `
+  -- A browser's Web Push subscription, so an inactive account that has no chat login (e.g. one
+  -- made with Google or a passkey) can still be warned before deletion. The endpoint and keys are
+  -- capabilities (the auth secret decrypts pushes), so they are stored encrypted; the HMAC only
+  -- identifies the row for removal. Gone with the account.
+  CREATE TABLE push_subscriptions (
+    endpoint_hash TEXT PRIMARY KEY,              -- Crypto.webTokenKey(endpoint)
+    account_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint_enc  TEXT NOT NULL,                 -- AES-GCM encrypted push service URL
+    p256dh_enc    TEXT NOT NULL,                 -- AES-GCM encrypted subscription public key
+    auth_enc      TEXT NOT NULL,                 -- AES-GCM encrypted subscription auth secret
+    created_at    INTEGER NOT NULL,              -- epoch ms
+    last_seen_at  INTEGER NOT NULL               -- epoch ms (last subscribe)
+  ) STRICT;
+  CREATE INDEX push_subscriptions_account ON push_subscriptions (account_id);
+  `,
 ];
 
 export function openDatabase(path: string): Database {

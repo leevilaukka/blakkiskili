@@ -20,6 +20,8 @@ export interface WebServerOptions {
   notifyAdmins?: (html: string) => Promise<void>;
   /** Telegram messages to one account (see WebAppOptions.messageAccount). */
   messageAccount?: WebAppOptions["messageAccount"];
+  /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
+  pushPublicKey?: string;
   /** Tests shorten these; production uses the defaults. */
   idleTimeout?: number;
   live?: WebAppOptions["live"];
@@ -58,7 +60,7 @@ function readLogo(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -70,6 +72,7 @@ export function startWebServer({ config, services, botUsername, notifyAdmins, me
     docs: docsHtml(config),
     auth: config.auth,
     ogLogo: readLogo(config.web.distDir),
+    pushPublicKey,
     live,
   });
   const site = new StaticSite(config.web.distDir, app.meta);

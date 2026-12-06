@@ -9,6 +9,7 @@
   import { session } from "#lib/session.svelte.ts";
   import { moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
+  import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
 
   const me = session.me!;
@@ -38,6 +39,34 @@
     providers.filter((p) => (p === "passkey" ? passkeysSupported() : !has(p))) as LoginProvider[],
   );
   const usableCount = $derived(logins?.logins.filter((l) => l.usable).length ?? 0);
+
+  // Web Push: warn this browser before an inactive account is deleted, so a login without
+  // Telegram is still warned. Only on when the server is configured and the browser can.
+  let pushConfigured = $state(false);
+  let pushOn = $state(false);
+  let pushBlocked = $state(false);
+  let pushBusy = $state(false);
+  let pushError = $state("");
+
+  async function refreshPush() {
+    const s = await pushState();
+    pushOn = s === "on";
+    pushBlocked = s === "blocked";
+  }
+
+  async function togglePush() {
+    pushBusy = true;
+    pushError = "";
+    try {
+      const s = pushOn ? await disablePush() : await enablePush();
+      pushOn = s === "on";
+      pushBlocked = s === "blocked";
+    } catch (err) {
+      pushError = errorText(err);
+    } finally {
+      pushBusy = false;
+    }
+  }
 
   async function loginAction(action: () => Promise<unknown>, done = "") {
     loginBusy = true;
@@ -144,6 +173,8 @@
     logins ??= view;
     providers = config?.loginProviders ?? [];
     botId = config?.botId ?? 0;
+    pushConfigured = config?.push === true;
+    if (pushConfigured) await refreshPush().catch(() => undefined);
   });
 
   async function logoutEverywhere() {
@@ -433,6 +464,26 @@
       {#if outError}<p class="m-0 text-danger" role="alert">{outError}</p>{/if}
     </div>
   </section>
+
+  {#if pushConfigured && pushSupported()}
+    <section class="card card-panel mt-4">
+      <h2>Ilmoitukset</h2>
+      <p class="text-secondary">
+        Saat tähän selaimeen ilmoituksen, kun tunnuksesi on vaarassa poistua käyttämättömänä, vaikka et olisi kirjautunut Telegramilla.
+        Ilmoitukset kertovat vain tunnuksen poistamisesta; muuta tietoa niiden kautta ei lähetetä.
+      </p>
+      {#if pushBlocked}
+        <p class="notice">Selain estää ilmoitukset tältä sivustolta. Salli ne selaimen asetuksista, jos haluat ne käyttöön.</p>
+      {:else}
+        <div class="flex items-center gap-4">
+          <button class={["btn", pushOn ? "btn-danger" : "btn-primary"]} disabled={pushBusy} onclick={togglePush}>
+            <Icon name={pushOn ? "bell-off" : "bell"} /> {pushOn ? "Poista ilmoitukset käytöstä" : "Ota ilmoitukset käyttöön"}
+          </button>
+          {#if pushError}<p class="m-0 text-danger" role="alert">{pushError}</p>{/if}
+        </div>
+      {/if}
+    </section>
+  {/if}
 
   <section class="card card-panel mt-4">
     <h2>Tietosi</h2>

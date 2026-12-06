@@ -30,6 +30,7 @@ import type { LoginProvider } from "../../shared/api.ts";
 import { MINUTE_MS } from "../lib/units.ts";
 import { meRoutes } from "./api/me.ts";
 import { productRoutes } from "./api/products.ts";
+import { pushRoutes } from "./api/push.ts";
 import { screenRoutes } from "./api/screens.ts";
 import { createViews } from "./api/views.ts";
 import { cookieJar, fail } from "./http.ts";
@@ -39,7 +40,7 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
-const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, adminRoutes];
+const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, adminRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 

@@ -15,6 +15,7 @@ import { startJobs, type Job } from "./ops/scheduler.ts";
 import { Products } from "./services/products.ts";
 import { Barcodes } from "./services/barcodes.ts";
 import { startWebServer } from "./web/server.ts";
+import { WebPush } from "./web/webpush.ts";
 import { describeError, installLogRedaction } from "./lib/redact.ts";
 
 // Everything this process creates (database, WAL, snapshots) is readable by its owner only.
@@ -33,6 +34,11 @@ if (products.enabled && products.loadCache()) console.log(`Alko catalogue: ${pro
 const barcodes = new Barcodes({ url: config.barcodesUrl });
 const services = createServices({ db, crypto: createCrypto(config.appSecret), now: () => Date.now() }, { products, barcodes });
 const bot = createBot(config, services);
+
+// Web Push, for warning inactive accounts that only have a website login. Off unless both VAPID
+// keys are set; a malformed key stops the start with a clear error (like other bad config).
+const webPush = config.web.push ? new WebPush({ ...config.web.push, subject: config.web.origin }) : undefined;
+if (webPush) console.log("Web Push: enabled (VAPID keys set)");
 
 // Everything up to the website and jobs runs without Telegram: bot.init() comes last, so a slow or
 // unreachable Bot API delays only the bot, not the website or backups.
@@ -83,7 +89,7 @@ if (config.inactivity.deleteAfterDays > 0) {
     everyMs: 6 * 3600_000,
     firstDelayMs: 60_000,
     run: async () => {
-      const r = await runInactivityJob(bot.api, services, config);
+      const r = await runInactivityJob(bot.api, services, config, Bun.sleep, webPush);
       if (r.warned || r.undeliverable || r.failed || r.deleted) console.log("Inactivity job:", r);
       if (r.failed) await alert("inactivity warnings", `${r.failed} warning(s) could not be sent; retrying next run.`);
     },
@@ -103,6 +109,7 @@ if (config.web.enabled) {
       botUsername: () => (bot.isInited() ? bot.botInfo.username : ""), // "" until Telegram answers getMe
       notifyAdmins: (html) => notifyAdmins(bot.api, config.adminIds, html),
       messageAccount: (accountId, html) => messageAccount(bot.api, services, accountId, html),
+      pushPublicKey: config.web.push?.publicKey,
     });
   } catch (e) {
     console.error("Web: could not start, continuing without the website:", e);

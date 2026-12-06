@@ -47,6 +47,8 @@ export interface WebAppOptions {
   discordFetch?: typeof fetch;
   /** The site's logo (kili-256.jpg) for link preview cards (api/og.ts); cards without it otherwise. */
   ogLogo?: Uint8Array;
+  /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
+  pushPublicKey?: string;
   /** Live-update timing; tests shorten it. */
   live?: { tickMs?: number; minGapMs?: number; maxTotal?: number; maxPerOwner?: number };
 }

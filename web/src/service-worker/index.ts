@@ -76,3 +76,52 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request, url.pathname));
   }
 });
+
+// Web Push (src/web/webpush.ts): the server sends JSON { title, body, url, tag }. Used for the
+// inactivity warning when the account has no chat login (Settings turns notifications on).
+self.addEventListener("push", (event) => {
+  const push = event as PushEvent;
+  event.waitUntil(
+    (async () => {
+      let title = "Bläkkiskili";
+      let body = "";
+      let url = "/";
+      let tag = "kili";
+      try {
+        const data = push.data?.json() as { title?: string; body?: string; url?: string; tag?: string } | undefined;
+        if (data?.title) title = data.title;
+        if (data?.body) body = data.body;
+        if (data?.url) url = data.url;
+        if (data?.tag) tag = data.tag;
+      } catch {
+        if (push.data) body = push.data.text();
+      }
+      await self.registration.showNotification(title, {
+        body,
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag,
+        data: { url },
+      });
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  const click = event as NotificationEvent;
+  click.notification.close();
+  const url = (click.notification.data as { url?: string } | undefined)?.url ?? "/";
+  click.waitUntil(
+    (async () => {
+      // An open tab of the site: focus it. Otherwise open the notification's page.
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (new URL(client.url).origin === self.location.origin) {
+          await client.focus();
+          return;
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});

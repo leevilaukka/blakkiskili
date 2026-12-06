@@ -23,6 +23,7 @@ import { WebSessions } from "./websessions.ts";
 import { ChangeBus } from "./changebus.ts";
 import { Screens } from "./screens.ts";
 import { Passkeys } from "./passkeys.ts";
+import { PushSubscriptions } from "./push.ts";
 
 export interface Deps {
   db: Database;
@@ -56,7 +57,8 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const webSessions = new WebSessions(deps);
   const screens = new Screens(deps, bus);
   const passkeys = new Passkeys(deps, identities);
-  return { passkeys, identities, accounts, drinks, favorites, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, bus, deps };
+  const push = new PushSubscriptions(deps);
+  return { passkeys, identities, accounts, drinks, favorites, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, bus, deps };
 }
 
 export type Services = ReturnType<typeof createServices>;

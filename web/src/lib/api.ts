@@ -22,6 +22,8 @@ import type {
   LoginsView,
   JamPreview,
   Me,
+  PushKey,
+  PushSubscriptionRequest,
   ProductItem,
   ScreenLinkItem,
   ScreenView,
@@ -125,6 +127,11 @@ const server = {
   passkeyAddOptions: () => request<Record<string, unknown>>("POST", "/api/auth/passkey/add/options", {}),
   passkeyAdd: (response: unknown) => request<{ ok: true }>("POST", "/api/auth/passkey/add", { response }),
   removePasskey: (id: string) => request<{ ok: true }>("DELETE", `/api/auth/passkeys/${encodeURIComponent(id)}`),
+
+  // Web Push (Settings): the key to subscribe with, then the browser's subscription.
+  pushKey: () => request<PushKey>("GET", "/api/push/key"),
+  pushSubscribe: (sub: PushSubscriptionRequest) => request<{ ok: true }>("POST", "/api/push/subscribe", sub),
+  pushUnsubscribe: (endpoint: string) => request<{ ok: true }>("POST", "/api/push/unsubscribe", { endpoint }),
 
   admin: () => request<AdminView>("GET", "/api/admin"),
   adminDeleteProduct: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}`),

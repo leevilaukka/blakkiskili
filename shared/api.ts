@@ -58,6 +58,17 @@ export interface LoginsView {
   passkeys: { id: string; createdAt: number; lastUsedAt: number | null }[];
 }
 
+/** POST /api/push/subscribe: a browser's Web Push subscription (PushSubscription.toJSON()). */
+export interface PushSubscriptionRequest {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** GET /api/push/key: the application server key to subscribe with, or null when Web Push is off. */
+export interface PushKey {
+  key: string | null;
+}
+
 /** One drink of a local account (kept in the browser), as uploaded when the account moves online. */
 export interface LocalDrink {
   alcoholMg: number;
@@ -180,6 +191,8 @@ export interface Config {
   loginProviders: LoginProvider[];
   /** The site can be used without an account, data only in this browser (LOCAL_ACCOUNTS). */
   localAccounts: boolean;
+  /** Web Push is configured: the settings page can turn notifications on (VAPID keys set). */
+  push: boolean;
   presets: PresetItem[];
 }
 
