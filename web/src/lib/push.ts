@@ -17,14 +17,25 @@ export function pushSupported(): boolean {
 
 export type PushState = "unsupported" | "off" | "on" | "blocked";
 
-function base64UrlToBytes(value: string): Uint8Array {
+function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const b64 = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 
 async function registration(): Promise<ServiceWorkerRegistration> {
   // SvelteKit registers the service worker; wait for it to be ready before subscribing.
   return navigator.serviceWorker.ready;
+}
+
+/** Tells the server about this browser's subscription; false if the browser's data is incomplete. */
+async function save(sub: PushSubscription): Promise<boolean> {
+  const json = sub.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return false;
+  await api.pushSubscribe({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } });
+  return true;
 }
 
 /** This browser's current state, from the permission and the existing subscription. */
@@ -33,7 +44,11 @@ export async function pushState(): Promise<PushState> {
   if (Notification.permission === "denied") return "blocked";
   const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
-  return sub ? "on" : "off";
+  if (!sub) return "off";
+  // The browser can have a subscription the server never stored (an earlier save failed, or the
+  // server forgot it). Saving it again is idempotent and keeps the toggle honest.
+  await save(sub).catch(() => undefined);
+  return "on";
 }
 
 /** Turns notifications on in this browser and tells the server. Returns the new state. */
@@ -49,9 +64,7 @@ export async function enablePush(): Promise<PushState> {
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) }));
-  const json = sub.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return "off";
-  await api.pushSubscribe({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } });
+  if (!(await save(sub))) return "off";
   return "on";
 }
 

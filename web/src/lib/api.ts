@@ -4,6 +4,7 @@
 
 import type {
   AdminView,
+  AnnouncementsView,
   BarcodeResult,
   ChartData,
   Config,
@@ -132,6 +133,10 @@ const server = {
   pushKey: () => request<PushKey>("GET", "/api/push/key"),
   pushSubscribe: (sub: PushSubscriptionRequest) => request<{ ok: true }>("POST", "/api/push/subscribe", sub),
   pushUnsubscribe: (endpoint: string) => request<{ ok: true }>("POST", "/api/push/unsubscribe", { endpoint }),
+
+  // Announcements (the banner): unseen ones, and dismissing them so the bot doesn't repeat them.
+  announcements: () => request<AnnouncementsView>("GET", "/api/announcements"),
+  markAnnouncementsSeen: () => request<{ ok: true }>("POST", "/api/announcements/seen", {}),
 
   admin: () => request<AdminView>("GET", "/api/admin"),
   adminDeleteProduct: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}`),

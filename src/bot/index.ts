@@ -67,7 +67,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
     if (profile && ctx.chat?.type === "private") {
       const unseen = services.announcements.unseen(profile);
       if (unseen.length > 0) {
-        services.announcements.markSeen(profile.id);
+        services.announcements.markSeen(profile.id, unseen.map((a) => a.id));
         const text = unseen
           .map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) }))
           .join("\n\n");

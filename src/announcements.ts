@@ -4,12 +4,21 @@
 // To announce something: append an entry (newest last) and deploy. `text` is Telegram HTML:
 // only <b>, <i>, <code> and <a href="..."> tags; escape & < > as &amp; &lt; &gt;.
 //
-// Example:
+// On the website the same text is shown as a banner, and a successful Web Push counts as
+// delivery, so a notice isn't repeated on a channel that already had it. Keep publishedAt
+// unique: it is the announcement's id.
+//
+// Examples:
 //   { publishedAt: "2026-12-01T12:00:00+02:00", text: "Uutta: /kuvaaja piirtää nyt myös ennusteen!" },
+//   { publishedAt: "2026-12-02T18:00:00+02:00", text: "Bläkkiskili täyttää vuosia!", push: true },
 
 export interface Announcement {
-  publishedAt: string; // ISO 8601 with offset
+  publishedAt: string; // ISO 8601 with offset, unique
   text: string;
+  /** Show it as a banner on the website too (default true). The bot still sends it either way. */
+  showOnWeb?: boolean;
+  /** Send it as a Web Push at publish time as well (default false; for bigger news only). */
+  push?: boolean;
 }
 
 export const ANNOUNCEMENTS: Announcement[] = [];

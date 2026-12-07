@@ -92,4 +92,10 @@ export class PushSubscriptions {
   has(accountId: string): boolean {
     return !!this.deps.db.query("SELECT 1 FROM push_subscriptions WHERE account_id = ? LIMIT 1").get(accountId);
   }
+
+  /** Every account with at least one subscription, for a broadcast (announcements). */
+  accounts(): string[] {
+    const rows = this.deps.db.query("SELECT DISTINCT account_id FROM push_subscriptions").all() as { account_id: string }[];
+    return rows.map((r) => r.account_id);
+  }
 }

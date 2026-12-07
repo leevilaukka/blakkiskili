@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import type { LoginProvider } from "../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
+  import { loadAnnouncements } from "#lib/announcements.ts";
   import Icon from "#lib/Icon.svelte";
   import { decodeTelegramResult, goToProvider, goToTelegram, passkeysSupported, signInWithPasskey } from "#lib/logins.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
@@ -31,6 +32,7 @@
   async function done() {
     session.local = false; // a server session now; a local account on the device stays until moved
     session.me = await api.me();
+    await loadAnnouncements();
     try {
       const moved = await finishMove();
       if (moved) session.notice = moved;

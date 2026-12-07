@@ -3,8 +3,12 @@ import type { Profile } from "./accounts.ts";
 import type { Deps } from "./index.ts";
 
 export interface DatedAnnouncement {
+  /** publishedAt in epoch ms; unique, and what announcement_seen rows point at. */
+  id: number;
   publishedAt: number;
   text: string;
+  showOnWeb: boolean;
+  push: boolean;
 }
 
 export class Announcements {
@@ -18,18 +22,39 @@ export class Announcements {
       .map((a) => {
         const publishedAt = Date.parse(a.publishedAt);
         if (!Number.isFinite(publishedAt)) throw new Error(`Bad announcement date: ${a.publishedAt}`);
-        return { publishedAt, text: a.text };
+        return { id: publishedAt, publishedAt, text: a.text, showOnWeb: a.showOnWeb !== false, push: a.push === true };
       })
       .sort((a, b) => a.publishedAt - b.publishedAt);
+    const ids = new Set<number>();
+    for (const a of this.list) {
+      if (ids.has(a.id)) throw new Error(`Two announcements have publishedAt ${a.publishedAt}`);
+      ids.add(a.id);
+    }
   }
 
-  /** Published (not future-dated) announcements the user hasn't seen, oldest first. */
+  /**
+   * Published (not future-dated) announcements the user hasn't been served yet, oldest first.
+   * `users.announcements_seen_at` stops new accounts from getting the backlog; the
+   * `announcement_seen` rows record what a channel (bot, banner, push) actually delivered.
+   */
   unseen(profile: Profile): DatedAnnouncement[] {
     const now = this.deps.now();
-    return this.list.filter((a) => a.publishedAt > profile.announcementsSeenAt && a.publishedAt <= now);
+    const rows = this.deps.db.query("SELECT announcement_id FROM announcement_seen WHERE user_id = ?").all(profile.id) as {
+      announcement_id: number;
+    }[];
+    const seen = new Set(rows.map((r) => r.announcement_id));
+    return this.list.filter((a) => a.publishedAt > profile.announcementsSeenAt && a.publishedAt <= now && !seen.has(a.id));
   }
 
-  markSeen(userId: string) {
-    this.deps.db.query("UPDATE users SET announcements_seen_at = ? WHERE id = ?").run(this.deps.now(), userId);
+  /** Marks exactly the announcements a channel delivered; row ids are `DatedAnnouncement.id`. */
+  markSeen(userId: string, ids: readonly number[]): void {
+    if (ids.length === 0) return;
+    const now = this.deps.now();
+    const insert = this.deps.db.query(
+      "INSERT INTO announcement_seen (user_id, announcement_id, seen_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+    );
+    this.deps.db.transaction(() => {
+      for (const id of ids) insert.run(userId, id, now);
+    })();
   }
 }

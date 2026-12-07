@@ -3,15 +3,16 @@
 // A subscription belongs to the signed-in account, never to an id in the request.
 
 import { fail, json } from "../http.ts";
+import { isPushEndpoint } from "../webpush.ts";
 import type { Api, Routes } from "./context.ts";
 import { signedIn, user } from "./guards.ts";
 
 const MAX_ENDPOINT = 2000;
 const MAX_KEY = 300;
 
-/** A subscription from a request body, or null. Endpoints are always https (the push services'). */
+/** A subscription from a request body, or null. The endpoint must be a known browser push service. */
 function subscription(data: Record<string, unknown> | null) {
-  if (!data || typeof data.endpoint !== "string" || data.endpoint.length > MAX_ENDPOINT || !data.endpoint.startsWith("https://")) return null;
+  if (!data || typeof data.endpoint !== "string" || data.endpoint.length > MAX_ENDPOINT || !isPushEndpoint(data.endpoint)) return null;
   const keys = data.keys as Record<string, unknown> | null | undefined;
   if (!keys || typeof keys.p256dh !== "string" || keys.p256dh.length > MAX_KEY) return null;
   if (typeof keys.auth !== "string" || keys.auth.length > MAX_KEY) return null;

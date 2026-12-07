@@ -973,6 +973,8 @@ describe("static site", () => {
     expect(page.headers.get("content-security-policy")).not.toContain("'unsafe-eval'");
     expect(page.headers.get("permissions-policy")).toContain("camera=(self)");
     expect(page.headers.get("content-security-policy")).not.toContain("unsafe-inline");
+    // SvelteKit's route announcer: one style attribute, allowed by its hash only.
+    expect(page.headers.get("content-security-policy")).toMatch(/style-src [^;]*'unsafe-hashes' 'sha256-/);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(page.headers.get("content-security-policy")).not.toContain("alko"); // photos come through /api
     expect(page.headers.get("referrer-policy")).toBe("no-referrer");

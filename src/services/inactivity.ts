@@ -14,12 +14,14 @@ export interface InactivityPolicy {
 
 export interface WarningTarget {
   userId: string;
-  /** Where the warning can be sent, oldest login first. Never empty. */
+  /** Chat logins with a stored contact, oldest first; empty if only Web Push can reach them. */
   contacts: Contact[];
 }
 
-// An account the owner can be messaged about: one of its logins has a stored contact.
+// An account the owner can be warned about: a chat login with a stored contact, or a browser
+// subscribed to Web Push (e.g. an account made with Google, which stores no contact).
 const HAS_CONTACT = "EXISTS (SELECT 1 FROM identities i WHERE i.account_id = users.id AND i.contact_enc IS NOT NULL)";
+const REACHABLE = `(${HAS_CONTACT} OR EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.account_id = users.id))`;
 
 export class Inactivity {
   constructor(
@@ -33,7 +35,7 @@ export class Inactivity {
     if (policy.deleteAfterDays <= 0) return [];
     const cutoff = this.deps.now() - (policy.deleteAfterDays - policy.warnDaysBefore) * DAY_MS;
     const rows = this.deps.db
-      .query(`SELECT id FROM users WHERE last_active_at < ? AND inactivity_warned_at IS NULL AND ${HAS_CONTACT}`)
+      .query(`SELECT id FROM users WHERE last_active_at < ? AND inactivity_warned_at IS NULL AND ${REACHABLE}`)
       .all(cutoff) as { id: string }[];
     return rows.map((r) => ({ userId: r.id, contacts: this.identities.contacts(r.id) }));
   }
@@ -45,8 +47,8 @@ export class Inactivity {
 
   /**
    * Deletes accounts inactive for `deleteAfterDays` whose warning went out at least
-   * `warnDaysBefore` days ago. Accounts with no stored contact can't be warned and are
-   * deleted once inactive. Returns the number of deleted accounts.
+   * `warnDaysBefore` days ago. Accounts no channel can reach (no contact and no push
+   * subscription) can't be warned and are deleted once inactive. Returns the deleted count.
    */
   purge(policy: InactivityPolicy): number {
     if (policy.deleteAfterDays <= 0) return 0;
@@ -55,7 +57,7 @@ export class Inactivity {
       .query(
         `SELECT id FROM users
          WHERE last_active_at < ?
-           AND (NOT ${HAS_CONTACT} OR (inactivity_warned_at IS NOT NULL AND inactivity_warned_at <= ?))`,
+           AND (NOT ${REACHABLE} OR (inactivity_warned_at IS NOT NULL AND inactivity_warned_at <= ?))`,
       )
       .all(now - policy.deleteAfterDays * DAY_MS, now - policy.warnDaysBefore * DAY_MS) as { id: string }[];
     for (const r of rows) this.accounts.delete(r.id);

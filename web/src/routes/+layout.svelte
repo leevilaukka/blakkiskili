@@ -7,6 +7,7 @@
   import { api, ApiError } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
   import { rememberReturn, session, takeReturn } from "#lib/session.svelte.ts";
+  import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal } from "#lib/local/store.ts";
 
@@ -38,6 +39,7 @@
     }
     try {
       session.me = await api.me();
+      await loadAnnouncements();
     } catch (e) {
       session.me = null;
       // Not signed in on the server (or it can't be reached): a local account on this device is
@@ -67,6 +69,7 @@
     if (session.local) return;
     await api.logout().catch(() => {});
     session.me = null;
+    session.announcements = [];
     await goto("/login");
     takeReturn(); // the redirect above kept the page logged out from; the next sign-in starts at home
   }
@@ -116,6 +119,17 @@
   <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem]" role="status">
     <span>{session.notice}</span>
     <button class="btn btn-ghost btn-sm ml-auto" onclick={() => (session.notice = "")} aria-label="Sulje"><Icon name="x" /></button>
+  </div>
+{/if}
+
+{#if !onScreen && session.announcements.length > 0}
+  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] items-start" role="region" aria-label="Tiedotteet">
+    <div class="min-w-0 flex-1 space-y-1">
+      {#each session.announcements as announcement (announcement.id)}
+        <p class="whitespace-pre-line">{#each announcement.runs as run, i (i)}{#if run.href}<a href={run.href} rel="noopener">{run.text}</a>{:else if run.code}<code>{run.text}</code>{:else if run.bold && run.italic}<b><i>{run.text}</i></b>{:else if run.bold}<b>{run.text}</b>{:else if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}</p>
+      {/each}
+    </div>
+    <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label="Sulje tiedotteet"><Icon name="x" /></button>
   </div>
 {/if}
 

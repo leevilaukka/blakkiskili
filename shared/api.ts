@@ -40,6 +40,28 @@ export interface Me {
   telegram: boolean;
 }
 
+/** GET /api/announcements: notices not yet served to this account on any channel. */
+export interface AnnouncementsView {
+  announcements: AnnouncementView[];
+}
+
+export interface AnnouncementView {
+  /** publishedAt in epoch ms; unique, and a stable key. */
+  id: number;
+  publishedAt: number;
+  /** The Telegram HTML text split into styled runs; the site renders these, never HTML. */
+  runs: AnnouncementRun[];
+}
+
+export interface AnnouncementRun {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  code?: boolean;
+  /** An http(s) link, or a path on this site. */
+  href?: string;
+}
+
 /** Ways to sign in to the website; the server lists the ones it has configured (Config.loginProviders). */
 export type LoginProvider = "telegram" | "discord" | "google" | "microsoft" | "passkey";
 /** Every kind of login an account can have: the sign-in methods, plus chat platforms without one. */

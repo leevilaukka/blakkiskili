@@ -8,6 +8,7 @@ import { openDatabase } from "./db/index.ts";
 import { createCrypto } from "./lib/ids.ts";
 import { createServices } from "./services/index.ts";
 import { ALLOWED_UPDATES, createBot, publishCommandMenus } from "./bot/index.ts";
+import { runAnnouncementJob } from "./bot/announcements.ts";
 import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
 import { writeSnapshot } from "./ops/backup.ts";
@@ -92,6 +93,17 @@ if (config.inactivity.deleteAfterDays > 0) {
       const r = await runInactivityJob(bot.api, services, config, Bun.sleep, webPush);
       if (r.warned || r.undeliverable || r.failed || r.deleted) console.log("Inactivity job:", r);
       if (r.failed) await alert("inactivity warnings", `${r.failed} warning(s) could not be sent; retrying next run.`);
+    },
+  });
+}
+if (webPush) {
+  jobs.push({
+    name: "announcement push",
+    everyMs: 5 * 60_000,
+    firstDelayMs: 45_000,
+    run: async () => {
+      const r = await runAnnouncementJob(services, webPush, Bun.sleep);
+      if (r.sent || r.failed) console.log("Announcement push:", r);
     },
   });
 }

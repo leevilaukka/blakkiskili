@@ -39,7 +39,8 @@ export interface WebPushOptions {
   subject: string;
   /** How long the push service may hold a message when the browser is offline. */
   ttlSeconds?: number;
-  fetch?: typeof fetch;
+  /** POSTs to the push service; tests pass a fake. */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
   now?: () => number;
 }
 
@@ -53,6 +54,31 @@ const CEK_INFO = utf8("Content-Encoding: aes128gcm\0");
 const NONCE_INFO = utf8("Content-Encoding: nonce\0");
 const UNCOMPRESSED_POINT = 0x04;
 const RECORD_SIZE = 4096;
+
+// The push services the big browsers use. Checking the host keeps a crafted subscription from
+// making the server POST to an internal host (SSRF): these are known public services. Chromium
+// builds that are not Google Chrome (e.g. Arch's) use Google's staging FCM host, jmt17.google.com.
+const PUSH_HOSTS = [
+  "fcm.googleapis.com",
+  "jmt17.google.com",
+  "android.googleapis.com",
+  "push.services.mozilla.com",
+  "push.apple.com",
+  "notify.windows.com",
+];
+
+/** Whether a subscription endpoint is one of the known browser push services (https only). */
+export function isPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
 
 /**
  * Encrypts `plaintext` for one subscription (RFC 8291, single record). Returns the aes128gcm body:
@@ -115,7 +141,7 @@ export class WebPush implements PushSender {
   private readonly keys: VapidKeys;
   private readonly origin: string;
   private readonly ttlSeconds: number;
-  private readonly doFetch: typeof fetch;
+  private readonly doFetch: (url: string, init: RequestInit) => Promise<Response>;
   private readonly now: () => number;
 
   constructor(opts: WebPushOptions) {
@@ -126,12 +152,14 @@ export class WebPush implements PushSender {
     } catch {
       throw new Error("Web Push subject must be a URL (e.g. the site's origin)");
     }
-    if (subject.protocol !== "https:" && subject.protocol !== "mailto:") {
-      throw new Error("Web Push subject must be an https: or mailto: URL");
+    // VAPID wants https or mailto; allow http on localhost so dev can use WEB_ORIGIN=http://localhost:5173.
+    const local = subject.hostname === "localhost" || subject.hostname === "127.0.0.1";
+    if (subject.protocol !== "https:" && subject.protocol !== "mailto:" && !(local && subject.protocol === "http:")) {
+      throw new Error("Web Push subject must be an https: or mailto: URL (http only for localhost)");
     }
-    this.origin = subject.toString();
+    this.origin = opts.subject;
     this.ttlSeconds = opts.ttlSeconds ?? 12 * 3600;
-    this.doFetch = opts.fetch ?? fetch;
+    this.doFetch = opts.fetch ?? ((url, init) => fetch(url, init));
     this.now = opts.now ?? Date.now;
   }
 
@@ -151,12 +179,8 @@ export class WebPush implements PushSender {
   }
 
   async send(target: PushTarget, message: PushMessage): Promise<PushResult> {
-    let endpointOrigin: string;
-    try {
-      endpointOrigin = new URL(target.endpoint).origin;
-    } catch {
-      return "gone";
-    }
+    if (!isPushEndpoint(target.endpoint)) return "gone";
+    const endpointOrigin = new URL(target.endpoint).origin;
     let body: Buffer;
     try {
       body = encryptPayload(target, utf8(JSON.stringify(message)));

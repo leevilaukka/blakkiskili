@@ -320,6 +320,19 @@ const MIGRATIONS: string[] = [
   ) STRICT;
   CREATE INDEX push_subscriptions_account ON push_subscriptions (account_id);
   `,
+
+  /* 20: announcements seen, per channel */ `
+  -- A row per announcement the account was served on any channel (bot, website banner, Web Push).
+  -- users.announcements_seen_at stays as the signup floor ("no backlog for new accounts"); this
+  -- table lets one channel mark only what it showed, so a Telegram-only announcement isn't
+  -- swallowed by dismissing a website banner (and vice versa).
+  CREATE TABLE announcement_seen (
+    user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    announcement_id INTEGER NOT NULL,            -- Announcement.publishedAt in epoch ms (unique)
+    seen_at         INTEGER NOT NULL,            -- epoch ms
+    PRIMARY KEY (user_id, announcement_id)
+  ) STRICT, WITHOUT ROWID;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

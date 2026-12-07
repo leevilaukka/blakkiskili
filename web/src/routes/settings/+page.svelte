@@ -469,8 +469,7 @@
     <section class="card card-panel mt-4">
       <h2>Ilmoitukset</h2>
       <p class="text-secondary">
-        Saat tähän selaimeen ilmoituksen, kun tunnuksesi on vaarassa poistua käyttämättömänä, vaikka et olisi kirjautunut Telegramilla.
-        Ilmoitukset kertovat vain tunnuksen poistamisesta; muuta tietoa niiden kautta ei lähetetä.
+        Saat tähän selaimeen ilmoituksen, kun tunnuksesi on vaarassa poistua käyttämättömänä tai kun julkaisemme ison tiedotteen.
       </p>
       {#if pushBlocked}
         <p class="notice">Selain estää ilmoitukset tältä sivustolta. Salli ne selaimen asetuksista, jos haluat ne käyttöön.</p>
