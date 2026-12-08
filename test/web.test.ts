@@ -1118,15 +1118,17 @@ describe("API: backdated drinks", () => {
 
 describe("API: the account's data", () => {
   const unzip = (bytes: Uint8Array) => {
-    // Reads the stored entries of our own zip: name → text.
+    // Reads the entries of our own zip (stored or DEFLATE): name → text.
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const out: Record<string, string> = {};
     let at = 0;
     while (view.getUint32(at, true) === 0x04034b50) {
+      const method = view.getUint16(at + 8, true);
       const size = view.getUint32(at + 18, true);
       const nameLength = view.getUint16(at + 26, true);
       const name = new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLength));
-      const data = bytes.subarray(at + 30 + nameLength, at + 30 + nameLength + size);
+      const raw = new Uint8Array(bytes.subarray(at + 30 + nameLength, at + 30 + nameLength + size));
+      const data = method === 8 ? Bun.inflateSync(raw, { windowBits: -15 }) : raw;
       expect(Bun.hash.crc32(data)).toBe(view.getUint32(at + 14, true));
       out[name] = new TextDecoder().decode(data);
       at += 30 + nameLength + size;
