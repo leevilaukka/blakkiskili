@@ -7,7 +7,7 @@
 //
 // Losing or changing APP_SECRET makes every stored account unreachable. Back it up.
 
-import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
 /**
  * Where a kili account can be signed in from: chat platforms (the bots) and the website's own
@@ -45,7 +45,7 @@ export function createCrypto(appSecret: string): Crypto {
   const dataKey = derive("data-aes-gcm");
 
   const hmac = (kind: string, id: string | number) =>
-    createHmac("sha256", idKey).update(`${kind}:${id}`).digest("hex");
+    new Bun.CryptoHasher("sha256", idKey).update(`${kind}:${id}`).digest("hex");
 
   return {
     // Telegram keeps the label it had before other platforms existed, so stored keys stay valid.
@@ -75,5 +75,5 @@ export function createCrypto(appSecret: string): Crypto {
  * recognise the sender's old groups. Never stored for users.
  */
 export function legacyHash(telegramId: number): string {
-  return createHash("sha256").update(String(telegramId)).digest("hex");
+  return new Bun.CryptoHasher("sha256").update(String(telegramId)).digest("hex");
 }

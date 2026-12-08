@@ -5,7 +5,6 @@
 // page. Instead of allowing 'unsafe-inline' scripts, the policy lists the sha256 of exactly the
 // inline scripts in the HTML being served, so injected markup can't run.
 
-import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 
@@ -14,7 +13,7 @@ const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 export function inlineScriptHashes(html: string): string[] {
   const hashes: string[] = [];
   for (const m of html.matchAll(INLINE_SCRIPT)) {
-    if (m[1]) hashes.push(`'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+    if (m[1]) hashes.push(`'sha256-${new Bun.CryptoHasher("sha256").update(m[1]).digest("base64")}'`);
   }
   return hashes;
 }
