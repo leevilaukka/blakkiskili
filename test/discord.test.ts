@@ -609,13 +609,15 @@ describe("Discord: secrets and order", () => {
     const h = await harness();
     const p = await h.register("62");
     await h.register("63");
-    h.discord.setWebhookDelay(100);
+    // Discord's side is slow: answering must not wait for it (the bot's own work is far quicker).
+    h.discord.setWebhookDelay(600);
     const order: string[] = [];
     const sendRaw = async (user: string, id: string, name: string) => {
       const body = JSON.stringify({ id, type: 2, token: `aW50ZXJhY3Rpb246${id}`, user: { id: user, username: `u${user}` }, data: { name } });
+      const req = await h.signed(body);
       const started = Date.now();
-      const res = await h.bot.handle(await h.signed(body));
-      order.push(`${id}:${Date.now() - started < 50 ? "fast" : "slow"}`);
+      const res = await h.bot.handle(req);
+      order.push(`${id}:${Date.now() - started < 300 ? "fast" : "slow"}`);
       return res;
     };
     await Promise.all([sendRaw("62", "o1", "kalja033"), sendRaw("62", "o2", "kalja05"), sendRaw("63", "o3", "help")]);
