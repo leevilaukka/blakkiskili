@@ -1,3 +1,4 @@
+import { GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
@@ -76,8 +77,9 @@ export class Stats {
     const top = this.top(
       this.deps.db
         .query(
-          `SELECT u.name_enc, ${valueExpr} AS value
+          `SELECT ${GROUP_NAMES}, ${valueExpr} AS value
            FROM group_members m JOIN users u ON u.id = m.user_id
+           ${GROUP_LOGINS}
            JOIN drinks d ON d.user_id = u.id AND d.created_at > ?
            WHERE m.group_id = ?
            GROUP BY u.id ORDER BY value DESC LIMIT 10`,

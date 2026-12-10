@@ -446,6 +446,37 @@ describe("Discord: a server is a group", () => {
     expect(h.services.groups.isMemberOf(member.id, groupId)).toBe(false);
   });
 
+  test("a server shows an account with a Telegram login by its Discord names; Telegram and web groups keep the Telegram ones", async () => {
+    const h = await harness();
+    const { profile } = h.services.accounts.register(tg(77), { name: "tgname", fullName: "Tessa Telegram", weight: 70, height: 170, gender: "nainen" });
+    await h.command("24", "yhdista", [{ name: "koodi", type: 3, value: h.services.identities.createLinkCode(profile.id).code }]);
+    h.discord.members.add("24");
+    await h.command("24", "moro", [], {});
+    await h.command("24", "kalja05");
+    h.clock.now += 30 * 60_000;
+    const server = h.services.groups.discordGroupId(GUILD);
+    const shown = (groupId: string) => h.services.groups.members(groupId).map((m) => [m.name, m.fullName]);
+    expect(shown(server)).toEqual([["user24", "User 24"]]);
+    for (const [name, args] of [["promillet", []], ["stats", []]] as const) {
+      const text = (await h.command("24", name, [...args], {})).text;
+      expect(text).toContain("user24");
+      expect(text).not.toContain("tgname");
+    }
+    // Elsewhere the account's own names, which follow Telegram.
+    h.services.groups.join(profile.id, -100123, "Telegram-ryhmä");
+    expect(shown(h.services.deps.crypto.groupKey(-100123))).toEqual([["tgname", "Tessa Telegram"]]);
+    const web = h.services.groups.createWeb(profile.id, "Verkko");
+    if (web === "limit") throw new Error("limit");
+    expect(shown(web.id)).toEqual([["tgname", "Tessa Telegram"]]);
+    // "Päivitä nimi" on Discord doesn't take the Telegram name away.
+    expect((await h.press("24", "m:amn")).text).toContain("Telegramista");
+    expect(h.services.accounts.get(profile.id)!.name).toBe("tgname");
+    // A new Discord name reaches the server's group with the next interaction.
+    await h.send("24", { type: 2, data: { name: "help", options: [] }, user: { id: "24", username: "uusi", global_name: "Uusi Nimi" } });
+    expect(shown(server)).toEqual([["uusi", "Uusi Nimi"]]);
+    expect(JSON.parse(h.services.accounts.exportGdpr(profile.id)!.json).identities.find((i: any) => i.platform === "discord").names).toEqual({ name: "uusi", fullName: "Uusi Nimi" });
+  });
+
   test("before anyone says /moro nothing is stored and the lists are empty; group commands need a server", async () => {
     const h = await harness();
     await h.register("44");

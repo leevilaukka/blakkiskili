@@ -75,6 +75,16 @@ export function cleanGroupName(raw: unknown, cut = false): string | null {
   return name.length >= 1 && [...name].length <= GROUP_NAME_MAX ? name : null;
 }
 
+/**
+ * A Telegram or Discord group shows its members by the names their login there has (both columns
+ * from the same place), so a Discord server never sees an account's Telegram name. Web groups,
+ * and logins whose names aren't known yet, use the account's. Needs `u` (users) and `m`
+ * (group_members) in the query.
+ */
+export const GROUP_LOGINS = `JOIN groups gk ON gk.id = m.group_id
+         LEFT JOIN identities il ON il.account_id = u.id AND il.platform = gk.kind AND il.name_enc IS NOT NULL`;
+export const GROUP_NAMES = "coalesce(il.name_enc, u.name_enc) AS name_enc, CASE WHEN il.id IS NULL THEN u.full_name_enc ELSE il.full_name_enc END AS full_name_enc";
+
 export class Groups {
   constructor(
     private readonly deps: Deps,
@@ -270,10 +280,11 @@ export class Groups {
     const now = this.deps.now();
     const rows = this.deps.db
       .query(
-        `SELECT u.id, u.name_enc, u.full_name_enc, u.chart_name, u.weight, u.height, u.gender,
+        `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.weight, u.height, u.gender,
                 m.joined_at, m.hide_on_screen, d.alcohol_mg, d.created_at
          FROM group_members m
          JOIN users u ON u.id = m.user_id
+         ${GROUP_LOGINS}
          LEFT JOIN drinks d ON d.user_id = u.id AND d.created_at > ?
          WHERE m.group_id = ?
          ORDER BY u.id, d.created_at, d.id`,

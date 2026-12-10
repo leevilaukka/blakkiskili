@@ -68,18 +68,20 @@ export function legacyExport(ctx: DiscordCtx): { html: string; files: RawFile[] 
 }
 
 /**
- * Resolves the sender's account and builds the context. Names aren't refreshed from Discord on
- * every interaction (Telegram's are): the account may have a name from Telegram or chosen on
- * the website. /tunnus and "Päivitä nimi" take Discord's.
+ * Resolves the sender's account and builds the context. The login's Discord names are kept up to
+ * date for the server's group (Identities.setNames); the account's own names are left alone, as
+ * they may come from Telegram or the website. /tunnus and "Päivitä nimi" take Discord's for it.
  */
 export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: string | null): DiscordCtx {
   const { services, config } = deps;
   const ref = { platform: "discord", platformUserId: user.id } as const;
   const identityId = services.identities.key(ref);
   const profile = services.accounts.byIdentity(identityId);
+  const names = { name: user.username, fullName: user.global_name || user.username };
   if (profile) {
     services.accounts.touch(profile.id);
     services.identities.ensureContact(ref);
+    services.identities.setNames(identityId, names.name, names.fullName);
   }
   // As on the website: an admin login on the account, and this login belongs to it.
   const admin = deps.adminKeys.has(identityId) || (!!profile && services.identities.list(profile.id).some((i) => deps.adminKeys.has(i.id)));
@@ -95,7 +97,7 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
       config,
       platform: {
         ref,
-        names: { name: user.username, fullName: user.global_name || user.username },
+        names,
         admin,
         inlineSearch: false,
         notifyAdmins: deps.notifyAdmins,

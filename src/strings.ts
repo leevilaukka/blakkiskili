@@ -289,6 +289,8 @@ export const S = {
     paivita: {
       button: E.refresh + " Päivitä nimi",
       done: "Nimi päivitetty! Nimesi on nyt: <b>{name}</b>. Nimi päivittyy myös automaattisesti, kun käytät bottia.",
+      from_telegram:
+        "Tunnuksesi nimi tulee Telegramista (<b>{name}</b>), ja se näkyy Telegram-ryhmissä ja verkkoryhmissä. Täällä palvelimien ryhmissä näkyy Discord-nimesi (<b>{platform_name}</b>), ja se päivittyy itsestään.",
     },
     kuvaaja: {
       button: E.chart + " Kuvaajan nimi: {choice}",

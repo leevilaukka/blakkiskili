@@ -420,6 +420,16 @@ const MIGRATIONS: string[] = [
   DROP TABLE groups;
   ALTER TABLE groups_new RENAME TO groups;
   `,
+
+  /* 26: each login's own names */ `
+  -- The names a login has on its platform (AES-GCM, like users.name_enc and full_name_enc),
+  -- refreshed whenever it is used. A Telegram or Discord group shows its members by these, so a
+  -- Discord server never sees the Telegram name of an account that has both (src/services/groups.ts);
+  -- NULL falls back to the account's own names. Only the Discord bot writes them so far: the
+  -- account's names already follow Telegram when it has a Telegram login.
+  ALTER TABLE identities ADD COLUMN name_enc TEXT;
+  ALTER TABLE identities ADD COLUMN full_name_enc TEXT;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

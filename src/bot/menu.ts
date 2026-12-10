@@ -802,6 +802,12 @@ const NODES: Record<string, Handler> = {
   }),
   amn: withProfile((ctx, p) => {
     const names = ctx.kili.platform.names;
+    // An account with a Telegram login is named by Telegram (the bot keeps it so); another
+    // platform's groups show that platform's names anyway (Identities.setNames).
+    const platform = ctx.kili.platform.ref?.platform;
+    if (names && platform !== "telegram" && ctx.kili.services.identities.find(p.id, "telegram")) {
+      return profileViewFor(ctx, fmt(S.asetukset.paivita.from_telegram, { name: p.name, platform_name: names.fullName }));
+    }
     const name = names?.name ?? p.name;
     ctx.kili.services.accounts.updateName(p.id, name, names?.fullName);
     return profileViewFor(ctx, fmt(S.asetukset.paivita.done, { name }));
@@ -812,7 +818,8 @@ const NODES: Record<string, Handler> = {
       return profileViewFor(ctx, S.asetukset.kuvaaja.changed);
     }
     return {
-      text: header(S.asetukset.title) + fmt(S.asetukset.kuvaaja.on_select, { full: p.fullName ?? p.name, username: p.name, now: p.chartName === "username" ? S.asetukset.kuvaaja.username : S.asetukset.kuvaaja.full }),
+      // The names this platform's groups show (on Telegram, the account's own).
+      text: header(S.asetukset.title) + fmt(S.asetukset.kuvaaja.on_select, { full: ctx.kili.platform.names?.fullName ?? p.fullName ?? p.name, username: ctx.kili.platform.names?.name ?? p.name, now: p.chartName === "username" ? S.asetukset.kuvaaja.username : S.asetukset.kuvaaja.full }),
       keyboard: [[btn(S.asetukset.kuvaaja.full, "amk:f"), btn(S.asetukset.kuvaaja.username, "amk:u")], back("am")],
     };
   }),

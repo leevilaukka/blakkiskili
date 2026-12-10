@@ -91,8 +91,8 @@ Discord (marked *modal*).
 | `am` | profile | ported |
 | `amw`, `amh` | weight, height | *modal* → `flowStep` `editWeight` / `editHeight` |
 | `amg[:m/f]` | gender | ported |
-| `amn` | update name | ported: takes the Discord username and display name |
-| `amk[:f/u]` | chart name | ported |
+| `amn` | update name | ported: takes the Discord username and display name; on an account with a Telegram login it says the account's name follows Telegram and servers show the Discord name |
+| `amk[:f/u]` | chart name | ported: shows the Discord names to choose between |
 | `ax` | download data (CSV) | adapted: as `/data` |
 | `an`, `ant:<id>` | anonymity on screens | ported |
 | `al`, `alc`, `alu`, `aluy` | linked platforms | ported |
@@ -145,5 +145,5 @@ Discord (marked *modal*).
 | Command usage stats (`command_usage`) | same table | ported | Same command names, still only totals per command. |
 | Rate limit (`ratelimit.ts`) | same limiter per Discord user | ported | |
 | One user's updates in order (`sequentialize`) | per-user queue | ported | Interactions are acknowledged at once (deferred) and handled in order per user. |
-| Account name kept fresh on every update | — | adapted | Not on every interaction: an account can have a name chosen on the website or come from Telegram, and Discord would overwrite it. Set at `/tunnus` and with "Päivitä nimi". |
+| Account name kept fresh on every update | login names kept fresh on every interaction | adapted | The Discord login's own names (`identities.name_enc`, `Identities.setNames`) are refreshed; the account's name isn't, as it may come from Telegram or the website. A server's group shows members by their Discord names (charts, listings, top 10, its web page and screens), so a server never sees an account's Telegram name. |
 | Encrypted contact (`ensureContact`) | same | ported | Stored for DMs. |

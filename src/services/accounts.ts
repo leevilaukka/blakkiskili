@@ -403,6 +403,7 @@ export class Accounts {
       platform: i.platform,
       createdAt: iso(i.createdAt),
       contact: i.platform === "telegram" || i.platform === "discord" ? (contacts.get(i.platform) ?? null) : null,
+      names: this.identities.names(userId, i.platform),
     }));
 
     const drinks = (
