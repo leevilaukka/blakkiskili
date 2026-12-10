@@ -21,4 +21,37 @@ export interface Announcement {
   push?: boolean;
 }
 
-export const ANNOUNCEMENTS: Announcement[] = [];
+export const ANNOUNCEMENTS: Announcement[] = [
+  {
+    publishedAt: "2026-12-10T18:58:00+02:00",
+    showOnWeb: false,
+    text: `🐐 <b>Bäää! On ilon ja onnen päivä, Kili on oppinut uusia temppuja!</b>
+
+Vanha vuohi pääsi ansaitulle eläkkeelle, ja laitumelle jäi kirmaamaan Bläkkiskili. Rippaus mitataan samalla kaavalla kuin ennenkin, mutta pikku-Kili ei ole pysynyt aitauksessaan:
+
+🍺 <b>Koko Alkon hylly taskussa</b>
+Telegramissa kirjoita privassa <code>@blakkiskili_bot jallu 4 cl</code>, Discordissa <code>/juoma</code> ja tuotteen nimi. Suosikit saa pikanapeiksi, ammattilaiskäyttöön. Kalorit lasketaan myös, halusit tai et.
+
+📷 <b>Kili syö viivakoodeja</b>
+Lähetä kuva tai numero (Discordissa <code>/viivakoodi</code>). Jos Alko ei tunne tölkkiäsi, opeta se Kilille, niin muutkin saavat sen.
+
+🌐 <b>Kili muutti nettiin</b>
+<a href="https://blakkiskili.party">blakkiskili.party</a>, kirjautumislinkki komennolla /web. Päiväkirja, reaaliaikaiset käyrät ja viivakoodiskanneri. Asenna puhelimeen, niin vuohenpoika kulkee mukana.
+
+📺 <b>Promillet telkkariin</b>
+Ryhmän näyttölinkillä koko bileiden meno näkyy isolta ruudulta. Ujoille /nimeton. Verkossa voi myös perustaa ryhmän ilman Telegramia ja haalia porukan mukaan <b>pikakutsulla</b>.
+
+🎮 <b>Bää myös Discordissa</b>
+Lisää botti verkkosivun Ryhmät-sivulta. Puhekanavalle saa ryhmän tilanteen näkyviin aktiviteettina.
+
+🎯 <b>Tiede!</b>
+Löytyykö alkometri? Puhalla ja kerro lukema: /mittaus. Kun puhalluksia on kertynyt tarpeeksi eri illoilta, Kili voi sovittaa laskennan juuri sinuun. (Kumpikaan luku ei kerro, oletko ajokunnossa. Edes Kili ei ole niin viisas.)
+
+🔒 <b>Kili ei kieli</b>
+Tunnisteet tiivistetään ja nimet salataan. /tiedot antaa kaikki tietosi, ja tunnuksen saa poistettua asetuksista milloin vain.
+
+💾 Vieläkö vuohen aikaiset CSV-tiedostot lojuvat latauskansiossa? /tuo herättää sumean historiasi henkiin.
+
+Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
+  },
+];
