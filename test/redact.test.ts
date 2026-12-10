@@ -33,3 +33,11 @@ describe("keeping the bot token out of logs", () => {
     expect(lines.at(-1)).toBe(TOKEN);
   });
 });
+
+describe("Discord", () => {
+  test("interaction tokens are masked wherever they appear", () => {
+    expect(redact("PATCH /webhooks/1/aW50ZXJhY3Rpb246MTIzOnNlY3JldA.x/messages/@original failed", [])).toBe(
+      "PATCH /webhooks/1/<redacted>/messages/@original failed",
+    );
+  });
+});

@@ -1,0 +1,630 @@
+// End-to-end: the real Discord bot + services against a fake Discord. Interactions are signed
+// with a key generated here, as Discord signs them; the bot's answers are the HTTP responses, and
+// everything it sends afterwards (filled-in answers, follow-ups, DMs) goes through the fake.
+
+import { describe, expect, test } from "bun:test";
+import { createDiscordBot } from "../src/discord/bot.ts";
+import { DiscordApi } from "../src/discord/api.ts";
+import { runDiscordAnnouncementJob } from "../src/discord/jobs.ts";
+import { notifyAccount } from "../src/bot/notify.ts";
+import { RateLimiter } from "../src/bot/ratelimit.ts";
+import type { Config } from "../src/config.ts";
+import { Products } from "../src/services/products.ts";
+import { Barcodes } from "../src/services/barcodes.ts";
+import type { Announcement } from "../src/announcements.ts";
+import { catalogJson } from "./fixtures.ts";
+import { setup, tg, TEST_SECRET } from "./helpers.ts";
+import { installLogRedaction } from "../src/lib/redact.ts";
+import type { Api } from "grammy";
+
+const BOT_TOKEN = "discord-bot-token-0123456789abcdef";
+const APP_ID = "100000000000000001";
+const ADMIN = "900000000000000009";
+const GUILD = "500000000000000005";
+const BEER_EAN = "4006381333931";
+
+const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
+
+async function keys() {
+  const kp = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as unknown as CryptoKeyPair;
+  const publicKey = hex(new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey)));
+  return { publicKey, privateKey: kp.privateKey };
+}
+
+interface Sent {
+  method: string;
+  path: string;
+  body: any;
+  files: string[];
+}
+
+/** A Discord that answers what the bot asks; `members` is who is in the test guild. */
+function fakeDiscord() {
+  const sent: Sent[] = [];
+  const members = new Set<string>();
+  const closedDms = new Set<string>();
+  const instances = new Map<string, unknown>();
+  let webhookDelay = 0;
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = (init?.method ?? "GET").toUpperCase();
+    let body: any = undefined;
+    const files: string[] = [];
+    if (init?.body instanceof FormData) {
+      body = JSON.parse(String(init.body.get("payload_json")));
+      for (const [k, v] of init.body.entries()) if (k.startsWith("files[")) files.push((v as unknown as File).name);
+    } else if (typeof init?.body === "string") body = JSON.parse(init.body);
+    else if (init?.body) body = JSON.parse(new TextDecoder().decode(init.body as Uint8Array));
+    if (url.hostname === "cdn.discordapp.com") return new Response(url.pathname.split("/").pop() ?? "");
+    const path = url.pathname.replace(/^\/api\/v10/, "");
+    sent.push({ method, path, body, files });
+    const ok = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
+    const notFound = (code: number) => new Response(JSON.stringify({ code, message: "Unknown" }), { status: 404, headers: { "content-type": "application/json" } });
+    if (path.startsWith("/webhooks/") && webhookDelay) await Bun.sleep(webhookDelay);
+    if (path === "/users/@me/channels") return ok({ id: `dm${body.recipient_id}` });
+    const dm = /^\/channels\/dm(\d+)\/messages$/.exec(path);
+    if (dm) {
+      return closedDms.has(dm[1]!)
+        ? new Response(JSON.stringify({ code: 50007, message: "Cannot send messages to this user" }), { status: 403, headers: { "content-type": "application/json" } })
+        : ok({ id: "1" });
+    }
+    const member = /^\/guilds\/(\d+)\/members\/(\d+)$/.exec(path);
+    if (member) return members.has(member[2]!) ? ok({ user: { id: member[2] } }) : notFound(10007);
+    if (/^\/guilds\/\d+$/.test(path)) return ok({ id: GUILD, name: "Testipalvelin" });
+    const inst = /^\/applications\/\d+\/activity-instances\/(.+)$/.exec(path);
+    if (inst) return instances.has(decodeURIComponent(inst[1]!)) ? ok(instances.get(decodeURIComponent(inst[1]!))) : notFound(10000);
+    return ok({});
+  }) as typeof fetch;
+  return {
+    fetchFn,
+    sent,
+    members,
+    closedDms,
+    instances,
+    setWebhookDelay: (ms: number) => (webhookDelay = ms),
+  };
+}
+
+const baseConfig = (publicKey: string): Config => ({
+  botToken: "123:TEST",
+  appSecret: TEST_SECRET,
+  dbPath: ":memory:",
+  adminIds: [1],
+  adminDiscordIds: [ADMIN],
+  mode: "polling",
+  port: 0,
+  inactivity: { deleteAfterDays: 730, warnDaysBefore: 30 },
+  backup: { everyMinutes: 60 },
+  accountLinking: true,
+  web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "./web/build" },
+  auth: { passkeys: false, local: false, discord: { clientId: APP_ID, clientSecret: "client-secret-0123456789" } },
+  discord: { applicationId: APP_ID, clientSecret: "client-secret-0123456789", botToken: BOT_TOKEN, publicKey },
+});
+
+/** Every message the bot sends: no Telegram HTML may be left in it. */
+function assertMarkdown(m: any) {
+  for (const e of m?.embeds ?? []) expect(e.description).not.toMatch(/<\/?(b|i|code|a)\b[^>]*>/);
+  if (typeof m?.content === "string") expect(m.content).not.toMatch(/<\/?(b|i|code|a)\b[^>]*>/);
+}
+
+async function harness(opts: { announcements?: Announcement[]; products?: boolean; photos?: Record<string, string | null> } = {}) {
+  const { publicKey, privateKey } = await keys();
+  const products = opts.products ? new Products() : undefined;
+  products?.load(catalogJson());
+  // Barcodes on, with a Worker that knows nothing (the catalogue's own EANs are found first).
+  const barcodes = opts.products
+    ? new Barcodes({ url: "https://api.test", fetch: (async () => new Response('{"error":"not_found"}', { status: 404 })) as unknown as typeof fetch })
+    : undefined;
+  const env = setup(undefined, opts.announcements ?? [], products, barcodes);
+  const discord = fakeDiscord();
+  const config = baseConfig(publicKey);
+  const api = new DiscordApi({ applicationId: APP_ID, botToken: BOT_TOKEN, fetch: discord.fetchFn });
+  const adminNotes: string[] = [];
+  const bot = createDiscordBot(config, env.services, {
+    api,
+    limiter: new RateLimiter(10_000, 60_000),
+    notifyAdmins: async (html) => void adminNotes.push(html),
+    barcodeIO: {
+      download: async (url) => new TextEncoder().encode(url.split("/").pop()),
+      decode: async (bytes) => opts.photos?.[new TextDecoder().decode(bytes)] ?? null,
+    },
+  });
+  let seq = 0;
+
+  async function signed(body: string, timestamp = Math.floor(env.clock.now / 1000)) {
+    const sig = new Uint8Array(await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(`${timestamp}${body}`)));
+    return new Request("https://kili.test/api/discord/interactions", {
+      method: "POST",
+      headers: { "x-signature-ed25519": hex(sig), "x-signature-timestamp": String(timestamp), "content-type": "application/json" },
+      body,
+    });
+  }
+
+  /** Sends an interaction as `user`; returns the immediate answer and what the bot sent after it. */
+  async function send(user: string, i: Record<string, unknown>, guild?: { permissions?: string }) {
+    seq += 1;
+    const interaction = {
+      id: `i${seq}`,
+      token: `aW50ZXJhY3Rpb246${seq}token`,
+      application_id: APP_ID,
+      ...(guild
+        ? { guild_id: GUILD, member: { user: { id: user, username: `user${user}`, global_name: `User ${user}` }, permissions: guild.permissions ?? "0" } }
+        : { user: { id: user, username: `user${user}`, global_name: `User ${user}` } }),
+      ...i,
+    };
+    const before = discord.sent.length;
+    const res = await bot.handle(await signed(JSON.stringify(interaction)));
+    const answer: any = res.status === 200 ? await res.json() : null;
+    await bot.idle();
+    const after = discord.sent.slice(before).filter((s) => s.path.includes(`/webhooks/${APP_ID}/aW50ZXJhY3Rpb246${seq}token`));
+    for (const s of after) assertMarkdown(s.body);
+    if (answer?.data) assertMarkdown(answer.data);
+    const edit = after.find((s) => s.method === "PATCH");
+    return { res, answer, after, edit, text: (edit?.body?.embeds?.[0]?.description ?? answer?.data?.embeds?.[0]?.description ?? "") as string };
+  }
+
+  const command = (user: string, name: string, options: unknown[] = [], guild?: { permissions?: string }, resolved?: unknown) =>
+    send(user, { type: 2, data: { name, options, ...(resolved ? { resolved } : {}) } }, guild);
+  const press = (user: string, customId: string, guild?: { permissions?: string }) =>
+    send(user, { type: 3, message: { id: "m1" }, data: { custom_id: customId, component_type: 2 } }, guild);
+  const select = (user: string, value: string) => send(user, { type: 3, message: { id: "m1" }, data: { custom_id: "sel", component_type: 3, values: [value] } });
+  const submit = (user: string, customId: string, values: Record<string, string>, fromMessage = true) =>
+    send(user, {
+      type: 5,
+      ...(fromMessage ? { message: { id: "m1" } } : {}),
+      data: { custom_id: customId, components: Object.entries(values).map(([k, v]) => ({ type: 1, components: [{ type: 4, custom_id: k, value: v }] })) },
+    });
+  const autocomplete = (user: string, options: unknown[]) => send(user, { type: 4, data: { name: "juoma", options } });
+
+  async function register(user: string) {
+    const m = await command(user, "tunnus");
+    expect(m.answer.type).toBe(9);
+    await submit(user, "f:r", { weight: "80", height: "180" }, false);
+    await press(user, "m:r:g:m");
+    const done = await press(user, "m:r:t:y");
+    expect(done.text).toContain("luotiin onnistuneesti");
+    return env.services.accounts.byIdentity(env.services.identities.key({ platform: "discord", platformUserId: user }))!;
+  }
+
+  const buttons = (r: { edit?: Sent }) =>
+    ((r.edit?.body?.components ?? []) as any[]).flatMap((row) => row.components).flatMap((c: any) => (c.type === 3 ? c.options.map((o: any) => o.value) : [c.custom_id ?? c.url]));
+
+  return { ...env, bot, discord, config, signed, send, command, press, select, submit, autocomplete, register, buttons, adminNotes, api };
+}
+
+describe("Discord: requests", () => {
+  test("answers PING, and refuses unsigned, wrongly signed and stale requests", async () => {
+    const h = await harness();
+    const ping = JSON.stringify({ id: "p", type: 1, token: "t" });
+    const ok = await h.bot.handle(await h.signed(ping));
+    expect(await ok.json()).toEqual({ type: 1 });
+
+    expect((await h.bot.handle(new Request("https://kili.test/x", { method: "POST", body: ping }))).status).toBe(401);
+    const forged = await h.signed(ping);
+    const tampered = new Request(forged.url, { method: "POST", headers: forged.headers, body: ping.replace('"p"', '"q"') });
+    expect((await h.bot.handle(tampered)).status).toBe(401);
+    const stale = await h.signed(ping, Math.floor(h.clock.now / 1000) - 3600);
+    expect((await h.bot.handle(stale)).status).toBe(401);
+  });
+
+  test("the same interaction twice is a replay and is refused", async () => {
+    const h = await harness();
+    const body = JSON.stringify({ id: "same", type: 2, token: "aW50ZXJhY3Rpb246x", user: { id: "11", username: "a" }, data: { name: "help" } });
+    expect((await h.bot.handle(await h.signed(body))).status).toBe(200);
+    expect((await h.bot.handle(await h.signed(body))).status).toBe(409);
+    await h.bot.idle();
+  });
+
+  test("the interactions route skips the same-origin check but nothing else does", async () => {
+    const { serveTestApp } = await import("./helpers.ts");
+    const h = await harness();
+    const app = serveTestApp({ services: h.services, botToken: "1:x", botUsername: "kili", origin: "https://kili.test", discordBot: h.bot });
+    try {
+      const ping = await h.signed(JSON.stringify({ id: "p2", type: 1, token: "t" }));
+      const res = await app(new Request("https://kili.test/api/discord/interactions", { method: "POST", headers: ping.headers, body: await ping.text() }));
+      expect(await res.json()).toEqual({ type: 1 });
+      const bad = await app(new Request("https://kili.test/api/discord/interactions", { method: "POST", body: "{}" }));
+      expect(bad.status).toBe(401);
+      // Another POST without our origin is still refused.
+      expect((await app(new Request("https://kili.test/api/groups", { method: "POST", body: "{}" }))).status).toBe(403);
+    } finally {
+      app.close();
+    }
+  });
+});
+
+describe("Discord: accounts", () => {
+  test("/tunnus opens a form, and the same gender and terms buttons as Telegram create the account", async () => {
+    const h = await harness();
+    const p = await h.register("21");
+    expect(p.weight).toBe(80);
+    expect(p.name).toBe("user21");
+    expect(p.fullName).toBe("User 21");
+    // The contact is stored for DMs.
+    expect(h.services.identities.contacts(p.id)).toEqual([{ platform: "discord", address: "21" }]);
+  });
+
+  test("a wrong value in the form says what is wrong and offers the form again", async () => {
+    const h = await harness();
+    await h.command("22", "tunnus");
+    const r = await h.submit("22", "f:r", { weight: "abc", height: "180" }, false);
+    expect(r.answer.type).toBe(5);
+    expect(r.answer.data.flags).toBe(64);
+    expect(r.text).toContain("Paino");
+    expect(h.buttons(r)).toContain("m:r");
+    expect(h.services.accounts.byIdentity(h.services.identities.key({ platform: "discord", platformUserId: "22" }))).toBeNull();
+  });
+
+  test("commands that need an account say how to make one, privately", async () => {
+    const h = await harness();
+    const r = await h.command("23", "kalja033");
+    expect(r.answer.type).toBe(4);
+    expect(r.answer.data.flags).toBe(64);
+    expect(r.answer.data.embeds[0].description).toContain("/tunnus");
+  });
+
+  test("/yhdista links this Discord login to an existing Telegram account", async () => {
+    const h = await harness();
+    const { profile } = h.services.accounts.register(tg(77), { name: "tgname", weight: 70, height: 170, gender: "nainen" });
+    const { code } = h.services.identities.createLinkCode(profile.id);
+    const r = await h.command("24", "yhdista", [{ name: "koodi", type: 3, value: code }]);
+    expect(r.text).toContain("tgname");
+    expect(h.services.identities.accountOf(h.services.identities.key({ platform: "discord", platformUserId: "24" }))).toBe(profile.id);
+    // Used once.
+    const again = await h.command("25", "yhdista", [{ name: "koodi", type: 3, value: code }]);
+    expect(again.text).toContain("vanhentunut");
+  });
+
+  test("/whoami, /tiedot and /data (which needs a Telegram login)", async () => {
+    const h = await harness();
+    await h.register("26");
+    expect((await h.command("26", "whoami")).text).toContain("Paino: 80kg");
+    const gdpr = await h.command("26", "tiedot");
+    expect(gdpr.edit!.files).toEqual(["blakkiskili-tiedot.zip"]);
+    const data = await h.command("26", "data");
+    expect(data.text).toContain("Telegram-tilin");
+    expect(data.edit!.files).toEqual([]);
+  });
+
+  test("deleting the account from settings", async () => {
+    const h = await harness();
+    const p = await h.register("27");
+    await h.press("27", "m:ad");
+    await h.press("27", "m:ad1");
+    const r = await h.press("27", "m:ad2");
+    expect(r.text).toContain("poistettu");
+    expect(h.services.accounts.get(p.id)).toBeNull();
+  });
+});
+
+describe("Discord: drinks", () => {
+  test("/kalja033 logs a beer and answers only to the person", async () => {
+    const h = await harness();
+    const p = await h.register("31");
+    const r = await h.command("31", "kalja033");
+    expect(r.answer).toEqual({ type: 5, data: { flags: 64 } });
+    expect(r.text).toContain("‰");
+    expect(h.services.drinks.last(p.id)?.description).toContain("kalja033");
+  });
+
+  test("the menu: buttons run the same nodes, forms replace typed input", async () => {
+    const h = await harness();
+    const p = await h.register("32");
+    const start = await h.command("32", "start");
+    expect(h.buttons(start)).toContain("m:j");
+    const juo = await h.press("32", "m:j");
+    expect(h.buttons(juo)).toContain("m:jo");
+    const form = await h.press("32", "m:jo");
+    expect(form.answer.type).toBe(9);
+    expect(form.answer.data.custom_id).toBe("f:jo");
+    const r = await h.submit("32", "f:jo", { drink: "4 40" });
+    expect(r.answer.type).toBe(6);
+    expect(r.text).toContain("4cl 40%");
+    expect(h.services.drinks.last(p.id)?.description).toContain("4cl 40%");
+    // Undo with the same confirmation.
+    const undo = await h.command("32", "laatta");
+    const yes = h.buttons(undo).find((b) => b.startsWith("m:juy:"))!;
+    await h.press("32", yes);
+    expect(h.services.drinks.last(p.id)).toBeNull();
+  });
+
+  test("backdated drinks: one form, then the same Tallenna button", async () => {
+    const h = await harness();
+    const p = await h.register("33");
+    const form = await h.command("33", "jalkikellotus");
+    expect(form.answer.type).toBe(9);
+    const r = await h.submit("33", "f:jk", { hours: "2", drinks: "33 4.7 4 40" }, false);
+    expect(h.buttons(r)).toContain("m:jks");
+    await h.press("33", "m:jks");
+    expect(h.services.drinks.since(p.id, 0)).toHaveLength(2);
+  });
+
+  test("a long menu folds its one-button rows into a select menu within Discord's limits", async () => {
+    const h = await harness();
+    const p = await h.register("34");
+    for (const amount of ["4 40", "33 4.7", "50 5", "16 12"]) {
+      await h.submit("34", "f:jo", { drink: amount });
+      await h.press("34", "m:jfa");
+    }
+    const juo = await h.press("34", "m:j");
+    const rows = juo.edit!.body.components as any[];
+    expect(rows.length).toBeLessThanOrEqual(5);
+    for (const row of rows) expect(row.components.length).toBeLessThanOrEqual(5);
+    const fav = h.services.favorites.list(p.id)[0]!;
+    expect(h.buttons(juo)).toContain(`m:jfl:${fav.id}`);
+    const before = h.services.drinks.since(p.id, 0).length;
+    await h.select("34", `m:jfl:${fav.id}`);
+    expect(h.services.drinks.since(p.id, 0).length).toBe(before + 1);
+  });
+
+  test("autocomplete searches the catalogue as inline mode does, and the choice logs the drink", async () => {
+    const h = await harness({ products: true });
+    const p = await h.register("35");
+    const ac = await h.autocomplete("35", [{ name: "tuote", type: 3, value: "jallu 4 cl", focused: true }]);
+    expect(ac.answer.type).toBe(8);
+    const choice = ac.answer.data.choices[0];
+    expect(choice.name).toContain("Jaloviina");
+    expect(choice.value).toMatch(/^\d+:/);
+    const r = await h.command("35", "juoma", [{ name: "tuote", type: 3, value: choice.value }]);
+    expect(r.text).toContain("Jaloviina");
+    expect(h.services.drinks.last(p.id)?.productId).toBeTruthy();
+    // Free text searches; servings of a product autocomplete the amount.
+    const search = await h.command("35", "juoma", [{ name: "tuote", type: 3, value: "karhu" }]);
+    expect(h.buttons(search).some((b) => b.startsWith("m:p:7000"))).toBe(true);
+    const amounts = await h.autocomplete("35", [{ name: "tuote", type: 3, value: "700004" }, { name: "maara", type: 3, value: "", focused: true }]);
+    expect(amounts.answer.data.choices.length).toBeGreaterThan(0);
+  });
+
+  test("/viivakoodi: a photo attachment is decoded and looked up like a typed number", async () => {
+    const h = await harness({ products: true, photos: { "beer.jpg": BEER_EAN } });
+    await h.register("36");
+    const photo = { id: "a1", url: "https://cdn.discordapp.com/attachments/1/2/beer.jpg", filename: "beer.jpg", size: 1000, content_type: "image/jpeg" };
+    const r = await h.command("36", "viivakoodi", [{ name: "kuva", type: 11, value: "a1" }], undefined, { attachments: { a1: photo } });
+    expect(r.text).toContain("Karjala");
+    expect(h.buttons(r).some((b) => b.startsWith("m:ps:700004"))).toBe(true);
+    const typed = await h.command("36", "viivakoodi", [{ name: "numero", type: 3, value: BEER_EAN }]);
+    expect(typed.text).toContain("Karjala");
+    const none = await h.command("36", "viivakoodi", [{ name: "kuva", type: 11, value: "a2" }], undefined, {
+      attachments: { a2: { ...photo, id: "a2", url: "https://cdn.discordapp.com/attachments/1/2/cat.jpg" } },
+    });
+    expect(none.text).toContain("viivakoodia");
+  });
+
+  test("/kuvaaja sends the chart as an attachment in the embed", async () => {
+    const h = await harness();
+    await h.register("37");
+    await h.command("37", "kalja05");
+    const r = await h.command("37", "kuvaaja");
+    expect(r.edit!.files).toEqual(["kuvaaja.png"]);
+    expect(r.edit!.body.embeds[0].image.url).toBe("attachment://kuvaaja.png");
+  });
+});
+
+describe("Discord: servers and groups", () => {
+  async function linked() {
+    const h = await harness();
+    const owner = await h.register("41");
+    const group = h.services.groups.createWeb(owner.id, "Kaverit");
+    if (group === "limit") throw new Error("limit");
+    return { h, owner, group };
+  }
+
+  test("only someone with Manage Server can link the server with the owner's code", async () => {
+    const { h, group } = await linked();
+    const { code } = h.services.groups.createDiscordCode(group.id);
+    const denied = await h.command("42", "yhdista-ryhma", [{ name: "koodi", type: 3, value: code }], { permissions: "0" });
+    expect(denied.text).toContain("Manage Server");
+    const ok = await h.command("42", "yhdista-ryhma", [{ name: "koodi", type: 3, value: code }], { permissions: String(1 << 5) });
+    expect(ok.text).toContain("Kaverit");
+    expect(h.services.groups.byGuild(GUILD)).toBe(group.id);
+    expect(h.services.groups.discordLink(group.id)).toEqual({ guildId: GUILD, name: "Testipalvelin" });
+  });
+
+  test("/moro joins the linked group; listings are public; people who left the server are taken out", async () => {
+    const { h, group } = await linked();
+    h.services.groups.redeemDiscordCode(h.services.groups.createDiscordCode(group.id).code, GUILD, null);
+    const member = await h.register("43");
+    h.discord.members.add("43");
+    const moro = await h.command("43", "moro", [], {});
+    expect(moro.text).toContain("Kaverit");
+    expect(moro.answer.data.flags).toBe(64);
+    await h.command("43", "kalja05");
+    h.clock.now += 30 * 60_000;
+    const listing = await h.command("41", "promillet", [], {});
+    expect(listing.answer).toEqual({ type: 5, data: { flags: 0 } });
+    expect(listing.text).toContain("user43");
+
+    // They leave the server: the next listing (after the cache) asks Discord and drops them.
+    h.discord.members.delete("43");
+    h.clock.now += 10 * 60_000;
+    const later = await h.command("41", "promillet", [], {});
+    expect(later.text).not.toContain("user43");
+    expect(h.services.groups.isMemberOf(member.id, group.id)).toBe(false);
+  });
+
+  test("a server without a group says how to link one; group commands need a server", async () => {
+    const h = await harness();
+    await h.register("44");
+    expect((await h.command("44", "moro", [], {})).text).toContain("/yhdista-ryhma");
+    const dm = await h.command("44", "moro");
+    expect(dm.answer.data.embeds[0].description).toContain("palvelimella");
+  });
+
+  test("the owner leaving unlinks the server; /irrota-ryhma unlinks too", async () => {
+    const { h, owner, group } = await linked();
+    h.services.groups.redeemDiscordCode(h.services.groups.createDiscordCode(group.id).code, GUILD, null);
+    const other = await h.register("45");
+    h.services.groups.joinViaDiscord(other.id, group.id);
+    h.services.groups.leaveGroup(owner.id, group.id);
+    expect(h.services.groups.byGuild(GUILD)).toBeNull();
+
+    h.services.groups.redeemDiscordCode(h.services.groups.createDiscordCode(group.id).code, GUILD, null);
+    const r = await h.command("45", "irrota-ryhma", [], { permissions: String(1 << 3) });
+    expect(r.text).toContain("irrotettu");
+    expect(h.services.groups.byGuild(GUILD)).toBeNull();
+  });
+});
+
+describe("Discord: linking from the group's web page", () => {
+  async function site(withBot = true) {
+    const h = await harness();
+    const owner = await h.register("61");
+    const member = await h.register("62");
+    const group = h.services.groups.createWeb(owner.id, "Kaverit");
+    if (group === "limit") throw new Error("limit");
+    h.services.groups.joinViaDiscord(member.id, group.id);
+    const { serveTestApp } = await import("./helpers.ts");
+    const origin = "https://kili.test";
+    const app = serveTestApp({ services: h.services, botToken: "1:x", botUsername: "kili", origin, ...(withBot ? { discordBot: h.bot } : {}) });
+    const call = async (method: string, path: string, who: { id: string }) => {
+      const cookie = `__Host-kili=${h.services.webSessions.createSession(who.id, null).sessionToken}`;
+      const headers: Record<string, string> = { cookie, ...(method === "GET" ? {} : { origin, "x-kili": "1" }) };
+      const res = await app(new Request(`${origin}${path}`, { method, headers }));
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    return { h, app, call, owner, member, group };
+  }
+
+  test("the owner makes a code, the server redeems it, the page shows the server, and either side unlinks", async () => {
+    const { h, app, call, owner, member, group } = await site();
+    try {
+      const path = `/api/groups/${group.id}/discord`;
+      expect((await call("GET", `/api/groups/${group.id}`, owner)).body.discord).toEqual({ linked: false, serverName: null, codeExpiresAt: null });
+      expect((await call("POST", path, member)).status).toBe(403);
+
+      const made = await call("POST", path, owner);
+      expect(made.status).toBe(200);
+      expect(made.body.code).toHaveLength(8);
+      const shown = (await call("GET", `/api/groups/${group.id}`, owner)).body.discord;
+      expect(shown.codeExpiresAt).toBe(made.body.expiresAt);
+      // Members see whether it's linked, never the code's expiry.
+      expect((await call("GET", `/api/groups/${group.id}`, member)).body.discord.codeExpiresAt).toBeNull();
+
+      await h.command("63", "yhdista-ryhma", [{ name: "koodi", type: 3, value: made.body.code }], { permissions: String(1 << 5) });
+      expect((await call("GET", `/api/groups/${group.id}`, member)).body.discord).toEqual({ linked: true, serverName: "Testipalvelin", codeExpiresAt: null });
+      expect((await call("POST", path, owner)).status).toBe(409);
+
+      expect((await call("DELETE", path, member)).status).toBe(403);
+      const unlinked = await call("DELETE", path, owner);
+      expect(unlinked.body.discord.linked).toBe(false);
+      expect(h.services.groups.byGuild(GUILD)).toBeNull();
+      expect((await call("DELETE", path, owner)).status).toBe(404);
+    } finally {
+      app.close();
+    }
+  });
+
+  test("a code works once and expires; without the Discord bot the page has no Discord section", async () => {
+    const { h, app, call, owner, group } = await site(false);
+    try {
+      expect((await call("GET", `/api/groups/${group.id}`, owner)).body.discord).toBeNull();
+      expect((await call("POST", `/api/groups/${group.id}/discord`, owner)).status).toBe(404);
+      const { code } = h.services.groups.createDiscordCode(group.id);
+      h.clock.now += 16 * 60_000;
+      expect(h.services.groups.redeemDiscordCode(code, GUILD, null)).toMatchObject({ ok: false, reason: "invalid" });
+      const fresh = h.services.groups.createDiscordCode(group.id).code;
+      expect(h.services.groups.redeemDiscordCode(fresh, GUILD, null)).toMatchObject({ ok: true });
+      expect(h.services.groups.redeemDiscordCode(fresh, "500000000000000006", null)).toMatchObject({ ok: false, reason: "invalid" });
+    } finally {
+      app.close();
+    }
+  });
+});
+
+describe("Discord: admins and notifications", () => {
+  test("admin commands: discord:<id> in ADMIN_IDS, or an account with an admin Telegram login", async () => {
+    const h = await harness();
+    expect((await h.command("51", "admin", [{ name: "stats", type: 1, options: [] }])).text).toContain("Ei käyttöoikeutta");
+    expect((await h.command(ADMIN, "admin", [{ name: "stats", type: 1, options: [] }])).text).toContain("Tilastoja");
+    // Telegram admin 1 links Discord 52.
+    const { profile } = h.services.accounts.register(tg(1), { name: "admin", weight: 70, height: 170, gender: "mies" });
+    h.services.identities.link(profile.id, { platform: "discord", platformUserId: "52" });
+    expect((await h.command("52", "admin", [{ name: "stats", type: 1, options: [] }])).text).toContain("Tilastoja");
+  });
+
+  test("a report of a user-added product reaches the admins", async () => {
+    const h = await harness({ products: true });
+    const adder = await h.register("53");
+    h.services.customProducts.save({ ean: "4006381333948", kind: "olut", name: "Pienpanimo IPA", sizeL: 0.33, abv: 6, kcal100: null }, adder.id, false);
+    await h.register("54");
+    await h.submit("54", "f:br:4006381333948", { message: "Väärä vahvuus" });
+    expect(h.adminNotes.join("\n")).toContain("Pienpanimo IPA");
+  });
+
+  test("warnings reach a Discord-only account by DM; closed DMs are undeliverable", async () => {
+    const h = await harness();
+    const p = await h.register("55");
+    const deps = { api: {} as Api, services: h.services, discord: h.api };
+    expect((await notifyAccount(deps, p.id, { telegram: "<b>Hei</b>" })).channel).toBe("discord");
+    const dm = h.discord.sent.find((s) => s.path === "/channels/dm55/messages")!;
+    expect(dm.body.embeds[0].description).toBe("**Hei**");
+    h.discord.closedDms.add("55");
+    expect((await notifyAccount(deps, p.id, { telegram: "Hei" })).status).toBe("undeliverable");
+  });
+
+  test("unseen announcements: once after an answer, and push ones as a DM to Discord-only accounts", async () => {
+    const t = Date.parse("2026-11-06T20:00:00Z");
+    const later = new Date(t + 3_600_000).toISOString();
+    const h = await harness({ announcements: [{ publishedAt: later, text: "Uutta!", push: true }] });
+    const p = await h.register("56");
+    h.clock.now = t + 2 * 3_600_000;
+    const r = await h.command("56", "help");
+    expect(r.after.some((s) => s.method === "POST" && JSON.stringify(s.body).includes("Uutta!"))).toBe(true);
+    expect((await h.command("56", "help")).after.some((s) => JSON.stringify(s.body).includes("Uutta!"))).toBe(false);
+
+    const other = await h.register("57");
+    expect(h.services.announcements.unseen(other)).toHaveLength(0); // new accounts get no backlog
+    const result = await runDiscordAnnouncementJob(h.api, h.services, async () => {});
+    expect(result.sent).toBe(0); // 56 saw it already; 57 joined after it
+    expect(h.services.announcements.unseen(p)).toHaveLength(0);
+  });
+});
+
+describe("Discord: secrets and order", () => {
+  test("no token reaches the logs when Discord fails", async () => {
+    const h = await harness();
+    const lines: string[] = [];
+    const target = { log: (...a: unknown[]) => lines.push(a.join(" ")), info: () => {}, warn: () => {}, debug: () => {}, error: (...a: unknown[]) => lines.push(a.map(String).join(" ")) };
+    const restore = installLogRedaction([BOT_TOKEN], target);
+    const saved = console.error;
+    console.error = target.error;
+    try {
+      const failing = new DiscordApi({ applicationId: APP_ID, botToken: BOT_TOKEN, fetch: (async () => new Response('{"code":0,"message":"boom"}', { status: 400 })) as unknown as typeof fetch });
+      const bot = createDiscordBot(h.config, h.services, { api: failing, limiter: new RateLimiter(10_000, 60_000) });
+      const body = JSON.stringify({ id: "x1", type: 2, token: "aW50ZXJhY3Rpb246c2VjcmV0", user: { id: "61", username: "a" }, data: { name: "help" } });
+      await bot.handle(await h.signed(body));
+      await bot.idle();
+    } finally {
+      console.error = saved;
+      restore();
+    }
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) {
+      expect(l).not.toContain(BOT_TOKEN);
+      expect(l).not.toContain("aW50ZXJhY3Rpb246c2VjcmV0");
+    }
+  });
+
+  test("one user's interactions are handled in order, and others don't wait for them", async () => {
+    const h = await harness();
+    const p = await h.register("62");
+    await h.register("63");
+    h.discord.setWebhookDelay(100);
+    const order: string[] = [];
+    const sendRaw = async (user: string, id: string, name: string) => {
+      const body = JSON.stringify({ id, type: 2, token: `aW50ZXJhY3Rpb246${id}`, user: { id: user, username: `u${user}` }, data: { name } });
+      const started = Date.now();
+      const res = await h.bot.handle(await h.signed(body));
+      order.push(`${id}:${Date.now() - started < 50 ? "fast" : "slow"}`);
+      return res;
+    };
+    await Promise.all([sendRaw("62", "o1", "kalja033"), sendRaw("62", "o2", "kalja05"), sendRaw("63", "o3", "help")]);
+    // Every answer to Discord is immediate (deferred), whatever is queued.
+    expect(order.every((o) => o.endsWith("fast"))).toBe(true);
+    await h.bot.idle();
+    h.discord.setWebhookDelay(0);
+    const descriptions = h.services.drinks.since(p.id, 0).map((d) => d.description);
+    expect(descriptions[0]).toContain("kalja033");
+    expect(descriptions[1]).toContain("kalja05");
+  });
+});

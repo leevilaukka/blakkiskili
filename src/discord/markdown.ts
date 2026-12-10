@@ -6,7 +6,13 @@
 const ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
 const unescape = (s: string) => s.replace(/&(lt|gt|amp|quot|#39);/g, (m) => ENTITIES[m]!);
 
-const escapePart = (s: string) => s.replace(/([\\*_~`|>#\-[\]()])/g, "\\$1").replace(/@/g, "@\u200b");
+// Inline markers anywhere; list, heading and quote markers only where Discord reads them (line starts).
+const escapePart = (s: string) =>
+  s
+    .replace(/([\\*_~`|[\]])/g, "\\$1")
+    .replace(/(^|\n)(\s*)([-#>+])/g, "$1$2\\$3")
+    .replace(/(^|\n)(\s*\d+)\.(?=\s)/g, "$1$2\\.")
+    .replace(/@/g, "@\u200b");
 
 /**
  * Escapes Discord markdown in plain text (also "@", so nothing can look like a mention). Bare web

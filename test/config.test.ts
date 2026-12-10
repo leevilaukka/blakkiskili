@@ -47,3 +47,44 @@ describe("MAINTAINER_TELEGRAM", () => {
     expect(() => load("<script>")).toThrow(/Telegram username/);
   });
 });
+
+describe("Discord bot settings", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+  const load = (env: Record<string, string>) => {
+    process.env = {
+      ...saved,
+      BOT_TOKEN: "1:x",
+      APP_SECRET: "x".repeat(32),
+      DISCORD_BOT_TOKEN: "",
+      DISCORD_PUBLIC_KEY: "",
+      DISCORD_CLIENT_ID: "",
+      DISCORD_CLIENT_SECRET: "",
+      WEB_ENABLED: "",
+      ...env,
+    };
+    return loadConfig();
+  };
+  const KEY = "ab".repeat(32);
+  const full = { DISCORD_BOT_TOKEN: "t", DISCORD_PUBLIC_KEY: KEY, DISCORD_CLIENT_ID: "123", DISCORD_CLIENT_SECRET: "s", WEB_ENABLED: "1", WEB_ORIGIN: "https://kili.test" };
+
+  test("on with the token, the key, the web sign-in's application and the website", () => {
+    expect(load({}).discord).toBeUndefined();
+    expect(load(full).discord).toEqual({ applicationId: "123", clientSecret: "s", botToken: "t", publicKey: KEY });
+  });
+
+  test("a half-done setup stops the start", () => {
+    expect(() => load({ ...full, DISCORD_PUBLIC_KEY: "" })).toThrow("together");
+    expect(() => load({ ...full, DISCORD_PUBLIC_KEY: "nothex" })).toThrow("64 hex");
+    expect(() => load({ ...full, DISCORD_CLIENT_ID: "", DISCORD_CLIENT_SECRET: "" })).toThrow("DISCORD_CLIENT_ID");
+    expect(() => load({ ...full, WEB_ENABLED: "" })).toThrow("WEB_ENABLED");
+  });
+
+  test("ADMIN_IDS takes Discord ids as discord:<id>", () => {
+    const c = load({ ADMIN_IDS: "12, discord:123456789012345678, x, discord:abc" });
+    expect(c.adminIds).toEqual([12]);
+    expect(c.adminDiscordIds).toEqual(["123456789012345678"]);
+  });
+});
