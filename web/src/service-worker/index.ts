@@ -44,7 +44,10 @@ async function page(request: Request): Promise<Response> {
     if (res.status < 500) {
       // Every route answers with the same index.html: keep the newest as the shell.
       // (A redirected response can't answer a later navigation.)
-      if (res.ok && !res.redirected && res.headers.get("content-type")?.startsWith("text/html")) await cache.put(SHELL, res.clone());
+      // Not the Discord Activity's page: it is served with a policy that lets Discord frame it.
+      if (res.ok && !res.redirected && new URL(request.url).pathname !== "/discord" && res.headers.get("content-type")?.startsWith("text/html")) {
+        await cache.put(SHELL, res.clone());
+      }
       return res;
     }
     return (await cache.match(SHELL)) ?? res;

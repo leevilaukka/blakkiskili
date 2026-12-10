@@ -1,6 +1,7 @@
 // Typed-input steps of the menu flows (private chat only), and CSV import via documents.
 
-import type { BotContext } from "./context.ts";
+import type { BotContext, MenuCtx } from "./context.ts";
+import type { PendingState } from "../services/pending.ts";
 import { displayName, importResultText } from "./context.ts";
 import {
   consumptionView,
@@ -21,7 +22,7 @@ import {
   reportView,
   registerView,
 } from "./menu.ts";
-import { back, sendHtml, sendView } from "./ui.ts";
+import { back, sendHtml, sendView, type View } from "./ui.ts";
 import { S } from "../strings.ts";
 import { fmt, raw } from "../lib/format.ts";
 import {
@@ -33,79 +34,108 @@ import {
 import { isValidHeight, isValidWeight } from "../services/accounts.ts";
 import { customCatalogDrink, customDrinkId, customServing, parseAmount } from "../lib/servings.ts";
 import { ABV_MAX, ABV_MIN, cleanProductName, cleanReportMessage, SIZE_MAX_L, SIZE_MIN_L } from "../services/customproducts.ts";
-import { notifyAdmins, productReportNotice } from "./admin.ts";
+import { productReportNotice } from "./admin.ts";
 
-/** Handles a private text message. Returns false if no flow was waiting for it. */
+/** What one typed answer did: the view to show, and the flow's state after it. */
+export interface FlowStep {
+  view: View;
+  /** The state to keep: the same object when unchanged, null when the flow ended. */
+  next: PendingState | null;
+  /** The answer was accepted (false: the view explains what was wrong). */
+  ok: boolean;
+}
+
+/**
+ * Handles a private text message. Returns false if no flow was waiting for it. The steps are
+ * flowStep's; this keeps the state in Pending, as Telegram has no forms.
+ */
 export async function handleFlowText(ctx: BotContext, text: string): Promise<boolean> {
-  const { identityId: userId, services, profile } = ctx.kili;
+  const { identityId: userId, services } = ctx.kili;
   if (!userId) return false;
   const state = services.pending.get(userId);
   if (!state) return false;
+  if (state.kind === "import") {
+    if (state.step !== "files") return false;
+    await sendHtml(ctx, S.import.send_files, [back("s")]);
+    return true;
+  }
+  const step = await flowStep(ctx, state, text);
+  if (!step) return false;
+  if (step.next === null) services.pending.clear(userId);
+  else if (step.next !== state) services.pending.set(userId, step.next);
+  await sendView(ctx, step.view);
+  return true;
+}
+
+/**
+ * One typed answer to a flow's question, on any platform: Telegram feeds it the next message,
+ * the Discord bot each field of a form (src/discord/). Null when the flow doesn't apply (no
+ * account, or a file import, which is Telegram's own).
+ */
+export async function flowStep(ctx: MenuCtx, state: PendingState, text: string): Promise<FlowStep | null> {
+  const { services, profile } = ctx.kili;
   const words = text.trim().split(/\s+/).filter(Boolean);
+  const stay = (view: View, ok = false): FlowStep => ({ view, next: state, ok });
+  const go = (view: View, next: PendingState | null): FlowStep => ({ view, next, ok: true });
 
   switch (state.kind) {
     case "register": {
       if (state.step === "weight") {
         const weight = parseIntStrict(words[0]);
-        if (!isValidWeight(weight)) return reply(ctx, registerView(S.register.weight_error));
-        services.pending.set(userId, { ...state, step: "height", weight });
-        return reply(ctx, registerView(S.register.height));
+        if (!isValidWeight(weight)) return stay(registerView(S.register.weight_error));
+        return go(registerView(S.register.height), { ...state, step: "height", weight });
       }
       if (state.step === "height") {
         const height = parseIntStrict(words[0]);
-        if (!isValidHeight(height)) return reply(ctx, registerView(S.register.height_error));
-        services.pending.set(userId, { ...state, step: "gender", height });
-        return reply(ctx, registerView(S.register.gender, [...genderKeyboard("r:g"), back("s")]));
+        if (!isValidHeight(height)) return stay(registerView(S.register.height_error));
+        return go(registerView(S.register.gender, [...genderKeyboard("r:g"), back("s")]), { ...state, step: "gender", height });
       }
       // gender and terms are answered with buttons; repeat the question.
       if (state.step === "gender") {
-        return reply(ctx, registerView(S.register.gender, [...genderKeyboard("r:g"), back("s")]));
+        return stay(registerView(S.register.gender, [...genderKeyboard("r:g"), back("s")]));
       }
-      return reply(ctx, registerTermsView(ctx));
+      return stay(registerTermsView(ctx));
     }
 
     case "customDrink": {
-      if (!profile) return false;
+      if (!profile) return null;
       const help = raw(S.juo.oma.help);
-      if (words.length !== 2) return reply(ctx, customDrinkView(fmt(S.juo.oma.error_words, { help })));
+      if (words.length !== 2) return stay(customDrinkView(fmt(S.juo.oma.error_words, { help })));
       const cl = parseNumber(words[0], "cl");
       const vol = parseNumber(words[1], "%");
-      if (!Number.isFinite(cl) || cl <= 0) return reply(ctx, customDrinkView(fmt(S.juo.oma.error_cl, { help })));
-      if (!Number.isFinite(vol) || vol <= 0 || vol >= 100) return reply(ctx, customDrinkView(fmt(S.juo.oma.error_vol, { help })));
+      if (!Number.isFinite(cl) || cl <= 0) return stay(customDrinkView(fmt(S.juo.oma.error_cl, { help })));
+      if (!Number.isFinite(vol) || vol <= 0 || vol >= 100) return stay(customDrinkView(fmt(S.juo.oma.error_vol, { help })));
       const mg = alcoholMgFromClPercent(cl, vol);
-      if (isAlcoholAmountOutOfLimits(mg)) return reply(ctx, customDrinkView(S.juo.oma.error_exceeds));
+      if (isAlcoholAmountOutOfLimits(mg)) return stay(customDrinkView(S.juo.oma.error_exceeds));
       const name = fmt(S.juo.oma.description, { cl, vol });
       services.drinks.add(profile.id, mg, name);
       // Stay in the flow so another custom drink can be typed right away.
-      return reply(ctx, juoView(ctx, profile, drankText(ctx, profile, name)));
+      return stay(juoView(ctx, profile, drankText(ctx, profile, name)), true);
     }
 
     case "late": {
-      if (!profile) return false;
+      if (!profile) return null;
       if (state.hours === undefined) {
         const hours = parseNumber(words[0]);
-        if (!Number.isFinite(hours) || hours < 0 || hours > 24) return reply(ctx, lateView(S.juo.late.hours_error));
-        services.pending.set(userId, { ...state, hours });
-        return reply(ctx, lateView(S.juo.late.input_drinks));
+        if (!Number.isFinite(hours) || hours < 0 || hours > 24) return stay(lateView(S.juo.late.hours_error));
+        return go(lateView(S.juo.late.input_drinks), { ...state, hours });
       }
-      if (words.length < 2 || words.length % 2 !== 0) return reply(ctx, lateView(S.juo.late.words_error, state.drinks.length > 0));
+      if (words.length < 2 || words.length % 2 !== 0) return stay(lateView(S.juo.late.words_error, state.drinks.length > 0));
       const added: { cl: number; vol: number }[] = [];
       for (let i = 0; i < words.length; i += 2) {
         const cl = parseNumber(words[i], "cl");
         const vol = parseNumber(words[i + 1], "%");
         const n = i / 2 + 1;
         if (!Number.isFinite(cl) || !Number.isFinite(vol) || cl <= 0 || cl > 250 || vol <= 0 || vol >= 100) {
-          return reply(ctx, lateView(fmt(S.juo.late.drink_error, { drink: n }), state.drinks.length > 0));
+          return stay(lateView(fmt(S.juo.late.drink_error, { drink: n }), state.drinks.length > 0));
         }
         if (isAlcoholAmountOutOfLimits(alcoholMgFromClPercent(cl, vol))) {
-          return reply(ctx, lateView(fmt(S.juo.late.out_of_limits, { drink: n }), state.drinks.length > 0));
+          return stay(lateView(fmt(S.juo.late.out_of_limits, { drink: n }), state.drinks.length > 0));
         }
         added.push({ cl, vol });
       }
       const drinks = [...state.drinks, ...added];
-      services.pending.set(userId, { ...state, drinks });
-      return reply(
-        ctx,
+      return go(
         lateView(
           fmt(S.juo.late.drinks_correct, {
             count: added.length,
@@ -113,123 +143,100 @@ export async function handleFlowText(ctx: BotContext, text: string): Promise<boo
           }),
           true,
         ),
+        { ...state, drinks },
       );
     }
 
     case "editWeight":
     case "editHeight": {
-      if (!profile) return false;
+      if (!profile) return null;
       const value = parseIntStrict(words[0]);
       const m = S.asetukset.muokkaa;
       if (state.kind === "editWeight") {
-        if (!isValidWeight(value)) return reply(ctx, { text: m.weight_error, keyboard: [back("am")] });
+        if (!isValidWeight(value)) return stay({ text: m.weight_error, keyboard: [back("am")] });
         services.accounts.updateWeight(profile.id, value);
       } else {
-        if (!isValidHeight(value)) return reply(ctx, { text: m.height_error, keyboard: [back("am")] });
+        if (!isValidHeight(value)) return stay({ text: m.height_error, keyboard: [back("am")] });
         services.accounts.updateHeight(profile.id, value);
       }
-      services.pending.clear(userId);
-      return reply(ctx, profileViewFor(ctx, state.kind === "editWeight" ? m.paino.changed : m.pituus.changed));
+      return go(profileViewFor(ctx, state.kind === "editWeight" ? m.paino.changed : m.pituus.changed), null);
     }
 
     case "consumptionDays": {
-      if (!profile) return false;
+      if (!profile) return null;
       const days = parseIntStrict(words[0]);
-      return reply(ctx, consumptionView(ctx, profile, days > 0 && days <= 3650 ? days : undefined));
+      return stay(consumptionView(ctx, profile, days > 0 && days <= 3650 ? days : undefined), true);
     }
 
     case "productAmount": {
-      if (!profile) return false;
+      if (!profile) return null;
       const drink = findDrink(ctx, state.drinkId);
-      if (!drink) {
-        services.pending.clear(userId);
-        return reply(ctx, juoView(ctx, profile, S.search.gone));
-      }
+      if (!drink) return { view: juoView(ctx, profile, S.search.gone), next: null, ok: false };
       const litres = parseAmount(text);
       const r = litres === null ? ({ error: "invalid" } as const) : customServing(drink, litres);
       if ("error" in r) {
         const error = r.error === "too_much" ? fmt(S.search.custom_too_much, { q: text.trim().slice(0, 30) }) : S.search.custom_invalid;
-        return reply(ctx, customAmountView(drink, error));
+        return stay(customAmountView(drink, error));
       }
-      services.pending.clear(userId);
-      return reply(ctx, juoView(ctx, profile, drankText(ctx, profile, logServing(ctx, profile, drink, r.serving))));
+      return go(juoView(ctx, profile, drankText(ctx, profile, logServing(ctx, profile, drink, r.serving))), null);
     }
 
     case "customProduct": {
-      if (!profile) return false;
+      if (!profile) return null;
       const { ean } = state;
       const C = S.custom;
       if (state.step === "name") {
         const name = cleanProductName(text);
-        if (!name) return reply(ctx, customStepView(ctx, ean, "name", C.name_error));
-        services.pending.set(userId, { ...state, step: "amount", name });
-        return reply(ctx, customStepView(ctx, ean, "amount"));
+        if (!name) return stay(customStepView(ctx, ean, "name", C.name_error));
+        return go(customStepView(ctx, ean, "amount"), { ...state, step: "amount", name });
       }
       if (state.step === "amount") {
         const sizeL = words.length === 2 ? parseAmount(words[0]!) : null;
         const abv = words.length === 2 ? parseNumber(words[1], "%") : NaN;
-        if (sizeL === null || !Number.isFinite(abv)) return reply(ctx, customStepView(ctx, ean, "amount", C.amount_error));
-        if (sizeL < SIZE_MIN_L || sizeL > SIZE_MAX_L) return reply(ctx, customStepView(ctx, ean, "amount", C.size_error));
-        if (abv < ABV_MIN || abv > ABV_MAX) return reply(ctx, customStepView(ctx, ean, "amount", C.abv_error));
+        if (sizeL === null || !Number.isFinite(abv)) return stay(customStepView(ctx, ean, "amount", C.amount_error));
+        if (sizeL < SIZE_MIN_L || sizeL > SIZE_MAX_L) return stay(customStepView(ctx, ean, "amount", C.size_error));
+        if (abv < ABV_MIN || abv > ABV_MAX) return stay(customStepView(ctx, ean, "amount", C.abv_error));
         const kind = state.productKind;
         if (customCatalogDrink({ ean, kind, name: state.name ?? "", sizeL, abv, kcal100: null }).servings.length === 0) {
-          return reply(ctx, customStepView(ctx, ean, "amount", C.no_serving));
+          return stay(customStepView(ctx, ean, "amount", C.no_serving));
         }
-        services.pending.set(userId, { ...state, step: "kcal", sizeL, abv });
-        return reply(ctx, customStepView(ctx, ean, "kcal"));
+        return go(customStepView(ctx, ean, "kcal"), { ...state, step: "kcal", sizeL, abv });
       }
       const kcal100 = parseNumber(text.replace(/\s+/g, ""), "kcal");
       if (!Number.isFinite(kcal100) || kcal100 < 0 || kcal100 >= 1000) {
-        return reply(ctx, customStepView(ctx, ean, "kcal", C.kcal_error));
+        return stay(customStepView(ctx, ean, "kcal", C.kcal_error));
       }
-      if (!state.name || !state.sizeL || !state.abv) {
-        services.pending.clear(userId);
-        return reply(ctx, juoView(ctx, profile));
-      }
-      services.pending.clear(userId);
+      if (!state.name || !state.sizeL || !state.abv) return { view: juoView(ctx, profile), next: null, ok: false };
       const { productKind: kind, name, sizeL, abv } = state;
-      return reply(ctx, saveCustomProduct(ctx, profile, { ean, kind, name, sizeL, abv, kcal100 }));
+      return go(saveCustomProduct(ctx, profile, { ean, kind, name, sizeL, abv, kcal100 }), null);
     }
 
     case "productReport": {
-      if (!profile) return false;
+      if (!profile) return null;
       const product = services.customProducts.get(state.ean);
-      if (!product) {
-        services.pending.clear(userId);
-        return reply(ctx, juoView(ctx, profile, S.custom.gone));
-      }
+      if (!product) return { view: juoView(ctx, profile, S.custom.gone), next: null, ok: false };
       const message = cleanReportMessage(text);
-      if (!message) return reply(ctx, reportView(product, S.custom.report_error));
-      services.pending.clear(userId);
+      if (!message) return stay(reportView(product, S.custom.report_error));
       const r = services.customProducts.report(product.ean, profile.id, message);
       if (!r.ok) {
-        if (r.reason === "gone") return reply(ctx, juoView(ctx, profile, S.custom.gone));
-        return reply(ctx, productView(ctx, customDrinkId(product.ean), S.custom.report_too_many));
+        if (r.reason === "gone") return { view: juoView(ctx, profile, S.custom.gone), next: null, ok: false };
+        return { view: productView(ctx, customDrinkId(product.ean), S.custom.report_too_many), next: null, ok: false };
       }
       if (r.created) {
         console.log(`Custom barcode product reported: ${product.ean} ${JSON.stringify(product.name)}`);
-        void notifyAdmins(ctx.api, ctx.kili.config.adminIds, productReportNotice(r.product, message));
+        void ctx.kili.platform.notifyAdmins(productReportNotice(r.product, message));
       }
-      return reply(ctx, productView(ctx, customDrinkId(product.ean), S.custom.report_sent));
+      return go(productView(ctx, customDrinkId(product.ean), S.custom.report_sent), null);
     }
 
     case "productSearch":
-      if (!profile) return false;
+      if (!profile) return null;
       // Stay in the flow: the user can refine the search by typing again.
-      return reply(ctx, searchResultsView(ctx, profile, text.trim().slice(0, 100)));
+      return stay(searchResultsView(ctx, profile, text.trim().slice(0, 100)), true);
 
     case "import":
-      if (state.step === "files") {
-        await sendHtml(ctx, S.import.send_files, [back("s")]);
-        return true;
-      }
-      return false;
+      return null;
   }
-}
-
-async function reply(ctx: BotContext, view: Parameters<typeof sendView>[1]): Promise<true> {
-  await sendView(ctx, view);
-  return true;
 }
 
 // ---------- import ----------

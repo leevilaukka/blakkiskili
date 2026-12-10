@@ -3,11 +3,19 @@ export interface Config {
   appSecret: string;
   dbPath: string;
   adminIds: number[];
+  /** Discord user ids in ADMIN_IDS, written there as discord:<id> (snowflakes don't fit a number). */
+  adminDiscordIds?: string[];
+  /**
+   * The Discord bot (src/discord/): on when DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY are set. Uses
+   * the same Discord application as the website's Discord sign-in (auth.discord), and the website's
+   * server for its interactions endpoint, so it needs both.
+   */
+  discord?: DiscordBotConfig;
   mode: "polling" | "webhook";
   webhookUrl?: string;
   webhookSecret?: string;
   port: number;
-  maintainer?: string; // name shown in /about and help, e.g. "leevilaukka"
+  maintainer?: string; // name shown in /about and help, and as the controller in the privacy text; required in production
   maintainerTelegram?: string; // Telegram username without "@", shown next to the name
   sourceUrl?: string; // link to this bot's source code, shown in /about
   inactivity: { deleteAfterDays: number; warnDaysBefore: number }; // deleteAfterDays 0 = keep forever
@@ -41,6 +49,23 @@ export interface Config {
      */
     local: boolean;
   };
+}
+
+export interface DiscordBotConfig {
+  /** The application's id (DISCORD_CLIENT_ID). */
+  applicationId: string;
+  /** The application's OAuth secret (DISCORD_CLIENT_SECRET), for the Activity's sign-in. */
+  clientSecret: string;
+  botToken: string;
+  /** Hex Ed25519 key that signs interactions (developer portal → General Information). */
+  publicKey: string;
+  /**
+   * DISCORD_ACTIVITY: the Activity (the linked group's screen in a voice channel) is on. Turn on
+   * only after enabling Activities in the developer portal: the bot then registers the Activity's
+   * Entry Point command with the others, which Discord refuses for an application without them,
+   * and once they are on Discord refuses a command list without it.
+   */
+  activity: boolean;
 }
 
 export interface OAuthClient {
@@ -97,6 +122,46 @@ function intEnv(name: string, fallback: number): number {
   return n;
 }
 
+/** The Discord bot's settings: both of its variables, or neither. */
+function discordBot(auth: Config["auth"], webEnabled: boolean): DiscordBotConfig | undefined {
+  const botToken = (process.env.DISCORD_BOT_TOKEN ?? "").trim();
+  const publicKey = (process.env.DISCORD_PUBLIC_KEY ?? "").trim().toLowerCase();
+  if (!botToken && !publicKey) {
+    if (isOn("DISCORD_ACTIVITY")) throw new Error("DISCORD_ACTIVITY needs the Discord bot (DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY)");
+    return undefined;
+  }
+  if (!botToken || !publicKey) throw new Error("DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY must be set together (or neither)");
+  if (!/^[0-9a-f]{64}$/.test(publicKey)) throw new Error("DISCORD_PUBLIC_KEY must be the application's public key (64 hex characters)");
+  if (!auth.discord) throw new Error("The Discord bot needs DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET (the same application)");
+  if (!/^\d{1,20}$/.test(auth.discord.clientId)) throw new Error("DISCORD_CLIENT_ID must be the application's id");
+  if (!webEnabled) throw new Error("The Discord bot needs the website (WEB_ENABLED): Discord sends interactions to WEB_ORIGIN/api/discord/interactions");
+  return { applicationId: auth.discord.clientId, clientSecret: auth.discord.clientSecret, botToken, publicKey, activity: isOn("DISCORD_ACTIVITY") };
+}
+
+/** "1, discord:2" → Telegram ids and Discord ids. */
+export function parseAdminIds(raw: string): { telegram: number[]; discord: string[] } {
+  const telegram: number[] = [];
+  const discord: string[] = [];
+  for (const entry of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const d = /^discord:(\d{1,20})$/i.exec(entry);
+    if (d) discord.push(d[1]!);
+    else if (Number.isSafeInteger(Number(entry)) && Number(entry) > 0) telegram.push(Number(entry));
+  }
+  return { telegram, discord };
+}
+
+/**
+ * MAINTAINER names the controller in the privacy text, which the law requires: in production
+ * (NODE_ENV=production, set by the Docker image) the bot won't start without it.
+ */
+function maintainer(): string | undefined {
+  const name = (process.env.MAINTAINER ?? "").trim();
+  if (!name && process.env.NODE_ENV === "production") {
+    throw new Error("MAINTAINER must be set in production: the privacy text names the controller (the person running Bläkkiskili)");
+  }
+  return name || undefined;
+}
+
 export function loadConfig(): Config {
   const mode = (process.env.BOT_MODE ?? "polling") as Config["mode"];
   if (mode !== "polling" && mode !== "webhook") throw new Error("BOT_MODE must be polling or webhook");
@@ -104,15 +169,13 @@ export function loadConfig(): Config {
     botToken: required("BOT_TOKEN"),
     appSecret: required("APP_SECRET"),
     dbPath: process.env.DB_PATH ?? "./data/kili.sqlite",
-    adminIds: (process.env.ADMIN_IDS ?? "")
-      .split(",")
-      .map((s) => Number(s.trim()))
-      .filter((n) => Number.isSafeInteger(n) && n > 0),
+    adminIds: parseAdminIds(process.env.ADMIN_IDS ?? "").telegram,
+    adminDiscordIds: parseAdminIds(process.env.ADMIN_IDS ?? "").discord,
     mode,
     webhookUrl: process.env.WEBHOOK_URL || undefined,
     webhookSecret: process.env.WEBHOOK_SECRET || undefined,
     port: Number(process.env.PORT ?? 8080),
-    maintainer: process.env.MAINTAINER || undefined,
+    maintainer: maintainer(),
     maintainerTelegram: telegramHandle(process.env.MAINTAINER_TELEGRAM),
     sourceUrl: process.env.SOURCE_URL || undefined,
     inactivity: {
@@ -145,6 +208,7 @@ export function loadConfig(): Config {
       local: isOn("LOCAL_ACCOUNTS"),
     },
   };
+  config.discord = discordBot(config.auth, config.web.enabled);
   if (config.web.enabled) {
     let url: URL;
     try {

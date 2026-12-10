@@ -17,6 +17,7 @@ import type { GroupAdmins } from "../groupadmins.ts";
 import type { GroupPhotos, ProductPhotos } from "../photos.ts";
 import type { Live } from "./live.ts";
 import type { Views } from "./views.ts";
+import type { ActivityInstance } from "../../discord/api.ts";
 
 export interface WebAppOptions {
   services: Services;
@@ -49,6 +50,19 @@ export interface WebAppOptions {
   ogLogo?: Uint8Array;
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
+  /**
+   * The Discord bot (src/discord/bot.ts), when configured: Discord sends its interactions to
+   * POST /api/discord/interactions. Also turns on the Discord Activity's endpoint.
+   */
+  discordBot?: { handle(req: Request): Promise<Response> };
+  /**
+   * The Discord Activity (web/src/routes/discord), with DISCORD_ACTIVITY: the application's
+   * id (its page is served from https://<id>.discordsays.com through Discord's proxy) and a way to
+   * ask Discord, with the bot's token, who is in an Activity instance and on which server.
+   */
+  discordActivity?: { applicationId: string; instance(instanceId: string): Promise<ActivityInstance | null> };
+  /** Discord user ids in ADMIN_IDS (discord:<id>); their sessions get /api/admin too. */
+  adminDiscordIds?: readonly string[];
   /** Live-update timing; tests shorten it. */
   live?: { tickMs?: number; minGapMs?: number; maxTotal?: number; maxPerOwner?: number };
 }

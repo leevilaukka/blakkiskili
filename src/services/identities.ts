@@ -98,6 +98,30 @@ export class Identities {
       .run(this.key(ref), accountId, ref.platform, this.encryptContact(ref), this.deps.now());
   }
 
+  /**
+   * The login's own names on its platform (a Discord server's group shows these, not the
+   * account's). Written only when they changed.
+   */
+  setNames(identityId: string, name: string, fullName: string | null) {
+    const row = this.deps.db.query("SELECT name_enc, full_name_enc FROM identities WHERE id = ?").get(identityId) as
+      | { name_enc: string | null; full_name_enc: string | null }
+      | null;
+    if (!row) return;
+    const plain = (v: string | null) => (v === null ? null : this.deps.crypto.decrypt(v));
+    if (plain(row.name_enc) === name && plain(row.full_name_enc) === fullName) return;
+    const enc = (v: string | null) => (v === null ? null : this.deps.crypto.encrypt(v));
+    this.deps.db.query("UPDATE identities SET name_enc = ?, full_name_enc = ? WHERE id = ?").run(enc(name), enc(fullName), identityId);
+  }
+
+  /** The login's own names, when known (see setNames). */
+  names(accountId: string, platform: Platform): { name: string; fullName: string | null } | null {
+    const row = this.deps.db.query("SELECT name_enc, full_name_enc FROM identities WHERE account_id = ? AND platform = ?").get(accountId, platform) as
+      | { name_enc: string | null; full_name_enc: string | null }
+      | null;
+    if (!row?.name_enc) return null;
+    return { name: this.deps.crypto.decrypt(row.name_enc), fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc) };
+  }
+
   /** Stores the encrypted contact if it's missing (identities migrated without one). */
   ensureContact(ref: IdentityRef) {
     this.deps.db
@@ -139,6 +163,18 @@ export class Identities {
       this.attach(accountId, ref);
       return "ok";
     })();
+  }
+
+  /** Accounts with a login on `platform` and none on `without` (e.g. Discord-only, for DMs Telegram would send). */
+  accountsOnlyOn(platform: Platform, without: Platform): string[] {
+    return (
+      this.deps.db
+        .query(
+          `SELECT DISTINCT i.account_id FROM identities i
+           WHERE i.platform = ? AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.account_id = i.account_id AND o.platform = ?)`,
+        )
+        .all(platform, without) as { account_id: string }[]
+    ).map((r) => r.account_id);
   }
 
   /** The account's login on `platform`, if any. */

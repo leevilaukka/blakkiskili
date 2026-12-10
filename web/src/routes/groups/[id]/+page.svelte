@@ -11,6 +11,8 @@
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { session } from "#lib/session.svelte.ts";
 
+  const KIND_LABEL = { telegram: "Telegram-ryhmä", discord: "Discord-palvelin", web: "Verkkoryhmä" } as const;
+
   const id = page.params.id!;
   let view = $state<GroupView | null>(null);
   let error = $state("");
@@ -171,7 +173,7 @@
   {#if view}
     <div class="mb-5">
       <h1>{view.group.name}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-secondary">{view.group.memberCount} jäsentä · {view.group.kind === "telegram" ? "Telegram-ryhmä" : "Verkkoryhmä"} · päivittyy automaattisesti ({clock(view.now)})</p>
+      <p class="mt-1.5 mb-0 text-lg text-secondary">{view.group.memberCount} jäsentä · {KIND_LABEL[view.group.kind]} · päivittyy automaattisesti ({clock(view.now)})</p>
     </div>
 
     <div class="grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6">

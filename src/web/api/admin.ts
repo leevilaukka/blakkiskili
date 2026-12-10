@@ -84,6 +84,7 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
         activeUsers30: g.activeUsers30,
         groups: g.groups,
         telegramGroups: g.telegramGroups,
+        discordGroups: g.discordGroups,
         activeGroups7: g.activeGroups7,
         activeGroups14: g.activeGroups14,
         activeGroups30: g.activeGroups30,

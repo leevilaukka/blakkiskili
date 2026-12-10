@@ -15,6 +15,7 @@ import { authRoutes } from "./api/auth.ts";
 import { barcodeRoutes } from "./api/barcodes.ts";
 import { calibrationRoutes } from "./api/calibration.ts";
 import { Ctx, type Api, type Handler, type Routes, type WebAppOptions } from "./api/context.ts";
+import { discordRoutes } from "./api/discord.ts";
 import { docsRoutes } from "./api/docs.ts";
 import { drinkRoutes } from "./api/drinks.ts";
 import { favoriteRoutes } from "./api/favorites.ts";
@@ -42,7 +43,7 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
-const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, calibrationRoutes, adminRoutes];
+const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, calibrationRoutes, adminRoutes, discordRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 
@@ -59,7 +60,10 @@ export function createWebApp(opts: WebAppOptions) {
     if (client) oauth[platform] = new OidcClient(platform, client, `${opts.origin}/api/auth/${platform}/callback`, now, opts.oidcFetch);
   }
   const providers: LoginProvider[] = ["telegram", ...(Object.keys(oauth) as OAuthPlatform[]), ...(auth.passkeys ? (["passkey"] as const) : [])];
-  const adminIdentities = new Set((opts.adminIds ?? []).map((id) => services.identities.key({ platform: "telegram", platformUserId: id })));
+  const adminIdentities = new Set([
+    ...(opts.adminIds ?? []).map((id) => services.identities.key({ platform: "telegram", platformUserId: id })),
+    ...(opts.adminDiscordIds ?? []).map((id) => services.identities.key({ platform: "discord", platformUserId: id })),
+  ]);
   const api: Api = {
     services,
     opts,

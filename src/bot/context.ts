@@ -2,6 +2,7 @@ import type { Context } from "grammy";
 import type { User } from "grammy/types";
 import type { Config } from "../config.ts";
 import type { Profile } from "../services/accounts.ts";
+import type { IdentityRef } from "../services/identities.ts";
 import type { ImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
 import { fmt, raw } from "../lib/format.ts";
@@ -16,9 +17,35 @@ export interface KiliFlavor {
   profile: Profile | null;
   services: Services;
   config: Config;
+  /** What the menus need from the chat platform the update came from (Telegram or Discord). */
+  platform: PlatformHooks;
+}
+
+/**
+ * The few things the menus (menu.ts) and typed-input steps (flows.ts) need from the platform, so
+ * the Telegram bot and the Discord bot (src/discord/) can share them.
+ */
+export interface PlatformHooks {
+  /** The sender's login, to register it; null for updates without a person. */
+  ref: IdentityRef | null;
+  /** The sender's names as the platform shows them (registration, "Päivitä nimi"); null without a person. */
+  names: { name: string; fullName: string } | null;
+  /** The sender is an admin (ADMIN_IDS). */
+  admin: boolean;
+  /** "Hae tuotteita" opens the platform's own as-you-type search (Telegram's inline mode). */
+  inlineSearch: boolean;
+  /** Sends a message to every admin. Never throws. */
+  notifyAdmins(html: string): Promise<void>;
+  /** The original bot's CSV files (Asetukset → Lataa tiedot). */
+  sendLegacyExport(): Promise<unknown>;
 }
 
 export type BotContext = Context & { kili: KiliFlavor };
+
+/** What the shared views need: the services and the platform, not grammY's context. */
+export interface MenuCtx {
+  kili: KiliFlavor;
+}
 
 /** Name shown in group listings, same rule as the original: @username, else full name. */
 export function displayName(from: User): string {
@@ -74,9 +101,29 @@ export function webPrivacyText(config: Config) {
   return raw(fmt(S.privacy_web, { methods: methods.join(", "), logins: raw(logins) }));
 }
 
+/** The privacy text's Discord paragraph, or nothing when the Discord bot is off. */
+export function discordPrivacyText(config: Config) {
+  if (!config.discord) return raw("");
+  return raw(fmt(S.privacy_discord, { activity: raw(config.discord.activity ? S.privacy_discord_activity : "") }));
+}
+
+/** Who the controller is (MAINTAINER, required in production), and the Telegram contact when set. */
+export function controllerText(config: Config) {
+  const t = S.privacy_controller;
+  const handle = config.maintainerTelegram ? `@${config.maintainerTelegram}` : undefined;
+  if (!config.maintainer) return raw(handle ? fmt(t.named, { who: handle }) : t.unnamed);
+  return raw(fmt(t.named, { who: config.maintainer }) + (handle ? fmt(t.contact, { handle }) : ""));
+}
+
 /** The privacy text (bot help and the website's /privacy page), with the configured retention and contact details. */
 export function privacyHtml(config: Config): string {
-  return fmt(`${S.help.privacy.text}${S.help.privacy.command_usage}`, { ...contactExtras(config), retention: retentionText(config), calibration: raw(S.privacy_calibration), web: webPrivacyText(config) });
+  return fmt(`${S.help.privacy.text}${S.help.privacy.command_usage}`, {
+    controller: controllerText(config),
+    retention: retentionText(config),
+    calibration: raw(S.privacy_calibration),
+    discord: discordPrivacyText(config),
+    web: webPrivacyText(config),
+  });
 }
 
 /**
@@ -118,7 +165,7 @@ export function importResultText(r: ImportResult): string {
 
 /** Terms of service with the configured retention policy. */
 export function termsHtml(config: Config): string {
-  return fmt(S.terms, { retention: retentionText(config) });
+  return fmt(S.terms, { retention: retentionText(config), where: config.web.enabled ? fmt(" ja verkkosivulla {url}", { url: `${config.web.origin}/terms` }) : "" });
 }
 
 /**

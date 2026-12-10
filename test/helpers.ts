@@ -46,11 +46,18 @@ export function serveTestApp(opts: WebAppOptions) {
   });
 }
 
+/**
+ * The variables that turn the Discord bot on. Bun loads a developer's .env into tests too: a dev
+ * bot's settings there must not switch it on (and its checks) in tests that load the config.
+ */
+export const DISCORD_BOT_ENV = ["DISCORD_BOT_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_ACTIVITY"] as const;
+
 /** A full Config without needing a .env (CI has none): the required variables are set only while it loads. */
 export function testConfig(): Config {
   const saved = { ...process.env };
   process.env.BOT_TOKEN ??= "1:x";
   process.env.APP_SECRET ??= "x".repeat(32);
+  for (const k of DISCORD_BOT_ENV) delete process.env[k];
   try {
     return loadConfig();
   } finally {

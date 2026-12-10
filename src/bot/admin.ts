@@ -11,10 +11,17 @@ import { S } from "../strings.ts";
  * Sends an operational alert to every admin in ADMIN_IDS. Never throws. Alerts for the same
  * key are sent at most once per `cooldownMs` so a job failing every hour doesn't spam.
  */
-export function createAdminAlerts(api: Api, config: Config, cooldownMs = 12 * 3600_000, now = () => Date.now()) {
+export function createAdminAlerts(
+  api: Api,
+  config: Config,
+  cooldownMs = 12 * 3600_000,
+  now = () => Date.now(),
+  /** Also to the Discord admins (src/discord/notify.ts), when the Discord bot is on. */
+  alsoTo?: (html: string) => Promise<void>,
+) {
   const lastSent = new Map<string, number>();
   return async function alert(key: string, message: string) {
-    message = redact(message, [config.botToken]);
+    message = redact(message, [config.botToken, config.discord?.botToken ?? "", config.discord?.clientSecret ?? ""]);
     console.error(`[alert:${key}] ${message}`);
     const last = lastSent.get(key);
     if (last !== undefined && now() - last < cooldownMs) return;
@@ -23,6 +30,7 @@ export function createAdminAlerts(api: Api, config: Config, cooldownMs = 12 * 36
     for (const id of config.adminIds) {
       await api.sendMessage(id, text, { parse_mode: "HTML" }).catch((e) => console.error("Could not alert admin:", describeError(e)));
     }
+    await alsoTo?.(text).catch((e) => console.error("Could not alert admin:", describeError(e)));
   };
 }
 

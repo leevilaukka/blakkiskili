@@ -8,6 +8,7 @@ import { fmt } from "../lib/format.ts";
 import { S } from "../strings.ts";
 import { retentionParams } from "./context.ts";
 import { notifyAccount } from "./notify.ts";
+import type { DiscordApi } from "../discord/api.ts";
 
 const SEND_INTERVAL_MS = 50; // stay well under Telegram's ~30 messages/second limit
 
@@ -19,8 +20,8 @@ export interface JobResult {
 }
 
 /**
- * Warns the accounts due for one. A Telegram login is tried first; an account without one (or
- * whose bot is blocked) gets a Web Push if it turned notifications on in the settings — that is
+ * Warns the accounts due for one. A Telegram login is tried first, then a Discord login (a DM);
+ * an account without either (or whose bots can't reach it) gets a Web Push if it turned notifications on in the settings — that is
  * how accounts made with Google, Microsoft or a passkey can still be warned before deletion.
  */
 export async function runInactivityJob(
@@ -29,6 +30,7 @@ export async function runInactivityJob(
   config: Config,
   sleep: (ms: number) => Promise<unknown> = Bun.sleep,
   push?: PushSender,
+  discord?: DiscordApi,
 ): Promise<JobResult> {
   const policy = config.inactivity;
   const result: JobResult = { warned: 0, undeliverable: 0, failed: 0, deleted: 0 };
@@ -43,7 +45,7 @@ export async function runInactivityJob(
   };
 
   for (const target of services.inactivity.dueForWarning(policy)) {
-    const outcome = await notifyAccount({ api, services, push }, target.userId, { telegram: text, push: pushMessage });
+    const outcome = await notifyAccount({ api, services, push, discord }, target.userId, { telegram: text, push: pushMessage });
     if (outcome.telegramAttempted) await sleep(SEND_INTERVAL_MS);
 
     if (outcome.status === "ok") {

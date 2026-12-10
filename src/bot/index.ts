@@ -6,7 +6,8 @@ import { displayName, fullName, type BotContext } from "./context.ts";
 import { CB_CHART, CB_CHART_DEMO, commandMenus, handleChartPage, handleDemoChartPage, registerCommands } from "./commands.ts";
 import { handleMenuCallback, searchResultsView } from "./menu.ts";
 import { handleFlowText, handleImportDocument } from "./flows.ts";
-import { CB_MENU, sendHtml, sendView } from "./ui.ts";
+import { CB_MENU, sendExport, sendHtml, sendView } from "./ui.ts";
+import { notifyAdmins as telegramNotifyAdmins } from "./admin.ts";
 import { RateLimiter, rateLimit } from "./ratelimit.ts";
 import { registerInline, type InlineOptions } from "./inline.ts";
 import { registerMembershipUpdates } from "./groupmembers.ts";
@@ -28,11 +29,17 @@ export interface BotOptions extends InlineOptions {
   limiter?: RateLimiter;
   /** Downloading and decoding barcode photos; replaced in tests. */
   barcodeIO?: BarcodeIO;
+  /**
+   * Messages to the admins (new product reports, limits). Default: Telegram messages to ADMIN_IDS;
+   * index.ts also reaches the admins on Discord.
+   */
+  notifyAdmins?: (html: string) => Promise<void>;
 }
 
 export function createBot(config: Config, services: Services, opts: BotOptions = {}): Bot<BotContext> {
   const limiter = opts.limiter ?? new RateLimiter(30, 60_000);
   const bot = new Bot<BotContext>(config.botToken);
+  const notifyAdmins = opts.notifyAdmins ?? ((html: string) => telegramNotifyAdmins(bot.api, config.adminIds, html));
 
   // Updates are handled concurrently (see polling.ts), but one user's updates in order: a typed
   // answer must not be processed before the step that asked for it has finished.
@@ -57,7 +64,22 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
         profile = { ...profile, name, fullName: full };
       }
     }
-    ctx.kili = { identityId, profile, services, config };
+    ctx.kili = {
+      identityId,
+      profile,
+      services,
+      config,
+      platform: {
+        ref,
+        names: from ? { name: displayName(from), fullName: fullName(from) } : null,
+        admin: !!from && config.adminIds.includes(from.id),
+        get inlineSearch() {
+          return !!ctx.me?.supports_inline_queries;
+        },
+        notifyAdmins,
+        sendLegacyExport: () => (ctx.from ? sendExport(ctx, ctx.from.id) : Promise.resolve(false)),
+      },
+    };
     await next();
   });
 

@@ -399,6 +399,54 @@ const MIGRATIONS: string[] = [
   -- (MIN_TRIAL_SAMPLES readings), before it has beaten the default on held-out evenings.
   ALTER TABLE users ADD COLUMN bac_model_trial INTEGER NOT NULL DEFAULT 0 CHECK (bac_model_trial IN (0, 1));
   `,
+
+  /* 25: Discord servers as groups */ `
+  -- A Discord server is a group of its own, like a Telegram chat (src/discord/groups.ts): made on
+  -- the first /moro there, with id Crypto.guildKey(server id), name_enc the server's name and
+  -- guild_enc the AES-GCM encrypted server id, which the bot needs to ask Discord who is still in
+  -- the server. The kind CHECK can't be altered, so the table is rebuilt; migrate() runs this with
+  -- foreign keys off, so dropping the old table doesn't cascade to the tables that reference it.
+  CREATE TABLE groups_new (
+    id         TEXT PRIMARY KEY,                 -- HMAC of the Telegram chat or Discord server id; random for web groups
+    created_at INTEGER NOT NULL,
+    name_enc   TEXT,
+    kind       TEXT NOT NULL DEFAULT 'telegram' CHECK (kind IN ('telegram', 'web', 'discord')),
+    owner_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
+    chat_enc   TEXT,
+    guild_enc  TEXT
+  ) STRICT;
+  INSERT INTO groups_new (id, created_at, name_enc, kind, owner_id, chat_enc)
+    SELECT id, created_at, name_enc, kind, owner_id, chat_enc FROM groups;
+  DROP TABLE groups;
+  ALTER TABLE groups_new RENAME TO groups;
+  `,
+
+  /* 26: each login's own names */ `
+  -- The names a login has on its platform (AES-GCM, like users.name_enc and full_name_enc),
+  -- refreshed whenever it is used. A Telegram or Discord group shows its members by these, so a
+  -- Discord server never sees the Telegram name of an account that has both (src/services/groups.ts);
+  -- NULL falls back to the account's own names. Only the Discord bot writes them so far: the
+  -- account's names already follow Telegram when it has a Telegram login.
+  ALTER TABLE identities ADD COLUMN name_enc TEXT;
+  ALTER TABLE identities ADD COLUMN full_name_enc TEXT;
+  `,
+
+  /* 27: event screens in Discord Activities */ `
+  -- The Discord Activity (web/src/routes/discord) shows the server's group's screen in a voice
+  -- channel. Each participant gets a short-lived screen token, bound to the Activity instance and
+  -- to them (holder: Crypto.activityKey of both; a new one replaces theirs). Kept apart from
+  -- screen_tokens: no account made them (anyone in the call may watch, member or not) and they
+  -- don't count against a group's screen links.
+  CREATE TABLE activity_screens (
+    token_hash TEXT PRIMARY KEY,                 -- Crypto.webTokenKey
+    group_id   TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    holder     TEXT NOT NULL UNIQUE,             -- Crypto.activityKey(instance id, Discord user id)
+    created_at INTEGER NOT NULL,                 -- epoch ms
+    expires_at INTEGER NOT NULL                  -- epoch ms
+  ) STRICT;
+  CREATE INDEX activity_screens_group ON activity_screens (group_id);
+  CREATE INDEX activity_screens_expires ON activity_screens (expires_at);
+  `,
 ];
 
 export function openDatabase(path: string): Database {
@@ -413,10 +461,25 @@ export function openDatabase(path: string): Database {
 /** Runs the pending migrations, up to `target` (tests use it to build an old schema). */
 export function migrate(db: Database, target = MIGRATIONS.length): void {
   const { user_version: current } = db.query("PRAGMA user_version").get() as { user_version: number };
-  for (let v = current; v < target; v += 1) {
-    db.transaction(() => {
-      db.run(MIGRATIONS[v]!);
-      db.run(`PRAGMA user_version = ${v + 1}`);
-    })();
+  if (current >= target) return;
+  // Foreign keys are off while migrating, as SQLite advises for rebuilding a table (its CHECKs
+  // can't be altered): with them on, dropping a table others reference would cascade. Each
+  // migration must leave no more violations than there were before it, or it is rolled back.
+  const violations = () => db.query("PRAGMA foreign_key_check").all().length;
+  const { foreign_keys: enforced } = db.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
+  db.run("PRAGMA foreign_keys = OFF");
+  try {
+    let before = violations();
+    for (let v = current; v < target; v += 1) {
+      db.transaction(() => {
+        db.run(MIGRATIONS[v]!);
+        const after = violations();
+        if (after > before) throw new Error(`Migration ${v + 1} broke ${after - before} foreign key reference(s)`);
+        before = after;
+        db.run(`PRAGMA user_version = ${v + 1}`);
+      })();
+    }
+  } finally {
+    if (enforced) db.run("PRAGMA foreign_keys = ON");
   }
 }

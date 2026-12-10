@@ -1,0 +1,190 @@
+<script lang="ts">
+  // The Discord Activity: the event screen of this Discord server's group, shown
+  // in a voice channel. Discord serves this page from https://<application id>.discordsays.com
+  // through its proxy (the server redirects the Activity's start URL here, src/web/static.ts).
+  //
+  // Sign-in: the Embedded App SDK's authorize gives a code, which the server exchanges, checking
+  // with Discord that the person is in this Activity instance and which server it is on (never the
+  // SDK's guildId), and answers with an hour's screen token for that server's group. Names are as
+  // on every screen: members who hide are "Nimetön". The token is asked for again before it ends.
+  import { DiscordSDK } from "@discord/embedded-app-sdk";
+  import { onMount } from "svelte";
+  import type { ScreenView } from "../../../../shared/api.ts";
+  import { activitySession, screenWith, watchScreen, type WatchStatus } from "#lib/activity.ts";
+  import { api, ApiError } from "#lib/api.ts";
+  import Chart from "#lib/Chart.svelte";
+  import { clock, decimal1, permille } from "#lib/format.ts";
+
+  let view = $state<ScreenView | null>(null);
+  let status = $state<"starting" | WatchStatus | "ended">("starting");
+  let problem = $state<{ title: string; text: string } | null>(null);
+  let innerWidth = $state(800);
+  let innerHeight = $state(450);
+
+  // Picture-in-picture and phones are small: the chart alone; the heading and the board when there's room.
+  const small = $derived(innerWidth < 520 || innerHeight < 300);
+  const showBoard = $derived(!small && innerWidth >= 900 && !!view && view.members.length > 1);
+  const boardRows = $derived(view?.members.filter((m) => m.permille > 0.005) ?? []);
+
+  const PROBLEMS: Record<string, { title: string; text: string }> = {
+    no_group: {
+      title: "Palvelimella ei ole vielä ryhmää",
+      text: "Ryhmä syntyy, kun joku sanoo palvelimella /moro. Sen jälkeen aktiviteetti näyttää liittyneiden promillet.",
+    },
+    not_in_activity: { title: "Et ole tässä aktiviteetissa", text: "Liity äänikanavan aktiviteettiin ja avaa se uudelleen." },
+    too_many_screens: { title: "Liian monta katsojaa", text: "Ryhmän kuvaajaa katsoo jo niin moni, ettei uusia mahdu. Yritä myöhemmin uudelleen." },
+    off: { title: "Aktiviteetti ei ole käytössä", text: "Tällä palvelimella ei ole Discord-bottia käytössä." },
+    outside: { title: "Avaa Discordissa", text: "Tämä sivu toimii vain Discordin äänikanavan aktiviteettina." },
+    denied: { title: "Kirjautuminen peruttiin", text: "Bläkkiskili tarvitsee Discord-tunnuksesi tunnisteen tarkistaakseen, että olet tässä aktiviteetissa. Avaa aktiviteetti uudelleen." },
+    ended: { title: "Kuvaaja on päättynyt", text: "Aktiviteetti on päättynyt. Avaa se uudelleen." },
+    network: { title: "Yhteys ei toimi", text: "Bläkkiskiliin ei saatu yhteyttä. Avaa aktiviteetti hetken päästä uudelleen." },
+  };
+
+  onMount(() => {
+    let stopWatch: (() => void) | undefined;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    let sdk: DiscordSDK;
+    let clientId: string;
+
+    /** A screen token from the server for this person in this instance (also the access token for the SDK). */
+    async function signIn() {
+      const { code } = await sdk.commands.authorize({ client_id: clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
+      return activitySession(code, sdk.instanceId);
+    }
+
+    function follow(token: string, expiresAt: number) {
+      stopWatch?.();
+      stopWatch = watchScreen(token, {
+        update: (v) => (view = v),
+        status: (s) => (status = s),
+        end: () => {
+          // Expired early or replaced: try once more for a new token; if that fails, it's over.
+          void refresh(true);
+        },
+      });
+      clearTimeout(refreshTimer);
+      // Ten minutes before the token ends (it lasts an hour), checked again with Discord.
+      refreshTimer = setTimeout(() => void refresh(false), Math.max(expiresAt - Date.now() - 10 * 60_000, 30_000));
+    }
+
+    let refreshing = false;
+    async function refresh(afterEnd: boolean) {
+      if (stopped || refreshing) return;
+      refreshing = true;
+      try {
+        const next = await signIn();
+        if (!stopped) follow(next.token, next.expiresAt);
+      } catch (e) {
+        if (afterEnd || (e instanceof ApiError && [403, 404].includes(e.status))) {
+          stopWatch?.();
+          status = "ended";
+          problem = (e instanceof ApiError && PROBLEMS[e.code]) || PROBLEMS.ended!;
+        } else {
+          // The old token still works for a while: try again in a minute.
+          refreshTimer = setTimeout(() => void refresh(false), 60_000);
+        }
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    (async () => {
+      try {
+        const config = await api.config();
+        if (!config.discordActivity) return void (problem = PROBLEMS.off!);
+        clientId = config.discordActivity;
+      } catch {
+        return void (problem = PROBLEMS.network!);
+      }
+      try {
+        sdk = new DiscordSDK(clientId);
+      } catch {
+        // No frame_id and instance_id: not opened by Discord.
+        return void (problem = PROBLEMS.outside!);
+      }
+      try {
+        await sdk.ready();
+        let session;
+        try {
+          session = await signIn();
+        } catch (e) {
+          if (e instanceof ApiError) throw e;
+          return void (problem = PROBLEMS.denied!); // the authorize prompt was closed
+        }
+        await sdk.commands.authenticate({ access_token: session.accessToken });
+        view = await screenWith(session.token);
+        status = "live";
+        if (!stopped) follow(session.token, session.expiresAt);
+      } catch (e) {
+        problem = (e instanceof ApiError && PROBLEMS[e.code]) || PROBLEMS.network!;
+      }
+    })();
+
+    return () => {
+      stopped = true;
+      stopWatch?.();
+      clearTimeout(refreshTimer);
+    };
+  });
+</script>
+
+<svelte:window bind:innerWidth bind:innerHeight />
+
+<svelte:head>
+  <title>{view?.title ?? "Bläkkiskili"} · Discord</title>
+  <meta name="referrer" content="no-referrer" />
+</svelte:head>
+
+<main class={["flex h-screen min-h-0 flex-col overflow-hidden", small ? "gap-1 p-1.5" : "gap-3 p-[clamp(0.75rem,2vw,1.5rem)]"]}>
+  {#if problem}
+    <div class="m-auto max-w-[32rem] p-3 text-center">
+      <h1 class="text-[1.3rem] tracking-normal">{problem.title}</h1>
+      <p class="text-secondary">{problem.text}</p>
+    </div>
+  {:else if !view}
+    <p class="m-auto text-secondary">{status === "reconnecting" ? "Yhteys katkesi, yritetään uudelleen…" : "Ladataan…"}</p>
+  {:else}
+    {#if !small}
+      <header class="min-w-0">
+        <h1 class="flex items-center gap-[0.4em] truncate text-[clamp(1.3rem,3.5vw,2.4rem)] tracking-normal">
+          <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="40" height="40" />
+          {view.title}
+        </h1>
+        <p class="m-0 text-secondary">
+          Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}
+        </p>
+      </header>
+    {/if}
+    <div class={["grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4", showBoard ? "grid-cols-[minmax(0,2fr)_minmax(14rem,1fr)]" : "grid-cols-[minmax(0,1fr)]"]}>
+      <section class="min-h-0">
+        {#if view.chart.lines.length}
+          <Chart data={view.chart} big legend={!small} fill />
+        {:else}
+          <p class="text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
+        {/if}
+      </section>
+      {#if showBoard}
+        {#if boardRows.length}
+          <ol class="grid max-h-full gap-1 self-start overflow-hidden" aria-label="Tilanne">
+            {#each boardRows as m, i (m.name)}
+              <li class="grid grid-cols-[2ch_1fr_auto_auto] items-baseline gap-3 border-b border-line-soft py-1.5 text-[1.15rem]">
+                <span class="text-muted tabular-nums">{i + 1}</span>
+                <span class="wrap-anywhere">{m.name}</span>
+                <span class="font-bold tabular-nums">{permille(m.permille)}<small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
+                <span class="text-[0.7em] whitespace-nowrap text-secondary">{decimal1(m.standardDrinks12h)} ann.</span>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <p class="m-0 self-start text-secondary">Kenelläkään ei ole nyt promilleja.</p>
+        {/if}
+      {/if}
+    </div>
+    {#if !small}
+      <footer class="text-xs text-secondary">
+        Nimet ja promillet näkyvät kaikille tämän kanavan aktiviteetissa. Nimettömäksi pääsee komennolla <code>/nimeton</code>. Promillet ovat laskennallisia arvioita.
+      </footer>
+    {/if}
+  {/if}
+</main>

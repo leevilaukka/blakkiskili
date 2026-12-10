@@ -217,6 +217,8 @@ export interface Config {
   localAccounts: boolean;
   /** Web Push is configured: the settings page can turn notifications on (VAPID keys set). */
   push: boolean;
+  /** The Discord application's id when its Activity is on (DISCORD_ACTIVITY), for /discord. */
+  discordActivity: string | null;
   presets: PresetItem[];
 }
 
@@ -318,7 +320,8 @@ export interface CustomProductRequest {
 
 // ---------- groups and event screens ----------
 
-export type GroupKind = "telegram" | "web";
+/** discord: a Discord server, a group of its own like a Telegram chat. */
+export type GroupKind = "telegram" | "web" | "discord";
 
 export interface GroupSummary {
   id: string;
@@ -392,6 +395,17 @@ export interface JamPreview {
 
 
 /** What an event screen shows: no controls, and hidden members are anonymised. */
+/**
+ * POST /api/discord/activity: the Discord Activity's screen token (sent as `Authorization: Bearer`
+ * to /api/screen and /api/screen/events), and the Discord access token for the Embedded App SDK's
+ * authenticate command. The screen token lasts an hour; the Activity asks for a new one before.
+ */
+export interface ActivitySession {
+  token: string;
+  expiresAt: number;
+  accessToken: string;
+}
+
 export interface ScreenView {
   now: number;
   title: string;
@@ -653,6 +667,7 @@ export interface AdminView {
     activeUsers30: number;
     groups: number;
     telegramGroups: number;
+    discordGroups: number;
     activeGroups7: number;
     activeGroups14: number;
     activeGroups30: number;

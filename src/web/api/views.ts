@@ -96,7 +96,7 @@ export function createViews(services: Services, now: () => number, isTelegramAdm
 
   const summary = (info: GroupInfo, p: Profile, hideOnScreen: boolean): GroupSummary => ({
     id: info.id,
-    name: info.name ?? "Telegram-ryhmä",
+    name: info.name ?? (info.kind === "discord" ? "Discord-palvelin" : "Telegram-ryhmä"),
     kind: info.kind,
     memberCount: info.memberCount,
     isOwner: services.groups.ownerOf(info.id) === p.id,

@@ -22,6 +22,10 @@ export interface WebServerOptions {
   messageAccount?: WebAppOptions["messageAccount"];
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
+  /** The Discord bot, when configured (see WebAppOptions.discordBot). */
+  discordBot?: WebAppOptions["discordBot"];
+  /** Its Activity (see WebAppOptions.discordActivity). */
+  discordActivity?: WebAppOptions["discordActivity"];
   /** Tests shorten these; production uses the defaults. */
   idleTimeout?: number;
   live?: WebAppOptions["live"];
@@ -42,7 +46,8 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
     fetch(req) {
       if (req.method !== "GET" && req.method !== "HEAD") return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       if (!site) return withSecurityHeaders(new Response("Not found", { status: 404 }));
-      return site.serve(new URL(req.url).pathname);
+      const url = new URL(req.url);
+      return site.serve(url.pathname, url.search);
     },
     error(e) {
       console.error("Web request failed:", e);
@@ -60,13 +65,16 @@ function readLogo(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
     botUsername,
     origin: config.web.origin,
     adminIds: config.adminIds,
+    adminDiscordIds: config.adminDiscordIds,
+    discordBot,
+    discordActivity,
     notifyAdmins,
     messageAccount,
     docs: docsHtml(config),
@@ -75,7 +83,7 @@ export function startWebServer({ config, services, botUsername, notifyAdmins, me
     pushPublicKey,
     live,
   });
-  const site = new StaticSite(config.web.distDir, app.meta);
+  const site = new StaticSite(config.web.distDir, app.meta, config.discord?.activity ? { applicationId: config.discord.applicationId } : undefined);
   if (!site.available) console.warn(`Web: no build in ${config.web.distDir}; only the API works (bun run web:build).`);
   const server = serveWebApp(app, { port: config.web.port, idleTimeout, site });
   console.log(`Web: listening on :${server.port} (${config.web.origin})`);

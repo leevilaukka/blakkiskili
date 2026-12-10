@@ -7,6 +7,7 @@ import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
+import type { GroupKind } from "./groups.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
 
 export type ChartName = "full" | "username";
@@ -402,6 +403,7 @@ export class Accounts {
       platform: i.platform,
       createdAt: iso(i.createdAt),
       contact: i.platform === "telegram" || i.platform === "discord" ? (contacts.get(i.platform) ?? null) : null,
+      names: this.identities.names(userId, i.platform),
     }));
 
     const drinks = (
@@ -433,7 +435,7 @@ export class Accounts {
     const memberships = (
       this.deps.db
         .query(
-          `SELECT g.id, g.name_enc, g.kind, g.created_at, g.chat_enc, g.owner_id,
+          `SELECT g.id, g.name_enc, g.kind, g.created_at, g.chat_enc, g.guild_enc, g.owner_id,
                   m.joined_at, m.hide_on_screen
            FROM group_members m JOIN groups g ON g.id = m.group_id
            WHERE m.user_id = ? ORDER BY m.joined_at, g.id`,
@@ -441,9 +443,10 @@ export class Accounts {
         .all(userId) as {
           id: string;
           name_enc: string | null;
-          kind: "telegram" | "web";
+          kind: GroupKind;
           created_at: number;
           chat_enc: string | null;
+          guild_enc: string | null;
           owner_id: string | null;
           joined_at: number;
           hide_on_screen: number;
@@ -465,6 +468,7 @@ export class Accounts {
         hideOnScreen: g.hide_on_screen === 1,
         owned: g.owner_id === userId,
         telegramChatId,
+        discordServerId: g.guild_enc ? this.deps.crypto.decrypt(g.guild_enc) : null,
       };
     });
 

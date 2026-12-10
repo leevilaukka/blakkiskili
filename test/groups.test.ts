@@ -169,6 +169,39 @@ describe("Telegram groups keep working", () => {
   });
 });
 
+describe("Discord servers", () => {
+  const GUILD = "500000000000000001";
+
+  test("the first /moro makes the server's group, named after it, keyed and stored like a Telegram chat's", () => {
+    const { services, db, alice, bob } = world();
+    const id = services.groups.discordGroupId(GUILD);
+    expect(services.groups.get(id)).toBeNull(); // nothing until someone joins
+    expect(services.groups.joinDiscord(alice.id, GUILD, "Testipalvelin")).toBe(true);
+    expect(services.groups.joinDiscord(alice.id, GUILD, null)).toBe(false); // already in; the name stays
+    expect(services.groups.joinDiscord(bob.id, GUILD, "x".repeat(100))).toBe(true); // a long name is cut
+    expect(services.groups.get(id)).toMatchObject({ kind: "discord", name: "x".repeat(40), memberCount: 2 });
+    expect(services.groups.ownerOf(id)).toBeNull();
+    expect(services.groups.memberIds(id).sort()).toEqual([alice.id, bob.id].sort());
+    // The server id only encrypted, and a different key from a Telegram chat with the same number
+    const raw = db.query("SELECT id, guild_enc FROM groups WHERE id = ?").get(id) as { id: string; guild_enc: string };
+    expect(raw.id).not.toContain(GUILD);
+    expect(raw.guild_enc).not.toContain(GUILD);
+    expect(id).not.toBe(services.deps.crypto.groupKey(Number(GUILD)));
+    expect(JSON.parse(services.accounts.exportGdpr(alice.id)!.json).memberships[0]).toMatchObject({ kind: "discord", discordServerId: GUILD, telegramChatId: null });
+  });
+
+  test("leaving keeps the group, as for Telegram; only web groups are renamed, deleted or pruned", () => {
+    const { services, alice } = world();
+    services.groups.joinDiscord(alice.id, GUILD, "Testipalvelin");
+    const id = services.groups.discordGroupId(GUILD);
+    expect(services.groups.leaveGroup(alice.id, id)).toBe(true);
+    expect(services.groups.rename(id, "Muu")).toBe(false);
+    expect(services.groups.deleteWeb(id)).toBe(false);
+    services.groups.prune();
+    expect(services.groups.get(id)).toMatchObject({ name: "Testipalvelin", memberCount: 0 });
+  });
+});
+
 describe("screen links", () => {
   test("work for a group or a person, hashed, expiring, limited", () => {
     const { services, db, clock, alice } = world();

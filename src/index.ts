@@ -18,13 +18,26 @@ import { Barcodes } from "./services/barcodes.ts";
 import { startWebServer } from "./web/server.ts";
 import { WebPush } from "./web/webpush.ts";
 import { describeError, installLogRedaction } from "./lib/redact.ts";
+import { DiscordApi } from "./discord/api.ts";
+import { createDiscordBot } from "./discord/bot.ts";
+import { commandPayload } from "./discord/commands.ts";
+import { runDiscordAnnouncementJob } from "./discord/jobs.ts";
+import { dmAccount, notifyDiscordAdmins } from "./discord/notify.ts";
 
 // Everything this process creates (database, WAL, snapshots) is readable by its owner only.
 process.umask(0o077);
 
 const config = loadConfig();
 // Bot API URLs contain the token, and network errors carry their URL: never let it reach the logs.
-installLogRedaction([config.botToken]);
+// The same for the Discord bot's token and the OAuth client secrets (redact.ts also masks
+// Discord interaction tokens, which change with every interaction).
+installLogRedaction([
+  config.botToken,
+  config.discord?.botToken ?? "",
+  config.auth.discord?.clientSecret ?? "",
+  config.auth.google?.clientSecret ?? "",
+  config.auth.microsoft?.clientSecret ?? "",
+]);
 // An error nobody caught would be printed by Bun itself, past the redaction above, URL and all
 // (2026-12-10, a deleteWebhook reset at startup). Log it redacted instead and exit, as Bun would.
 for (const event of ["uncaughtException", "unhandledRejection"] as const) {
@@ -42,7 +55,20 @@ const products = new Products({
 if (products.enabled && products.loadCache()) console.log(`Alko catalogue: ${products.count} products from cache`);
 const barcodes = new Barcodes({ url: config.barcodesUrl });
 const services = createServices({ db, crypto: createCrypto(config.appSecret), now: () => Date.now() }, { products, barcodes });
-const bot = createBot(config, services);
+
+// The Discord bot (optional): answers interactions on the website's server, sends DMs.
+const discordApi = config.discord ? new DiscordApi({ applicationId: config.discord.applicationId, botToken: config.discord.botToken }) : undefined;
+const toDiscordAdmins = discordApi ? (html: string) => notifyDiscordAdmins(discordApi, config.adminDiscordIds ?? [], html) : undefined;
+// Admin messages (new product reports, limits) reach the admins on both platforms. Never throws.
+let toTelegramAdmins: (html: string) => Promise<void> = async () => {};
+const toAdmins = async (html: string) => {
+  await toTelegramAdmins(html);
+  await toDiscordAdmins?.(html);
+};
+const bot = createBot(config, services, { notifyAdmins: toAdmins });
+toTelegramAdmins = (html) => notifyAdmins(bot.api, config.adminIds, html);
+const discordBot = discordApi ? createDiscordBot(config, services, { api: discordApi, notifyAdmins: toAdmins }) : undefined;
+if (discordBot) console.log("Discord bot: enabled (interactions at /api/discord/interactions)");
 
 // Web Push, for warning inactive accounts that only have a website login. Off unless both VAPID
 // keys are set; a malformed key stops the start with a clear error (like other bad config).
@@ -51,7 +77,7 @@ if (webPush) console.log("Web Push: enabled (VAPID keys set)");
 
 // Everything up to the website and jobs runs without Telegram: bot.init() comes last, so a slow or
 // unreachable Bot API delays only the bot, not the website or backups.
-const alert = createAdminAlerts(bot.api, config);
+const alert = createAdminAlerts(bot.api, config, undefined, undefined, toDiscordAdmins);
 const jobs: Job[] = [];
 if (config.backup.dir) {
   const dir = config.backup.dir;
@@ -98,7 +124,7 @@ if (config.inactivity.deleteAfterDays > 0) {
     everyMs: 6 * 3600_000,
     firstDelayMs: 60_000,
     run: async () => {
-      const r = await runInactivityJob(bot.api, services, config, Bun.sleep, webPush);
+      const r = await runInactivityJob(bot.api, services, config, Bun.sleep, webPush, discordApi);
       if (r.warned || r.undeliverable || r.failed || r.deleted) console.log("Inactivity job:", r);
       if (r.failed) await alert("inactivity warnings", `${r.failed} warning(s) could not be sent; retrying next run.`);
     },
@@ -115,6 +141,17 @@ if (webPush) {
     },
   });
 }
+if (discordApi) {
+  jobs.push({
+    name: "announcement DMs (Discord)",
+    everyMs: 5 * 60_000,
+    firstDelayMs: 50_000,
+    run: async () => {
+      const r = await runDiscordAnnouncementJob(discordApi, services, Bun.sleep);
+      if (r.sent || r.failed) console.log("Announcement DMs (Discord):", r);
+    },
+  });
+}
 const stopJobs = startJobs(jobs, (job, err) => {
   void alert(job, describeError(err));
 });
@@ -127,14 +164,27 @@ if (config.web.enabled) {
       config,
       services,
       botUsername: () => (bot.isInited() ? bot.botInfo.username : ""), // "" until Telegram answers getMe
-      notifyAdmins: (html) => notifyAdmins(bot.api, config.adminIds, html),
-      messageAccount: (accountId, html) => messageAccount(bot.api, services, accountId, html),
+      notifyAdmins: toAdmins,
+      // Telegram first, then a Discord DM.
+      messageAccount: async (accountId, html) =>
+        (await messageAccount(bot.api, services, accountId, html)) || (discordApi ? (await dmAccount(discordApi, services, accountId, html)) === "ok" : false),
+      discordBot,
+      discordActivity:
+        discordApi && config.discord?.activity ? { applicationId: config.discord.applicationId, instance: (id) => discordApi.activityInstance(id) } : undefined,
       pushPublicKey: config.web.push?.publicKey,
     });
   } catch (e) {
     console.error("Web: could not start, continuing without the website:", e);
     await alert("website", `Could not start: ${e instanceof Error ? e.message : String(e)}`);
   }
+}
+
+// Discord's slash commands: registered (replaced) on every start, so a deploy brings them up to date.
+if (discordApi) {
+  void discordApi.putCommands(commandPayload(config)).then(
+    () => console.log("Discord: commands registered"),
+    (e) => console.warn("Discord: could not register commands:", describeError(e)),
+  );
 }
 
 let runner: RunnerHandle | undefined;

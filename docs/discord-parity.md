@@ -1,0 +1,150 @@
+# Telegram → Discord feature parity
+
+Every feature of the Telegram bot and what the Discord bot (`src/discord/`) does instead. Built
+from the code: `COMMANDS` in `src/bot/commands.ts`, `NODES` in `src/bot/menu.ts`, the typed-input
+steps in `src/bot/flows.ts` (`PendingState` in `src/services/pending.ts`), and the other handlers in
+`src/bot/`.
+
+Status: **ported** (same behaviour, same shared code), **adapted** (same result, Discord's own way
+of doing it), **not applicable** (with the reason).
+
+## How the two bots share code
+
+- Menus: the Discord bot renders the same `View`s as Telegram (`menu.ts`): the text goes into an
+  embed (Telegram HTML converted to Discord markdown, `src/discord/markdown.ts`), the keyboard into
+  buttons whose `custom_id` is the same callback data (`m:<node>[:<arg>]`). Views with more than
+  five rows fold their one-button rows into a select menu (`src/discord/components.ts`).
+- Typed input: Telegram's `Pending` state is replaced by **modals**. A button whose node asks for
+  typed input opens a modal; its fields go through the same `flowStep` (`flows.ts`) one by one, so
+  validation and saving are shared. Steps answered with buttons (gender, terms, "Tallenna") use the
+  same nodes as Telegram.
+- Platform bits the menus need (who the sender is, admin, notifying admins, legacy export) come
+  from `ctx.kili.platform` (`PlatformHooks` in `src/bot/context.ts`).
+
+## Commands (`COMMANDS` in `src/bot/commands.ts`)
+
+Scopes: Telegram's private-only commands work anywhere on Discord because on a server replies
+are **ephemeral** (only the person sees them). Group listings (`/promillet`, `/annokset`, `/kuvaaja`,
+`/stats`, `/stats2` in a server) and a `/moro` that joins are the only public replies, as they are public in
+Telegram groups. In the bot's DM, replies are ordinary messages that stay in the chat, as the
+Telegram bot's private replies do (ephemeral ones there would vanish on reload).
+
+| Telegram | Discord | Status | Notes |
+|---|---|---|---|
+| `/start` (+ deep links `juo`, `tunnus`) | `/start` | adapted | Opens the same menu tree. Deep links come from Telegram's inline mode, which Discord replaces with autocomplete, so they aren't needed. |
+| `/promillet` | `/promillet` | ported | DM: personal summary. Server: the server's group's listing (public). |
+| `/annokset` | `/annokset` | ported | As above. |
+| `/kuvaaja` (+ ‹ › pages) | `/kuvaaja` | ported | Same SVG (`chart.ts`) rendered to PNG (`render.ts`), sent as an attachment; ‹ › buttons swap the attachment. Same colours. |
+| `/moro` | `/moro` | ported | Joins the server's group, made on the first `/moro` like a Telegram chat's (`Groups.joinDiscord`, kind `discord`, named after the server). |
+| `/poistu` | `/poistu` | ported | Leaves the server's group; the leaver's screen links of it are revoked (`Groups.leaveGroup`). The group stays, as a Telegram chat's does. |
+| `/nimeton` | `/nimeton` | ported | Same view (per-group "Nimetön" on screens). |
+| `/stats [päivät]` | `/stats paivat:` | ported | Integer option instead of a typed argument. |
+| `/stats2 [päivät]` | `/stats2 paivat:` | ported | |
+| `/juoma` | `/juoma [tuote:] [maara:]` | adapted | No options: the Juo menu. `tuote` autocompletes from the Alko catalogue (replaces inline mode); picking a serving logs it. |
+| `/kalja033` | `/kalja033` | ported | |
+| `/kalja05` | `/kalja05` | ported | |
+| `/jalkikellotus` | `/jalkikellotus` | adapted | A modal (hours + drinks) instead of two typed messages; then the same "Tallenna" button. |
+| `/laatta` | `/laatta` | ported | |
+| `/tunnus` | `/tunnus` | adapted | A modal (weight + height), then the same gender and terms buttons. |
+| `/tuo` | `/tuo tiedosto:` | adapted | One CSV per command as an attachment (like the website). Needs a Telegram login on the account: the original bot's files are tied to a Telegram id (`no_telegram` otherwise, as on the website). |
+| `/data` | `/data` | adapted | CSV files as attachments; needs a Telegram login on the account (`no_telegram` otherwise). |
+| `/tiedot` | `/tiedot` | ported | The GDPR zip as an attachment. |
+| `/yhdista KOODI` | `/yhdista koodi:` | ported | Links this Discord login to an existing account (e.g. a Telegram one). Only with `ACCOUNT_LINKING`, like Telegram. |
+| `/web` | `/web` | ported | DM: a single-use sign-in link. Server: the server's group's page. |
+| `/mittaus [lukema / oma / kokeile / oletus]` | `/mittaus [lukema:]` | ported | Same parser (`parseReadingText`) and service. |
+| `/whoami` | `/whoami` | ported | |
+| `/help` | `/help` | ported | |
+| `/komennot` | `/komennot` | ported | Lists the Discord commands. |
+| `/terms` | `/terms` | ported | |
+| `/about` | `/about` | ported | |
+| `/admin_kuvaaja` | `/admin kuvaaja` | ported | Subcommand; admin check as below. |
+| `/admin_stats` | `/admin stats` | ported | |
+| — | `/viivakoodi [numero:] [kuva:]` | adapted | Replaces typed barcode digits and barcode photos (see Barcodes). |
+
+## Menu nodes (`NODES` in `src/bot/menu.ts`)
+
+All nodes are rendered by the same handlers. The ones that ask for typed input open a modal on
+Discord (marked *modal*).
+
+| Node | What | Discord |
+|---|---|---|
+| `s` | start view | ported |
+| `j` | Juo | ported |
+| `jc:<cat>` | drink category | ported |
+| `d:<preset>` | log a preset | ported |
+| `jl:<id>` | log a recent drink again | ported |
+| `jf`, `jfv`, `jfl`, `jfa`, `jfr` | favourites | ported |
+| `jh` | typed product search | *modal* (search text), then the same results view; refining opens it again |
+| `p:<id>` | product | ported |
+| `ps:<id>:<key>` | log a serving | ported |
+| `pc:<id>` | custom amount | *modal* (amount) → `flowStep` `productAmount` |
+| `bn:<ean>` | add/edit a user-added product: kind | ported |
+| `bk:<ean>:<kind>` | name, size + ABV, energy | *modal* with three fields → `flowStep` `customProduct` steps in order |
+| `bs` | skip energy | not needed: the energy field of the modal is optional (empty = skip, the same as `bs`) |
+| `bd`, `bdy` | delete a user-added product | ported |
+| `br:<ean>` | report an error | *modal* (message) → `flowStep` `productReport` |
+| `jo` | custom drink | *modal* (`33 4.7`) → `flowStep` `customDrink` |
+| `jk` | backdated drinks | *modal* (hours, drinks) → `flowStep` `late`, then the same `jks` button |
+| `jks` | save backdated drinks | ported |
+| `ju`, `juy` | undo the last drink | ported |
+| `t`, `tk[:n]`, `to` | statistics | ported (typed day count: `/stats paivat:`) |
+| `a` | settings | ported |
+| `am` | profile | ported |
+| `amw`, `amh` | weight, height | *modal* → `flowStep` `editWeight` / `editHeight` |
+| `amg[:m/f]` | gender | ported |
+| `amn` | update name | ported: takes the Discord username and display name; on an account with a Telegram login it says the account's name follows Telegram and servers show the Discord name |
+| `amk[:f/u]` | chart name | ported: shows the Discord names to choose between |
+| `ax` | download data (CSV) | adapted: as `/data` |
+| `an`, `ant:<id>` | anonymity on screens | ported |
+| `al`, `alc`, `alu`, `aluy` | linked platforms | ported |
+| `ad`, `ad1`, `ad2` | delete account | ported |
+| `r` | register | *modal* (weight, height) |
+| `r:g`, `r:t` | gender, terms | ported |
+| `i`, `i:y` | import | adapted: `/tuo tiedosto:` (see `/tuo`) |
+| `h`, `hg`, `hp`, `hf`, `hfj`, `hfr`, `hfk` | help | ported |
+
+## Typed input (`src/bot/flows.ts`, `PendingState`)
+
+| Kind | Discord |
+|---|---|
+| `register` | modal (weight, height); gender and terms are buttons (`r:g`, `r:t`), whose step is kept in `Pending` exactly as on Telegram |
+| `customDrink` | modal |
+| `late` | modal; the collected drinks wait in `Pending` for the `jks` button, as on Telegram |
+| `editWeight`, `editHeight` | modal |
+| `consumptionDays` | not needed: day buttons and `/stats paivat:` |
+| `productSearch` | modal, and `/juoma tuote:` with free text |
+| `productAmount` | modal |
+| `customProduct` | one modal with name, size + ABV, energy |
+| `productReport` | modal |
+| `import` | `/tuo tiedosto:` (attachment) |
+
+## Other handlers
+
+| Telegram | Discord | Status | Notes |
+|---|---|---|---|
+| Inline mode (`inline.ts`): as-you-type search, `chosen_inline_result` logs | autocomplete on `/juoma tuote:` | adapted | Same ranking (`products.search` with recent products first, user-added products included; recent products when empty). A choice with an amount logs at once; a product opens its servings. Suggestions are text only (Discord has no thumbnails there), so the product's photo shows in the corner of its servings embed instead (`View.thumbnail`, the same Alko URL as the inline thumbnails, fetched by Discord's servers). |
+| Inline "feedback off" warning | — | not applicable | Discord always delivers the chosen value with the command. |
+| Free text in private = product search (`searchFromText`) | `/juoma tuote:` with any text | adapted | Discord bots without the privileged Message Content intent don't see messages. |
+| Typed barcode digits (`barcodeFromText`) | `/viivakoodi numero:` | adapted | Same `barcodeView`: catalogue EAN → user-added products → Alkometriikka Worker. |
+| Barcode photo (`barcode.ts`) | `/viivakoodi kuva:` (attachment) | adapted | Same zxing decoder; download is injectable for tests (`DiscordBotOptions.barcodeIO`). |
+| User-added products, edit/delete/report | same nodes | ported | Admin reports go to admins on both platforms (`notifyAdmins`). |
+| Favourites | same nodes | ported | |
+| Backdated drinks | `jk` modal | ported | (The website's `at` field is web-only on both bots.) |
+| Groups: `/moro` in a chat creates/joins the chat's group | `/moro` in a server creates/joins the server's group | ported | Id `Crypto.guildKey(server id)`, the server id kept encrypted (`guild_enc`) for the membership checks. On the website it is view-and-leave like a Telegram group: no owner, invites or jams. |
+| `adoptLegacyMembers` (imported `groups.csv`) | — | not applicable | Imported memberships are Telegram chat ids (sha256); no Discord server can match them. |
+| `left_chat_member`, `chat_member` updates | on-demand check | adapted | No gateway: `GET /guilds/{id}/members/{user}` when the group is shown or counted; people who left are taken out (cached 5 min). |
+| `rememberChat` (group photo on screens) | — | not done | Screens show no server icon. |
+| `/web` in a group: group page | `/web` in a server | ported | |
+| Announcements in private on next use (`announcement_seen`) | follow-up on the next interaction, only for the person | adapted | Marked seen per announcement, as on Telegram. |
+| `push: true` announcements (Web Push) | DM to Discord-only accounts | adapted | Accounts with a Telegram login get them from Telegram on next use, as before; accounts whose only chat login is Discord get a DM (job in `src/discord/jobs.ts`); Web Push is unchanged. |
+| Inactivity warning DM (`inactivity.ts`, `notifyAccount`) | DM | ported | Order: Telegram → Discord DM → Web Push. Closed DMs count as undeliverable, like a blocked bot. |
+| Admin alerts (`createAdminAlerts`) | DM | ported | Sent to Telegram admins and Discord admins (`ADMIN_IDS` entries `discord:<id>`). |
+| `notifyAdmins` | DM | ported | Same composite on both bots and the website. |
+| `messageAccount` | DM | ported | Telegram first, then Discord. |
+| `limitNotice` | shared | ported | |
+| Admin check (`ADMIN_IDS`) | same rule as the website | adapted | The account must have an admin login (a Telegram id in `ADMIN_IDS`, or `discord:<id>`), and the Discord login is the one the interaction came from. |
+| Command usage stats (`command_usage`) | same table | ported | Same command names, still only totals per command. |
+| Rate limit (`ratelimit.ts`) | same limiter per Discord user | ported | |
+| One user's updates in order (`sequentialize`) | per-user queue | ported | Interactions are acknowledged at once (deferred) and handled in order per user. |
+| Account name kept fresh on every update | login names kept fresh on every interaction | adapted | The Discord login's own names (`identities.name_enc`, `Identities.setNames`) are refreshed; the account's name isn't, as it may come from Telegram or the website. A server's group shows members by their Discord names (charts, listings, top 10, its web page and screens), so a server never sees an account's Telegram name. |
+| Encrypted contact (`ensureContact`) | same | ported | Stored for DMs. |

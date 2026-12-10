@@ -18,7 +18,7 @@ import { ADDERS_SHOWN_FROM } from "../src/web/api/admin.ts";
 import { ProductPhotos } from "../src/web/photos.ts";
 import { adminCsv, adminExportSheets } from "../web/src/lib/admin-export.ts";
 import { catalogJson } from "./fixtures.ts";
-import { serveTestApp, setup, testConfig, tg } from "./helpers.ts";
+import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
 
 const BOT_TOKEN = "123:TEST";
 const ORIGIN = "https://kili.test";
@@ -670,7 +670,9 @@ describe("API: catalogue", () => {
       expect(text).not.toMatch(/[<>{}]/); // no markup or unfilled placeholders reach the browser
     }
     const privacy = (await (await call("GET", "/api/docs/privacy")).json()) as any;
-    expect(privacy.blocks[0]).toMatchObject({ type: "heading", inline: [{ text: "Mitä tietoja kerätään?" }] });
+    // The controller comes first, so every clipped copy still names them.
+    expect(privacy.blocks[0]).toMatchObject({ type: "heading", inline: [{ text: "Rekisterinpitäjä" }] });
+    expect(privacy.blocks.some((b: any) => b.type === "heading" && b.inline[0].text === "Mitä tietoja kerätään?")).toBe(true);
     expect(privacy.blocks.some((b: any) => b.type === "item")).toBe(true);
     const help = (await (await call("GET", "/api/docs/help")).json()) as any;
     expect(help.blocks.some((b: any) => b.type === "section")).toBe(true);
@@ -1028,6 +1030,7 @@ describe("WEB_* config", () => {
   });
   const load = (env: Record<string, string>) => {
     process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), ...env };
+    for (const k of DISCORD_BOT_ENV) if (!(k in env)) delete process.env[k];
     return testConfig();
   };
 

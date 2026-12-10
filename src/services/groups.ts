@@ -36,11 +36,11 @@ export interface Jam {
 
 export type JoinResult = { ok: true; groupId: string } | { ok: false; reason: "invalid" | "already_member" | "full" };
 
-export type GroupKind = "telegram" | "web";
+export type GroupKind = "telegram" | "web" | "discord";
 
 export interface GroupInfo {
   id: string;
-  /** Null for Telegram groups until someone says /moro in the chat after names were introduced. */
+  /** Null for Telegram groups until someone says /moro in the chat after names were introduced, and for Discord servers whose name the bot couldn't read. */
   name: string | null;
   kind: GroupKind;
   createdAt: number;
@@ -64,12 +64,26 @@ export interface Member extends MemberHistory {
   hideOnScreen: boolean;
 }
 
-/** "  Kaverit\n 2026 " → "Kaverit 2026"; null when empty or too long. */
-export function cleanGroupName(raw: unknown): string | null {
+/**
+ * "  Kaverit\n 2026 " → "Kaverit 2026"; null when empty or too long, or with `cut`, a long name cut
+ * to GROUP_NAME_MAX (a Discord server's name may be 100 characters).
+ */
+export function cleanGroupName(raw: unknown, cut = false): string | null {
   if (typeof raw !== "string") return null;
-  const name = raw.replace(/[\p{C}\s]+/gu, " ").trim();
+  let name = raw.replace(/[\p{C}\s]+/gu, " ").trim();
+  if (cut) name = [...name].slice(0, GROUP_NAME_MAX).join("").trim();
   return name.length >= 1 && [...name].length <= GROUP_NAME_MAX ? name : null;
 }
+
+/**
+ * A Telegram or Discord group shows its members by the names their login there has (both columns
+ * from the same place), so a Discord server never sees an account's Telegram name. Web groups,
+ * and logins whose names aren't known yet, use the account's. Needs `u` (users) and `m`
+ * (group_members) in the query.
+ */
+export const GROUP_LOGINS = `JOIN groups gk ON gk.id = m.group_id
+         LEFT JOIN identities il ON il.account_id = u.id AND il.platform = gk.kind AND il.name_enc IS NOT NULL`;
+export const GROUP_NAMES = "coalesce(il.name_enc, u.name_enc) AS name_enc, CASE WHEN il.id IS NULL THEN u.full_name_enc ELSE il.full_name_enc END AS full_name_enc";
 
 export class Groups {
   constructor(
@@ -266,10 +280,11 @@ export class Groups {
     const now = this.deps.now();
     const rows = this.deps.db
       .query(
-        `SELECT u.id, u.name_enc, u.full_name_enc, u.chart_name, u.weight, u.height, u.gender,
+        `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.weight, u.height, u.gender,
                 m.joined_at, m.hide_on_screen, d.alcohol_mg, d.created_at
          FROM group_members m
          JOIN users u ON u.id = m.user_id
+         ${GROUP_LOGINS}
          LEFT JOIN drinks d ON d.user_id = u.id AND d.created_at > ?
          WHERE m.group_id = ?
          ORDER BY u.id, d.created_at, d.id`,
@@ -359,6 +374,41 @@ export class Groups {
     this.deps.db.query("INSERT INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)").run(accountId, groupId, this.deps.now());
     this.bus.emit({ accountId, groupId });
     return { ok: true, groupId };
+  }
+
+  // ---------- Discord servers (the Discord bot) ----------
+
+  /**
+   * A server's group id: like a Telegram chat's, an HMAC of its id. The group exists once someone
+   * has said /moro on the server.
+   */
+  discordGroupId(guildId: string): string {
+    return this.deps.crypto.guildKey(guildId);
+  }
+
+  /**
+   * /moro on a server: makes the server's group on first use and joins it, as join() does for a
+   * Telegram chat. `name` is the server's (null: couldn't be read, the stored one stays). False when
+   * the account already was a member.
+   */
+  joinDiscord(accountId: string, guildId: string, name: string | null): boolean {
+    const groupId = this.discordGroupId(guildId);
+    const now = this.deps.now();
+    const joined = this.deps.db.transaction(() => {
+      this.deps.db
+        .query("INSERT OR IGNORE INTO groups (id, created_at, kind, guild_enc) VALUES (?, ?, 'discord', ?)")
+        .run(groupId, now, this.deps.crypto.encrypt(guildId));
+      const clean = cleanGroupName(name, true);
+      if (clean) this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'discord'").run(this.encryptName(clean), groupId);
+      return this.deps.db.query("INSERT OR IGNORE INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)").run(accountId, groupId, now).changes > 0;
+    })();
+    this.bus.emit({ accountId, groupId });
+    return joined;
+  }
+
+  /** The group's members' accounts. */
+  memberIds(groupId: string): string[] {
+    return (this.deps.db.query("SELECT user_id FROM group_members WHERE group_id = ?").all(groupId) as { user_id: string }[]).map((r) => r.user_id);
   }
 
   // ---------- jams (web groups) ----------
@@ -455,16 +505,26 @@ export class Groups {
 
   /** Members who have drunk within the estimate window, with their recent drinks (ascending). */
   memberHistories(chatId: number, windowMs = EBAC_WINDOW_MS): MemberHistory[] {
-    return this.members(this.deps.crypto.groupKey(chatId), windowMs).filter((m) => m.drinks.length > 0);
+    return this.historiesOf(this.deps.crypto.groupKey(chatId), windowMs);
+  }
+
+  /** As memberHistories(), by group id. */
+  historiesOf(groupId: string, windowMs = EBAC_WINDOW_MS): MemberHistory[] {
+    return this.members(groupId, windowMs).filter((m) => m.drinks.length > 0);
   }
 
   /** Current status of every member who has drunk within the estimate window. */
   memberStatuses(chatId: number): GroupMemberStatus[] {
+    return this.statusesOf(this.deps.crypto.groupKey(chatId));
+  }
+
+  /** As memberStatuses(), by group id. */
+  statusesOf(groupId: string): GroupMemberStatus[] {
     const now = this.deps.now();
     const sumSince = (drinks: DrinkSample[], ms: number) =>
       drinks.filter((d) => d.createdAt > now - ms).reduce((s, d) => s + d.alcoholMg, 0) / 1000 / STANDARD_DRINK_GRAMS;
 
-    return this.memberHistories(chatId).map((m) => {
+    return this.historiesOf(groupId).map((m) => {
       const ebac = estimateFor(m.body, m.drinks, now);
       return {
         userId: m.userId,

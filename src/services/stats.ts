@@ -1,3 +1,4 @@
+import { GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
@@ -64,16 +65,21 @@ export class Stats {
 
   /** Group totals and top 10 for `days` back (or the group's whole history). */
   group(chatId: number, metric: "count" | "grams", days?: number) {
+    return this.groupById(this.deps.crypto.groupKey(chatId), metric, days);
+  }
+
+  /** As group(), by group id (a Discord server's group). */
+  groupById(groupId: string, metric: "count" | "grams", days?: number) {
     const now = this.deps.now();
     const since = days ? now - days * DAY_MS : 0;
-    const groupId = this.deps.crypto.groupKey(chatId);
     const valueExpr = metric === "count" ? "count(*)" : "sum(d.alcohol_mg) / 1000.0";
 
     const top = this.top(
       this.deps.db
         .query(
-          `SELECT u.name_enc, ${valueExpr} AS value
+          `SELECT ${GROUP_NAMES}, ${valueExpr} AS value
            FROM group_members m JOIN users u ON u.id = m.user_id
+           ${GROUP_LOGINS}
            JOIN drinks d ON d.user_id = u.id AND d.created_at > ?
            WHERE m.group_id = ?
            GROUP BY u.id ORDER BY value DESC LIMIT 10`,
@@ -207,6 +213,7 @@ export class Stats {
       activeGroups30: activeGroups(30),
       groupMembers: one("SELECT count(*) AS n FROM group_members"),
       telegramGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'telegram'"),
+      discordGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'discord'"),
       newUsers7: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 7 * DAY_MS),
       newUsers30: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 30 * DAY_MS),
       activeUsers30: activeUsers(30),
