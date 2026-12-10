@@ -12,7 +12,8 @@ At least **two maintainers**, so the bot never depends on one person. Keep every
 | `APP_SECRET` | `.env` | **All data unreachable, for good** | Data in a leaked DB/backup becomes readable. See §6 |
 | `RESTIC_PASSWORD` | `backup.env` | **Backups can't be restored** | Rotate (`restic key add` / `key remove`) |
 | Object storage key | `backup.env` | Create a new one | Delete it in the provider console |
-| `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_SECRET` (if used) | `.env` | Create a new secret in the provider's console | Delete it there, create a new one, update `.env`. Only our sign-in can be faked with it, not anyone's Google or Microsoft account |
+| `DISCORD_BOT_TOKEN` (if the Discord bot is used) | `.env` | Developer Portal → the application → *Bot* → *Reset Token* | Reset it there, update `.env`. With it someone can post as the bot, read who is on the servers it is on and fetch its DMs, but not read our database |
+| `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` (if used) | `.env` | Create a new secret in the provider's console | Delete it there, create a new one, update `.env`. Only our sign-in can be faked with it, not anyone's Google or Microsoft account |
 | `VAPID_PRIVATE_KEY` (if Web Push used) | `.env` | Generate a new pair (`bun run scripts/vapid.ts`); existing subscriptions break, so people turn notifications on again | Delete the pair, generate a new one, update `.env`. Without the subscription endpoints (only in the DB) it lets someone sign pushes for our site, not read anything |
 | SSH private keys | maintainers' laptops | Use the other maintainer's key | Remove it from `~/.ssh/authorized_keys` |
 
@@ -137,7 +138,7 @@ The website runs inside the bot's process (`src/web/`) and is off unless `WEB_EN
 
 **More sign-in methods** (optional; each is on only when configured, and the login page, `/api/config`, the routes and the privacy text all follow the configuration). Accounts made with them have no Telegram login until the person adds one in Settings, so they can't use data export or import. They are warned before deletion only if they turned notifications on (Web Push).
 - **Google**: Google Cloud console → APIs & Services → Credentials → *Create credentials* → OAuth client ID → *Web application*. Authorised redirect URI: `https://blakkiskili.party/api/auth/google/callback`. On the OAuth consent screen ask for no scopes beyond the defaults (`openid` only is requested), then *Publish app*. Put the id and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- **Discord**: Discord Developer Portal → *Applications* → create an application → *OAuth2* → add `https://blakkiskili.party/api/auth/discord/callback` to the redirect URIs. Put its client ID and client secret in `.env` as `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. Sign-in requests only the `identify` scope; it does not install or use a bot.
+- **Discord**: Discord Developer Portal → *Applications* → create an application → *OAuth2* → add `https://blakkiskili.party/api/auth/discord/callback` to the redirect URIs. Put its client ID and client secret in `.env` as `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. Sign-in requests only the `identify` scope. The same application is the Discord bot (§9), so a Discord login and the bot's commands reach the same account.
 - **Microsoft**: Microsoft Entra admin center (portal.azure.com) → App registrations → *New registration*. Supported account types: *Accounts in any organizational directory and personal Microsoft accounts*. Redirect URI (Web): `https://blakkiskili.party/api/auth/microsoft/callback`. Then *Certificates & secrets* → new client secret. `.env`: `MICROSOFT_CLIENT_ID` (the Application (client) ID) and `MICROSOFT_CLIENT_SECRET` (the secret's *value*). Secrets expire (at most 2 years): put the date in the calendar, since sign-in with Microsoft stops working that day.
 - **Without an account**: `LOCAL_ACCOUNTS=1`. People can use the site with their data only in their browser, and move it to an account later. Signed-out visitors can then search the catalogue and load product photos (rate limited per address, like sign-in). Switching it off later hides the option, but people's local data stays in their browsers and can still be moved online (sign in from Settings).
 - **Passkeys**: `PASSKEYS=1`. Nothing to register. Passkeys are bound to the host name in `WEB_ORIGIN`: **changing the domain makes every passkey stop working**, so those people need another login first.
@@ -195,3 +196,30 @@ The only state on the server is `data/kili.sqlite` and the env files. Nothing el
    Don't migrate from the restic backup when the old server works: it is uploaded only every 6 h, so up to 6 h of drinks would be lost.
 5. **Check:** the logs show `started (long polling)` and `Registered tunnel connection`; `https://blakkiskili.party/healthz` says `ok`; `/promillet` shows recent drinks; after the first snapshot, `docker compose restart backup` logs `backup ok`. Then do the §4 restore drill on the new server.
 6. **Clean up:** `rm ~/kili-move.sqlite` on both servers (it is the whole database). Keep the old server powered off for a few days as a fallback, then delete it **with its disks and snapshots** in the provider console (it still holds the database and `APP_SECRET`), remove `blakkiskili-old` from the tailnet, and close the old hosting account if nothing else uses it.
+
+## 9. Discord bot
+
+The Discord bot (`src/discord/`) is part of the same process and uses the website: Discord sends every slash command, button and form to `https://blakkiskili.party/api/discord/interactions` (HTTP interactions, no gateway connection), signed with the application's Ed25519 key, and the bot answers through Discord's REST API. It is on only when `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` are set, and needs `WEB_ENABLED` and the Discord sign-in (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`) of the **same** application; anything missing stops the start with an error naming it.
+
+**Set up** (once):
+1. Discord Developer Portal → the application used for Discord sign-in (§7) → *Bot*: *Reset Token*, put it in `.env` as `DISCORD_BOT_TOKEN` (type it yourself, as with every secret). Turn **off** *Public Bot* if only the maintainers should add it to servers; leave every *Privileged Gateway Intent* off (none is used).
+2. *General Information*: copy *Public Key* into `.env` as `DISCORD_PUBLIC_KEY`.
+3. *Installation*: *Guild Install* only (not *User Install*), scopes `applications.commands` and `bot`, no bot permissions needed beyond the default (it only answers interactions and sends DMs).
+4. `docker compose up -d`. The log shows `Discord: commands registered` once the commands are in (they are re-registered on every start, a bulk overwrite; `bun run scripts/discord-commands.ts --print` shows the payload without sending it).
+5. *General Information* → *Interactions Endpoint URL*: `https://blakkiskili.party/api/discord/interactions`, *Save*. Discord sends a signed PING and a badly signed one first; saving succeeds only if the bot answers the first and refuses the second, so the bot must already be running with the new key.
+6. Check: invite the bot to a test server with the portal's install link, run `/help` there (the answer is visible only to you) and in a DM with the bot.
+
+**Cloudflare**: the endpoint must not get a challenge page. Bot Fight Mode, Super Bot Fight Mode or a WAF rule that challenges non-browsers breaks the bot (Discord's requests come from Discord's servers): exclude `/api/discord/interactions` from such rules.
+
+**Admins**: `ADMIN_IDS` takes Discord user ids as `discord:<id>` next to the Telegram ids (`ADMIN_IDS=12345,discord:80351110224678912`). Admin alerts, product reports and limit notices go to those admins by DM too. An account with an admin Telegram login is admin on Discord as well.
+
+**Servers and groups**: a Discord server is linked to one web group: the group's owner makes a code on the group page (valid 15 min) and someone with *Manage Server* runs `/yhdista-ryhma` with it on the server. `/irrota-ryhma` (Manage Server) or *Irrota* on the group page unlinks; deleting the group or the owner leaving unlinks too. People join with `/moro` and leave with `/poistu`; whether they are still on the server is checked from Discord when the group is listed (at most every 5 minutes), and those who left are taken out.
+
+**Messages to people**: inactivity warnings, push announcements and admin messages go by DM to accounts whose only chat login is Discord, after Telegram and before Web Push. People who don't share a server with the bot or have closed DMs from server members can't be reached by DM; the job counts them as undeliverable and tries the next channel (Web Push).
+
+**Roll back**: remove `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` and `docker compose up -d`; the endpoint then answers 404, and Discord shows "interaction failed" until the URL is removed in the portal. Discord logins, links and memberships stay and work again when it's back.
+
+**Incidents**:
+- A leaked bot token: reset it (§0). Nothing in the database is reachable with it.
+- A leaked public key is harmless (it only verifies). Replace it only if the portal makes you.
+- The bot never logs interaction tokens, the bot token or raw Discord errors (`describeError`); if one ever shows up in the logs, the token is in the log line: reset it.
