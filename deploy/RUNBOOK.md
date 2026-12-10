@@ -106,7 +106,7 @@ Delete `restore/` when done. It contains the whole database.
 ## 5. Routine
 
 - **Updates:** `git pull && docker compose up -d --build`, or without building on the server: `git pull && docker compose pull kili && docker compose up -d` (CI publishes `ghcr.io/leevilaukka/blakkiskili`; make the package public or `docker login ghcr.io` with a `read:packages` token first). The OS patches itself.
-- **Telling users about an update:** add an entry to `src/announcements.ts` before deploying. Users see it once, privately, on their next interaction.
+- **Telling users about an update:** add an entry to `src/announcements.ts` before deploying. Users see it once, privately, on their next interaction. With `push: true` it is sent within 5 minutes instead, by Telegram, else Discord DM, else Web Push.
 - **Dependencies:** run `bun audit` and `bun outdated` now and then, and before deploys.
 - **Who has access:** check `~/.ssh/authorized_keys` and the vault members when maintainers change, and remove people who have left.
 - **Retention:** accounts are deleted after 24 months of inactivity, and backups keep 7 daily, 4 weekly and 3 monthly snapshots. The privacy text promises "about 3 months" for backups. If you change the policy in `deploy/backup.sh`, update `src/strings.ts` too.
@@ -217,7 +217,7 @@ The Discord bot (`src/discord/`) is part of the same process and uses the websit
 
 **Servers and groups**: a Discord server is a group of its own, like a Telegram chat: the first `/moro` there makes it, named after the server (no owner; on the website members can view and leave it). People join with `/moro` and leave with `/poistu`; whether they are still on the server is checked from Discord when the group is listed (at most every 5 minutes), and those who left are taken out.
 
-**Messages to people**: inactivity warnings, push announcements and admin messages go by DM to accounts whose only chat login is Discord, after Telegram and before Web Push. People who don't share a server with the bot or have closed DMs from server members can't be reached by DM; the job counts them as undeliverable and tries the next channel (Web Push).
+**Messages to people**: inactivity warnings and `push: true` announcements go by Telegram, else Discord DM, else Web Push; admin messages by Telegram, else Discord DM. People who don't share a server with the bot or have closed DMs from server members can't be reached by DM; the job counts them as undeliverable and tries the next channel (Web Push).
 
 **Roll back**: remove `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` and `docker compose up -d`; the endpoint then answers 404, and Discord shows "interaction failed" until the URL is removed in the portal. Discord logins, links and memberships stay and work again when it's back.
 

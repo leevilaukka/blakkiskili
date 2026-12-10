@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { createDiscordBot } from "../src/discord/bot.ts";
 import { commandPayload } from "../src/discord/commands.ts";
 import { DiscordApi } from "../src/discord/api.ts";
-import { runDiscordAnnouncementJob } from "../src/discord/jobs.ts";
+import { runAnnouncementJob } from "../src/bot/announcements.ts";
 import { notifyAccount } from "../src/bot/notify.ts";
 import { RateLimiter } from "../src/bot/ratelimit.ts";
 import type { Config } from "../src/config.ts";
@@ -625,7 +625,7 @@ describe("Discord: admins and notifications", () => {
     expect((await notifyAccount(deps, p.id, { telegram: "Hei" })).status).toBe("undeliverable");
   });
 
-  test("unseen announcements: once after an answer, and push ones as a DM to Discord-only accounts", async () => {
+  test("unseen announcements: once after an answer, and not again by the job", async () => {
     const t = Date.parse("2026-11-06T20:00:00Z");
     const later = new Date(t + 3_600_000).toISOString();
     const h = await harness({ announcements: [{ publishedAt: later, text: "Uutta!", push: true }] });
@@ -637,7 +637,7 @@ describe("Discord: admins and notifications", () => {
 
     const other = await h.register("57");
     expect(h.services.announcements.unseen(other)).toHaveLength(0); // new accounts get no backlog
-    const result = await runDiscordAnnouncementJob(h.api, h.services, async () => {});
+    const result = await runAnnouncementJob({ api: {} as never, services: h.services, discord: h.api }, async () => {});
     expect(result.sent).toBe(0); // 56 saw it already; 57 joined after it
     expect(h.services.announcements.unseen(p)).toHaveLength(0);
   });

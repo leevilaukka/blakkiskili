@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { GrammyError, type Api } from "grammy";
 import { runAnnouncementJob } from "../src/bot/announcements.ts";
 import { announcementRuns, announcementText } from "../src/web/announcements.ts";
 import type { PushMessage, PushSender } from "../src/web/webpush.ts";
@@ -125,7 +126,11 @@ describe("announcements API", () => {
   });
 });
 
-describe("announcement push job", () => {
+describe("announcement job", () => {
+  /** Telegram refuses (blocked bot), so these fall through to Web Push. */
+  const blocked = new GrammyError("Forbidden", { ok: false, error_code: 403, description: "Forbidden" }, "sendMessage", {});
+  const silent = { sendMessage: () => Promise.reject(blocked) } as unknown as Api;
+
   function pushSender(result: "ok" | "failed" | "gone", sent: PushMessage[] = []): PushSender {
     return {
       async send(_target, message) {
@@ -146,15 +151,15 @@ describe("announcement push job", () => {
     clock.now = T0 + 40 * 60_000;
 
     const sent: PushMessage[] = [];
-    const first = await runAnnouncementJob(services, pushSender("ok", sent), async () => {});
-    expect(first).toEqual({ accounts: 1, sent: 1, failed: 0 });
+    const first = await runAnnouncementJob({ api: silent, services, push: pushSender("ok", sent) }, async () => {});
+    expect(first).toEqual({ accounts: 1, sent: 1, undeliverable: 0, failed: 0 });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ title: "📣 Tiedote", body: "Terve maailma", url: "/", tag: `announcement-${T0 + 30 * 60_000}` });
     expect(services.announcements.unseen(services.accounts.get(accountId)!).map((a) => a.text)).toEqual(["ei pushia"]);
 
     // Nothing left to push: no second notification for the same announcement.
-    const again = await runAnnouncementJob(services, pushSender("ok", sent), async () => {});
-    expect(again).toEqual({ accounts: 0, sent: 0, failed: 0 });
+    const again = await runAnnouncementJob({ api: silent, services, push: pushSender("ok", sent) }, async () => {});
+    expect(again).toEqual({ accounts: 0, sent: 0, undeliverable: 0, failed: 0 });
     expect(sent).toHaveLength(1);
   });
 
@@ -164,10 +169,10 @@ describe("announcement push job", () => {
     services.push.upsert(accountId, sub);
     clock.now = T0 + 40 * 60_000;
 
-    expect(await runAnnouncementJob(services, pushSender("failed"), async () => {})).toMatchObject({ failed: 1, sent: 0 });
+    expect(await runAnnouncementJob({ api: silent, services, push: pushSender("failed") }, async () => {})).toMatchObject({ failed: 1, sent: 0 });
     expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
 
-    expect(await runAnnouncementJob(services, pushSender("gone"), async () => {})).toMatchObject({ failed: 1 });
+    expect(await runAnnouncementJob({ api: silent, services, push: pushSender("gone") }, async () => {})).toMatchObject({ undeliverable: 1 });
     expect(services.push.has(accountId)).toBe(false);
     expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
   });
@@ -179,7 +184,34 @@ describe("announcement push job", () => {
     clock.now = T0 + 40 * 60_000;
 
     const sent: PushMessage[] = [];
-    expect(await runAnnouncementJob(services, pushSender("ok", sent), async () => {})).toMatchObject({ sent: 1 });
+    expect(await runAnnouncementJob({ api: silent, services, push: pushSender("ok", sent) }, async () => {})).toMatchObject({ sent: 1 });
     expect(sent[0]!.body).toBe("Vain push");
+  });
+
+  test("Telegram comes before Web Push, and gets it without a subscription", async () => {
+    const { services, clock } = setup(T0, [{ publishedAt: at(30), text: "<b>Uutta</b>", push: true }]);
+    const both = services.accounts.register(tg(1), profile).profile.id;
+    services.push.upsert(both, sub);
+    services.accounts.register(tg(2), profile);
+    clock.now = T0 + 40 * 60_000;
+
+    const messages: [number, string][] = [];
+    const api = { sendMessage: async (chat: number, text: string) => void messages.push([chat, text]) } as unknown as Api;
+    const pushes: PushMessage[] = [];
+    expect(await runAnnouncementJob({ api, services, push: pushSender("ok", pushes) }, async () => {})).toMatchObject({ sent: 2 });
+    expect(messages.map(([chat]) => chat).sort()).toEqual([1, 2]);
+    expect(messages[0]![1]).toContain("<b>Uutta</b>");
+    expect(pushes).toHaveLength(0);
+    expect(services.announcements.unseen(services.accounts.get(both)!)).toEqual([]);
+  });
+
+  test("an unreachable account keeps it unseen and isn't tried again", async () => {
+    const { services, clock } = setup(T0, [{ publishedAt: at(30), text: "Uutinen", push: true }]);
+    const accountId = services.accounts.register(tg(1), profile).profile.id;
+    clock.now = T0 + 40 * 60_000;
+
+    expect(await runAnnouncementJob({ api: silent, services }, async () => {})).toMatchObject({ undeliverable: 1 });
+    expect(await runAnnouncementJob({ api: silent, services }, async () => {})).toMatchObject({ accounts: 0 });
+    expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
   });
 });

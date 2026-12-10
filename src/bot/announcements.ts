@@ -1,50 +1,62 @@
-// Periodic job: send "push: true" announcements as Web Push once their publishedAt has passed.
-// A successful push is delivery: the announcement is marked seen for that account, so the website
-// banner and the bot's private message don't repeat it. Transient failures are retried next run.
+// Periodic job: send "push: true" announcements once their publishedAt has passed, on the channel
+// notifyAccount picks (Telegram, then Discord DM, then Web Push). A delivery is marked seen, so
+// neither the bots nor the website banner repeat it. Transient failures are retried next run.
+// Accounts no channel can reach keep it unseen, for the banner or their next use of a bot.
 
+import { fmt, longDate, raw } from "../lib/format.ts";
 import type { Services } from "../services/index.ts";
-import type { PushMessage, PushSender } from "../web/webpush.ts";
-import { announcementText } from "../web/announcements.ts";
 import { S } from "../strings.ts";
-import { pushToAccount } from "./notify.ts";
+import { announcementText } from "../web/announcements.ts";
+import { notifyAccount, type NotifyDeps } from "./notify.ts";
 
 const SEND_INTERVAL_MS = 50;
 
 export interface AnnouncementJobResult {
   accounts: number;
   sent: number;
+  undeliverable: number;
   failed: number;
 }
 
+/** Announcements found undeliverable, so a blocked bot isn't tried again every run (until a restart). */
+const givenUp = new WeakMap<Services, Set<string>>();
+
 export async function runAnnouncementJob(
-  services: Services,
-  push: PushSender,
+  deps: NotifyDeps,
   sleep: (ms: number) => Promise<unknown> = Bun.sleep,
 ): Promise<AnnouncementJobResult> {
-  const result: AnnouncementJobResult = { accounts: 0, sent: 0, failed: 0 };
+  const { services } = deps;
+  const result: AnnouncementJobResult = { accounts: 0, sent: 0, undeliverable: 0, failed: 0 };
+  const skip = givenUp.get(services) ?? new Set<string>();
+  givenUp.set(services, skip);
 
-  for (const accountId of services.push.accounts()) {
+  const accounts = new Set([...services.identities.accountsOn("telegram", "discord"), ...services.push.accounts()]);
+  for (const accountId of accounts) {
     const profile = services.accounts.get(accountId);
     if (!profile) continue;
-    const due = services.announcements.unseen(profile).filter((a) => a.push);
+    const due = services.announcements.unseen(profile).filter((a) => a.push && !skip.has(`${accountId}:${a.id}`));
     if (due.length === 0) continue;
     result.accounts += 1;
 
-    for (const a of due) {
-      const message: PushMessage = {
-        title: S.announcement_push_title,
-        body: announcementText(a.text),
-        url: "/",
-        tag: `announcement-${a.id}`,
-      };
-      // gone: the subscriptions were removed as dead; failed: retry next run; none: unsubscribed.
-      if ((await pushToAccount(services, push, accountId, message)) === "ok") {
+    for (const [index, a] of due.entries()) {
+      const outcome = await notifyAccount(deps, accountId, {
+        telegram: fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) }),
+        push: { title: S.announcement_push_title, body: announcementText(a.text), url: "/", tag: `announcement-${a.id}` },
+      });
+      await sleep(SEND_INTERVAL_MS);
+      if (outcome.status === "ok") {
         services.announcements.markSeen(accountId, [a.id]);
         result.sent += 1;
+        continue;
+      }
+      // The rest wouldn't get through either; stopping also keeps them in order.
+      if (outcome.status === "undeliverable") {
+        for (const rest of due.slice(index)) skip.add(`${accountId}:${rest.id}`);
+        result.undeliverable += 1;
       } else {
         result.failed += 1;
       }
-      await sleep(SEND_INTERVAL_MS);
+      break;
     }
   }
 

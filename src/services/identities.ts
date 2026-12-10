@@ -165,16 +165,11 @@ export class Identities {
     })();
   }
 
-  /** Accounts with a login on `platform` and none on `without` (e.g. Discord-only, for DMs Telegram would send). */
-  accountsOnlyOn(platform: Platform, without: Platform): string[] {
-    return (
-      this.deps.db
-        .query(
-          `SELECT DISTINCT i.account_id FROM identities i
-           WHERE i.platform = ? AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.account_id = i.account_id AND o.platform = ?)`,
-        )
-        .all(platform, without) as { account_id: string }[]
-    ).map((r) => r.account_id);
+  /** Accounts with a login on any of `platforms` (e.g. the ones a bot can message). */
+  accountsOn(...platforms: Platform[]): string[] {
+    const marks = platforms.map(() => "?").join(", ");
+    const rows = this.deps.db.query(`SELECT DISTINCT account_id FROM identities WHERE platform IN (${marks})`).all(...platforms);
+    return (rows as { account_id: string }[]).map((r) => r.account_id);
   }
 
   /** The account's login on `platform`, if any. */

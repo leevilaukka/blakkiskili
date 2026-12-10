@@ -21,7 +21,6 @@ import { describeError, installLogRedaction } from "./lib/redact.ts";
 import { DiscordApi } from "./discord/api.ts";
 import { createDiscordBot } from "./discord/bot.ts";
 import { commandPayload } from "./discord/commands.ts";
-import { runDiscordAnnouncementJob } from "./discord/jobs.ts";
 import { dmAccount, notifyDiscordAdmins } from "./discord/notify.ts";
 
 // Everything this process creates (database, WAL, snapshots) is readable by its owner only.
@@ -130,28 +129,15 @@ if (config.inactivity.deleteAfterDays > 0) {
     },
   });
 }
-if (webPush) {
-  jobs.push({
-    name: "announcement push",
-    everyMs: 5 * 60_000,
-    firstDelayMs: 45_000,
-    run: async () => {
-      const r = await runAnnouncementJob(services, webPush, Bun.sleep);
-      if (r.sent || r.failed) console.log("Announcement push:", r);
-    },
-  });
-}
-if (discordApi) {
-  jobs.push({
-    name: "announcement DMs (Discord)",
-    everyMs: 5 * 60_000,
-    firstDelayMs: 50_000,
-    run: async () => {
-      const r = await runDiscordAnnouncementJob(discordApi, services, Bun.sleep);
-      if (r.sent || r.failed) console.log("Announcement DMs (Discord):", r);
-    },
-  });
-}
+jobs.push({
+  name: "announcements",
+  everyMs: 5 * 60_000,
+  firstDelayMs: 45_000,
+  run: async () => {
+    const r = await runAnnouncementJob({ api: bot.api, services, push: webPush, discord: discordApi }, Bun.sleep);
+    if (r.sent || r.undeliverable || r.failed) console.log("Announcements:", r);
+  },
+});
 const stopJobs = startJobs(jobs, (job, err) => {
   void alert(job, describeError(err));
 });

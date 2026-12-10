@@ -136,7 +136,7 @@ Discord (marked *modal*).
 | `rememberChat` (group photo on screens) | — | not done | Screens show no server icon. |
 | `/web` in a group: group page | `/web` in a server | ported | |
 | Announcements in private on next use (`announcement_seen`) | follow-up on the next interaction, only for the person | adapted | Marked seen per announcement, as on Telegram. |
-| `push: true` announcements (Web Push) | DM to Discord-only accounts | adapted | Accounts with a Telegram login get them from Telegram on next use, as before; accounts whose only chat login is Discord get a DM (job in `src/discord/jobs.ts`); Web Push is unchanged. |
+| `push: true` announcements (`notifyAccount`) | DM | ported | Order: Telegram → Discord DM → Web Push (`src/bot/announcements.ts`). |
 | Inactivity warning DM (`inactivity.ts`, `notifyAccount`) | DM | ported | Order: Telegram → Discord DM → Web Push. Closed DMs count as undeliverable, like a blocked bot. |
 | Admin alerts (`createAdminAlerts`) | DM | ported | Sent to Telegram admins and Discord admins (`ADMIN_IDS` entries `discord:<id>`). |
 | `notifyAdmins` | DM | ported | Same composite on both bots and the website. |

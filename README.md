@@ -30,7 +30,7 @@ Bläkkiskili is a Bun + TypeScript bot based on the original [BläkkisVuohi](htt
 
 Every command of the original is here. Its runtime `/loglevel` admin command and New Relic monitoring were dropped on purpose.
 
-**Announcements:** add an entry to [`src/announcements.ts`](src/announcements.ts) and deploy. Every existing user sees it once, in their private chat, the next time they use the bot. People who register later never see older ones.
+**Announcements:** add an entry to [`src/announcements.ts`](src/announcements.ts) and deploy. Every existing user sees it once, in their private chat, the next time they use the bot. People who register later never see older ones. With `push: true` it is also sent right away: by Telegram, else Discord DM, else a browser notification.
 
 ## Running
 
