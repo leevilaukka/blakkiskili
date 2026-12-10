@@ -14,7 +14,7 @@ import type { Services } from "../../services/index.ts";
 import type { WebSession } from "../../services/websessions.ts";
 import { readJsonBody, type Cookies } from "../http.ts";
 import type { GroupAdmins } from "../groupadmins.ts";
-import type { GroupPhotos, ProductPhotos } from "../photos.ts";
+import type { GroupPhotos, GroupPictures, GuildIcons, ProductPhotos } from "../photos.ts";
 import type { Live } from "./live.ts";
 import type { Views } from "./views.ts";
 import type { ActivityInstance } from "../../discord/api.ts";
@@ -28,8 +28,10 @@ export interface WebAppOptions {
   origin: string;
   /** Alko's product photos, fetched by the server (see photos.ts); tests pass a fake fetch. */
   photos?: ProductPhotos;
-  /** Telegram group photos for event screens; tests pass a fake fetch. */
+  /** Telegram group photos for group pages and event screens; tests pass a fake fetch. */
   groupPhotos?: GroupPhotos;
+  /** Discord server icons for the same places, with the Discord bot. */
+  guildIcons?: GuildIcons;
   /** Telegram group admins (they may stop any of the group's screen links); tests pass a fake fetch. */
   groupAdmins?: GroupAdmins;
   /** Telegram user ids of the admins (ADMIN_IDS); they get /api/admin. */
@@ -98,7 +100,8 @@ export interface Api {
   views: Views;
   live: Live;
   photos: ProductPhotos;
-  groupPhotos: GroupPhotos;
+  /** A group's Telegram photo or Discord server icon. */
+  pictures: GroupPictures;
   groupAdmins: GroupAdmins;
   auth: {
     /** Configured sign-in methods, Telegram first (Config.loginProviders). */

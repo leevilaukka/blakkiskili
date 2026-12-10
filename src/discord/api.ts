@@ -177,6 +177,20 @@ export class DiscordApi {
     }
   }
 
+  /**
+   * The guild's icon hash, or null when it has none or the bot can't see the guild. Throws when
+   * Discord couldn't be asked.
+   */
+  async guildIcon(guildId: string): Promise<string | null> {
+    try {
+      const g = (await this.rest.get(Routes.guild(guildId))) as { icon?: unknown };
+      return typeof g.icon === "string" && /^(a_)?[0-9a-f]{32}$/.test(g.icon) ? g.icon : null;
+    } catch (e) {
+      if (e instanceof DiscordAPIError && (e.status === 403 || e.status === 404)) return null;
+      throw e;
+    }
+  }
+
   /** A running Activity's instance: where it is and who is in it. Null when Discord doesn't know it. */
   async activityInstance(instanceId: string): Promise<ActivityInstance | null> {
     try {

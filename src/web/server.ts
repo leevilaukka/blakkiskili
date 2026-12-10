@@ -20,6 +20,8 @@ export interface WebServerOptions {
   notifyAdmins?: (html: string) => Promise<void>;
   /** Telegram messages to one account (see WebAppOptions.messageAccount). */
   messageAccount?: WebAppOptions["messageAccount"];
+  /** Discord server icons (see WebAppOptions.guildIcons). */
+  guildIcons?: WebAppOptions["guildIcons"];
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
   /** The Discord bot, when configured (see WebAppOptions.discordBot). */
@@ -65,7 +67,7 @@ function readLogo(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -75,6 +77,7 @@ export function startWebServer({ config, services, botUsername, notifyAdmins, me
     adminDiscordIds: config.adminDiscordIds,
     discordBot,
     discordActivity,
+    guildIcons,
     notifyAdmins,
     messageAccount,
     docs: docsHtml(config),

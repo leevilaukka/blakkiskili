@@ -334,6 +334,8 @@ export interface GroupSummary {
   isOwner: boolean;
   /** This member shows as "Nimetön" on shared screens. */
   hideOnScreen: boolean;
+  /** A Telegram photo or Discord server icon can be asked for at /api/groups/<id>/photo (there may turn out to be none). */
+  photo: boolean;
 }
 
 export interface BoardRow {
@@ -440,7 +442,7 @@ export interface ScreenView {
   /** Empty for a person. */
   members: Pick<BoardRow, "name" | "permille" | "standardDrinks12h">[];
   expiresAt: number;
-  /** A Telegram group whose photo can be asked for at /api/screen/photo (it may still turn out to have none). */
+  /** A Telegram photo or Discord server icon can be asked for at /api/screen/photo (there may turn out to be none). */
   photo: boolean;
   /** The group's page on the website is /groups/<id> (members only); null for a person's screen. */
   groupId: string | null;

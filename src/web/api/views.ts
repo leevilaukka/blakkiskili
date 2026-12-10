@@ -59,7 +59,7 @@ function calibrationNow(p: Profile, t: number): Pick<Dashboard, "calibration"> {
 }
 
 /** `isTelegramAdmin`: by what is already known, without asking Telegram (see GroupAdmins.wasAdmin). */
-export function createViews(services: Services, now: () => number, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
+export function createViews(services: Services, now: () => number, hasPicture: (groupId: string) => boolean, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
   function dashboard(p: Profile): Dashboard {
     const t = now();
     const recent = services.drinks.since(p.id, t - EBAC_WINDOW_MS);
@@ -101,6 +101,7 @@ export function createViews(services: Services, now: () => number, isTelegramAdm
     memberCount: info.memberCount,
     isOwner: services.groups.ownerOf(info.id) === p.id,
     hideOnScreen,
+    photo: hasPicture(info.id),
   });
 
   /** `nameOf` gives a creator's name (null: no longer there); without it every link is the viewer's own. */
@@ -164,7 +165,7 @@ export function createViews(services: Services, now: () => number, isTelegramAdm
         chart: b.chart,
         members: b.rows.map(({ name, permille, standardDrinks12h }) => ({ name, permille, standardDrinks12h })),
         expiresAt: access.expiresAt,
-        photo: info.kind === "telegram" && services.groups.telegramChatId(access.groupId) !== null,
+        photo: hasPicture(access.groupId),
         groupId: access.groupId,
       };
     }

@@ -2,11 +2,11 @@
 // members reach.
 
 import { cleanGroupName, type GroupInfo } from "../../services/groups.ts";
-import { fail, json } from "../http.ts";
+import { fail, json, photoResponse } from "../http.ts";
 import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
-import { user, userOrVisitor } from "./guards.ts";
+import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import type { JamPreview } from "../../../shared/api.ts";
@@ -19,7 +19,7 @@ interface Group {
 }
 type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
 
-export function groupRoutes({ services, views, live, groupAdmins }: Api): Routes {
+export function groupRoutes({ services, views, live, groupAdmins, pictures }: Api): Routes {
   const { groups, screens } = services;
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
@@ -95,6 +95,17 @@ export function groupRoutes({ services, views, live, groupAdmins }: Api): Routes
       }),
 
       DELETE: owner((_c, g) => (groups.deleteWeb(g.id) ? json({ ok: true }) : fail(409, "telegram_group"))),
+    },
+
+    // The Telegram photo or Discord server icon; under the photos' own rate limit, as a list shows many.
+    "/api/groups/:group/photo": {
+      GET: signedIn(
+        limitByAccount("photo")(async (c) => {
+          const id = c.param("group", /^[0-9a-f]{32,64}$/);
+          if (!id || !groups.isMemberOf(c.session.accountId, id)) return fail(404, "not_found");
+          return photoResponse(await pictures.get(id), 3600);
+        }),
+      ),
     },
 
     "/api/groups/:group/me": {

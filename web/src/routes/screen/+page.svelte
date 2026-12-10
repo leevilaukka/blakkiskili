@@ -24,7 +24,7 @@
   let view = $state<ScreenView | null>(null);
   let status = $state<"loading" | "live" | "ended" | "reconnecting">("loading");
   let theme = $state<Theme>("auto");
-  /** The group's Telegram photo failed to load (none, or Telegram unreachable): show the goat. */
+  /** The group's picture failed to load (none, or its service unreachable): show the goat. */
   let photoFailed = $state(false);
   /** The leaderboard beside the chart; closed by default so the chart gets the whole width. */
   let boardOpen = $state(false);
@@ -311,7 +311,7 @@
         <div class="min-w-0">
           <h1 class="flex items-center gap-[0.4em] text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere">
             {#if view.photo && !photoFailed}
-              <!-- fetched from Telegram by our server (src/web/photos.ts); Telegram shows group photos round -->
+              <!-- Telegram photo or Discord server icon, fetched by our server (src/web/photos.ts); both are shown round -->
               <img class="size-[0.9em] flex-none rounded-full" src="/api/screen/photo" alt="" width="48" height="48" onerror={() => (photoFailed = true)} />
             {:else}
               <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="48" height="48" />

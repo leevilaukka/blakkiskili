@@ -6,6 +6,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { canCast, castEnabled, castFailed, castScreen, castUnsupported } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
+  import GroupAvatar from "#lib/GroupAvatar.svelte";
   import Icon from "#lib/Icon.svelte";
   import QrCode from "#lib/QrCode.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
@@ -171,9 +172,12 @@
   {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
 
   {#if view}
-    <div class="mb-5">
-      <h1>{view.group.name}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-secondary">{view.group.memberCount} jäsentä · {KIND_LABEL[view.group.kind]} · päivittyy automaattisesti ({clock(view.now)})</p>
+    <div class="mb-5 flex items-center gap-3.5">
+      {#if view.group.photo}<GroupAvatar group={view.group} large />{/if}
+      <div class="min-w-0">
+        <h1>{view.group.name}</h1>
+        <p class="mt-1.5 mb-0 text-lg text-secondary">{view.group.memberCount} jäsentä · {KIND_LABEL[view.group.kind]} · päivittyy automaattisesti ({clock(view.now)})</p>
+      </div>
     </div>
 
     <div class="grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6">

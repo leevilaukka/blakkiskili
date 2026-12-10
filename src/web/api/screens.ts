@@ -11,7 +11,7 @@ import { limitByIp, screen, user } from "./guards.ts";
 /** A screen link's lifetime from the request's `hours`. */
 export const lifetime = (hours: unknown) => (typeof hours === "number" && Number.isFinite(hours) ? hours * HOUR_MS : SCREEN_DEFAULT_TTL_MS);
 
-export function screenRoutes({ services, views, live, cookies, groupPhotos }: Api): Routes {
+export function screenRoutes({ services, views, live, cookies, pictures }: Api): Routes {
   const { screens } = services;
 
   return {
@@ -29,9 +29,8 @@ export function screenRoutes({ services, views, live, cookies, groupPhotos }: Ap
     "/api/screen/events": { GET: screen((c, access) => live.stream(c, `s:${access.hash}`, access.hash)) },
     "/api/screen/photo": {
       GET: screen(async (_c, { groupId }) => {
-        const chatId = groupId ? services.groups.telegramChatId(groupId) : null;
-        if (!groupId || chatId === null) return fail(404, "no_photo");
-        return photoResponse(await groupPhotos.get(groupId, chatId), 3600);
+        if (!groupId) return fail(404, "no_photo");
+        return photoResponse(await pictures.get(groupId), 3600);
       }),
     },
 

@@ -15,6 +15,7 @@ import { writeSnapshot } from "./ops/backup.ts";
 import { startJobs, type Job } from "./ops/scheduler.ts";
 import { Products } from "./services/products.ts";
 import { Barcodes } from "./services/barcodes.ts";
+import { GuildIcons } from "./web/photos.ts";
 import { startWebServer } from "./web/server.ts";
 import { WebPush } from "./web/webpush.ts";
 import { describeError, installLogRedaction } from "./lib/redact.ts";
@@ -155,6 +156,7 @@ if (config.web.enabled) {
       messageAccount: async (accountId, html) =>
         (await messageAccount(bot.api, services, accountId, html)) || (discordApi ? (await dmAccount(discordApi, services, accountId, html)) === "ok" : false),
       discordBot,
+      guildIcons: discordApi ? new GuildIcons({ icon: (id) => discordApi.guildIcon(id) }) : undefined,
       discordActivity:
         discordApi && config.discord?.activity ? { applicationId: config.discord.applicationId, instance: (id) => discordApi.activityInstance(id) } : undefined,
       pushPublicKey: config.web.push?.publicKey,

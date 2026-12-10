@@ -1,11 +1,13 @@
 // Photos the website shows from elsewhere, fetched by the server so a visitor's browser never
-// contacts those services: Alko's product photos (search results) and a Telegram group's photo
-// (event screens). The outside service sees only this server, never a visitor's address,
-// browser, cookies or the page they came from.
+// contacts those services: Alko's product photos (search results), and a Telegram group's photo
+// or a Discord server's icon (group pages and event screens). The outside service sees only this
+// server, never a visitor's address, browser, cookies or the page they came from.
 //
 // Photos are small and the same for everyone, so they are kept in memory only, up to a byte
 // budget, least recently used dropped first. Concurrent requests for one photo share a fetch, and
 // "there is no photo" is remembered for a while.
+
+import type { Services } from "../services/index.ts";
 
 export type Photo = { bytes: Uint8Array; type: string };
 export type PhotoResult = Photo | "missing" | "unavailable";
@@ -200,5 +202,67 @@ export class GroupPhotos {
     }
     const body = (await res.json().catch(() => null)) as { ok?: boolean; result?: T } | null;
     return body?.ok ? (body.result ?? null) : null;
+  }
+}
+
+// ---------- Discord ----------
+
+const DISCORD_ICONS = "https://cdn.discordapp.com/icons";
+
+export interface GuildIconsOptions {
+  /** The server's icon hash (DiscordApi.guildIcon): null when there is none to show; throws when Discord can't be asked. */
+  icon: (guildId: string) => Promise<string | null>;
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+/** A Discord server's icon (128×128): the hash from the bot, the image from Discord's CDN. Kept an hour. */
+export class GuildIcons {
+  private readonly fetchFn: typeof fetch;
+  private readonly cache: PhotoCache;
+
+  constructor(private readonly opts: GuildIconsOptions) {
+    this.fetchFn = opts.fetch ?? fetch;
+    this.cache = new PhotoCache({ now: opts.now, maxBytes: 4 * 1024 * 1024, foundTtlMs: 3600_000 });
+  }
+
+  /** `key` names the group in the cache (its derived id); `guildId` is what Discord needs. */
+  get(key: string, guildId: string): Promise<PhotoResult> {
+    return this.cache.get(key, async () => {
+      const hash = await this.opts.icon(guildId);
+      if (!hash) return "missing";
+      // An animated icon (a_…) asked for as PNG gives its first frame.
+      const res = await this.fetchFn(`${DISCORD_ICONS}/${encodeURIComponent(guildId)}/${encodeURIComponent(hash)}.png?size=128`, fetchInit("image/png"));
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        return "unavailable";
+      }
+      const bytes = await readBody(res);
+      const type = bytes && sniffImageType(bytes);
+      return bytes && type ? { bytes, type } : "unavailable";
+    });
+  }
+}
+
+// ---------- a group's picture, whichever it is ----------
+
+export class GroupPictures {
+  constructor(
+    private readonly services: Services,
+    private readonly telegram: GroupPhotos,
+    /** Absent without the Discord bot, whose token the icon lookup needs. */
+    private readonly discord?: GuildIcons,
+  ) {}
+
+  /** Whether a picture can be asked for (the group may still turn out to have none). */
+  has(groupId: string): boolean {
+    return this.services.groups.telegramChatId(groupId) !== null || (!!this.discord && this.services.groups.discordGuildId(groupId) !== null);
+  }
+
+  get(groupId: string): Promise<PhotoResult> {
+    const chatId = this.services.groups.telegramChatId(groupId);
+    if (chatId !== null) return this.telegram.get(groupId, chatId);
+    const guildId = this.services.groups.discordGuildId(groupId);
+    return guildId !== null && this.discord ? this.discord.get(groupId, guildId) : Promise.resolve("missing");
   }
 }

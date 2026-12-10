@@ -38,7 +38,7 @@ import { screenRoutes } from "./api/screens.ts";
 import { createViews } from "./api/views.ts";
 import { cookieJar, fail } from "./http.ts";
 import { GroupAdmins } from "./groupadmins.ts";
-import { GroupPhotos, ProductPhotos } from "./photos.ts";
+import { GroupPhotos, GroupPictures, ProductPhotos } from "./photos.ts";
 import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
@@ -51,7 +51,8 @@ export function createWebApp(opts: WebAppOptions) {
   const { services } = opts;
   const now = () => services.deps.now();
   const groupAdmins = opts.groupAdmins ?? new GroupAdmins(services, { botToken: opts.botToken });
-  const views = createViews(services, now, (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
+  const pictures = new GroupPictures(services, opts.groupPhotos ?? new GroupPhotos({ botToken: opts.botToken }), opts.guildIcons);
+  const views = createViews(services, now, (groupId) => pictures.has(groupId), (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
   const auth = opts.auth ?? { passkeys: false, local: false };
   const oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient>> = {};
   if (auth.discord) oauth.discord = new DiscordClient(auth.discord, `${opts.origin}/api/auth/discord/callback`, opts.discordFetch);
@@ -72,7 +73,7 @@ export function createWebApp(opts: WebAppOptions) {
     views,
     live: createLive(services, views, opts.live),
     photos: opts.photos ?? new ProductPhotos(),
-    groupPhotos: opts.groupPhotos ?? new GroupPhotos({ botToken: opts.botToken }),
+    pictures,
     groupAdmins,
     auth: {
       providers,

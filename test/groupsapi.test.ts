@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { findPreset } from "../src/lib/catalog.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { ADMINS_FRESH_MS, GroupAdmins } from "../src/web/groupadmins.ts";
-import { GroupPhotos } from "../src/web/photos.ts";
+import { GroupPhotos, GuildIcons } from "../src/web/photos.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
@@ -12,7 +12,7 @@ afterEach(() => {
   for (const a of apps.splice(0)) a.close();
 });
 
-function world(extra: { groupPhotos?: GroupPhotos; adminsFetch?: typeof fetch } = {}) {
+function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; adminsFetch?: typeof fetch } = {}) {
   const w = setup();
   const user = (id: number, name: string, full?: string) =>
     w.services.accounts.register(tg(id), { name, fullName: full, weight: 75, height: 178, gender: "mies" }).profile;
@@ -27,6 +27,7 @@ function world(extra: { groupPhotos?: GroupPhotos; adminsFetch?: typeof fetch } 
     origin: ORIGIN,
     live: { tickMs: 1_000_000, minGapMs: 10 },
     groupPhotos: extra.groupPhotos,
+    guildIcons: extra.guildIcons,
     groupAdmins: new GroupAdmins(w.services, { botToken: "1:x", fetch: extra.adminsFetch ?? offline }),
   });
   apps.push(app);
@@ -69,7 +70,7 @@ describe("groups API", () => {
     expect((await call("POST", "/api/groups/join", { as: carol, body: { code: "nope" } })).status).toBe(404);
 
     const list = await json(await call("GET", "/api/groups", { as: bob }));
-    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, hideOnScreen: false }]);
+    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, hideOnScreen: false, photo: false }]);
     expect((await json(await call("GET", "/api/groups", { as: carol }))).groups).toEqual([]);
   });
 
@@ -233,6 +234,47 @@ describe("event screens", () => {
     const link2 = await w.json(await w.call("POST", `/api/groups/${other}/screens`, { as: w.bob, body: {} }));
     const cookie2 = (await w.call("POST", "/api/screen/open", { body: { token: link2.token } })).headers.get("set-cookie")!.split(";")[0]!;
     expect((await w.call("GET", "/api/screen/photo", { cookie: cookie2 })).status).toBe(404);
+  });
+
+  test("a Discord server's icon comes through the server, on the group page and the screen", async () => {
+    const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    const GUILD = "600000000000000006";
+    const HASH = "a_0123456789abcdef0123456789abcdef";
+    const requests: string[] = [];
+    let asked = 0;
+    const guildIcons = new GuildIcons({
+      icon: async (id) => {
+        asked += 1;
+        return id === GUILD ? HASH : null;
+      },
+      fetch: (async (input: string | URL | Request) => {
+        requests.push(String(input));
+        return new Response(PNG);
+      }) as typeof fetch,
+    });
+    const w = world({ guildIcons });
+    w.services.groups.joinDiscord(w.alice.id, GUILD, "Bileet");
+    const id = w.services.groups.listFor(w.alice.id)[0]!.id;
+    expect((await w.json(await w.call("GET", "/api/groups", { as: w.alice }))).groups[0].photo).toBe(true);
+
+    const res = await w.call("GET", `/api/groups/${id}/photo`, { as: w.alice });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
+    expect(requests).toEqual([`https://cdn.discordapp.com/icons/${GUILD}/${HASH}.png?size=128`]);
+    expect((await w.call("GET", `/api/groups/${id}/photo`, { as: w.bob })).status).toBe(404); // not a member
+    expect((await w.call("GET", `/api/groups/${id}/photo`)).status).toBe(401);
+
+    const link = await w.json(await w.call("POST", `/api/groups/${id}/screens`, { as: w.alice, body: {} }));
+    const cookie = (await w.call("POST", "/api/screen/open", { body: { token: link.token } })).headers.get("set-cookie")!.split(";")[0]!;
+    expect(await w.json(await w.call("GET", "/api/screen", { cookie }))).toMatchObject({ photo: true });
+    expect((await w.call("GET", "/api/screen/photo", { cookie })).status).toBe(200);
+    expect(asked).toBe(1); // from memory
+
+    // A server without an icon
+    w.services.groups.joinDiscord(w.bob.id, "700000000000000007", "Ei kuvaa");
+    const other = w.services.groups.listFor(w.bob.id)[0]!.id;
+    expect((await w.call("GET", `/api/groups/${other}/photo`, { as: w.bob })).status).toBe(404);
   });
 
   test("the screen shows nothing without the link, with a wrong one, or after it expires or is revoked", async () => {

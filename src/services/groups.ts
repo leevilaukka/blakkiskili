@@ -406,6 +406,12 @@ export class Groups {
     return joined;
   }
 
+  /** The Discord server id of a server's group; only for fetching its icon. */
+  discordGuildId(groupId: string): string | null {
+    const row = this.deps.db.query("SELECT guild_enc FROM groups WHERE id = ? AND kind = 'discord'").get(groupId) as { guild_enc: string | null } | null;
+    return row?.guild_enc ? this.deps.crypto.decrypt(row.guild_enc) : null;
+  }
+
   /** The group's members' accounts. */
   memberIds(groupId: string): string[] {
     return (this.deps.db.query("SELECT user_id FROM group_members WHERE group_id = ?").all(groupId) as { user_id: string }[]).map((r) => r.user_id);
