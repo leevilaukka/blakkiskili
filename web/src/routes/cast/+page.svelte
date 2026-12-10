@@ -14,12 +14,18 @@
   /** Nothing to show for this long (no screen was sent, or it ended): give the TV back. */
   const WAIT_MS = 60_000;
   const ENDED_MS = 15_000;
-  /** Against burn-in (Google's terms ask for it), the picture moves a little every minute. */
-  const SHIFTS = [[0, 0], [6, 4], [0, 8], [-6, 4]] as const;
+  /** Everyone at zero this long: the party is over, so the TV goes back to its own screensaver. */
+  const SOBER_MS = 60 * 60_000;
+  // Against burn-in (Google's terms ask for it): the picture moves every minute, and the heading and
+  // notes change sides now and then. The padding around the picture is wider than the largest move.
+  const SHIFTS = [[0, 0], [-16, -12], [16, -12], [16, 12], [-16, 12]] as const;
+  const FLIP_MINUTES = 7;
 
   let view = $state<ScreenView | null>(null);
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
-  let shift = $state(0);
+  let minutes = $state(0);
+  const shift = $derived(SHIFTS[minutes % SHIFTS.length]!);
+  const flipped = $derived(Math.floor(minutes / FLIP_MINUTES) % 2 === 1);
   let innerWidth = $state(1280);
   let innerHeight = $state(720);
   const scale = $derived(Math.min(1 + Math.max(Math.min(innerWidth / 1280, innerHeight / 800) - 1, 0) / 2, 2));
@@ -30,6 +36,7 @@
     let context: any;
     let stopWatching: (() => void) | undefined;
     let closing: ReturnType<typeof setTimeout> | undefined;
+    let soberSince: number | undefined;
     const closeIn = (ms: number) => {
       clearTimeout(closing);
       closing = setTimeout(() => context?.stop(), ms);
@@ -39,9 +46,14 @@
       stopWatching?.();
       clearTimeout(closing);
       view = null;
+      soberSince = undefined;
       status = "waiting";
       stopWatching = watchScreen(token, {
-        update: (v) => (view = v),
+        update: (v) => {
+          view = v;
+          if (v.members.some((m) => m.permille > 0.005)) soberSince = undefined;
+          else soberSince ??= Date.now();
+        },
         status: (s) => (status = s),
         end: () => {
           status = "ended";
@@ -66,11 +78,14 @@
       closeIn(WAIT_MS);
     });
 
-    const moving = setInterval(() => (shift = (shift + 1) % SHIFTS.length), 60_000);
+    const everyMinute = setInterval(() => {
+      minutes++;
+      if (soberSince !== undefined && Date.now() - soberSince >= SOBER_MS) context?.stop();
+    }, 60_000);
     return () => {
       stopWatching?.();
       clearTimeout(closing);
-      clearInterval(moving);
+      clearInterval(everyMinute);
       document.documentElement.removeAttribute("data-theme");
     };
   });
@@ -83,13 +98,13 @@
      policy leaves unstyled, as plain text under the picture. -->
 <div class="fixed inset-0 z-[2147483647] cursor-none overflow-hidden bg-surface-1">
 <main
-  class="flex h-full flex-col gap-4 p-[clamp(1rem,2.5vw,2rem)]"
+  class="flex h-full flex-col gap-4 p-[clamp(1.5rem,2.5vw,2rem)]"
   style:--k={scale}
-  style:transform="translate({SHIFTS[shift]![0]}px, {SHIFTS[shift]![1]}px)"
+  style:transform="translate({shift[0]}px, {shift[1]}px)"
 >
   {#if view}
-    <header>
-      <h1 class="flex items-center gap-[0.4em] text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere">
+    <header class={[flipped ? "text-right" : "text-left"]}>
+      <h1 class={["flex items-center gap-[0.4em] text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere", flipped ? "flex-row-reverse" : "flex-row"]}>
         <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="48" height="48" />
         {view.title}
       </h1>
@@ -104,7 +119,7 @@
         <p class="text-[calc(1.6rem*var(--k,1))] text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
       {/if}
     </section>
-    <footer class="text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))] text-secondary">
+    <footer class={["text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
       Promillet ovat laskennallisia arvioita.
       {#if view.kind === "group"}
         Nimettömäksi pääsee lähettämällä botille yksityisviestinä <code>/nimeton</code> tai ryhmän sivulla ({host}).

@@ -269,7 +269,7 @@ Casting sends an event screen to a Chromecast, Google TV or Nest smart display. 
 
 **Unpublished is enough** for your own devices. Publishing makes it work on anyone's, and binds the app to the Google Play content policies, which forbid favourable portrayal of excessive or competitive drinking: read the app's wording with that in mind first. The receiver deliberately shows no ranked list.
 
-**Test on the real devices**: it stays up after the phone locks, for longer than 10 minutes (a smart display may return to its ambient screen); revoking the link ends it. If the receiver stays on its splash, inspect it at `chrome://inspect` for a policy violation.
+**Test on the real devices**: it stays up after the phone locks, for longer than 10 minutes (a smart display may return to its ambient screen); revoking the link ends it. It also closes itself after an hour with everyone at 0‰ (against burn-in; cast again after that). If the receiver stays on its splash, inspect it at `chrome://inspect` for a policy violation.
 
 **Trying it from a development machine** needs an https address (a tunnel): Google's sender loader asks for its scripts with the page's scheme, so on `http://localhost` the policy blocks them and the page says the browser can't cast.
 

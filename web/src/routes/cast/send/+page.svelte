@@ -95,7 +95,7 @@
     {:else if status === "loading"}
       <p class="m-0 text-secondary">Ladataan…</p>
     {:else if status === "casting"}
-      <p class="m-0" role="status">Näytetään: {device}. Voit sulkea tämän sivun, näyttö jatkaa itsestään.</p>
+      <p class="m-0" role="status">Näytetään: {device}. Voit sulkea tämän sivun, näyttö jatkaa itsestään. Lähetys päättyy, kun linkki vanhenee tai kaikki ovat olleet tunnin ajan nollassa.</p>
       <button class="btn" onclick={stop}><Icon name="x" /> Lopeta lähetys</button>
     {:else if hasToken}
       <p class="m-0 text-secondary">Valitse tv tai näyttö. Sen katsojat näkevät näyttölinkin nimet ja promillet.</p>
