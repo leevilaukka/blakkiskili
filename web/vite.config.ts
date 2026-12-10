@@ -11,6 +11,8 @@ export default defineConfig({
     sveltekit({
       // A single-page app: the bot's web server answers every route with index.html (src/web/static.ts).
       adapter: adapter({ pages: "build", assets: "build", fallback: "index.html", strict: false }),
+      // Registered by the root layout instead, which skips it inside a Discord Activity (#lib/serviceworker.ts).
+      serviceWorker: { register: false },
     }),
   ],
   // Chromecast and TV browsers run old Chromium (the cast receiver page crashed on `??=`): compile down.
