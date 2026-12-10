@@ -19,6 +19,8 @@
   let hours = $state("24");
   /** Links are only shown right after they are made: the server keeps just a hash. */
   let fresh = $state<{ kind: "invite" | "screen"; url: string } | null>(null);
+  /** The Discord link code, shown once (the server keeps a hash). */
+  let discordCode = $state<{ code: string; expiresAt: number } | null>(null);
   let copied = $state(false);
   /** Large groups: only the top of the list until asked, and a name filter. */
   const MEMBERS_SHOWN = 12;
@@ -115,6 +117,17 @@
       await navigator.share({ title: view?.group.name, text: jamText.replace(`: ${jamUrl}`, ""), url: jamUrl });
     } catch {} // cancelled
   }
+  // ---------- The group's Discord server ----------
+  const makeDiscordCode = () => run(async () => (discordCode = await api.discordCode(id)));
+  const discordCommand = $derived(discordCode ? `/yhdista-ryhma koodi:${discordCode.code.slice(0, 4)}-${discordCode.code.slice(4)}` : "");
+  const unlinkDiscord = () => {
+    if (!confirm("Irrotetaanko Discord-palvelin ryhmästä? Ryhmä ja sen jäsenet säilyvät.")) return;
+    void run(async () => {
+      view = await api.unlinkDiscord(id);
+      discordCode = null;
+    });
+  };
+
   const makeScreen = () =>
     run(async () => {
       const r = await api.createGroupScreen(id, Number(hours));
@@ -295,6 +308,31 @@
           </label>
         </section>
 
+
+        {#if view.discord && (view.group.isOwner || view.discord.linked)}
+          <section class="card card-panel">
+            <h2 class="flex items-center gap-2"><Icon name="link" /> Discord</h2>
+            {#if view.discord.linked}
+              <p class="text-secondary">
+                Ryhmä on yhdistetty Discord-palvelimeen{view.discord.serverName ? ` ${view.discord.serverName}` : ""}. Palvelimella /moro liittää ryhmään, ja /promillet ja /kuvaaja näyttävät ryhmän. Palvelimen jäsenet näkevät jäsenten nimet ja promillet.
+              </p>
+              {#if view.group.isOwner}
+                <div class="mt-3 flex justify-end"><button class="btn" disabled={busy} onclick={unlinkDiscord}><Icon name="x" /> Irrota palvelin</button></div>
+              {/if}
+            {:else if discordCode}
+              <p class="text-secondary">Anna tämä komento Discord-palvelimella, jolla Bläkkiskili-botti on (tarvitset Palvelimen hallinta -oikeuden). Koodi toimii kerran ja vanhenee {clock(discordCode.expiresAt)}.</p>
+              <div class="mt-3 flex gap-2">
+                <input type="text" readonly value={discordCommand} onfocus={(e) => e.currentTarget.select()} aria-label="Komento" />
+                <button class="btn" onclick={() => copy(discordCommand)}><Icon name={copied ? "check" : "copy"} /> {copied ? "Kopioitu" : "Kopioi"}</button>
+              </div>
+            {:else}
+              <p class="text-secondary">
+                Yhdistä ryhmä Discord-palvelimeen, niin palvelimella voi liittyä ryhmään komennolla /moro ja nähdä ryhmän listaukset ja kuvaajan. Palvelimen jäsenet näkevät silloin ryhmän jäsenten nimet ja promillet (näytöillä nimettömät pysyvät nimettöminä).
+              </p>
+              <div class="mt-3 flex justify-end"><button class="btn btn-primary" disabled={busy} onclick={makeDiscordCode}><Icon name="link" /> Luo yhdistämiskoodi</button></div>
+            {/if}
+          </section>
+        {/if}
 
         {#if view.group.kind === "web" && view.group.isOwner}
           <section class="card card-panel">

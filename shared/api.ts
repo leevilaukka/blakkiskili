@@ -366,6 +366,23 @@ export interface GroupView {
   /** An admin of the Telegram group: may stop any of its screen links, as a web group's owner may. */
   isTelegramAdmin: boolean;
   screens: ScreenLinkItem[];
+  /** The web group's Discord server; null for Telegram groups and when the Discord bot is off. */
+  discord: DiscordLinkInfo | null;
+}
+
+/** A web group's link to a Discord server (/yhdista-ryhma on the server). */
+export interface DiscordLinkInfo {
+  linked: boolean;
+  /** The server's name when it was linked. */
+  serverName: string | null;
+  /** When the owner's link code expires; null when there is none (or for others than the owner). */
+  codeExpiresAt: number | null;
+}
+
+/** POST /api/groups/:id/discord: a one-time code for /yhdista-ryhma, shown once. */
+export interface DiscordLinkCode {
+  code: string;
+  expiresAt: number;
 }
 
 /** A jam ("pikakutsu" on the site) as members see it: its link is /liity#k=<code>. */

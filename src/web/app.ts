@@ -51,7 +51,7 @@ export function createWebApp(opts: WebAppOptions) {
   const { services } = opts;
   const now = () => services.deps.now();
   const groupAdmins = opts.groupAdmins ?? new GroupAdmins(services, { botToken: opts.botToken });
-  const views = createViews(services, now, (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
+  const views = createViews(services, now, (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId), !!opts.discordBot);
   const auth = opts.auth ?? { passkeys: false, local: false };
   const oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient>> = {};
   if (auth.discord) oauth.discord = new DiscordClient(auth.discord, `${opts.origin}/api/auth/discord/callback`, opts.discordFetch);

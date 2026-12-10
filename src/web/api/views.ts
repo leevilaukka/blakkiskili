@@ -10,7 +10,7 @@ import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
 import type { GroupInfo, Member } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
-import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenView } from "../../../shared/api.ts";
+import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenView, DiscordLinkInfo } from "../../../shared/api.ts";
 import { buildBoard, memberRef, type Board } from "../boards.ts";
 
 export const toBody = (p: Profile): Omit<Me, "admin" | "telegram"> => ({
@@ -59,7 +59,13 @@ function calibrationNow(p: Profile, t: number): Pick<Dashboard, "calibration"> {
 }
 
 /** `isTelegramAdmin`: by what is already known, without asking Telegram (see GroupAdmins.wasAdmin). */
-export function createViews(services: Services, now: () => number, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
+export function createViews(
+  services: Services,
+  now: () => number,
+  isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false,
+  /** The Discord bot is on: web groups can be linked to a server. */
+  discord = false,
+) {
   function dashboard(p: Profile): Dashboard {
     const t = now();
     const recent = services.drinks.since(p.id, t - EBAC_WINDOW_MS);
@@ -132,7 +138,13 @@ export function createViews(services: Services, now: () => number, isTelegramAdm
         const ref = memberRef(services, groupId, accountId);
         return b.rows.find((r) => r.ref === ref)?.name ?? null;
       }),
+      discord: discord && info.kind === "web" ? discordInfo(groupId, isOwner) : null,
     };
+  }
+
+  function discordInfo(groupId: string, isOwner: boolean): DiscordLinkInfo {
+    const link = services.groups.discordLink(groupId);
+    return { linked: !!link, serverName: link?.name ?? null, codeExpiresAt: isOwner && !link ? services.groups.discordCodeExpiry(groupId) : null };
   }
 
   function jamInfo(groupId: string, accountId: string, isOwner: boolean): JamInfo | null {
