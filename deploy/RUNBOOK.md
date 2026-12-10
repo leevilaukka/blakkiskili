@@ -242,9 +242,9 @@ The Activity shows the server's group's event screen inside a Discord voice chan
 
 **Local development**: use a second application in the Developer Portal for development, so the real one's URL mapping and commands are never pointed at a laptop.
 1. Run `bun run web:build`, then run the bot with `WEB_ENABLED=1`, the development application's `DISCORD_*` variables and `DISCORD_ACTIVITY=1`.
-2. Run `cloudflared tunnel --url http://localhost:8081` (a quick tunnel, no account needed). It prints `https://<random>.trycloudflare.com`. Set `WEB_ORIGIN` to it and restart the bot.
-3. Set the development application's URL mapping `/` → `<random>.trycloudflare.com` and its *Interactions Endpoint URL* → `https://<random>.trycloudflare.com/api/discord/interactions`.
-4. The quick tunnel's name changes on every run, so update both each time. Vite's dev server (`:5173`) won't do here: the Activity needs the bot's server for the start redirect and the frame policy.
+2. Use a named tunnel with its own hostname, not a quick tunnel: a quick tunnel (`cloudflared tunnel --url …`, `*.trycloudflare.com`) holds back `text/event-stream` responses, so the website's group pages never load and the Activity only polls after about a minute. Once: `cloudflared tunnel login` (pick the zone), `cloudflared tunnel create kili-dev`, `cloudflared tunnel route dns kili-dev dev.<zone>`. Then each time: `cloudflared tunnel run --url http://localhost:8081 kili-dev`. Set `WEB_ORIGIN=https://dev.<zone>` and restart the bot.
+3. Set the development application's URL mapping `/` → `dev.<zone>` and its *Interactions Endpoint URL* → `https://dev.<zone>/api/discord/interactions`. The hostname stays the same, so this is done once.
+4. Vite's dev server (`:5173`) won't do here: the Activity needs the bot's server for the start redirect and the frame policy.
 
 **Privacy**: everyone in the voice channel who opens the Activity sees the group's names and promilles, as on any screen (hidden members are "Nimetön"). Discord sees that the Activity is used and serves the page's traffic through its proxy. The privacy text says so (`src/strings.ts`).
 
