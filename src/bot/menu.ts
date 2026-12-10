@@ -3,9 +3,9 @@
 // View. Nodes that expect typed input set a Pending state; any other navigation clears it.
 // Copyright (C) 2017 Joonas Ulmanen, GPL-3.0-or-later; ported and modified November 2026.
 
-import type { BotContext } from "./context.ts";
-import { contactExtras, displayName, fullName, isAdmin, privacyHtml, retentionText, termsHtml, webPrivacyText } from "./context.ts";
-import { back, btn, editView, sendExport, type View } from "./ui.ts";
+import type { BotContext, MenuCtx } from "./context.ts";
+import { contactExtras, privacyHtml, retentionText, termsHtml, webPrivacyText } from "./context.ts";
+import { back, btn, editView, type View } from "./ui.ts";
 import { PLATFORM_NAMES, S, randomDrinkResponse } from "../strings.ts";
 import { formatLinkCode, LINK_CODE_TTL_MS } from "../services/identities.ts";
 import { isPlatform } from "../lib/ids.ts";
@@ -39,15 +39,15 @@ import {
 import type { Energy } from "../services/drinks.ts";
 import { MAX_FAVORITES } from "../services/favorites.ts";
 import { alkoKnows, PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../services/customproducts.ts";
-import { limitNotice, notifyAdmins } from "./admin.ts";
+import { limitNotice } from "./admin.ts";
 
-type Handler = (ctx: BotContext, arg: string | undefined) => View | Promise<View>;
+type Handler = (ctx: MenuCtx, arg: string | undefined) => View | Promise<View>;
 
 const genderLabel = (g: Gender) => (g === "mies" ? S.male : S.female);
 
 // ---------- shared view pieces ----------
 
-function header(title: string, profile?: Profile | null, ctx?: BotContext): string {
+function header(title: string, profile?: Profile | null, ctx?: MenuCtx): string {
   let h = fmt(S.header, { title });
   if (profile && ctx) {
     const e = ctx.kili.services.drinks.ebacFor(profile);
@@ -63,14 +63,14 @@ const kcalText = (kcal: number) => (Math.round(kcal / 10) * 10).toLocaleString("
 const unknownEnergy = (e: Energy) => raw(e.unknown > 0 ? fmt(S.energy.unknown, { count: e.unknown }) : "");
 
 /** "Tämän illan juomissa on noin 640 kcal." for the ongoing session, or "" (none, or no data). */
-export function sessionEnergyText(ctx: BotContext, profile: Profile): string {
+export function sessionEnergyText(ctx: MenuCtx, profile: Profile): string {
   const e = ctx.kili.services.drinks.sessionEnergy(profile.id);
   if (!e || e.kcal <= 0) return "";
   return fmt(S.energy.session, { kcal: kcalText(e.kcal), unknown: unknownEnergy(e) });
 }
 
 /** The "drink saved" confirmation, with the evening's energy. */
-export function drankText(ctx: BotContext, profile: Profile, description: string): string {
+export function drankText(ctx: MenuCtx, profile: Profile, description: string): string {
   const energy = sessionEnergyText(ctx, profile);
   return fmt(S.juo.on_drink, {
     drink_response: randomDrinkResponse(),
@@ -79,14 +79,14 @@ export function drankText(ctx: BotContext, profile: Profile, description: string
   });
 }
 
-export function shortPermilles(ctx: BotContext, profile: Profile): string {
+export function shortPermilles(ctx: MenuCtx, profile: Profile): string {
   const e = ctx.kili.services.drinks.ebacFor(profile);
   return fmt(S.short_permilles, { permilles: num(e.permilles), permilles30Min: num(e.permilles30Min) });
 }
 
 // ---------- root ----------
 
-export function startView(ctx: BotContext, notice = ""): View {
+export function startView(ctx: MenuCtx, notice = ""): View {
   const p = ctx.kili.profile;
   const prefix = notice ? notice + "\n\n" : "";
   const webButton =
@@ -132,7 +132,7 @@ export function startView(ctx: BotContext, notice = ""): View {
 
 // ---------- Juo ----------
 
-export function juoView(ctx: BotContext, profile: Profile, body: string = S.juo.on_select): View {
+export function juoView(ctx: MenuCtx, profile: Profile, body: string = S.juo.on_select): View {
   const { drinks } = ctx.kili.services;
   const lastHour = drinks.since(profile.id, ctx.kili.services.deps.now() - HOUR_MS);
   const latest = drinks.recentUnique(profile.id, 2, S.juo.late.drink_name);
@@ -159,8 +159,8 @@ export function juoView(ctx: BotContext, profile: Profile, body: string = S.juo.
  * With inline mode enabled in BotFather, the button opens as-you-type search in the message
  * field ("@bot karhu"); otherwise it starts the typed search in the menu.
  */
-function searchButton(ctx: BotContext): InlineKeyboardButton {
-  return ctx.me?.supports_inline_queries
+function searchButton(ctx: MenuCtx): InlineKeyboardButton {
+  return ctx.kili.platform.inlineSearch
     ? { text: S.search.button, switch_inline_query_current_chat: "" }
     : btn(S.search.button, "jh");
 }
@@ -180,7 +180,7 @@ export const servingButtonText = (s: Serving) =>
  * Search results. With an amount at the end of the query ("jallu 3 cl") every result logs
  * that amount with one tap; otherwise a tap opens the product to pick the amount.
  */
-export function searchResultsView(ctx: BotContext, profile: Profile, text: string): View {
+export function searchResultsView(ctx: MenuCtx, profile: Profile, text: string): View {
   const { products, drinks } = ctx.kili.services;
   const { query, litres } = splitAmount(text);
   const results = products.search(query, 8, drinks.recentProductIds(profile.id, 10));
@@ -195,7 +195,7 @@ export function searchResultsView(ctx: BotContext, profile: Profile, text: strin
 }
 
 /** Logs a catalogue serving and returns the description that was stored. */
-export function logServing(ctx: BotContext, profile: Profile, drink: CatalogDrink, serving: Serving): string {
+export function logServing(ctx: MenuCtx, profile: Profile, drink: CatalogDrink, serving: Serving): string {
   const description = servingDescription(drink, serving);
   // drinks.product_id is an Alko product number; user-added products have none.
   const productId = isAlkoProductId(serving.productId) ? serving.productId : null;
@@ -204,7 +204,7 @@ export function logServing(ctx: BotContext, profile: Profile, drink: CatalogDrin
 }
 
 /** A drink by id: an Alko product from the catalogue, or a user-added barcode product ("e<ean>"). */
-export function findDrink(ctx: BotContext, id: string): CatalogDrink | undefined {
+export function findDrink(ctx: MenuCtx, id: string): CatalogDrink | undefined {
   const ean = eanOfCustomDrinkId(id);
   if (!ean) return ctx.kili.services.products.get(id);
   const custom = ctx.kili.services.customProducts.get(ean);
@@ -217,7 +217,7 @@ const goneView = (): View => ({
 });
 
 /** A product: one button per usual serving, plus a custom amount. */
-export function productView(ctx: BotContext, drinkId: string, notice = ""): View {
+export function productView(ctx: MenuCtx, drinkId: string, notice = ""): View {
   const drink = findDrink(ctx, drinkId);
   if (!drink) return goneView();
   const ean = eanOfCustomDrinkId(drink.id);
@@ -245,7 +245,7 @@ export function productView(ctx: BotContext, drinkId: string, notice = ""): View
 // ---------- Barcodes ----------
 
 /** What a scanned or typed barcode leads to: its product, or why there isn't one. */
-export async function barcodeView(ctx: BotContext, input: string): Promise<View> {
+export async function barcodeView(ctx: MenuCtx, input: string): Promise<View> {
   const { barcodes, products, customProducts } = ctx.kili.services;
   const ean = normalizeEan(input);
   const message = (text: string, canAdd = false): View => ({
@@ -273,8 +273,8 @@ export async function barcodeView(ctx: BotContext, input: string): Promise<View>
 
 // ---------- User-added barcode products ----------
 
-export const canEditCustom = (ctx: BotContext, p: CustomProduct) =>
-  !!ctx.kili.profile && ctx.kili.services.customProducts.canEdit(p, ctx.kili.profile.id, isAdmin(ctx));
+export const canEditCustom = (ctx: MenuCtx, p: CustomProduct) =>
+  !!ctx.kili.profile && ctx.kili.services.customProducts.canEdit(p, ctx.kili.profile.id, ctx.kili.platform.admin);
 
 /** Lines under a user-added product's name (HTML). */
 function customDetails(p: CustomProduct): string {
@@ -290,7 +290,7 @@ const customHeader = (editing: boolean) => header(editing ? S.custom.title_edit 
 const currentValue = (value: string | null | undefined) => raw(value ? fmt(S.custom.current, { value }) : "");
 
 /** Step 1 of adding (or editing) a product for a barcode: what kind of drink it is. */
-function customKindView(ctx: BotContext, ean: string): View {
+function customKindView(ctx: MenuCtx, ean: string): View {
   const existing = ctx.kili.services.customProducts.get(ean);
   const kind = (k: (typeof CUSTOM_KINDS)[number]) => btn(S.custom.kinds[k], `bk:${ean}:${k}`);
   return {
@@ -302,7 +302,7 @@ function customKindView(ctx: BotContext, ean: string): View {
 }
 
 /** The typed steps of adding a product: name, then size and ABV, then energy (skippable). */
-export function customStepView(ctx: BotContext, ean: string, step: "name" | "amount" | "kcal", error = ""): View {
+export function customStepView(ctx: MenuCtx, ean: string, step: "name" | "amount" | "kcal", error = ""): View {
   const existing = ctx.kili.services.customProducts.get(ean);
   const prefix = error ? error + "\n\n" : "";
   const keyboard = [...(step === "kcal" ? [[btn(S.custom.skip_button, "bs")]] : []), back("j")];
@@ -317,7 +317,7 @@ export function customStepView(ctx: BotContext, ean: string, step: "name" | "amo
 
 /** Saves the product typed in the flow and opens it, or explains why it couldn't be saved. */
 export function saveCustomProduct(
-  ctx: BotContext,
+  ctx: MenuCtx,
   profile: Profile,
   data: { ean: string; kind: (typeof CUSTOM_KINDS)[number]; name: string; sizeL: number; abv: number; kcal100: number | null },
 ): View {
@@ -325,13 +325,13 @@ export function saveCustomProduct(
   // The catalogue may have learnt the barcode meanwhile; it always wins.
   const alkoId = products.productIdByEan(data.ean);
   if (alkoId && products.get(alkoId)) return productView(ctx, alkoId, fmt(S.custom.in_catalogue, { ean: data.ean }));
-  const r = customProducts.save(data, profile.id, isAdmin(ctx));
+  const r = customProducts.save(data, profile.id, ctx.kili.platform.admin);
   if (!r.ok) {
     if (r.reason === "not_allowed") return productView(ctx, customDrinkId(data.ean), S.custom.not_allowed);
     if (r.reason === "too_many" || r.reason === "full") {
       const { config } = ctx.kili;
       const notice = limitNotice(ctx.kili.services, profile.id, r.reason, config.web.enabled ? config.web.origin : undefined);
-      if (notice) void notifyAdmins(ctx.api, config.adminIds, notice);
+      if (notice) void ctx.kili.platform.notifyAdmins(notice);
       return juoView(ctx, profile, r.reason === "full" ? S.custom.full : fmt(S.custom.too_many, { max: PRODUCTS_PER_ACCOUNT }));
     }
     return juoView(ctx, profile, S.custom.no_serving); // the flow validates first; not expected
@@ -341,7 +341,7 @@ export function saveCustomProduct(
 }
 
 /** Why the add/edit flow can't go on for this barcode (Alko knows it, or not the user's product), or null. */
-async function customBlockedView(ctx: BotContext, ean: string): Promise<View | null> {
+async function customBlockedView(ctx: MenuCtx, ean: string): Promise<View | null> {
   const { products, barcodes, customProducts } = ctx.kili.services;
   const alkoId = products.productIdByEan(ean);
   if (alkoId && products.get(alkoId)) return productView(ctx, alkoId, fmt(S.custom.in_catalogue, { ean }));
@@ -381,7 +381,7 @@ function packageText(p: CatalogDrink["product"]): string {
  * Lines under the product name (HTML): maker, country and ABV; energy and the representative
  * package's Alko price; links to the product on Alkometriikka and Alko.
  */
-function productDetails(ctx: BotContext, d: CatalogDrink): string {
+function productDetails(ctx: MenuCtx, d: CatalogDrink): string {
   const p = d.product;
   const lines = [fmt("{x}", { x: [p.maker, p.country, `${p.abv} %`].filter(Boolean).join(" · ") })];
   const perDrink = pricePerStandardDrink(p);
@@ -402,7 +402,7 @@ function productDetails(ctx: BotContext, d: CatalogDrink): string {
 }
 
 /** The favourites: tap to log, 🗑 to remove, and pin the latest drink. */
-export function favoritesView(ctx: BotContext, profile: Profile, notice = ""): View {
+export function favoritesView(ctx: MenuCtx, profile: Profile, notice = ""): View {
   const list = ctx.kili.services.favorites.list(profile.id);
   return {
     text:
@@ -419,7 +419,7 @@ export function favoritesView(ctx: BotContext, profile: Profile, notice = ""): V
 }
 
 /** One favourite: log it as saved, pick another amount of the same product, or remove it. */
-export function favoriteView(ctx: BotContext, profile: Profile, id: number): View {
+export function favoriteView(ctx: MenuCtx, profile: Profile, id: number): View {
   const fav = ctx.kili.services.favorites.get(profile.id, id);
   if (!fav) return favoritesView(ctx, profile, S.juo.favorites.gone);
   const drink = fav.productId ? findDrink(ctx, fav.productId) : undefined;
@@ -439,7 +439,7 @@ export function favoriteView(ctx: BotContext, profile: Profile, id: number): Vie
   };
 }
 
-function drankView(ctx: BotContext, profile: Profile, drinkName: string): View {
+function drankView(ctx: MenuCtx, profile: Profile, drinkName: string): View {
   return juoView(ctx, profile, drankText(ctx, profile, drinkName));
 }
 
@@ -466,7 +466,7 @@ export function lateView(body: string, canSave = false): View {
 
 // ---------- Tilastoja ----------
 
-export function consumptionView(ctx: BotContext, profile: Profile, days?: number): View {
+export function consumptionView(ctx: MenuCtx, profile: Profile, days?: number): View {
   const c = ctx.kili.services.drinks.consumption(profile.id, days);
   const std = c.grams / STANDARD_DRINK_GRAMS;
   const text =
@@ -511,12 +511,12 @@ function profileView(profile: Profile, notice = ""): View {
   };
 }
 
-export function profileViewFor(ctx: BotContext, notice = ""): View {
+export function profileViewFor(ctx: MenuCtx, notice = ""): View {
   const p = ctx.kili.profile ? ctx.kili.services.accounts.get(ctx.kili.profile.id) : null;
   return p ? profileView(p, notice) : startView(ctx);
 }
 
-function settingsView(ctx: BotContext, notice = ""): View {
+function settingsView(ctx: MenuCtx, notice = ""): View {
   return {
     text: header(S.asetukset.title) + (notice ? notice + "\n\n" : "") + S.asetukset.on_select,
     keyboard: [
@@ -535,7 +535,7 @@ function settingsView(ctx: BotContext, notice = ""): View {
  * announced to the group. Buttons carry the first 16 hex characters of the group id (callback
  * data has 64 bytes); a press only ever matches the user's own groups.
  */
-export function anonymityView(ctx: BotContext, p: Profile): View {
+export function anonymityView(ctx: MenuCtx, p: Profile): View {
   const t = S.asetukset.nimettomyys;
   const groups = ctx.kili.services.groups.listFor(p.id);
   return {
@@ -549,7 +549,7 @@ export function anonymityView(ctx: BotContext, p: Profile): View {
 }
 
 /** Platforms linked to the account; this one (Telegram) can't be unlinked from here. */
-function linksView(ctx: BotContext, p: Profile, notice = ""): View {
+function linksView(ctx: MenuCtx, p: Profile, notice = ""): View {
   const ids = ctx.kili.services.identities.list(p.id);
   const list = ids
     .map((i) =>
@@ -575,7 +575,7 @@ export function registerView(body: string, keyboard: View["keyboard"] = [back("s
 
 export const genderKeyboard = (prefix: string) => [[btn(S.male, `${prefix}:m`), btn(S.female, `${prefix}:f`)]];
 
-export function registerTermsView(ctx: BotContext): View {
+export function registerTermsView(ctx: MenuCtx): View {
   return registerView(fmt(S.register.terms, { terms: raw(termsHtml(ctx.kili.config)) }), [
     [btn(S.yes, "r:t:y"), btn(S.no, "r:t:n")],
   ]);
@@ -595,7 +595,7 @@ const textNode = (title: string, text: string, parent: string, more?: string): V
 const KEEPS_PENDING = new Set(["jks", "r:g", "r:t", "i:y", "bs"]);
 
 const withProfile =
-  (h: (ctx: BotContext, p: Profile, arg: string | undefined) => View | Promise<View>): Handler =>
+  (h: (ctx: MenuCtx, p: Profile, arg: string | undefined) => View | Promise<View>): Handler =>
   (ctx, arg) => {
     const p = ctx.kili.profile;
     return p ? h(ctx, p, arg) : startView(ctx, S.user404);
@@ -699,7 +699,7 @@ const NODES: Record<string, Handler> = {
     const { customProducts } = ctx.kili.services;
     const product = customProducts.get(arg ?? "");
     if (!product) return juoView(ctx, p, S.custom.gone);
-    if (!customProducts.delete(product.ean, p.id, isAdmin(ctx))) return productView(ctx, customDrinkId(product.ean), S.custom.not_allowed);
+    if (!customProducts.delete(product.ean, p.id, ctx.kili.platform.admin)) return productView(ctx, customDrinkId(product.ean), S.custom.not_allowed);
     console.log(`Custom barcode product deleted: ${product.ean} ${JSON.stringify(product.name)}`);
     return juoView(ctx, p, S.custom.deleted);
   }),
@@ -801,8 +801,9 @@ const NODES: Record<string, Handler> = {
     };
   }),
   amn: withProfile((ctx, p) => {
-    const name = ctx.from ? displayName(ctx.from) : p.name;
-    ctx.kili.services.accounts.updateName(p.id, name, ctx.from ? fullName(ctx.from) : undefined);
+    const names = ctx.kili.platform.names;
+    const name = names?.name ?? p.name;
+    ctx.kili.services.accounts.updateName(p.id, name, names?.fullName);
     return profileViewFor(ctx, fmt(S.asetukset.paivita.done, { name }));
   }),
   amk: withProfile((ctx, p, arg) => {
@@ -816,7 +817,7 @@ const NODES: Record<string, Handler> = {
     };
   }),
   ax: withProfile(async (ctx) => {
-    if (ctx.from) await sendExport(ctx, ctx.from.id);
+    await ctx.kili.platform.sendLegacyExport();
     return settingsView(ctx);
   }),
   // Nimettömyys näytöillä
@@ -887,15 +888,16 @@ const NODES: Record<string, Handler> = {
   "r:t": (ctx, arg) => {
     const { identityId: userId, services } = ctx.kili;
     const state = userId ? services.pending.get(userId) : null;
-    if (!userId || !ctx.from || state?.kind !== "register" || state.step !== "terms") return startView(ctx);
+    const { ref, names } = ctx.kili.platform;
+    if (!userId || !ref || !names || state?.kind !== "register" || state.step !== "terms") return startView(ctx);
     services.pending.clear(userId);
     if (arg !== "y" || !state.weight || !state.height || !state.gender) {
       return registerView(S.register.terms_rejected);
     }
-    const name = displayName(ctx.from);
-    const { created, profile } = services.accounts.register({ platform: "telegram", platformUserId: ctx.from.id }, {
+    const { name, fullName } = names;
+    const { created, profile } = services.accounts.register(ref, {
       name,
-      fullName: fullName(ctx.from),
+      fullName,
       weight: state.weight,
       height: state.height,
       gender: state.gender,
@@ -940,7 +942,7 @@ const NODES: Record<string, Handler> = {
   hfk: (ctx) => textNode(S.help.faq.koodi.title, fmt(S.help.faq.koodi.text, contactExtras(ctx.kili.config)), "hf"),
 };
 
-export function importIntro(ctx: BotContext): View {
+export function importIntro(ctx: MenuCtx): View {
   const { identityId: userId, services } = ctx.kili;
   if (userId) services.pending.set(userId, { kind: "import", step: "terms" });
   return {
@@ -959,16 +961,24 @@ function route(data: string): { node: string; arg?: string } {
 }
 
 /** Renders a node without editing anything (used by commands that open a menu). */
-export async function renderNode(ctx: BotContext, data: string): Promise<View> {
+export async function renderNode(ctx: MenuCtx, data: string): Promise<View> {
   const { node, arg } = route(data);
   return (NODES[node] ?? NODES.s!)(ctx, arg);
 }
 
-export async function handleMenuCallback(ctx: BotContext, data: string) {
+/** A button press: the node's view, after clearing the typed-input state unless the node continues it. */
+export async function pressNode(ctx: MenuCtx, data: string): Promise<View> {
   const { node, arg } = route(data);
   const handler = NODES[node] ?? NODES.s!;
   const { identityId: userId, services } = ctx.kili;
   if (userId && !KEEPS_PENDING.has(node)) services.pending.clear(userId);
-  await editView(ctx, await handler(ctx, arg));
+  return handler(ctx, arg);
+}
+
+/** The node and its argument of a button's data ("r:g:m" → "r:g" + "m"). */
+export const routeNode = (data: string) => route(data);
+
+export async function handleMenuCallback(ctx: BotContext, data: string) {
+  await editView(ctx, await pressNode(ctx, data));
 }
 

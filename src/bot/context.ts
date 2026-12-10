@@ -2,6 +2,7 @@ import type { Context } from "grammy";
 import type { User } from "grammy/types";
 import type { Config } from "../config.ts";
 import type { Profile } from "../services/accounts.ts";
+import type { IdentityRef } from "../services/identities.ts";
 import type { ImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
 import { fmt, raw } from "../lib/format.ts";
@@ -16,9 +17,35 @@ export interface KiliFlavor {
   profile: Profile | null;
   services: Services;
   config: Config;
+  /** What the menus need from the chat platform the update came from (Telegram or Discord). */
+  platform: PlatformHooks;
+}
+
+/**
+ * The few things the menus (menu.ts) and typed-input steps (flows.ts) need from the platform, so
+ * the Telegram bot and the Discord bot (src/discord/) can share them.
+ */
+export interface PlatformHooks {
+  /** The sender's login, to register it; null for updates without a person. */
+  ref: IdentityRef | null;
+  /** The sender's names as the platform shows them (registration, "Päivitä nimi"); null without a person. */
+  names: { name: string; fullName: string } | null;
+  /** The sender is an admin (ADMIN_IDS). */
+  admin: boolean;
+  /** "Hae tuotteita" opens the platform's own as-you-type search (Telegram's inline mode). */
+  inlineSearch: boolean;
+  /** Sends a message to every admin. Never throws. */
+  notifyAdmins(html: string): Promise<void>;
+  /** The original bot's CSV files (Asetukset → Lataa tiedot). */
+  sendLegacyExport(): Promise<unknown>;
 }
 
 export type BotContext = Context & { kili: KiliFlavor };
+
+/** What the shared views need: the services and the platform, not grammY's context. */
+export interface MenuCtx {
+  kili: KiliFlavor;
+}
 
 /** Name shown in group listings, same rule as the original: @username, else full name. */
 export function displayName(from: User): string {
