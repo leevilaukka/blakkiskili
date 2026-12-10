@@ -412,6 +412,23 @@ describe("Discord: drinks", () => {
     expect(amounts.answer.data.choices.length).toBeGreaterThan(0);
   });
 
+  test("a picked product's embed shows its Alko photo; a user-added product has none", async () => {
+    const h = await harness({ products: true });
+    const p = await h.register("39");
+    const picked = await h.command("39", "juoma", [{ name: "tuote", type: 3, value: "700004" }]);
+    expect(picked.text).toContain("Karjala");
+    expect(picked.edit!.body.embeds[0].thumbnail).toEqual({ url: "https://images.alko.fi/images/cs_srgb,f_auto,t_products/cdn/700004/kuva.jpg" });
+    // Pressed from the search results, the same view.
+    const pressed = await h.press("39", "m:p:700004");
+    expect(pressed.edit!.body.embeds[0].thumbnail?.url).toContain("/700004/");
+    // Other views have no picture.
+    expect((await h.press("39", "m:j")).edit!.body.embeds[0].thumbnail).toBeUndefined();
+    h.services.customProducts.save({ ean: "4006381333948", kind: "olut", name: "Pienpanimo IPA", sizeL: 0.33, abv: 6, kcal100: null }, p.id, false);
+    const custom = await h.command("39", "juoma", [{ name: "tuote", type: 3, value: "e4006381333948" }]);
+    expect(custom.text).toContain("Pienpanimo IPA");
+    expect(custom.edit!.body.embeds[0].thumbnail).toBeUndefined();
+  });
+
   test("/viivakoodi: a photo attachment is decoded and looked up like a typed number", async () => {
     const h = await harness({ products: true, photos: { "beer.jpg": BEER_EAN } });
     await h.register("36");

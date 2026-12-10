@@ -122,7 +122,7 @@ Discord (marked *modal*).
 
 | Telegram | Discord | Status | Notes |
 |---|---|---|---|
-| Inline mode (`inline.ts`): as-you-type search, `chosen_inline_result` logs | autocomplete on `/juoma tuote:` | adapted | Same ranking (`products.search` with recent products first, user-added products included; recent products when empty). A choice with an amount logs at once; a product opens its servings. |
+| Inline mode (`inline.ts`): as-you-type search, `chosen_inline_result` logs | autocomplete on `/juoma tuote:` | adapted | Same ranking (`products.search` with recent products first, user-added products included; recent products when empty). A choice with an amount logs at once; a product opens its servings. Suggestions are text only (Discord has no thumbnails there), so the product's photo shows in the corner of its servings embed instead (`View.thumbnail`, the same Alko URL as the inline thumbnails, fetched by Discord's servers). |
 | Inline "feedback off" warning | — | not applicable | Discord always delivers the chosen value with the command. |
 | Free text in private = product search (`searchFromText`) | `/juoma tuote:` with any text | adapted | Discord bots without the privileged Message Content intent don't see messages. |
 | Typed barcode digits (`barcodeFromText`) | `/viivakoodi numero:` | adapted | Same `barcodeView`: catalogue EAN → user-added products → Alkometriikka Worker. |

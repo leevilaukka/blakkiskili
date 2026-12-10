@@ -15,7 +15,7 @@ import { escapeHtml } from "../lib/format.ts";
 import {
   customServing,
   emojiFor,
-  isAlkoProductId,
+  productPhotoUrl,
   resolveServing,
   servingDescription,
   servingFacts,
@@ -28,14 +28,6 @@ const MAX_RESULTS = 50; // Telegram's limit per answer
 const MAX_PRODUCTS = 16;
 
 /**
- * The product photo as a small JPEG (160×192, padded), the same URL Alkometriikka uses for share
- * metadata. Telegram's servers fetch and cache it, so Alko never sees the user. A product without
- * a photo answers 4xx and the result just shows no thumbnail.
- */
-export const thumbnailUrl = (productId: string) =>
-  `https://images.alko.fi/images/cs_srgb,f_auto,t_products/cdn/${encodeURIComponent(productId)}/kuva.jpg`;
-
-/**
  * One result per product; the serving is picked afterwards in the private chat. With an amount
  * in the query ("jallu 3 cl"), the result is that exact amount and picking it logs the drink.
  */
@@ -44,10 +36,8 @@ export function inlineResults(drinks: readonly CatalogDrink[], litres?: number):
   for (const d of drinks) {
     if (results.length >= MAX_RESULTS) return results;
     const title = `${emojiFor(d.product)} ${d.name}`;
-    // User-added products have no Alko photo.
-    const thumb = isAlkoProductId(d.id)
-      ? { thumbnail_url: thumbnailUrl(d.product.id), thumbnail_width: 160, thumbnail_height: 192 }
-      : {};
+    const photo = productPhotoUrl(d);
+    const thumb = photo ? { thumbnail_url: photo, thumbnail_width: 160, thumbnail_height: 192 } : {};
     if (litres === undefined) {
       results.push({
         type: "article",

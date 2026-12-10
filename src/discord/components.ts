@@ -39,10 +39,12 @@ export function embedText(html: string, more?: string): string {
   return text.slice(0, cut > 0 ? cut : room) + "\n…" + tail;
 }
 
-export const embed = (html: string, more?: string, image?: string): APIEmbed => ({
+export const embed = (html: string, more?: string, image?: string, thumbnail?: string): APIEmbed => ({
   description: embedText(html, more) || "​",
   color: COLOR,
   ...(image ? { image: { url: `attachment://${image}` } } : {}),
+  // Discord fetches it through its media proxy, so the person's app doesn't contact the host.
+  ...(thumbnail ? { thumbnail: { url: thumbnail } } : {}),
 });
 
 type Button = { label: string; data: string } | { label: string; url: string };
@@ -114,7 +116,7 @@ export function toComponents(keyboard: InlineKeyboardButton[][]): Row[] {
 
 /** A whole message from a View (an empty keyboard removes the old buttons). */
 export function viewMessage(view: View, opts: { image?: string } = {}): DiscordMessage {
-  return { content: "", embeds: [embed(view.text, view.more, opts.image)], components: toComponents(view.keyboard) };
+  return { content: "", embeds: [embed(view.text, view.more, opts.image, view.thumbnail)], components: toComponents(view.keyboard) };
 }
 
 /** A plain HTML reply (no buttons). */

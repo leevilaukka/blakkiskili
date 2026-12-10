@@ -163,6 +163,17 @@ export const eanOfCustomDrinkId = (id: string): string | null => (/^e\d{8}(\d{5}
 /** Only real Alko product numbers go into drinks.product_id. */
 export const isAlkoProductId = (id: string) => /^\d{1,10}$/.test(id);
 
+/**
+ * The product photo as a small JPEG (160×192, padded), the same URL Alkometriikka uses for share
+ * metadata; undefined for user-added products, which have none. Only Telegram's and Discord's
+ * servers fetch it (inline results, the product's embed on Discord), so Alko never sees the user.
+ * A product without a photo answers 4xx and just shows no picture.
+ */
+export const productPhotoUrl = (drink: Pick<CatalogDrink, "id" | "product">): string | undefined =>
+  isAlkoProductId(drink.id)
+    ? `https://images.alko.fi/images/cs_srgb,f_auto,t_products/cdn/${encodeURIComponent(drink.product.id)}/kuva.jpg`
+    : undefined;
+
 const KIND_TYPES: Record<CustomKind, Pick<CatalogProduct, "type" | "subtype">> = {
   olut: { type: "Panimotuotteet", subtype: null },
   viini: { type: "Viinit", subtype: null },

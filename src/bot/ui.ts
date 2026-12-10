@@ -9,6 +9,8 @@ export interface View {
   keyboard: InlineKeyboardButton[][];
   /** Ends the text when it had to be clipped (e.g. where the whole text can be read). */
   more?: string;
+  /** A picture's URL (a product photo): Discord shows it in the embed's corner, Telegram doesn't use it. */
+  thumbnail?: string;
 }
 
 export const CB_MENU = "m:";

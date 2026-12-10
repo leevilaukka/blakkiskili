@@ -24,6 +24,7 @@ import {
   customServing,
   eanOfCustomDrinkId,
   isAlkoProductId,
+  productPhotoUrl,
   isCustomKind,
   emojiFor,
   euros,
@@ -239,6 +240,7 @@ export function productView(ctx: MenuCtx, drinkId: string, notice = ""): View {
       [btn(S.search.more, "jh")],
       back("j"),
     ],
+    thumbnail: productPhotoUrl(drink),
   };
 }
 
