@@ -32,6 +32,8 @@ interface CommandDef {
   name: string;
   description: string;
   scope: Scope;
+  /** What a private-only command answers in a group instead of "only in private". */
+  inGroup?: string;
   needsUser: boolean;
   /** Off-by-config commands behave as unknown and are left out of menus and /komennot. */
   enabled?: (config: Config) => boolean;
@@ -368,6 +370,8 @@ export const COMMANDS: CommandDef[] = [
     name: "start",
     description: "Bläkkiskili-valikko",
     scope: "private",
+    // Adding the bot to a group with a ?startgroup link (the website's button) sends /start there.
+    inGroup: S.start_in_group,
     needsUser: false,
     // Deep links from inline-mode buttons: /start juo, /start tunnus
     run: async (ctx, p, args) => {
@@ -452,7 +456,7 @@ export function registerCommands(bot: Bot<BotContext>) {
       if (!isEnabled(def, ctx.kili.config)) return ctx.chat?.type === "private" ? sendHtml(ctx, S.unknown_text) : undefined;
       ctx.kili.services.stats.recordCommand(def.name);
       const priv = isPrivate(ctx);
-      if (def.scope === "private" && !priv) return sendHtml(ctx, S.use_only_in_private);
+      if (def.scope === "private" && !priv) return sendHtml(ctx, def.inGroup ?? S.use_only_in_private);
       if (def.scope === "group" && priv) return sendHtml(ctx, S.use_only_in_chats);
 
       const { identityId, services } = ctx.kili;

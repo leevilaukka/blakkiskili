@@ -219,6 +219,8 @@ export interface Config {
   push: boolean;
   /** The Discord application's id when its Activity is on (DISCORD_ACTIVITY), for /discord. */
   discordActivity: string | null;
+  /** Discord's page for adding the bot to a server; null when the Discord bot is off. */
+  discordInvite: string | null;
   presets: PresetItem[];
 }
 

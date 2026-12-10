@@ -82,6 +82,7 @@ export const S = {
   terms_required: "Hyväksy ensin käyttöehdot: luo tunnus uudelleen komennolla /tunnus.",
   use_only_in_private: "Käytä komentoa vain minun kanssa privaviestinä!",
   use_only_in_chats: "Käytä komentoa vain ryhmissä!",
+  start_in_group: "Moro! Lähetä ryhmään /moro, niin pääset sen listauksiin. Jos sinulla ei ole vielä tunnusta, lähetä ensin minulle privaviestinä /start.",
   unauthorized: "Ei käyttöoikeutta.",
   error: "Vakava virhe! Aloita komento alusta, niin yleensä poistuu sillä.",
   unknown_text: "Mitä? Avaa valikko komennolla /start tai katso ohjeet komennolla /help.",

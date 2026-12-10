@@ -1082,6 +1082,13 @@ describe("/web", () => {
     expect(h.services.groups.get(groupId)).toBeDefined(); // the link leads to a group that exists
   });
 
+  test("/start in a group, as sent when the bot is added with ?startgroup, points to /moro", async () => {
+    const h = harness();
+    const reply = textOf(await h.send(7006, "/start@kili_test_bot true", { id: -100889, title: "Mökki" }));
+    expect(reply).toContain("/moro");
+    expect(reply).not.toContain("vain");
+  });
+
   test("/start omits the Web button for a localhost origin Telegram rejects", async () => {
     const h = harness(undefined, [], undefined, {
       web: { enabled: true, origin: "http://localhost:8081", port: 0, distDir: "" },

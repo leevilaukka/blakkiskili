@@ -17,6 +17,8 @@
   let name = $state("");
   let invite = $state("");
   let busy = $state(false);
+  let discordInvite = $state<string | null>(null);
+  let telegramInvite = $state<string | null>(null);
 
   async function load() {
     try {
@@ -26,6 +28,12 @@
     }
   }
   onMount(() => {
+    // Only the "add the bot" links depend on this, so a failure just leaves them out.
+    void api.config().then((c) => {
+      discordInvite = c.discordInvite;
+      // startgroup opens Telegram's group picker; the username is "" until the bot knows it.
+      telegramInvite = c.botUsername ? `https://t.me/${c.botUsername}?startgroup=true` : null;
+    }, () => {});
     if (!session.local) void load();
   });
 
@@ -91,7 +99,7 @@
             class="flex items-center gap-3.5 rounded-sm border border-line bg-surface-1 px-4 py-3.25 text-secondary no-underline shadow-edge transition-colors hover:bg-surface-2"
             href="/groups/{g.id}"
           >
-            <span class="grid size-10 flex-none place-items-center rounded-sm bg-brand-4 text-white" aria-hidden="true"><Icon name={g.kind === "telegram" ? "send" : g.kind === "discord" ? "message" : "users"} /></span>
+            <span class="grid size-10 flex-none place-items-center rounded-sm bg-brand-4 text-white" aria-hidden="true"><Icon name={g.kind === "telegram" ? "send" : g.kind === "discord" ? "discord" : "users"} /></span>
             <span class="grid min-w-0 flex-1 gap-0.5">
               <span class="text-lg font-bold wrap-anywhere text-fg">{g.name}</span>
               <span>{g.memberCount} jäsentä · {g.kind === "telegram" ? "Telegram" : g.kind === "discord" ? "Discord" : "Verkkoryhmä"}{g.isOwner ? " · perustaja" : ""}</span>
@@ -122,6 +130,21 @@
       </form>
     </section>
   </div>
+  {/if}
+
+  {#if telegramInvite || discordInvite}
+    <section class="card card-panel mt-4">
+      <h2>Lisää botti ryhmään</h2>
+      <p class="text-secondary">Lisää Bläkkiskili omaan ryhmääsi tai palvelimellesi. Kun joku sanoo siellä <code>/moro</code>, siitä tulee ryhmä myös tänne.</p>
+      <div class="flex flex-wrap gap-2">
+        {#if telegramInvite}
+          <a class="btn" href={telegramInvite} target="_blank" rel="noopener"><Icon name="send" /> Lisää Telegramiin</a>
+        {/if}
+        {#if discordInvite}
+          <a class="btn" href={discordInvite} target="_blank" rel="noopener"><Icon name="discord" /> Lisää Discordiin</a>
+        {/if}
+      </div>
+    </section>
   {/if}
 </div>
 </main>

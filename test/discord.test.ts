@@ -250,6 +250,22 @@ describe("Discord: requests", () => {
     await h.bot.idle();
   });
 
+  test("the site's config has the link for adding the bot, only with the bot on", async () => {
+    const { serveTestApp } = await import("./helpers.ts");
+    const h = await harness();
+    const opts = { services: h.services, botToken: "1:x", botUsername: "kili", origin: "https://kili.test", auth: { passkeys: false, local: false, discord: { clientId: "123", clientSecret: "s" } } };
+    for (const discordBot of [h.bot, undefined]) {
+      const app = serveTestApp({ ...opts, discordBot });
+      try {
+        const { discordInvite } = (await (await app(new Request("https://kili.test/api/config"))).json()) as any;
+        if (discordBot) expect(discordInvite).toBe("https://discord.com/oauth2/authorize?client_id=123&scope=bot+applications.commands&integration_type=0");
+        else expect(discordInvite).toBeNull();
+      } finally {
+        await app.close();
+      }
+    }
+  });
+
   test("the interactions route skips the same-origin check but nothing else does", async () => {
     const { serveTestApp } = await import("./helpers.ts");
     const h = await harness();

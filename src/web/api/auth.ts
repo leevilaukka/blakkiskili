@@ -26,6 +26,11 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
           localAccounts: auth.local,
           push: opts.pushPublicKey !== undefined,
           discordActivity: opts.discordActivity?.applicationId ?? null,
+          // The bot is the same application as the Discord sign-in. Scopes as in RUNBOOK §9.
+          discordInvite:
+            opts.discordBot && opts.auth?.discord
+              ? `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: opts.auth.discord.clientId, scope: "bot applications.commands", integration_type: "0" })}`
+              : null,
           presets: CATALOG.flatMap((c) =>
             c.presets.map((pr) => ({
               id: pr.id,
