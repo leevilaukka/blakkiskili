@@ -46,6 +46,23 @@ export class Announcements {
     return this.list.filter((a) => a.publishedAt > profile.announcementsSeenAt && a.publishedAt <= now && !seen.has(a.id));
   }
 
+  /**
+   * For the admin page: each published announcement, newest first, with how many accounts could
+   * get it (registered before it) and how many of those a channel has served it to. Totals only.
+   */
+  reach(): (DatedAnnouncement & { eligible: number; seen: number })[] {
+    const now = this.deps.now();
+    const count = this.deps.db.query(
+      `SELECT COUNT(*) AS eligible, COUNT(s.user_id) AS seen FROM users u
+       LEFT JOIN announcement_seen s ON s.user_id = u.id AND s.announcement_id = ?1
+       WHERE u.announcements_seen_at < ?1`,
+    );
+    return this.list
+      .filter((a) => a.publishedAt <= now)
+      .reverse()
+      .map((a) => ({ ...a, ...(count.get(a.id) as { eligible: number; seen: number }) }));
+  }
+
   /** Marks exactly the announcements a channel delivered; row ids are `DatedAnnouncement.id`. */
   markSeen(userId: string, ids: readonly number[]): void {
     if (ids.length === 0) return;

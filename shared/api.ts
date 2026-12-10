@@ -734,6 +734,11 @@ export interface AdminView {
     activeJams: number;
   };
   catalogue: { ready: boolean; drinks: number };
+  /**
+   * Published announcements, newest first: the first line of each, the accounts registered before
+   * it (`eligible`) and how many of them have been served it on any channel (`seen`).
+   */
+  announcements: { publishedAt: number; title: string; push: boolean; eligible: number; seen: number }[];
   customProducts: { total: number; items: AdminProduct[] };
   /** Products users have reported; cleared with DELETE /api/admin/products/<ean>/reports. */
   reported: AdminReportedProduct[];

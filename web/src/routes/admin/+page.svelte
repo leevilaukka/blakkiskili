@@ -248,6 +248,29 @@
         </section>
 
         <section class="card">
+          <h2 class="flex items-center gap-2">Tiedotteiden tavoittavuus</h2>
+          <p class="text-[0.9rem] text-secondary">Kuinka monelle tiedote on näytetty tai lähetetty niistä tileistä, jotka olivat olemassa sen julkaisuhetkellä. Näytetty ei tarkoita luettua.</p>
+          {#if view.announcements.length}
+            <ul>
+              {#each view.announcements as a (a.publishedAt)}
+                <li class={[productRow, "items-center"]}>
+                  <span class="grid min-w-0 gap-0.5 wrap-anywhere">
+                    <strong>{a.title}</strong>
+                    <span class="text-[0.9rem] text-secondary">{date(a.publishedAt)} {clock(a.publishedAt)}{a.push ? " · lähetetty heti (push)" : ""}</span>
+                  </span>
+                  <span class="grid flex-none justify-items-end tabular-nums">
+                    <strong>{n.format(a.seen)} / {n.format(a.eligible)}</strong>
+                    <span class="text-[0.9rem] text-secondary">{a.eligible ? Math.round((a.seen / a.eligible) * 100) : 0} %</span>
+                  </span>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="text-secondary">Tiedotteita ei ole vielä julkaistu.</p>
+          {/if}
+        </section>
+
+        <section class="card">
           <h2 class="flex items-center gap-2">Botin komentojen käyttö</h2>
           <p class="text-[0.9rem] text-secondary">Käyttökerrat yhteensä komennon mukaan. Tallennetaan vain komento ja kokonaismäärä.</p>
           {#if view.bot.commandUsage.length}

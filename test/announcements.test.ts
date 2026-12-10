@@ -215,3 +215,24 @@ describe("announcement job", () => {
     expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
   });
 });
+
+test("reach counts, per published announcement, the accounts that existed then and those served it", () => {
+  const { services, clock } = setup(Date.parse("2026-11-01T12:00:00Z"), [
+    { publishedAt: "2026-11-02T12:00:00Z", text: "<b>Ensimmäinen</b>" },
+    { publishedAt: "2026-11-04T12:00:00Z", text: "Toinen", push: true },
+    { publishedAt: "2026-12-01T12:00:00Z", text: "Tuleva" },
+  ]);
+  const register = (id: number) => services.accounts.register(tg(id), profile).profile.id;
+  const early = register(1);
+  register(2);
+  clock.now = Date.parse("2026-11-03T12:00:00Z");
+  const late = register(3);
+  clock.now = Date.parse("2026-11-05T12:00:00Z");
+  services.announcements.markSeen(early, [Date.parse("2026-11-02T12:00:00Z")]);
+  services.announcements.markSeen(late, [Date.parse("2026-11-04T12:00:00Z")]);
+
+  expect(services.announcements.reach().map((a) => [a.text, a.eligible, a.seen])).toEqual([
+    ["Toinen", 3, 1],
+    ["<b>Ensimmäinen</b>", 2, 1],
+  ]);
+});

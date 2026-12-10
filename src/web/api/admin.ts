@@ -5,6 +5,7 @@ import { PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../../services/customp
 import type { Services } from "../../services/index.ts";
 import type { AdminAdder, AdminProduct, AdminView } from "../../../shared/api.ts";
 import { S } from "../../strings.ts";
+import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { admin } from "./guards.ts";
@@ -118,6 +119,13 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
         activeJams: w.activeJams,
       },
       catalogue: { ready: services.products.ready, drinks: services.products.count },
+      announcements: services.announcements.reach().map((a) => ({
+        publishedAt: a.publishedAt,
+        title: announcementText(a.text).split("\n")[0]!,
+        push: a.push,
+        eligible: a.eligible,
+        seen: a.seen,
+      })),
       customProducts: {
         total: customProducts.count(),
         items: customProducts.list().map((p) => toAdminProduct(services, names, p)),
