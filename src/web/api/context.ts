@@ -52,6 +52,8 @@ export interface WebAppOptions {
   ogLogo?: Uint8Array;
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
+  /** The Google Cast receiver's application id (Config.web.castAppId); undefined when casting is off. */
+  castAppId?: string;
   /**
    * The Discord bot (src/discord/bot.ts), when configured: Discord sends its interactions to
    * POST /api/discord/interactions. Also turns on the Discord Activity's endpoint.

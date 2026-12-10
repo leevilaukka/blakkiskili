@@ -217,6 +217,8 @@ export interface Config {
   localAccounts: boolean;
   /** Web Push is configured: the settings page can turn notifications on (VAPID keys set). */
   push: boolean;
+  /** The Google Cast receiver's application id (CAST_APP_ID), or null when casting is off. */
+  castAppId: string | null;
   /** The Discord application's id when its Activity is on (DISCORD_ACTIVITY), for /discord. */
   discordActivity: string | null;
   /** Discord's page for adding the bot to a server; null when the Discord bot is off. */

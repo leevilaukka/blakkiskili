@@ -20,11 +20,12 @@ const origin = `http://localhost:${port}`;
 // The demo needs no .env: the required variables get placeholders (the bot itself isn't started).
 process.env.BOT_TOKEN ??= "0:demo";
 process.env.APP_SECRET ??= "demo-secret-demo-secret-demo-secret-1";
+const loaded = loadConfig();
 const config: Config = {
-  ...loadConfig(),
+  ...loaded,
   botToken: "0:demo",
   adminIds: [1], // the demo user, so /admin can be tried
-  web: { enabled: true, origin, port, distDir: process.env.WEB_DIST ?? "./web/build" },
+  web: { enabled: true, origin, port, distDir: process.env.WEB_DIST ?? "./web/build", castAppId: loaded.web.castAppId },
 };
 
 const products = new Products({ url: process.env.ALKOMETRIIKKA_URL ?? "https://alkometriikka.fi/data.minimal.json" });

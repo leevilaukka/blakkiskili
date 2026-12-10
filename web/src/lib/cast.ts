@@ -1,32 +1,34 @@
-/**
- * Cast a screen to a TV (Chromecast and other displays the browser finds) with the Presentation
- * API. The display opens the embed view of the screen link, so it needs the link's token. Must be
- * called soon after a click (the browser wants a user gesture).
- */
-/**
- * Switched off: the Presentation API cannot cast an https page from Linux Chromium (the hidden-tab
- * capture fails) or from phones (needs a registered Cast receiver). Turn on again with a custom receiver.
- */
-export const castEnabled = false;
+// Google Cast (CAST_APP_ID). Our own receiver (routes/cast) runs on the TV and is sent the screen
+// link's token over a Cast message by the sender page (routes/cast/send). Both load Google's SDK,
+// which only those two paths' Content-Security-Policy allows (src/web/static.ts), so go to the
+// sender page with a full page load, never with SvelteKit's router.
 
-const Request = typeof window === "undefined" ? undefined : (window as any).PresentationRequest;
+import { api } from "./api.ts";
 
-export const canCast = !!Request;
+export const CAST_NAMESPACE = "urn:x-cast:party.blakkiskili.screen";
 
-export const castUnsupported =
-  "Tämä selain ei tue lähettämistä. Käytä Chromea tai Edgeä (osoitteen pitää olla https tai localhost), tai valitse selaimen valikosta Lähetä…";
-export const castFailed = "Lähetys ei onnistunut: näyttöä ei valittu tai löytynyt.";
+/** The only message: which screen to show. */
+export interface CastScreenMessage {
+  type: "screen";
+  token: string;
+}
 
-/** Returns false if the person cancelled or no display was found. `onEnd` runs when casting stops. */
-export async function castScreen(token: string, onEnd: () => void): Promise<boolean> {
-  if (!Request) return false;
-  const p = new URLSearchParams({ embed: "1", theme: "dark" });
-  try {
-    const connection = await new Request([`${location.origin}/screen?${p}#t=${token}`]).start();
-    connection.onclose = onEnd;
-    connection.onterminate = onEnd;
-    return true;
-  } catch {
-    return false;
-  }
+/** Google casts from Chrome on computers and Android, not from iOS (or Firefox). */
+const capable = typeof window !== "undefined" && "chrome" in window && !/iPhone|iPad|iPod|CriOS/.test(navigator.userAgent);
+
+/** Whether to offer casting: it is set up on the server and this browser may manage it. */
+export async function canCast(): Promise<boolean> {
+  if (!capable) return false;
+  return api.config().then((c) => !!c.castAppId, () => false);
+}
+
+export const castPage = (token: string) => `/cast/send#t=${token}`;
+
+/** Adds one of Google's SDK scripts (they can't be self-hosted). */
+export function loadScript(src: string, onError: () => void, onLoad?: () => void): void {
+  const script = document.createElement("script");
+  script.src = src;
+  script.onerror = onError;
+  if (onLoad) script.onload = onLoad;
+  document.head.append(script);
 }

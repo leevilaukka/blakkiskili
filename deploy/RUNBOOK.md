@@ -256,3 +256,22 @@ The Activity shows the server's group's event screen inside a Discord voice chan
 - Kill every Activity screen: same as §7's `DELETE FROM screen_tokens`, with `DELETE FROM activity_screens`.
 - An Activity token is valid for an hour and only for the group of the server where the Activity runs. It is minted only after Discord confirms the person is in that instance. A leaked one shows that group's screen until it expires, and lets whoever has it see its holder's favourites, last drink and promilles, log drinks to that account and take back those under 15 minutes old.
 - The endpoint accepts writes from exactly one other origin, `https://<application id>.discordsays.com`, still with the `X-Kili` header. No other endpoint accepts that origin.
+
+## 11. Google Cast
+
+Casting sends an event screen to a Chromecast, Google TV or Nest smart display. The TV opens our receiver page (`web/src/routes/cast`), and the sender page (`/cast/send`) passes it the screen link's token in a Cast message. It needs the website over https. Both pages load Google's Cast SDK, so only those two paths' content security policy allows Google's scripts.
+
+1. Register at <https://cast.google.com/publish> (one-time $5; the account's email can't be changed later).
+2. *Add New Application* → **Custom Receiver**, URL `https://blakkiskili.party/cast`. Note the application id.
+3. *Add New Device* for each TV or display, by its Cast serial number: in Chrome, cast the console's tab to the device, and it shows and reads out the number (on Google TV it is also under Settings → System → Cast after enabling developer mode; not the hardware serial). Wait about 15 minutes until it says *Ready for Testing*, then unplug the device and plug it back in.
+4. In `.env`: `CAST_APP_ID=<application id>`, then `docker compose up -d`.
+5. Check: the group page shows **Lähetä näytölle** in Chrome; `curl -sI https://blakkiskili.party/cast` shows `https://www.gstatic.com` in `script-src`, and `curl -sI https://blakkiskili.party/` doesn't.
+
+**Unpublished is enough** for your own devices. Publishing makes it work on anyone's, and binds the app to the Google Play content policies, which forbid favourable portrayal of excessive or competitive drinking: read the app's wording with that in mind first. The receiver deliberately shows no ranked list.
+
+**Test on the real devices**: it stays up after the phone locks, for longer than 10 minutes (a smart display may return to its ambient screen); revoking the link ends it. If the receiver stays on its splash, inspect it at `chrome://inspect` for a policy violation.
+
+**Trying it from a development machine** needs an https address (a tunnel): Google's sender loader asks for its scripts with the page's scheme, so on `http://localhost` the policy blocks them and the page says the browser can't cast.
+
+**Roll back**: remove `CAST_APP_ID` and restart. The buttons and Google's scripts are gone.
+

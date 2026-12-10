@@ -13,7 +13,7 @@
   import { onMount } from "svelte";
   import type { ScreenView } from "../../../../shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
-  import { canCast, castEnabled, castFailed, castScreen, castUnsupported } from "#lib/cast.ts";
+  import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
   import Icon from "#lib/Icon.svelte";
   import QrCode from "#lib/QrCode.svelte";
@@ -93,14 +93,7 @@
   function onFullscreenChange() {
     if (!document.fullscreenElement) presenting = false;
   }
-  let casting = $state(false);
-  let castError = $state("");
-  async function cast() {
-    castError = canCast ? "" : castUnsupported;
-    if (!linkToken || !canCast) return;
-    if (await castScreen(linkToken, () => (casting = false))) casting = true;
-    else castError = castFailed;
-  }
+  let castOffered = $state(false);
   let copied = $state(false);
   const opt = $state({ title: true, legend: true, board: false, qr: false, transparent: true, theme: "dark" as Theme });
   const embedUrl = $derived.by(() => {
@@ -146,6 +139,7 @@
   }
 
   onMount(() => {
+    canCast().then((can) => (castOffered = can));
     const params = new URLSearchParams(location.search);
     embed = params.get("embed") === "1";
     showTitle = params.get("title") !== "0";
@@ -318,7 +312,6 @@
             {/if}
             {view.title}
           </h1>
-          {#if castError}<p class={subtitle} role="alert">{castError}</p>{/if}
           <p class={subtitle}>Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}</p>
         </div>
         {#if !embed}
@@ -340,15 +333,11 @@
               <button class={headerButton} onclick={stopPresenting}>
                 <Icon name="minimize" /> Poistu kokoruudusta
               </button>
-            {:else if castEnabled}
-            <button
-              class={headerButton}
-              disabled={!linkToken}
-              onclick={cast}
-              title={linkToken ? "Näytä kuvaaja Chromecastilla tai muulla näytöllä." : "Avaa näyttölinkki uudelleen, jotta voit lähettää kuvan."}
-            >
-              <Icon name="cast" /> {casting ? "Lähetetään…" : "Lähetä"}
-            </button>
+            {:else if castOffered && linkToken}
+              <!-- a new tab: only that page may load Google's SDK, and this screen stays -->
+              <a class={headerButton} href={castPage(linkToken)} target="_blank" rel="noopener" title="Näytä kuvaaja Chromecastilla tai muulla näytöllä.">
+                <Icon name="cast" /> Lähetä
+              </a>
             {/if}
             {#if !presenting}
               <button class={headerButton} onclick={present} title="Piilottaa painikkeet, kunnes hiirtä liikutetaan. Esc tai tuplaklikkaus palauttaa ne.">

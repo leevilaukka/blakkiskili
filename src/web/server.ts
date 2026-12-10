@@ -84,9 +84,10 @@ export function startWebServer({ config, services, botUsername, notifyAdmins, me
     auth: config.auth,
     ogLogo: readLogo(config.web.distDir),
     pushPublicKey,
+    castAppId: config.web.castAppId,
     live,
   });
-  const site = new StaticSite(config.web.distDir, app.meta, config.discord?.activity ? { applicationId: config.discord.applicationId } : undefined);
+  const site = new StaticSite(config.web.distDir, app.meta, config.discord?.activity ? { applicationId: config.discord.applicationId } : undefined, !!config.web.castAppId);
   if (!site.available) console.warn(`Web: no build in ${config.web.distDir}; only the API works (bun run web:build).`);
   const server = serveWebApp(app, { port: config.web.port, idleTimeout, site });
   console.log(`Web: listening on :${server.port} (${config.web.origin})`);

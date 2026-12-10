@@ -1,0 +1,64 @@
+// Google Cast: only its two pages may run Google's scripts, and only with CAST_APP_ID.
+
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { webPrivacyText } from "../src/bot/context.ts";
+import { loadConfig } from "../src/config.ts";
+import { StaticSite } from "../src/web/static.ts";
+import { testConfig } from "./helpers.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "kili-cast-"));
+writeFileSync(join(dir, "index.html"), "<!doctype html><head><script>boot()</script></head>");
+
+const policy = async (site: StaticSite, path: string) => (await site.serve(path)).headers.get("content-security-policy")!;
+
+describe("Cast pages' policy", () => {
+  const on = new StaticSite(dir, undefined, undefined, true);
+
+  test("the receiver may load the SDK and reach the Cast device", async () => {
+    const csp = await policy(on, "/cast");
+    expect(csp).toMatch(/script-src [^;]*https:\/\/www\.gstatic\.com/);
+    expect(csp).toContain("connect-src 'self' ws://localhost:8008");
+    expect(csp).toContain("'sha256-"); // the app's own bootstrap script still runs
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  test("the sender may load the SDK and Chrome's Cast component", async () => {
+    const csp = await policy(on, "/cast/send");
+    expect(csp).toMatch(/script-src [^;]*https:\/\/www\.gstatic\.com chrome-extension:\/\//);
+    expect(csp).toContain("connect-src 'self';");
+  });
+
+  test("no other page, and no page with casting off", async () => {
+    for (const path of ["/", "/screen", "/cast/other", "/groups/x"]) expect(await policy(on, path)).not.toContain("gstatic");
+    for (const path of ["/cast", "/cast/send"]) expect(await policy(new StaticSite(dir), path)).not.toContain("gstatic");
+  });
+});
+
+describe("CAST_APP_ID", () => {
+  const load = (id: string) => {
+    const saved = { ...process.env };
+    Object.assign(process.env, { BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), CAST_APP_ID: id });
+    try {
+      return loadConfig().web.castAppId;
+    } finally {
+      process.env = saved;
+    }
+  };
+
+  test("is an 8-character hex id, or nothing", () => {
+    expect(load(" abcd1234 ")).toBe("ABCD1234");
+    expect(load("")).toBeUndefined();
+    expect(() => load("not-an-id")).toThrow("CAST_APP_ID");
+  });
+
+  test("adds Google to the privacy text", () => {
+    const config = testConfig();
+    config.web = { ...config.web, enabled: true, castAppId: undefined };
+    expect(webPrivacyText(config).toString()).not.toContain("Google Cast");
+    config.web.castAppId = "ABCD1234";
+    expect(JSON.stringify(webPrivacyText(config))).toContain("Google Cast");
+  });
+});

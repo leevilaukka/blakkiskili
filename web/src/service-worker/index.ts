@@ -13,6 +13,7 @@ import { version } from "$app/env";
 
 const CACHE = `kili-${version}`;
 const SHELL = "/";
+const OWN_POLICY = ["/discord", "/cast", "/cast/send"];
 // The barcode decoder (~1 MB) is cached when first used, not on install.
 // The manifest's paths are relative to the base path, which is the site root here.
 const IMMUTABLE = new Set(immutable.map((f) => `/${f.path}`));
@@ -44,8 +45,9 @@ async function page(request: Request): Promise<Response> {
     if (res.status < 500) {
       // Every route answers with the same index.html: keep the newest as the shell.
       // (A redirected response can't answer a later navigation.)
-      // Not the Discord Activity's page: it is served with a policy that lets Discord frame it.
-      if (res.ok && !res.redirected && new URL(request.url).pathname !== "/discord" && res.headers.get("content-type")?.startsWith("text/html")) {
+      // Not the Discord Activity's or Google Cast's pages: their policies let Discord frame them, or
+      // let Google's scripts run.
+      if (res.ok && !res.redirected && !OWN_POLICY.includes(new URL(request.url).pathname) && res.headers.get("content-type")?.startsWith("text/html")) {
         await cache.put(SHELL, res.clone());
       }
       return res;
