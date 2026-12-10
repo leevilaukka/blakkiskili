@@ -133,7 +133,7 @@ const baseConfig = (publicKey: string): Config => ({
   accountLinking: true,
   web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "./web/build" },
   auth: { passkeys: false, local: false, discord: { clientId: APP_ID, clientSecret: "client-secret-0123456789" } },
-  discord: { applicationId: APP_ID, clientSecret: "client-secret-0123456789", botToken: BOT_TOKEN, publicKey },
+  discord: { applicationId: APP_ID, clientSecret: "client-secret-0123456789", botToken: BOT_TOKEN, publicKey, activity: false },
 });
 
 /** Every message the bot sends: no Telegram HTML may be left in it. */
@@ -706,5 +706,27 @@ describe("Discord: secrets and order", () => {
     const descriptions = h.services.drinks.since(p.id, 0).map((d) => d.description);
     expect(descriptions[0]).toContain("kalja033");
     expect(descriptions[1]).toContain("kalja05");
+  });
+});
+
+describe("Discord: command registration", () => {
+  test("within Discord's limits; the Activity's Entry Point only with DISCORD_ACTIVITY", async () => {
+    const { commandPayload } = await import("../src/discord/commands.ts");
+    const h = await harness();
+    const plain = commandPayload(h.config);
+    expect(plain.length).toBeLessThanOrEqual(100);
+    for (const c of plain as any[]) {
+      expect(c.name).toMatch(/^[-_\p{Ll}\p{N}]{1,32}$/u);
+      expect(c.description.length).toBeLessThanOrEqual(100);
+      expect((c.options ?? []).length).toBeLessThanOrEqual(25);
+    }
+    expect(new Set(plain.map((c) => c.name)).size).toBe(plain.length);
+    expect(plain.some((c) => c.type === 4)).toBe(false);
+
+    const withActivity = commandPayload({ ...h.config, discord: { ...h.config.discord!, activity: true } });
+    const entry = withActivity.filter((c) => c.type === 4) as any[];
+    expect(entry).toHaveLength(1);
+    expect(entry[0]).toMatchObject({ handler: 2, contexts: [0], integration_types: [0] });
+    expect(entry[0].name).toMatch(/^[-_\p{Ll}\p{N}]{1,32}$/u);
   });
 });

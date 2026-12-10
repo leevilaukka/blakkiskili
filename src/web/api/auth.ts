@@ -25,6 +25,7 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
           loginProviders: auth.providers,
           localAccounts: auth.local,
           push: opts.pushPublicKey !== undefined,
+          discordActivity: opts.discordActivity?.applicationId ?? null,
           presets: CATALOG.flatMap((c) =>
             c.presets.map((pr) => ({
               id: pr.id,

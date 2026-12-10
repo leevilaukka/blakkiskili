@@ -169,6 +169,8 @@ if (config.web.enabled) {
       messageAccount: async (accountId, html) =>
         (await messageAccount(bot.api, services, accountId, html)) || (discordApi ? (await dmAccount(discordApi, services, accountId, html)) === "ok" : false),
       discordBot,
+      discordActivity:
+        discordApi && config.discord?.activity ? { applicationId: config.discord.applicationId, instance: (id) => discordApi.activityInstance(id) } : undefined,
       pushPublicKey: config.web.push?.publicKey,
     });
   } catch (e) {

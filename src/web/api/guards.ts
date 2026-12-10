@@ -27,11 +27,24 @@ const CSRF_HEADER = "x-kili";
 export const external = (h: Handler): Handler => Object.assign((c: Ctx) => h(c), { [EXTERNAL]: true });
 const EXTERNAL = Symbol("external");
 
+/**
+ * Marks a handler the Discord Activity calls: besides our own origin it accepts exactly the
+ * Activity's, https://<application id>.discordsays.com (Discord's proxy in front of this site),
+ * still with the custom header. Only when the Activity is configured.
+ */
+export const fromActivity = (h: Handler): Handler => Object.assign((c: Ctx) => h(c), { [ACTIVITY]: true });
+const ACTIVITY = Symbol("activity");
+
+/** The Discord Activity's origin, or null when the Activity isn't configured. */
+export const activityOrigin = (api: Api): string | null => (api.opts.discordActivity ? `https://${api.opts.discordActivity.applicationId}.discordsays.com` : null);
+
 export const sameOrigin: Guard = (h) => (c) => {
   if ((h as { [EXTERNAL]?: boolean })[EXTERNAL]) return h(c);
   if (c.req.method === "GET" || c.req.method === "HEAD") return h(c);
   const headers = c.req.headers;
-  return headers.get("origin") === c.api.opts.origin && headers.get(CSRF_HEADER) === "1" ? h(c) : fail(403, "forbidden");
+  const origin = headers.get("origin");
+  const allowed = origin === c.api.opts.origin || ((h as { [ACTIVITY]?: boolean })[ACTIVITY] === true && origin !== null && origin === activityOrigin(c.api));
+  return allowed && headers.get(CSRF_HEADER) === "1" ? h(c) : fail(403, "forbidden");
 };
 
 /** Per client address; `prefix` keeps separate budgets in one limiter. */
@@ -86,9 +99,15 @@ export const userOrVisitor =
 /** Not an admin: the same answer as for a path that doesn't exist. */
 export const admin: Guard = (h) => user((c) => (c.admin ? h(c) : fail(404, "not_found")));
 
-/** Event screens are authorised by the link's token, kept in a cookie after /api/screen/open. */
-export const screen = (h: (c: Ctx, access: ScreenAccess) => Response | Promise<Response>): Handler =>
-  limitByIp(
+/**
+ * Event screens are authorised by the link's token, kept in a cookie after /api/screen/open, or
+ * sent as `Authorization: Bearer <token>` by the Discord Activity (its page is in Discord's
+ * iframe, where our cookies aren't sent). A bearer token is a credential the page holds, not an
+ * ambient one, so it needs no origin check. A valid bearer token is rate limited by itself: every
+ * Activity viewer comes through Discord's proxy, so their addresses are the proxy's.
+ */
+export const screen = (h: (c: Ctx, access: ScreenAccess) => Response | Promise<Response>): Handler => {
+  const byCookie = limitByIp(
     "api",
     "screen:",
   )((c) => {
@@ -96,3 +115,11 @@ export const screen = (h: (c: Ctx, access: ScreenAccess) => Response | Promise<R
     const access = token ? c.api.services.screens.authenticate(token) : null;
     return access ? h(c, access) : fail(401, "unauthorized");
   });
+  return (c) => {
+    const bearer = /^Bearer ([A-Za-z0-9_-]{1,200})$/.exec(c.req.headers.get("authorization") ?? "")?.[1];
+    if (!bearer) return byCookie(c);
+    const access = c.api.services.screens.authenticate(bearer);
+    if (!access) return limitByIp("api", "screen:")(() => fail(401, "unauthorized"))(c);
+    return c.api.limits.api.hit(`screen-token:${access.hash}`) === "ok" ? h(c, access) : fail(429, "rate_limited");
+  };
+};

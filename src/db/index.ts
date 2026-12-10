@@ -430,6 +430,23 @@ const MIGRATIONS: string[] = [
   ALTER TABLE identities ADD COLUMN name_enc TEXT;
   ALTER TABLE identities ADD COLUMN full_name_enc TEXT;
   `,
+
+  /* 27: event screens in Discord Activities */ `
+  -- The Discord Activity (web/src/routes/discord) shows the server's group's screen in a voice
+  -- channel. Each participant gets a short-lived screen token, bound to the Activity instance and
+  -- to them (holder: Crypto.activityKey of both; a new one replaces theirs). Kept apart from
+  -- screen_tokens: no account made them (anyone in the call may watch, member or not) and they
+  -- don't count against a group's screen links.
+  CREATE TABLE activity_screens (
+    token_hash TEXT PRIMARY KEY,                 -- Crypto.webTokenKey
+    group_id   TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    holder     TEXT NOT NULL UNIQUE,             -- Crypto.activityKey(instance id, Discord user id)
+    created_at INTEGER NOT NULL,                 -- epoch ms
+    expires_at INTEGER NOT NULL                  -- epoch ms
+  ) STRICT;
+  CREATE INDEX activity_screens_group ON activity_screens (group_id);
+  CREATE INDEX activity_screens_expires ON activity_screens (expires_at);
+  `,
 ];
 
 export function openDatabase(path: string): Database {

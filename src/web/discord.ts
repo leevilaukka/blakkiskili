@@ -35,41 +35,51 @@ export class DiscordClient {
   }
 
   async finish(code: string, verifier: string, _nonce: string): Promise<OidcResult> {
-    let accessToken: unknown;
+    const accessToken = await this.exchange({ code, redirect_uri: this.redirectUri, code_verifier: verifier });
+    if (!accessToken) return { ok: false, reason: "exchange_failed" };
+    const sub = await this.userId(accessToken);
+    return sub ? { ok: true, sub } : { ok: false, reason: "bad_token" };
+  }
+
+  /**
+   * A Discord Activity's sign-in (web/src/routes/discord): the code from the Embedded App SDK's
+   * authorize command, which has no redirect URI and no PKCE. The access token goes back to the
+   * Activity for the SDK's authenticate command; the user id is who is asking.
+   */
+  async activity(code: string): Promise<{ accessToken: string; userId: string } | null> {
+    const accessToken = await this.exchange({ code });
+    const userId = accessToken ? await this.userId(accessToken) : null;
+    return accessToken && userId ? { accessToken, userId } : null;
+  }
+
+  private async exchange(params: Record<string, string>): Promise<string | null> {
     try {
       const res = await this.fetchFn(TOKEN_URL, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          code,
-          redirect_uri: this.redirectUri,
-          client_id: this.client.clientId,
-          client_secret: this.client.clientSecret,
-          code_verifier: verifier,
-        }),
+        body: new URLSearchParams({ grant_type: "authorization_code", client_id: this.client.clientId, client_secret: this.client.clientSecret, ...params }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!res.ok) return { ok: false, reason: "exchange_failed" };
+      if (!res.ok) return null;
       const token = (await res.json()) as { access_token?: unknown; token_type?: unknown };
-      if (typeof token.access_token !== "string" || token.access_token.length === 0 || token.access_token.length > 4096 || token.token_type !== "Bearer") {
-        return { ok: false, reason: "exchange_failed" };
-      }
-      accessToken = token.access_token;
+      if (typeof token.access_token !== "string" || token.access_token.length === 0 || token.access_token.length > 4096 || token.token_type !== "Bearer") return null;
+      return token.access_token;
     } catch {
-      return { ok: false, reason: "exchange_failed" };
+      return null;
     }
+  }
 
+  private async userId(accessToken: string): Promise<string | null> {
     try {
       const res = await this.fetchFn(USER_URL, {
         headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!res.ok) return { ok: false, reason: "bad_token" };
+      if (!res.ok) return null;
       const user = (await res.json()) as { id?: unknown };
-      return typeof user.id === "string" && /^\d{1,20}$/.test(user.id) && user.id !== "0" ? { ok: true, sub: user.id } : { ok: false, reason: "bad_token" };
+      return typeof user.id === "string" && /^\d{1,20}$/.test(user.id) && user.id !== "0" ? user.id : null;
     } catch {
-      return { ok: false, reason: "bad_token" };
+      return null;
     }
   }
 }

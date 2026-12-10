@@ -26,7 +26,7 @@ const ANNOUNCER_STYLE = "'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='";
 
 // Telegram sign-in is a redirect to oauth.telegram.org and back (see web/src/routes/login), so no
 // page loads Telegram's widget script: it builds its callback with eval(), which this policy forbids.
-export function contentSecurityPolicy(scriptHashes: readonly string[]): string {
+export function contentSecurityPolicy(scriptHashes: readonly string[], frameAncestors = "'none'"): string {
   return [
     "default-src 'self'",
     // 'wasm-unsafe-eval' lets the barcode scanner compile its WebAssembly decoder (served from
@@ -39,8 +39,20 @@ export function contentSecurityPolicy(scriptHashes: readonly string[]): string {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
   ].join("; ");
+}
+
+/** The Discord Activity's page (web/src/routes/discord) is the one page another site may frame. */
+export const ACTIVITY_PATH = "/discord";
+
+/**
+ * Who may frame the Activity's page: Discord's web and desktop clients (stable, PTB, Canary) and
+ * the application's own proxy origin, through which Discord serves it. Mobile clients open it in
+ * a web view with no parent.
+ */
+export function activityFrameAncestors(applicationId: string): string {
+  return `https://discord.com https://ptb.discord.com https://canary.discord.com https://${applicationId}.discordsays.com`;
 }
 
 const BASE_HEADERS: Record<string, string> = {
@@ -91,12 +103,16 @@ export function withMeta(html: string, meta: PageMeta): string {
 
 export class StaticSite {
   private readonly root: string;
-  private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string }>();
+  private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null }>();
 
-  /** `meta`: a page's link preview by its path (src/web/api/og.ts); the build's generic one without. */
+  /**
+   * `meta`: a page's link preview by its path (src/web/api/og.ts); the build's generic one without.
+   * `activity`: the Discord application whose Activity may frame ACTIVITY_PATH (DISCORD_ACTIVITY).
+   */
   constructor(
     distDir: string,
     private readonly meta?: (pathname: string) => PageMeta,
+    private readonly activity?: { applicationId: string },
   ) {
     this.root = resolve(distDir);
   }
@@ -105,8 +121,13 @@ export class StaticSite {
     return existsSync(join(this.root, "index.html"));
   }
 
-  async serve(pathname: string): Promise<Response> {
+  async serve(pathname: string, search = ""): Promise<Response> {
     if (!this.available) return withSecurityHeaders(new Response("The website has not been built (bun run web:build).", { status: 503 }));
+    // Discord starts an Activity at the root of its URL mapping, with its launch parameters
+    // (frame_id, instance_id…) in the query, which the Embedded App SDK reads: same query, our page.
+    if (this.activity && pathname === "/" && isActivityLaunch(search)) {
+      return withSecurityHeaders(new Response(null, { status: 302, headers: { location: `${ACTIVITY_PATH}${search}`, "cache-control": "no-store" } }));
+    }
     let rel: string;
     try {
       rel = normalize(decodeURIComponent(pathname));
@@ -139,14 +160,20 @@ export class StaticSite {
     if (!cached || cached.modified !== modified) {
       const html = await Bun.file(file).text();
       const hashes = inlineScriptHashes(html);
-      cached = { modified, html, csp: contentSecurityPolicy(hashes) };
+      const activityCsp = this.activity ? contentSecurityPolicy(hashes, activityFrameAncestors(this.activity.applicationId)) : null;
+      cached = { modified, html, csp: contentSecurityPolicy(hashes), activityCsp };
       this.htmlCache.set(file, cached);
     }
+    const shell = file === join(this.root, "index.html");
     // Only the app's shell gets the page's preview; the meta tags don't change the script hashes.
-    const html = this.meta && file === join(this.root, "index.html") ? withMeta(cached.html, this.meta(pathname)) : cached.html;
-    return withSecurityHeaders(
-      new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }),
-      cached.csp,
-    );
+    const html = this.meta && shell ? withMeta(cached.html, this.meta(pathname)) : cached.html;
+    const csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;
+    return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }), csp);
   }
+}
+
+/** The query Discord opens an Activity with (the Embedded App SDK needs frame_id and instance_id). */
+function isActivityLaunch(search: string): boolean {
+  const q = new URLSearchParams(search);
+  return q.has("frame_id") && q.has("instance_id");
 }

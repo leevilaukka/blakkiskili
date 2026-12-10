@@ -11,6 +11,14 @@ import type { Deps } from "./index.ts";
 export const SCREEN_DEFAULT_TTL_MS = 24 * HOUR_MS;
 export const SCREEN_MAX_TTL_MS = 7 * DAY_MS;
 export const MAX_SCREENS_PER_TARGET = 5;
+/**
+ * A Discord Activity's screen token lasts this long; the Activity asks for a new one (checking
+ * again that the person is in it) before then. Short, since Discord doesn't tell us when someone
+ * leaves the Activity or the voice channel.
+ */
+export const ACTIVITY_SCREEN_TTL_MS = HOUR_MS;
+/** Live Activity tokens of one group (one per person per Activity instance). */
+export const MAX_ACTIVITY_SCREENS_PER_GROUP = 100;
 
 export type ScreenTarget = { groupId: string } | { accountId: string };
 
@@ -59,10 +67,37 @@ export class Screens {
   }
 
   byHash(hash: string): ScreenAccess | null {
+    const now = this.deps.now();
     const row = this.deps.db
       .query("SELECT group_id, account_id, expires_at FROM screen_tokens WHERE token_hash = ? AND expires_at > ?")
-      .get(hash, this.deps.now()) as { group_id: string | null; account_id: string | null; expires_at: number } | null;
-    return row ? { hash, groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at } : null;
+      .get(hash, now) as { group_id: string | null; account_id: string | null; expires_at: number } | null;
+    if (row) return { hash, groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at };
+    const activity = this.deps.db.query("SELECT group_id, expires_at FROM activity_screens WHERE token_hash = ? AND expires_at > ?").get(hash, now) as {
+      group_id: string;
+      expires_at: number;
+    } | null;
+    return activity ? { hash, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at } : null;
+  }
+
+  /**
+   * A screen token of the group for one person in one Discord Activity instance (src/web/api/discord.ts
+   * has checked that they are in it and that its server is linked to the group). It replaces the
+   * person's previous one in that instance, whose screen stops. "limit" when the group already has
+   * MAX_ACTIVITY_SCREENS_PER_GROUP live ones.
+   */
+  createActivity(groupId: string, instanceId: string, userId: string): { token: string; expiresAt: number } | "limit" {
+    const now = this.deps.now();
+    const holder = this.deps.crypto.activityKey(instanceId, userId);
+    const previous = this.deps.db.query("DELETE FROM activity_screens WHERE holder = ? RETURNING token_hash").all(holder) as { token_hash: string }[];
+    for (const r of previous) this.bus.emit({ screenHash: r.token_hash });
+    const live = this.deps.db.query("SELECT count(*) AS n FROM activity_screens WHERE group_id = ? AND expires_at > ?").get(groupId, now) as { n: number };
+    if (live.n >= MAX_ACTIVITY_SCREENS_PER_GROUP) return "limit";
+    const token = randomBytes(24).toString("base64url");
+    const expiresAt = now + ACTIVITY_SCREEN_TTL_MS;
+    this.deps.db
+      .query("INSERT INTO activity_screens (token_hash, group_id, holder, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
+      .run(this.deps.crypto.webTokenKey(token), groupId, holder, now, expiresAt);
+    return { token, expiresAt };
   }
 
   /** The hashes of the live links of a group or account (to wake their screens up). */
@@ -98,6 +133,10 @@ export class Screens {
   }
 
   prune(): number {
-    return this.deps.db.query("DELETE FROM screen_tokens WHERE expires_at <= ?").run(this.deps.now()).changes;
+    const now = this.deps.now();
+    return (
+      this.deps.db.query("DELETE FROM screen_tokens WHERE expires_at <= ?").run(now).changes +
+      this.deps.db.query("DELETE FROM activity_screens WHERE expires_at <= ?").run(now).changes
+    );
   }
 }

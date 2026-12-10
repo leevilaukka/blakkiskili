@@ -59,6 +59,13 @@ export interface DiscordBotConfig {
   botToken: string;
   /** Hex Ed25519 key that signs interactions (developer portal → General Information). */
   publicKey: string;
+  /**
+   * DISCORD_ACTIVITY: the Activity (the linked group's screen in a voice channel) is on. Turn on
+   * only after enabling Activities in the developer portal: the bot then registers the Activity's
+   * Entry Point command with the others, which Discord refuses for an application without them,
+   * and once they are on Discord refuses a command list without it.
+   */
+  activity: boolean;
 }
 
 export interface OAuthClient {
@@ -119,13 +126,16 @@ function intEnv(name: string, fallback: number): number {
 function discordBot(auth: Config["auth"], webEnabled: boolean): DiscordBotConfig | undefined {
   const botToken = (process.env.DISCORD_BOT_TOKEN ?? "").trim();
   const publicKey = (process.env.DISCORD_PUBLIC_KEY ?? "").trim().toLowerCase();
-  if (!botToken && !publicKey) return undefined;
+  if (!botToken && !publicKey) {
+    if (isOn("DISCORD_ACTIVITY")) throw new Error("DISCORD_ACTIVITY needs the Discord bot (DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY)");
+    return undefined;
+  }
   if (!botToken || !publicKey) throw new Error("DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY must be set together (or neither)");
   if (!/^[0-9a-f]{64}$/.test(publicKey)) throw new Error("DISCORD_PUBLIC_KEY must be the application's public key (64 hex characters)");
   if (!auth.discord) throw new Error("The Discord bot needs DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET (the same application)");
   if (!/^\d{1,20}$/.test(auth.discord.clientId)) throw new Error("DISCORD_CLIENT_ID must be the application's id");
   if (!webEnabled) throw new Error("The Discord bot needs the website (WEB_ENABLED): Discord sends interactions to WEB_ORIGIN/api/discord/interactions");
-  return { applicationId: auth.discord.clientId, clientSecret: auth.discord.clientSecret, botToken, publicKey };
+  return { applicationId: auth.discord.clientId, clientSecret: auth.discord.clientSecret, botToken, publicKey, activity: isOn("DISCORD_ACTIVITY") };
 }
 
 /** "1, discord:2" → Telegram ids and Discord ids. */

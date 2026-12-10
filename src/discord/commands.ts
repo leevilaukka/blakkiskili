@@ -10,6 +10,7 @@ import {
   ApplicationCommandOptionType,
   ApplicationCommandType,
   ApplicationIntegrationType,
+  EntryPointCommandHandlerType,
   InteractionContextType,
   type RESTPutAPIApplicationCommandsJSONBody,
 } from "discord-api-types/v10";
@@ -398,8 +399,22 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
 ];
 
 /** The commands as Discord registers them (PUT /applications/{app}/commands). */
+/**
+ * The Activity's Entry Point command (with DISCORD_ACTIVITY): Discord itself launches the Activity
+ * (handler 2, DISCORD_LAUNCH_ACTIVITY), so no interaction reaches the bot. Servers only, since only
+ * a server can be linked to a group.
+ */
+export const ENTRY_POINT_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] = {
+  name: "näyttö",
+  description: "Ryhmän promillekuvaaja äänikanavalle",
+  type: ApplicationCommandType.PrimaryEntryPoint,
+  handler: EntryPointCommandHandlerType.DiscordLaunchActivity,
+  integration_types: [ApplicationIntegrationType.GuildInstall],
+  contexts: [InteractionContextType.Guild],
+};
+
 export function commandPayload(config: Config): RESTPutAPIApplicationCommandsJSONBody {
-  return DISCORD_COMMANDS.filter((c) => c.enabled?.(config) ?? true).map((c) => ({
+  const commands: RESTPutAPIApplicationCommandsJSONBody = DISCORD_COMMANDS.filter((c) => c.enabled?.(config) ?? true).map((c) => ({
     name: c.name,
     description: c.description.slice(0, 100),
     type: ApplicationCommandType.ChatInput,
@@ -407,4 +422,6 @@ export function commandPayload(config: Config): RESTPutAPIApplicationCommandsJSO
     contexts: c.guildOnly ? [InteractionContextType.Guild] : [InteractionContextType.Guild, InteractionContextType.BotDM],
     ...(c.options ? { options: c.options as never } : {}),
   }));
+  // A bulk overwrite without the Entry Point is refused once the application has Activities on.
+  return config.discord?.activity ? [...commands, ENTRY_POINT_COMMAND] : commands;
 }

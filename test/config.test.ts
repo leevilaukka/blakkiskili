@@ -62,6 +62,7 @@ describe("Discord bot settings", () => {
       DISCORD_PUBLIC_KEY: "",
       DISCORD_CLIENT_ID: "",
       DISCORD_CLIENT_SECRET: "",
+      DISCORD_ACTIVITY: "",
       WEB_ENABLED: "",
       ...env,
     };
@@ -72,7 +73,12 @@ describe("Discord bot settings", () => {
 
   test("on with the token, the key, the web sign-in's application and the website", () => {
     expect(load({}).discord).toBeUndefined();
-    expect(load(full).discord).toEqual({ applicationId: "123", clientSecret: "s", botToken: "t", publicKey: KEY });
+    expect(load(full).discord).toEqual({ applicationId: "123", clientSecret: "s", botToken: "t", publicKey: KEY, activity: false });
+  });
+
+  test("the Activity is a separate switch, and needs the bot", () => {
+    expect(load({ ...full, DISCORD_ACTIVITY: "1" }).discord?.activity).toBe(true);
+    expect(() => load({ DISCORD_ACTIVITY: "1" })).toThrow("DISCORD_ACTIVITY");
   });
 
   test("a half-done setup stops the start", () => {
