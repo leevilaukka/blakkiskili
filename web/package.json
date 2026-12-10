@@ -9,6 +9,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
+    "@csstools/postcss-cascade-layers": "^6.0.2",
     "@discord/embedded-app-sdk": "^2.5.0",
     "@simplewebauthn/browser": "13",
     "@sveltejs/adapter-static": "^4.0.1",

@@ -79,8 +79,11 @@
 <svelte:window bind:innerWidth bind:innerHeight />
 <svelte:head><title>{view?.title ?? "Näyttö"} · Bläkkiskili</title></svelte:head>
 
+<!-- Over the whole screen: on TVs Google's SDK adds a media controls overlay to the page, which our
+     policy leaves unstyled, as plain text under the picture. -->
+<div class="fixed inset-0 z-[2147483647] cursor-none overflow-hidden bg-surface-1">
 <main
-  class="flex h-screen cursor-none flex-col gap-4 overflow-hidden p-[clamp(1rem,2.5vw,2rem)]"
+  class="flex h-full flex-col gap-4 p-[clamp(1rem,2.5vw,2rem)]"
   style:--k={scale}
   style:transform="translate({SHIFTS[shift]![0]}px, {SHIFTS[shift]![1]}px)"
 >
@@ -123,3 +126,4 @@
     </div>
   {/if}
 </main>
+</div>
