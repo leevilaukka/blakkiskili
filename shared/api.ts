@@ -174,6 +174,8 @@ export interface Dashboard {
   /** Drinks of the current session (no pause of 6 h), oldest first. */
   session: { drinks: DrinkItem[]; standardDrinks: number; kcal: number; unknownKcal: number };
   chart: ChartData;
+  /** Present only while the account's own model is in force (the estimate uses it; the chart from `since` on). */
+  calibration?: PersonalParamsView & { since: number };
 }
 
 export interface ServingItem {
@@ -402,6 +404,202 @@ export interface ScreenView {
   photo: boolean;
   /** The group's page on the website is /groups/<id> (members only); null for a person's screen. */
   groupId: string | null;
+}
+
+// ---------- calibration (breathalyzer measurements next to the estimate) ----------
+
+/**
+ * How a breathalyzer showed its reading: ‰ (the unit used everywhere else here), % (g/100 ml,
+ * devices sold in the US) or mg/l of breath (converted with a breath-to-blood ratio, kept with
+ * the reading).
+ */
+export type BacUnit = "permille" | "percent" | "mg_l";
+
+/** A BAC algorithm, by its exact identifier and version. */
+export interface AlgorithmRef {
+  id: string;
+  version: string;
+  name: string;
+}
+
+export interface AlgorithmInfo extends AlgorithmRef {
+  description: string;
+}
+
+/**
+ * One algorithm's estimate at the moment of a measurement. `difference` is estimate − measurement
+ * in ‰; `relative` is that divided by the measurement, only when the measurement is large enough
+ * for it to mean something. `no_drinks`: no drinks in the algorithm's window before the moment,
+ * so there is nothing to compare.
+ */
+export interface CalibrationComparison {
+  algorithm: AlgorithmRef;
+  status: "ok" | "no_drinks";
+  estimate: number | null;
+  difference: number | null;
+  relative: number | null;
+  /** The estimate was rising (alcohol still being absorbed) or falling at that moment; null when it is 0. */
+  phase: "absorption" | "elimination" | null;
+  /** How many drinks the estimate used. */
+  drinks: number;
+}
+
+/** The drinking session a measurement belongs to: the drinks before it, with no pause of 6 h. */
+export interface CalibrationSession {
+  start: number;
+  /** The last drink before the measurement. */
+  end: number;
+  drinks: number;
+}
+
+export interface ObservationItem {
+  id: number;
+  measuredAt: number;
+  /** As the device showed it, in `unit`. */
+  value: number;
+  unit: BacUnit;
+  /** The breath-to-blood ratio used to convert mg/l (null for other units). */
+  breathRatio: number | null;
+  /** The reading in ‰. */
+  permille: number;
+  deviceMaker: string | null;
+  deviceModel: string | null;
+  notes: string | null;
+  /** Body data when the measurement was added; the estimates use these, not today's. */
+  body: { weight: number; height: number; gender: Gender };
+  session: CalibrationSession | null;
+  /** One per algorithm, the default first. */
+  comparisons: CalibrationComparison[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Errors (estimate − measurement, ‰) over `n` comparable measurements; null below CalibrationSummary.minSample. */
+export interface ErrorStats {
+  n: number;
+  meanError: number | null;
+  meanAbsoluteError: number | null;
+  medianAbsoluteError: number | null;
+}
+
+export interface CalibrationSummary {
+  algorithm: AlgorithmRef;
+  observations: number;
+  /** Measurements with something to compare against. */
+  comparable: number;
+  sessions: number;
+  all: ErrorStats;
+  absorption: ErrorStats;
+  elimination: ErrorStats;
+  /** Aggregates need at least this many measurements. */
+  minSample: number;
+}
+
+/**
+ * Research contribution: a separate, explicit opt-in. Nothing is collected or shared while
+ * `collecting` is false; the consent is to the text of `version` only.
+ */
+export interface ResearchConsentView {
+  version: string;
+  /** The consent text of `version`, paragraph by paragraph. */
+  text: string[];
+  consented: boolean;
+  /** The version consented to (it may be an older one, which doesn't cover the current text). */
+  consentedVersion: string | null;
+  consentedAt: number | null;
+  collecting: boolean;
+}
+
+export type BacModelChoice = "default" | "calibrated";
+
+/** The personal model's two numbers: the drinks' alcohol is multiplied by `doseFactor`, and burning is `eliminationRate` ‰ an hour. */
+export interface PersonalParamsView {
+  doseFactor: number;
+  eliminationRate: number;
+}
+
+/**
+ * The account's own model: the default calculation with two numbers fitted to its readings. In
+ * use (`inUse`) only while chosen and `ready`, and only for estimates from `inUse.since` on.
+ */
+export interface PersonalModelView {
+  /** The model it corrects. */
+  base: AlgorithmRef;
+  /** The fitting method. */
+  model: AlgorithmRef;
+  choice: BacModelChoice;
+  /** Chosen "anyway": in force as soon as there is a fit, before it is ready. */
+  trial: boolean;
+  /**
+   * need_more: too few usable readings or evenings. no_better: fitted, but it didn't beat the
+   * default on evenings left out of the fit. ready: validated. Before ready it can still be tried
+   * (`canTry`).
+   */
+  status: "need_more" | "no_better" | "ready";
+  /** There is a fit (at least `minTrialSamples` usable readings), so it can be used anyway. */
+  canTry: boolean;
+  /** What the readings give now; null with too few. */
+  fitted: PersonalParamsView | null;
+  /** A parameter is at the edge of its range. */
+  atBound: boolean;
+  /** In force now, and since when (epoch ms); null: the default model. */
+  inUse: (PersonalParamsView & { since: number }) | null;
+  defaults: PersonalParamsView;
+  ranges: { doseFactor: [number, number]; eliminationRate: [number, number] };
+  /** Usable readings (estimate falling, at least `minEstimate` ‰, `minMinutesAfterDrink` after a drink) and the evenings they are from. */
+  samples: number;
+  sessions: number;
+  minSamples: number;
+  minSessions: number;
+  minEstimate: number;
+  minMinutesAfterDrink: number;
+  minTrialSamples: number;
+  /** Evenings left out of the fit in turn: mean absolute error (‰) with the default and with the own model. */
+  cv: { default: number; calibrated: number; sessions: number } | null;
+  /** The share, and the amount (‰), by which the own model must beat the default on left-out evenings. */
+  minImprovement: number;
+  minImprovementAbs: number;
+}
+
+/**
+ * PUT /api/calibration/model. 409 calibration_not_ready when choosing "calibrated" while `status`
+ * isn't ready, unless `anyway` and `canTry`.
+ */
+export interface BacModelRequest {
+  model: BacModelChoice;
+  /** Use the own model before it is ready. */
+  anyway?: boolean;
+}
+
+/** GET /api/calibration: the account's measurements newest first, with the summary. */
+export interface CalibrationView {
+  now: number;
+  observations: ObservationItem[];
+  summary: CalibrationSummary;
+  algorithms: AlgorithmInfo[];
+  /** The ratio mg/l readings are converted with. */
+  breathRatio: number;
+  /** Most measurements an account may keep. */
+  max: number;
+  research: ResearchConsentView;
+  model: PersonalModelView;
+}
+
+/** POST /api/calibration, PUT /api/calibration/:id. */
+export interface ObservationRequest {
+  /** Epoch ms; not in the future. */
+  measuredAt: number;
+  value: number;
+  unit: BacUnit;
+  deviceMaker?: string | null;
+  deviceModel?: string | null;
+  notes?: string | null;
+}
+
+/** PUT /api/research/consent: `version` must be the one whose text was shown. */
+export interface ResearchConsentRequest {
+  consent: boolean;
+  version?: string;
 }
 
 // ---------- admin ----------

@@ -46,6 +46,28 @@ function parts(ms: number) {
   return out;
 }
 
+/** How far ahead of UTC the wall clock of TIME_ZONE is at `ms`, in ms. */
+function zoneOffset(ms: number): number {
+  const p = parts(ms);
+  return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute)) - (ms - (ms % 60_000));
+}
+
+/**
+ * The latest moment at or before `now` (give or take a minute) when the clock in TIME_ZONE showed
+ * hour:minute: today, or yesterday if that is still ahead. Typed times ("klo 23.10") mean this.
+ */
+export function lastClockTime(now: number, hour: number, minute: number): number {
+  const p = parts(now);
+  for (const back of [0, 1]) {
+    const wall = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) - back, hour, minute);
+    // Twice, for the day the clocks change.
+    let t = wall - zoneOffset(wall);
+    t = wall - zoneOffset(t);
+    if (t <= now + 60_000) return t;
+  }
+  throw new Error("unreachable: yesterday at any time is in the past");
+}
+
 /** "21:05" */
 export function hhmm(ms: number): string {
   const p = parts(ms);

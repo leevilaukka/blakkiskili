@@ -8,6 +8,7 @@ import { legacyHash } from "../lib/ids.ts";
 import { SINGLE_DRINK_ALCOHOL_LIMIT_MG } from "../lib/units.ts";
 import type { Deps } from "./index.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
+import { ChangeBus } from "./changebus.ts";
 
 export type CsvKind = "user" | "drinks" | "groups";
 
@@ -36,6 +37,7 @@ export class Importer {
     private readonly deps: Deps,
     private readonly accounts: Accounts,
     private readonly identities: Identities,
+    private readonly bus = new ChangeBus(),
   ) {}
 
   /** Reads only the header, to tell which file it is (to order processing). */
@@ -117,6 +119,8 @@ export class Importer {
         else duplicates += 1;
       }
     })();
+    // Live views redraw, and a personal model is refitted on the imported drinks.
+    if (inserted > 0) this.bus.emit({ accountId: userId });
     return { ok: true, kind: "drinks", inserted, duplicates, invalid };
   }
 

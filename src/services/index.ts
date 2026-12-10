@@ -24,6 +24,8 @@ import { ChangeBus } from "./changebus.ts";
 import { Screens } from "./screens.ts";
 import { Passkeys } from "./passkeys.ts";
 import { PushSubscriptions } from "./push.ts";
+import { Calibration } from "./calibration.ts";
+import { Research } from "./research.ts";
 
 export interface Deps {
   db: Database;
@@ -47,7 +49,7 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const favorites = new Favorites(deps);
   const groups = new Groups(deps, bus);
   const stats = new Stats(deps);
-  const importer = new Importer(deps, accounts, identities);
+  const importer = new Importer(deps, accounts, identities, bus);
   const pending = new Pending(deps);
   const inactivity = new Inactivity(deps, accounts, identities);
   const announcements = new Announcements(deps, opts.announcements ?? ANNOUNCEMENTS);
@@ -58,7 +60,9 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const screens = new Screens(deps, bus);
   const passkeys = new Passkeys(deps, identities);
   const push = new PushSubscriptions(deps);
-  return { passkeys, identities, accounts, drinks, favorites, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, bus, deps };
+  const calibration = new Calibration(deps, bus);
+  const research = new Research(deps);
+  return { passkeys, identities, accounts, drinks, favorites, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, calibration, research, bus, deps };
 }
 
 export type Services = ReturnType<typeof createServices>;

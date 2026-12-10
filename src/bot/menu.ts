@@ -583,9 +583,10 @@ export function registerTermsView(ctx: BotContext): View {
 
 // ---------- Help ----------
 
-const textNode = (title: string, text: string, parent: string): View => ({
+const textNode = (title: string, text: string, parent: string, more?: string): View => ({
   text: header(title) + text,
   keyboard: [back(parent)],
+  more,
 });
 
 // ---------- node table ----------
@@ -921,7 +922,11 @@ const NODES: Record<string, Handler> = {
     ],
   }),
   hg: () => textNode(S.help.general.title, S.help.general.text, "h"),
-  hp: (ctx) => textNode(S.help.privacy.title, privacyHtml(ctx.kili.config), "h"),
+  // Longer than a Telegram message while the website is on: the whole text is on its /privacy page.
+  hp: (ctx) => {
+    const { web } = ctx.kili.config;
+    return textNode(S.help.privacy.title, privacyHtml(ctx.kili.config), "h", web.enabled ? fmt(S.help.privacy.full, { url: `${web.origin}/privacy` }) : undefined);
+  },
   hf: () => ({
     text: header(S.help.faq.title) + S.help.faq.on_select,
     keyboard: [

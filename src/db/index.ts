@@ -333,6 +333,72 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, announcement_id)
   ) STRICT, WITHOUT ROWID;
   `,
+
+  /* 21: Calibrate (breathalyzer measurements) and the research opt-in */ `
+  -- A breathalyzer reading the account recorded, to compare with the estimate at that moment
+  -- (services/calibration.ts). Private to the account: not shown to groups, screens or admins.
+  -- The comparison itself is computed when asked, from the drinks before measured_at, with the
+  -- body data as it was when the reading was added (weight..gender). Gone with the account.
+  CREATE TABLE calibration_observations (
+    id           INTEGER PRIMARY KEY,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    measured_at  INTEGER NOT NULL,               -- epoch ms
+    value        REAL NOT NULL CHECK (value >= 0),  -- as the device showed it, in unit
+    unit         TEXT NOT NULL CHECK (unit IN ('permille', 'percent', 'mg_l')),
+    breath_ratio INTEGER CHECK (breath_ratio > 0),  -- mg/l → ‰ conversion used; NULL for other units
+    permille     REAL NOT NULL CHECK (permille >= 0),
+    device_maker TEXT,
+    device_model TEXT,
+    notes_enc    TEXT,                           -- AES-GCM encrypted free text
+    weight       INTEGER NOT NULL,               -- body data when added (kg, cm)
+    height       INTEGER NOT NULL,
+    gender       TEXT NOT NULL CHECK (gender IN ('mies', 'nainen')),
+    created_at   INTEGER NOT NULL,               -- epoch ms
+    updated_at   INTEGER NOT NULL                -- epoch ms
+  ) STRICT;
+  CREATE INDEX calibration_observations_user ON calibration_observations (user_id, measured_at);
+
+  -- The research opt-in: which version of the consent text the account agreed to, and when.
+  -- Withdrawing deletes the row. Only a record of consent: no measurement is copied anywhere.
+  CREATE TABLE research_consents (
+    user_id    TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    version    TEXT NOT NULL,
+    granted_at INTEGER NOT NULL                  -- epoch ms
+  ) STRICT;
+  `,
+
+  /* 22: the personal (calibrated) model */ `
+  -- Which model the account's estimates use: the default calculation, or its own calibrated one
+  -- (services/calibration.ts). bac_factor is the factor in use, fitted from the account's readings:
+  -- NULL whenever the default model is in use, including when 'calibrated' is chosen but there
+  -- aren't enough readings. Derived data, refitted after every change.
+  ALTER TABLE users ADD COLUMN bac_model TEXT NOT NULL DEFAULT 'default' CHECK (bac_model IN ('default', 'calibrated'));
+  ALTER TABLE users ADD COLUMN bac_factor REAL CHECK (bac_factor IS NULL OR (bac_factor >= 0.5 AND bac_factor <= 2));
+  `,
+
+  /* 23: the personal model's history */ `
+  -- The parameters an account's estimates use, from from_at on (services/bacmodel.ts): a new row
+  -- whenever they change (taken into use, refitted, back to the default), so a change applies only
+  -- to estimates from then on and earlier ones stay as they were. NULL parameters: the default
+  -- model. model_version is the fitting method (PERSONAL_MODEL in src/lib/bac.ts). Derived data,
+  -- kept until the account is deleted. Replaces users.bac_factor (one factor, applied to all times).
+  CREATE TABLE bac_model_history (
+    user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_at          INTEGER NOT NULL,           -- epoch ms
+    dose_factor      REAL,
+    elimination_rate REAL,                       -- ‰ an hour
+    model_version    TEXT,
+    PRIMARY KEY (user_id, from_at),
+    CHECK ((dose_factor IS NULL) = (elimination_rate IS NULL) AND (dose_factor IS NULL) = (model_version IS NULL))
+  ) STRICT;
+  ALTER TABLE users DROP COLUMN bac_factor;
+  `,
+
+  /* 24: trying the personal model before it is ready */ `
+  -- 1: the account chose its own model "anyway", so it is in force as soon as there is a fit at all
+  -- (MIN_TRIAL_SAMPLES readings), before it has beaten the default on held-out evenings.
+  ALTER TABLE users ADD COLUMN bac_model_trial INTEGER NOT NULL DEFAULT 0 CHECK (bac_model_trial IN (0, 1));
+  `,
 ];
 
 export function openDatabase(path: string): Database {

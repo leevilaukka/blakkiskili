@@ -1,4 +1,5 @@
 import { calculateEbac, type Ebac } from "../lib/alcomath.ts";
+import { estimateFor } from "../lib/bac.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import type { Accounts, Profile } from "./accounts.ts";
 import { ChangeBus } from "./changebus.ts";
@@ -273,7 +274,7 @@ export class Drinks {
   }
 
   ebacFor(profile: Profile, now = this.deps.now()): Ebac {
-    return calculateEbac(profile, this.since(profile.id, now - EBAC_WINDOW_MS), now);
+    return estimateFor(profile, this.since(profile.id, now - EBAC_WINDOW_MS), now);
   }
 
   ebac(userId: string): Ebac {

@@ -7,7 +7,8 @@
 // colours can't all be told apart, so identity and values are never colour-only); when four or
 // fewer are still above zero, they also get direct labels at the "now" dot (those at zero don't).
 
-import { calculateEbac, type BodyProfile, type DrinkSample } from "./alcomath.ts";
+import type { DrinkSample } from "./alcomath.ts";
+import { estimateFor, type PersonBody } from "./bac.ts";
 import { hhmm, longDate, num } from "./format.ts";
 import type { ChartData, ChartLine } from "../../shared/api.ts";
 import { FIXED_COLORS, seriesColor } from "../../shared/colors.ts";
@@ -24,7 +25,8 @@ export interface ChartSeries {
    * /kuvaaja does, so a person's line is the same colour in both. */
   colorKey?: string;
   name: string;
-  body: BodyProfile;
+  /** With the person's calibration factor, if they use their own model. */
+  body: PersonBody;
   drinks: readonly DrinkSample[]; // ascending
 }
 
@@ -82,7 +84,7 @@ function sample(s: ChartSeries, from: number, to: number, now: number): Point[] 
   for (let t = from; t <= to; t += STEP_MS) times.push(t);
   if (!times.includes(now)) times.push(now);
   times.sort((a, b) => a - b);
-  return times.map((t) => ({ t, v: calculateEbac(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles }));
+  return times.map((t) => ({ t, v: estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles }));
 }
 
 /**

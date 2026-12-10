@@ -17,6 +17,7 @@ import { legacyHash } from "../src/lib/ids.ts";
 import { setup, TEST_SECRET } from "./helpers.ts";
 import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
 import { E } from "../src/strings.ts";
+import { drinksBefore, estimateWith } from "../src/lib/bac.ts";
 
 const config: Config = {
   botToken: "123:TEST",
@@ -1093,14 +1094,19 @@ describe("/web", () => {
     const on = harness(undefined, [], undefined, { web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } });
     const privacyOn = textOf(await on.press(7010, "m:hp"));
     expect(privacyOn).toContain("Verkkosivu");
-    expect(privacyOn).toContain("näyttölinkin");
     expect(privacyOn).toContain("ryhmien nimet salattuna"); // stored whenever someone says /moro, website or not
+    // Longer than a Telegram message: the clipped copy ends with where to read all of it.
+    expect(privacyOn).toEndWith("…\n\nKoko teksti: https://kili.test/privacy");
+    expect(privacyOn.length).toBeLessThanOrEqual(4000);
+    expect(privacyHtml({ ...config, web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } })).toContain("näyttölinkin");
 
     const off = harness(undefined, [], undefined, { web: { enabled: false, origin: "", port: 0, distDir: "" } });
     const privacyOff = textOf(await off.press(7011, "m:hp"));
     expect(privacyOff).not.toContain("Verkkosivu");
     expect(privacyOff).not.toContain("näyttölinkin");
     expect(privacyOff).toContain("ryhmien nimet salattuna");
+    expect(privacyOff).toContain("Varmuuskopiot"); // the whole text fits in one message
+    expect(privacyOff).not.toContain("Koko teksti");
   });
 
   test("does not exist while the website is off", async () => {
@@ -1170,5 +1176,124 @@ describe("favourites", () => {
     expect(textOf(await h.press(6203, "m:jfa"))).toContain("enintään 8");
     h.services.accounts.delete(uid);
     expect(h.services.favorites.list(uid)).toEqual([]);
+  });
+});
+
+describe("/mittaus", () => {
+  test("saves a breathalyzer reading and compares it with the estimate at that moment", async () => {
+    const h = harness();
+    const A = 7101;
+    expect(textOf(await h.send(A, "/mittaus 0,4"))).toContain("Rekisteröidy");
+    await registerUser(h, A);
+    const empty = textOf(await h.send(A, "/mittaus"));
+    expect(empty).toContain("Ei vielä mittauksia");
+    expect(empty).toContain("/mittaus 0,45 klo 23.10");
+    expect(empty).toContain("ajokunnossa");
+
+    // Nothing drunk: nothing to compare against, said so.
+    const lonely = textOf(await h.send(A, "/mittaus 0,3"));
+    expect(lonely).toContain("Tallennettu: <b>0.3‰</b>");
+    expect(lonely).toContain("Ei vertailua");
+
+    // The clock is 22:00 in Helsinki. Drinks at 20:00 and 21:00, a reading at 21:30 in %, a drink after it.
+    const id = h.account(A);
+    h.services.drinks.add(id, 12000, "Olut", { at: h.clock.now - 2 * 3_600_000 });
+    h.services.drinks.add(id, 12000, "Olut", { at: h.clock.now - 3_600_000 });
+    h.services.drinks.add(id, 30000, "Viini", { at: h.clock.now - 20 * 60_000 });
+    const reply = textOf(await h.send(A, "/mittaus 0,045 % klo 21.30"));
+    expect(reply).toContain("<b>0.045 %</b> (≈ 0.45‰) klo 21:30");
+    expect(reply).toMatch(/Arvio silloin: <b>[\d.]+‰<\/b>, ero \(arvio − mittaus\) [+-]?[\d.]+‰/);
+    const saved = h.services.calibration.list(id).find((o) => o.unit === "percent")!;
+    expect(saved).toMatchObject({ measuredAt: h.clock.now - 30 * 60_000, value: 0.045, unit: "percent", permille: 0.45 });
+    expect(h.services.calibration.evaluate(id, saved).comparisons[0]!.drinks).toBe(2); // not the wine after it
+
+    const summary = textOf(await h.send(A, "/mittaus"));
+    // The drinks logged later were had before the first reading too, so it now has a comparison.
+    expect(summary).toContain("Mittauksia 2, vertailukelpoisia 2.");
+    expect(summary).toContain("Tilastot näytetään 3 vertailukelpoisesta mittauksesta alkaen");
+    expect(summary).toMatch(/6\.11\. 22:00 mittaus 0\.3‰, arvio [\d.]+‰ \(\+[\d.]+\)\n6\.11\. 21:30 mittaus 0\.45‰, arvio/);
+  });
+
+  test("/mittaus oma and /mittaus oletus choose the model the estimates use from then on", async () => {
+    const h = harness();
+    const A = 7104;
+    await registerUser(h, A);
+    const id = h.account(A);
+    expect(textOf(await h.send(A, "/mittaus oma"))).toContain("sopivia mittauksia 0/5, juomakertoja 0/2");
+    expect(h.services.accounts.get(id)!.bacModel).toBe("default");
+    expect(textOf(await h.send(A, "/mittaus kokeile"))).toContain("sopivia mittauksia 0/5"); // nothing to try yet
+
+    // Three evenings, three beers each; readings from someone whose drinks act a quarter stronger and who burns a little slower.
+    const H = 3_600_000;
+    const body = h.services.accounts.get(id)!;
+    for (const back of [4 * 24 * H, 2 * 24 * H, 0]) for (const t of [3, 2.5, 2]) h.services.drinks.add(id, 12000, "Olut", { at: h.clock.now - back - t * H });
+    const drinks = h.services.drinks.since(id, h.clock.now - 5 * 24 * H);
+    for (const back of [4 * 24 * H, 2 * 24 * H, 0]) {
+      for (const ago of [H, H / 2]) {
+        const at = h.clock.now - back - ago;
+        const value = Math.round(estimateWith(body, drinksBefore(drinks, at, 3 * 24 * H), at, { doseFactor: 1.25, eliminationRate: 0.15 }).permilles * 1000) / 1000;
+        h.services.calibration.add(id, body, { measuredAt: at, value, unit: "permille", deviceMaker: null, deviceModel: null, notes: null });
+      }
+    }
+    const ready = textOf(await h.send(A, "/mittaus"));
+    expect(ready).toContain("<b>Oma malli valmis:</b> alkoholi ×");
+    expect(ready).toMatch(/Itseisvirhe: oletus [\d.]+‰, oma [\d.]+‰/);
+    const before = textOf(await h.send(A, "/promillet"));
+    expect(before).not.toContain("Oma malli");
+
+    const on = textOf(await h.send(A, "/mittaus oma"));
+    expect(on).toContain("Oma malli on käytössä tästä eteenpäin (alkoholi ×");
+    expect(on).toContain("Aiemmat arviot eivät muutu");
+    expect(on).toContain("Malli toistaa alkometrisi virheet");
+    expect(h.services.accounts.get(id)!.model).toHaveLength(1);
+    expect(textOf(await h.send(A, "/promillet"))).toMatch(/Oma malli: alkoholi ×[\d.]+, palaminen [\d.]+‰\/h\./);
+    expect(textOf(await h.send(A, "/mittaus"))).toMatch(/Oma malli käytössä<\/b> 6\.11\. 22:00 alkaen/);
+
+    expect(textOf(await h.send(A, "/mittaus oletus"))).toContain("Oletusmalli (Bläkkisvuohi v1) on käytössä tästä eteenpäin");
+    expect(h.services.accounts.get(id)!.bacModel).toBe("default");
+    expect(textOf(await h.send(A, "/promillet"))).toBe(before);
+  });
+
+  test("/mittaus kokeile tries the model before it is ready", async () => {
+    const h = harness();
+    const A = 7105;
+    await registerUser(h, A);
+    const id = h.account(A);
+    const H = 3_600_000;
+    const body = h.services.accounts.get(id)!;
+    for (const t of [3, 2.5, 2]) h.services.drinks.add(id, 12000, "Olut", { at: h.clock.now - t * H });
+    const drinks = h.services.drinks.since(id, h.clock.now - 24 * H);
+    for (const ago of [H, H / 2]) {
+      const at = h.clock.now - ago;
+      const value = Math.round(estimateWith(body, drinksBefore(drinks, at, 3 * 24 * H), at, { doseFactor: 1.25, eliminationRate: 0.15 }).permilles * 1000) / 1000;
+      h.services.calibration.add(id, body, { measuredAt: at, value, unit: "permille", deviceMaker: null, deviceModel: null, notes: null });
+    }
+    expect(textOf(await h.send(A, "/mittaus"))).toContain("Kokeile silti: /mittaus kokeile");
+    expect(textOf(await h.send(A, "/mittaus oma"))).toContain("sopivia mittauksia 2/5");
+    const tried = textOf(await h.send(A, "/mittaus kokeile"));
+    expect(tried).toContain("Oma malli on kokeilussa tästä eteenpäin (alkoholi ×");
+    expect(tried).toContain("Sitä ei ole vielä varmistettu");
+    expect(textOf(await h.send(A, "/mittaus"))).toContain("<b>Oma malli kokeilussa</b>");
+    expect(textOf(await h.send(A, "/promillet"))).toContain("Oma malli: alkoholi ×");
+  });
+
+  test("bad readings and future times are refused; never in groups", async () => {
+    const h = harness();
+    const A = 7102;
+    await registerUser(h, A);
+    expect(textOf(await h.send(A, "/mittaus paljon"))).toContain("En ymmärtänyt");
+    expect(textOf(await h.send(A, "/mittaus 7"))).toContain("Lukema ei kelpaa");
+    expect(textOf(await h.send(A, "/mittaus 0,3 klo 25.00"))).toContain("En ymmärtänyt");
+    expect(textOf(await h.send(A, "/mittaus 0,3", { id: -100777, title: "G" }))).toContain("privaviestinä");
+    expect(h.services.calibration.list(h.account(A))).toEqual([]);
+  });
+
+  test("the privacy text covers the readings with or without the website, inside what Telegram shows", async () => {
+    for (const enabled of [true, false]) {
+      const h = harness(undefined, [], undefined, { web: { enabled, origin: enabled ? "https://kili.test" : "", port: 0, distDir: "" } });
+      const text = textOf(await h.press(7103, "m:hp"));
+      expect(text).toContain("Alkometrimittaukset");
+      expect(text).toContain("Tällä hetkellä tutkimusaineistoa ei kerätä");
+    }
   });
 });

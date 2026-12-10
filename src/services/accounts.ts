@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { Gender } from "../lib/alcomath.ts";
+import type { ModelSegment } from "../lib/bac.ts";
+import type { BacModelChoice } from "../../shared/api.ts";
 import { legacyHash } from "../lib/ids.ts";
 import { toCsv } from "../lib/csv.ts";
+import { modelHistory } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
@@ -21,6 +24,10 @@ export interface Profile {
   acceptedTerms: boolean;
   createdAt: number;
   announcementsSeenAt: number;
+  /** The model chosen for the account's estimates (services/calibration.ts). */
+  bacModel: BacModelChoice;
+  /** Which parameters the account's estimates use from when (services/bacmodel.ts); empty: always the default model. */
+  model: ModelSegment[];
 }
 
 interface UserRow {
@@ -34,6 +41,7 @@ interface UserRow {
   accepted_terms_at: number | null;
   created_at: number;
   announcements_seen_at: number;
+  bac_model: BacModelChoice;
 }
 
 export const LIMITS = {
@@ -90,6 +98,8 @@ export class Accounts {
       acceptedTerms: row.accepted_terms_at !== null,
       createdAt: row.created_at,
       announcementsSeenAt: row.announcements_seen_at,
+      bacModel: row.bac_model,
+      model: modelHistory(this.deps.db, row.id).map(({ from, params }) => ({ from, params })),
     };
   }
 
@@ -233,6 +243,25 @@ export class Accounts {
       .query("SELECT ean, message, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
       .all(userId) as { ean: string; message: string; created_at: number }[];
 
+    const measurements = this.deps.db
+      .query(
+        `SELECT measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, weight, height, gender
+         FROM calibration_observations WHERE user_id = ? ORDER BY measured_at, id`,
+      )
+      .all(userId) as {
+      measured_at: number;
+      value: number;
+      unit: string;
+      breath_ratio: number | null;
+      permille: number;
+      device_maker: string | null;
+      device_model: string | null;
+      notes_enc: string | null;
+      weight: number;
+      height: number;
+      gender: string;
+    }[];
+
     return [
       {
         filename: "user.csv",
@@ -295,6 +324,30 @@ export class Accounts {
             },
           ]
         : []),
+      // Breathalyzer measurements (Calibrate). Not re-importable.
+      ...(measurements.length
+        ? [
+            {
+              filename: "calibration.csv",
+              csv: toCsv(
+                ["measured", "value", "unit", "breath_ratio", "permille", "device_maker", "device_model", "notes", "weight", "height", "gender"],
+                measurements.map((m) => ({
+                  measured: new Date(m.measured_at),
+                  value: m.value,
+                  unit: m.unit,
+                  breath_ratio: m.breath_ratio,
+                  permille: m.permille,
+                  device_maker: m.device_maker,
+                  device_model: m.device_model,
+                  notes: m.notes_enc === null ? null : this.deps.crypto.decrypt(m.notes_enc),
+                  weight: m.weight,
+                  height: m.height,
+                  gender: m.gender,
+                })),
+              ),
+            },
+          ]
+        : []),
       // Open error reports on user-added products, until an admin handles them.
       ...(reports.length
         ? [
@@ -320,7 +373,7 @@ export class Accounts {
     const row = this.deps.db
       .query(
         `SELECT id, name_enc, full_name_enc, chart_name, weight, height, gender, accepted_terms_at,
-                created_at, announcements_seen_at, last_active_at, inactivity_warned_at
+                created_at, announcements_seen_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial
          FROM users WHERE id = ?`,
       )
       .get(userId) as
@@ -337,6 +390,8 @@ export class Accounts {
           announcements_seen_at: number;
           last_active_at: number;
           inactivity_warned_at: number | null;
+          bac_model: BacModelChoice;
+          bac_model_trial: number;
         }
       | null;
     if (!row) return null;
@@ -505,6 +560,47 @@ export class Accounts {
         .all(userId) as { group_id: string; started_at: number; expires_at: number }[]
     ).map((j) => ({ groupId: j.group_id, startedAt: iso(j.started_at), expiresAt: iso(j.expires_at) }));
 
+    const calibration = (
+      this.deps.db
+        .query(
+          `SELECT id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc,
+                  weight, height, gender, created_at, updated_at
+           FROM calibration_observations WHERE user_id = ? ORDER BY measured_at, id`,
+        )
+        .all(userId) as {
+          id: number;
+          measured_at: number;
+          value: number;
+          unit: string;
+          breath_ratio: number | null;
+          permille: number;
+          device_maker: string | null;
+          device_model: string | null;
+          notes_enc: string | null;
+          weight: number;
+          height: number;
+          gender: Gender;
+          created_at: number;
+          updated_at: number;
+        }[]
+    ).map((o) => ({
+      id: o.id,
+      measuredAt: iso(o.measured_at),
+      value: o.value,
+      unit: o.unit,
+      breathRatio: o.breath_ratio,
+      permille: o.permille,
+      deviceMaker: o.device_maker,
+      deviceModel: o.device_model,
+      notes: o.notes_enc === null ? null : this.deps.crypto.decrypt(o.notes_enc),
+      bodyWhenAdded: { weight: o.weight, height: o.height, gender: o.gender },
+      createdAt: iso(o.created_at),
+      updatedAt: iso(o.updated_at),
+    }));
+    const research = this.deps.db.query("SELECT version, granted_at FROM research_consents WHERE user_id = ?").get(userId) as
+      | { version: string; granted_at: number }
+      | null;
+
     const data = {
       format: "blakkiskili-gdpr-export",
       exportedAt: iso(this.deps.now()),
@@ -521,6 +617,14 @@ export class Accounts {
         announcementsSeenAt: iso(row.announcements_seen_at),
         lastActiveAt: iso(row.last_active_at),
         inactivityWarnedAt: iso(row.inactivity_warned_at),
+        estimateModel: row.bac_model,
+        estimateModelTriedBeforeReady: row.bac_model_trial === 1,
+        estimateModelHistory: modelHistory(this.deps.db, userId).map((m) => ({
+          from: iso(m.from),
+          doseFactor: m.params?.doseFactor ?? null,
+          eliminationRatePermillePerHour: m.params?.eliminationRate ?? null,
+          modelVersion: m.version,
+        })),
       },
       identities,
       drinks,
@@ -538,6 +642,8 @@ export class Accounts {
       createdScreenLinks: screens,
       createdGroupInvites: invites,
       startedJams: jams,
+      calibrationObservations: calibration,
+      researchConsent: research ? { version: research.version, grantedAt: iso(research.granted_at) } : null,
     };
     return { filename: "personal-data.json", json: JSON.stringify(data, null, 2) };
   }

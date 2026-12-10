@@ -96,6 +96,12 @@
             <p class="mt-2 mb-0 text-lg text-white/85">
               {#if dash.soberAt}Selvä {dayClock(dash.soberAt, dash.now)}{:else}Ei alkoholia veressä{/if}
             </p>
+            {#if dash.calibration}
+              <p class="mt-1 mb-0 text-sm text-white/80">
+                <a class="text-inherit" href="/calibrate">Oma kalibroitu malli</a>: alkoholi ×{dash.calibration.doseFactor.toLocaleString("fi-FI", { maximumFractionDigits: 3 })},
+                palaminen {dash.calibration.eliminationRate.toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ‰/h
+              </p>
+            {/if}
           </div>
           <a class="btn border-white bg-white px-4.5 py-2.5 text-lg font-bold text-brand-4 hover:bg-[#f3f4f6] max-[30rem]:flex-[1_1_100%]" href="/log"
             ><Icon name="plus" /> Lisää juoma</a

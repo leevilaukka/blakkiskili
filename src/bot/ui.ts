@@ -7,6 +7,8 @@ import { zip } from "../lib/zip.ts";
 export interface View {
   text: string;
   keyboard: InlineKeyboardButton[][];
+  /** Ends the text when it had to be clipped (e.g. where the whole text can be read). */
+  more?: string;
 }
 
 export const CB_MENU = "m:";
@@ -19,27 +21,29 @@ export const back = (node: string) => [btn(S.back, node)];
 
 const MAX_LEN = 4000; // Telegram limit is 4096 characters
 
-/** Cuts overly long texts (e.g. a big drink list) at a line boundary. */
-export function clip(text: string): string {
+/** Cuts overly long texts (e.g. a big drink list) at a line boundary, ending with `more` if given. */
+export function clip(text: string, more?: string): string {
   if (text.length <= MAX_LEN) return text;
-  const cut = text.lastIndexOf("\n", MAX_LEN - 2);
-  return text.slice(0, cut > 0 ? cut : MAX_LEN - 2) + "\n…";
+  const tail = more ? `\n\n${more}` : "";
+  const room = MAX_LEN - 2 - tail.length;
+  const cut = text.lastIndexOf("\n", room);
+  return text.slice(0, cut > 0 ? cut : room) + "\n…" + tail;
 }
 
-export function sendHtml(ctx: BotContext, text: string, keyboard?: InlineKeyboardButton[][]) {
-  return ctx.reply(clip(text), {
+export function sendHtml(ctx: BotContext, text: string, keyboard?: InlineKeyboardButton[][], more?: string) {
+  return ctx.reply(clip(text, more), {
     parse_mode: "HTML",
     link_preview_options: { is_disabled: true },
     reply_markup: keyboard && keyboard.length > 0 ? { inline_keyboard: keyboard } : undefined,
   });
 }
 
-export const sendView = (ctx: BotContext, view: View) => sendHtml(ctx, view.text, view.keyboard);
+export const sendView = (ctx: BotContext, view: View) => sendHtml(ctx, view.text, view.keyboard, view.more);
 
 /** Replaces the menu message in place; falls back to a new message if it can't be edited. */
 export async function editView(ctx: BotContext, view: View) {
   try {
-    await ctx.editMessageText(clip(view.text), {
+    await ctx.editMessageText(clip(view.text, view.more), {
       parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
       reply_markup: { inline_keyboard: view.keyboard },

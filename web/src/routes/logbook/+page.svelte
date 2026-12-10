@@ -8,6 +8,7 @@
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
   import TextField from "#lib/TextField.svelte";
+  import { session } from "#lib/session.svelte.ts";
 
   // The filters live in the address (?range=&from=&to=&q=), so a view can be bookmarked and
   // survives a reload. Days are the browser's: the API takes plain timestamps.
@@ -231,6 +232,9 @@
     <div class="mb-5">
       <h1>Juomapäiväkirja</h1>
       <p class="mt-1.5 mb-0 text-lg text-secondary">Kaikki merkitsemäsi juomat illoittain. Rajaa ajan tai juoman nimen mukaan.</p>
+      {#if !session.local}
+        <p class="mt-2 mb-0"><a href="/calibrate">Alkometrimittaukset ja vertailu arvioon (kalibrointi) →</a></p>
+      {/if}
     </div>
 
     <section class="card card-panel grid gap-3" aria-label="Rajaukset">

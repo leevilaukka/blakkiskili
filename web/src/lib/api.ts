@@ -6,6 +6,8 @@ import type {
   AdminView,
   AnnouncementsView,
   BarcodeResult,
+  BacModelChoice,
+  CalibrationView,
   ChartData,
   Config,
   CustomProductRequest,
@@ -33,6 +35,10 @@ import type {
   SignupRequest,
   LocalImportRequest,
   LocalImportResult,
+  ObservationItem,
+  ObservationRequest,
+  PersonalModelView,
+  ResearchConsentView,
 } from "../../../shared/api.ts";
 import { localApi } from "./local/backend.ts";
 import { LocalError } from "./local/core.ts";
@@ -168,6 +174,15 @@ const server = {
   openScreen: (token: string) => request<{ ok: true }>("POST", "/api/screen/open", { token }),
   screen: () => request<ScreenView>("GET", "/api/screen"),
 
+  // Calibrate: breathalyzer measurements, and the separate research opt-in. No local-account version.
+  calibration: () => request<CalibrationView>("GET", "/api/calibration"),
+  addObservation: (o: ObservationRequest) => request<ObservationItem>("POST", "/api/calibration", o),
+  updateObservation: (id: number, o: ObservationRequest) => request<ObservationItem>("PUT", `/api/calibration/${id}`, o),
+  deleteObservation: (id: number) => request<{ ok: true }>("DELETE", `/api/calibration/${id}`),
+  deleteAllObservations: () => request<{ ok: true; deleted: number }>("DELETE", "/api/calibration", { confirm: true }),
+  chooseModel: (model: BacModelChoice, anyway = false) => request<PersonalModelView>("PUT", "/api/calibration/model", { model, anyway }),
+  researchConsent: (consent: boolean, version?: string) => request<ResearchConsentView>("PUT", "/api/research/consent", { consent, version }),
+
   /** A local account's data joining the signed-in account (#lib/local/migrate.ts). */
   localImport: (batch: LocalImportRequest) => request<LocalImportResult>("POST", "/api/account/local-import", batch),
 };
@@ -281,6 +296,13 @@ export function errorText(e: unknown): string {
     invalid_jam: "Pikakutsu on päättynyt tai linkki on väärä. Pyydä uusi linkki.",
     local_only: "Tämä tarvitsee verkkotunnuksen. Voit siirtää tietosi verkkoon asetuksista.",
     local_unavailable: "Tämä selain ei salli tietojen tallentamista laitteelle (esim. yksityinen selaus).",
+    invalid_value: "Lukema ei kelpaa. Tarkista yksikkö ja numero.",
+    invalid_unit: "Valitse yksikkö.",
+    invalid_device: "Alkometrin valmistajan ja mallin pitää olla enintään 60 merkkiä.",
+    invalid_notes: "Muistiinpanot voivat olla enintään 500 merkkiä.",
+    too_many_measurements: "Mittauksia on jo enimmäismäärä. Poista vanhoja ensin.",
+    calibration_not_ready: "Omaa mallia ei voi nyt ottaa käyttöön. Katso syy Kalibrointi-sivulta.",
+    consent_outdated: "Teksti on muuttunut. Lataa sivu uudelleen ja lue se ennen hyväksymistä.",
     too_big: "Tiedosto on liian suuri.",
     network: "Yhteys palvelimeen ei toimi.",
   };

@@ -49,6 +49,13 @@ for (const [days, presets] of [[2, ["b33a", "b33a", "w16"]], [6, ["b50", "b50", 
   });
 }
 services.drinks.add(demo.id, alcoholMgFromClPercent(4, 40), "Oma juoma - 4cl 40%", { at: now - 6 * 24 * 60 * MINUTE_MS + 30 * MINUTE_MS });
+// Breathalyzer readings for Calibrate: this evening, earlier evenings, and one with no drinks before it
+for (const [ago, value, unit] of [
+  [100, 0.32, "permille"], [10, 0.41, "permille"], [2 * 1440 - 30, 0.034, "percent"], [2 * 1440 - 90, 0.19, "permille"],
+  [6 * 1440 - 20, 0.24, "mg_l"], [6 * 1440 - 60, 0.71, "permille"], [20 * 1440, 0, "permille"],
+] as const) {
+  services.calibration.add(demo.id, demo, { measuredAt: now - ago * MINUTE_MS, value, unit, deviceMaker: "Alcosense", deviceModel: "Elite 3", notes: null });
+}
 // A friend, so group-style charts have two lines to show later
 const friend = services.accounts.register({ platform: "telegram", platformUserId: 2 }, { name: "kaveri", fullName: "Kaveri K", weight: 62, height: 168, gender: "nainen" }).profile;
 for (const ago of [150, 90, 40]) services.drinks.add(friend.id, findPreset("w16")!.mg, findPreset("w16")!.name, { at: now - ago * MINUTE_MS, kcal: 90 });

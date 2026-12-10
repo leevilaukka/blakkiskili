@@ -1,7 +1,7 @@
 // Turns the services' data into the shapes of shared/api.ts. Used by the handlers and by the live
 // updates (live.ts), which push the same views.
 
-import { calculateEbac } from "../../lib/alcomath.ts";
+import { estimateFor, paramsAt } from "../../lib/bac.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { emojiFor, isAlkoProductId, type CatalogDrink } from "../../lib/servings.ts";
 import { HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
@@ -50,12 +50,20 @@ export const toProduct = (d: CatalogDrink): ProductItem => ({
   })),
 });
 
+/** The dashboard's label while the account's own model is in force. */
+function calibrationNow(p: Profile, t: number): Pick<Dashboard, "calibration"> {
+  const params = paramsAt(p.model, t);
+  if (!params) return {};
+  const since = p.model.findLast((s) => s.from <= t)!.from;
+  return { calibration: { ...params, since } };
+}
+
 /** `isTelegramAdmin`: by what is already known, without asking Telegram (see GroupAdmins.wasAdmin). */
 export function createViews(services: Services, now: () => number, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
   function dashboard(p: Profile): Dashboard {
     const t = now();
     const recent = services.drinks.since(p.id, t - EBAC_WINDOW_MS);
-    const ebac = calculateEbac(p, recent, t);
+    const ebac = estimateFor(p, recent, t);
     const session = services.drinks.session(p.id, t);
     return {
       now: t,
@@ -69,6 +77,7 @@ export function createViews(services: Services, now: () => number, isTelegramAdm
         unknownKcal: session.filter((d) => d.kcal === null).length,
       },
       chart: buildChartData([{ id: p.id, name: chartLabel(p), body: p, drinks: recent }], t),
+      ...calibrationNow(p, t),
     };
   }
 

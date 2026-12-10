@@ -9,7 +9,10 @@ import { svgToPng } from "../lib/render.ts";
 import { EBAC_WINDOW_MS } from "../services/drinks.ts";
 import { S, randomDrinkResponse } from "../strings.ts";
 import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
-import { dateTime, drinkList, escapeHtml, fmt, hoursMinutes, num, raw } from "../lib/format.ts";
+import { dateTime, drinkList, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate } from "../lib/format.ts";
+import { parseObservation, parseReadingText, type BacUnit } from "../lib/calibration.ts";
+import type { BacModelChoice, PersonalModelView, PersonalParamsView } from "../../shared/api.ts";
+import { paramsAt } from "../lib/bac.ts";
 import { DAY_MS, MINUTE_MS, parseIntStrict, roundTo, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { LOGIN_LINK_TTL_MS } from "../services/websessions.ts";
 import { chartLabel, type Profile } from "../services/accounts.ts";
@@ -48,6 +51,146 @@ async function drinkShortcut(ctx: BotContext, p: Profile, preset: DrinkPreset) {
   await sendHtml(ctx, `${escapeHtml(randomDrinkResponse())}\n\n${shortPermilles(ctx, p)}${energy ? "\n" + energy : ""}`);
 }
 
+const signedNum = (v: number) => (v > 0 ? "+" : "") + num(v);
+const READING_UNIT: Record<BacUnit, string> = { permille: "‰", percent: " %", mg_l: " mg/l" };
+
+/**
+ * /mittaus: a breathalyzer reading (Calibrate). With a reading, it is saved and compared with the
+ * estimate at that moment; without, the summary and the latest ones. Everything else (the device,
+ * notes, editing, charts) is on the website. The work is the services' (calibration.ts), as there.
+ */
+async function measurement(ctx: BotContext, p: Profile, args: string) {
+  const { services, config } = ctx.kili;
+  const t = S.commands.mittaus;
+  const tail = `\n\n${t.usage}${config.web.enabled ? t.web : ""}\n${t.disclaimer}`;
+  if (!args.trim()) return sendHtml(ctx, measurementSummary(ctx, p) + tail);
+  const word = args.trim().toLowerCase();
+  if (word === "oma" || word === "kokeile") return chooseModel(ctx, p, "calibrated", word === "kokeile");
+  if (word === "oletus") return chooseModel(ctx, p, "default");
+
+  const typed = parseReadingText(args);
+  if (!typed) return sendHtml(ctx, t.invalid + tail);
+  const now = services.deps.now();
+  const at = typed.clock ? lastClockTime(now, typed.clock.hour, typed.clock.minute) : now;
+  const input = parseObservation({ measuredAt: at, value: typed.value, unit: typed.unit }, now);
+  if (typeof input === "string") return sendHtml(ctx, (input === "invalid_time" ? t.invalid_time : t.invalid_value) + tail);
+  const added = services.calibration.add(p.id, p, input);
+  if (added === "full") return sendHtml(ctx, t.full);
+
+  const item = services.calibration.evaluate(p.id, added);
+  const lines = [
+    fmt(t.saved, {
+      reading: `${num(item.value, 3)}${READING_UNIT[item.unit]}`,
+      converted: raw(item.unit === "permille" ? "" : fmt(t.converted, { permilles: num(item.permille) })),
+      time: hhmm(item.measuredAt),
+    }),
+  ];
+  const c = item.comparisons[0]!;
+  if (c.status === "ok") {
+    lines.push(
+      fmt(t.compared, {
+        algorithm: c.algorithm.name,
+        version: c.algorithm.version,
+        estimate: num(c.estimate!),
+        difference: signedNum(c.difference!),
+        relative: raw(c.relative === null ? "" : fmt(t.relative, { percent: signedNum(Math.round(c.relative * 100)) })),
+      }),
+    );
+    if (c.phase) lines.push(t[c.phase]);
+  } else {
+    lines.push(t.no_drinks);
+  }
+  const more = config.web.enabled ? t.web.trim() : "";
+  return sendHtml(ctx, `${lines.join("\n")}\n\n${t.disclaimer}${more ? ` ${more}` : ""}`);
+}
+
+/** /mittaus oma, /mittaus kokeile (before it is ready), /mittaus oletus: which model the account's estimates use from now on. */
+async function chooseModel(ctx: BotContext, p: Profile, choice: BacModelChoice, anyway = false) {
+  const t = S.commands.mittaus;
+  const { calibration } = ctx.kili.services;
+  if (calibration.setModel(p.id, choice, anyway) === "not_ready") return sendHtml(ctx, modelText(calibration.model(p.id)));
+  const m = calibration.model(p.id);
+  if (choice === "calibrated" && m.inUse) return sendHtml(ctx, fmt(m.status === "ready" ? t.model_on : t.model_on_trial, paramsText(m.inUse)));
+  return sendHtml(ctx, fmt(t.model_off, { algorithm: m.base.name, version: m.base.version }));
+}
+
+/** The personal model's two numbers, for the texts. */
+const paramsText = (p: PersonalParamsView) => ({ dose: num(p.doseFactor, 3), rate: num(p.eliminationRate, 3) });
+
+/** The personal model's line: in use, ready to be taken into use, not better than the default, or how far from ready. */
+function modelText(m: PersonalModelView): string {
+  const t = S.commands.mittaus;
+  const bound = m.atBound
+    ? fmt(t.model_bound, {
+        dose_min: num(m.ranges.doseFactor[0]),
+        dose_max: num(m.ranges.doseFactor[1]),
+        rate_min: num(m.ranges.eliminationRate[0]),
+        rate_max: num(m.ranges.eliminationRate[1]),
+      })
+    : "";
+  const cv = m.cv ? { cv_default: num(m.cv.default), cv_calibrated: num(m.cv.calibrated) } : { cv_default: "", cv_calibrated: "" };
+  const defaultRate = num(m.defaults.eliminationRate);
+  if (m.inUse) {
+    const active = m.status === "ready" ? t.model_active : t.model_trial_active;
+    return fmt(active, { ...paramsText(m.inUse), since: `${shortDate(m.inUse.since)} ${hhmm(m.inUse.since)}`, default_rate: defaultRate }) + bound;
+  }
+  const chosen = m.choice === "calibrated" ? t.model_waiting_chosen : m.canTry ? t.model_try : "";
+  if (m.status === "need_more") {
+    return (
+      fmt(t.model_waiting, {
+        min_samples: m.minSamples,
+        min_sessions: m.minSessions,
+        min_estimate: num(m.minEstimate),
+        min_minutes: m.minMinutesAfterDrink,
+        samples: m.samples,
+        sessions: m.sessions,
+      }) + chosen
+    );
+  }
+  if (m.status === "no_better") return fmt(t.model_no_better, cv) + chosen + bound;
+  return fmt(t.model_ready, { ...paramsText(m.fitted!), ...cv, default_rate: defaultRate }) + bound;
+}
+
+/** The account's readings for /mittaus: counts, the error statistics (from enough readings) and the latest five. */
+function measurementSummary(ctx: BotContext, p: Profile): string {
+  const t = S.commands.mittaus;
+  const { calibration } = ctx.kili.services;
+  const items = calibration.items(p.id);
+  if (items.length === 0) return `${t.summary_title}\n${t.none}\n\n${modelText(calibration.model(p.id))}`;
+  const s = calibration.summary(items);
+  const out = [t.summary_title, fmt(t.counts, { count: s.observations, comparable: s.comparable })];
+  out.push(
+    s.all.meanError === null
+      ? fmt(t.too_few, { min: s.minSample })
+      : fmt(t.stats, {
+          algorithm: s.algorithm.name,
+          version: s.algorithm.version,
+          n: s.all.n,
+          mean: signedNum(s.all.meanError),
+          mae: num(s.all.meanAbsoluteError!),
+          median: num(s.all.medianAbsoluteError!),
+        }),
+  );
+  out.push("", modelText(calibration.model(p.id)));
+  out.push("", t.latest);
+  for (const o of items.slice(0, 5)) {
+    const c = o.comparisons[0]!;
+    const date = `${shortDate(o.measuredAt)} ${hhmm(o.measuredAt)}`;
+    out.push(
+      c.status === "ok"
+        ? fmt(t.line, { date, measured: num(o.permille), estimate: num(c.estimate!), difference: signedNum(c.difference!) })
+        : fmt(t.line_no_drinks, { date, measured: num(o.permille) }),
+    );
+  }
+  return out.join("\n");
+}
+
+/** /promillet's note while the account's own model is in force. */
+function modelNote(p: Profile, now: number): string {
+  const params = paramsAt(p.model, now);
+  return params ? fmt(S.commands.mittaus.model_note, paramsText(params)) : "";
+}
+
 /** Private /promillet and /annokset: the long personal summary. */
 async function personalSummary(ctx: BotContext, p: Profile) {
   const { drinks } = ctx.kili.services;
@@ -64,7 +207,7 @@ async function personalSummary(ctx: BotContext, p: Profile) {
       hours: hm.hours,
       minutes: hm.minutes,
       drink_list: raw(drinkList(recent, true)),
-    }),
+    }) + modelNote(p, ctx.kili.services.deps.now()),
   );
 }
 
@@ -262,6 +405,8 @@ export const COMMANDS: CommandDef[] = [
     enabled: (c) => c.accountLinking, run: (ctx, _p, args) => redeemLinkCode(ctx, args) },
   { name: "web", description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", scope: "all", needsUser: true,
     enabled: (c) => c.web.enabled, run: (ctx, p) => (isPrivate(ctx) ? sendWebLogin(ctx, p!) : sendGroupPage(ctx, p!)) },
+  { name: "mittaus", description: "alkometrin lukema arvion rinnalle, esim. /mittaus 0,45", scope: "private", needsUser: true,
+    run: (ctx, p, args) => measurement(ctx, p!, args) },
   { name: "whoami", description: "näytä omat tietosi", scope: "private", needsUser: true, run: (ctx, p) =>
       sendHtml(ctx, fmt(S.commands.whoami, { name: p!.name, weight: p!.weight, height: p!.height, gender: p!.gender === "mies" ? S.male : S.female, created: dateTime(p!.createdAt) })) },
   { name: "help", description: "ohjeet", scope: "all", needsUser: false, run: (ctx) =>

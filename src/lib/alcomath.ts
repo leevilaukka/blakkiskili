@@ -2,7 +2,9 @@
     Alcohol related math, ported as-is from the original Bläkkisvuohi app/lib/alcomath.js
     (Copyright (C) 2017 Joonas Ulmanen, GPL-3.0-or-later). Ported to TypeScript and modified
     in November 2026. Behaviour is kept identical on purpose so that estimates match what the
-    users are used to; only `now` is injectable for testing.
+    users are used to; only `now` is injectable for testing, and calculateEbac takes the burn
+    rate as an optional argument (a person's own model, src/lib/bac.ts), defaulting to the same
+    METABOLISM_RATE as before.
 
     Variation of the Widmark equation, from "The Estimation of Blood Alcohol Concentration"
     (DOI: 10.1385/Forensic Sci. Med. Pathol.:3:1:33), with absorption taken into account:
@@ -87,9 +89,10 @@ export function calculateEbac(
   user: BodyProfile,
   drinks: readonly DrinkSample[],
   now: number = Date.now(),
+  rate: number = metabolismRate(user),
 ): Ebac {
   const in30Mins = now + HOUR_MS * 0.5;
-  const MR = metabolismRate(user);
+  const MR = rate;
 
   const first = drinks[0];
   if (!first) {

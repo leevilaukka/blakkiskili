@@ -2,7 +2,7 @@
 // leaderboard. Used by the group page and by event screens; screens anonymise members who asked
 // to be hidden.
 
-import { calculateEbac } from "../lib/alcomath.ts";
+import { estimateFor } from "../lib/bac.ts";
 import { buildChartData, type ChartSeries } from "../lib/chart.ts";
 import { chartLabel } from "../services/accounts.ts";
 import type { Member } from "../services/groups.ts";
@@ -43,7 +43,7 @@ export function buildBoard(
     drinks: m.drinks,
   }));
   const rows = members.map((m): BoardRow => {
-    const ebac = calculateEbac(m.body, m.drinks, now);
+    const ebac = estimateFor(m.body, m.drinks, now);
     const grams12h = m.drinks.filter((d) => d.createdAt > now - 12 * HOUR_MS).reduce((sum, d) => sum + d.alcoholMg, 0) / 1000;
     return {
       ref: memberRef(services, groupId, m.userId),

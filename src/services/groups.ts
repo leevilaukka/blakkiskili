@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { calculateEbac, type BodyProfile, type DrinkSample, type Gender } from "../lib/alcomath.ts";
+import type { DrinkSample, Gender } from "../lib/alcomath.ts";
+import { estimateFor, type PersonBody } from "../lib/bac.ts";
 import { legacyHash } from "../lib/ids.ts";
 import { DAY_MS, HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { EBAC_WINDOW_MS } from "./drinks.ts";
+import { modelHistories } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 import type { ChartName } from "./accounts.ts";
@@ -51,7 +53,8 @@ export interface MemberHistory {
   /** Telegram first + last name for charts; null until the user next uses the bot. */
   fullName: string | null;
   chartName: ChartName;
-  body: BodyProfile;
+  /** With the member's calibration factor, if they use their own model. */
+  body: PersonBody;
   drinks: DrinkSample[];
 }
 
@@ -303,6 +306,10 @@ export class Groups {
       }
       if (r.alcohol_mg !== null && r.created_at !== null) entry.drinks.push({ alcoholMg: r.alcohol_mg, createdAt: r.created_at });
     }
+    // Own models, for those who have one (each moment of the history uses what was in force then).
+    for (const [userId, history] of modelHistories(this.deps.db, [...byUser.keys()])) {
+      byUser.get(userId)!.body.model = history.map(({ from, params }) => ({ from, params }));
+    }
     return [...byUser.values()];
   }
 
@@ -458,7 +465,7 @@ export class Groups {
       drinks.filter((d) => d.createdAt > now - ms).reduce((s, d) => s + d.alcoholMg, 0) / 1000 / STANDARD_DRINK_GRAMS;
 
     return this.memberHistories(chatId).map((m) => {
-      const ebac = calculateEbac(m.body, m.drinks, now);
+      const ebac = estimateFor(m.body, m.drinks, now);
       return {
         userId: m.userId,
         name: m.name,

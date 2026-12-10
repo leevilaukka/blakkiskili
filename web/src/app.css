@@ -234,7 +234,8 @@
   input[type="search"],
   input[type="date"],
   input[type="datetime-local"],
-  select {
+  select,
+  textarea {
     border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
     padding: 0.45rem 0.65rem;
@@ -260,7 +261,8 @@
     input[type="search"],
     input[type="date"],
     input[type="datetime-local"],
-    select {
+    select,
+    textarea {
       font-size: 16px;
       min-height: 44px;
     }
