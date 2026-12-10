@@ -27,6 +27,8 @@ export interface Crypto {
   /** Key of one platform login (an identity). Discord ids exceed 2^53, so pass them as strings. */
   identityKey(platform: Platform, platformUserId: string | number): string;
   groupKey(telegramChatId: number): string;
+  /** Key of a Discord server (guild), for the web group it is linked to. Pass the id as a string. */
+  guildKey(guildId: string): string;
   /** Lookup key for a one-time account-linking code. */
   linkCodeKey(code: string): string;
   /** Lookup key for a website token (session, login link, screen link). Only the hash is stored. */
@@ -51,6 +53,7 @@ export function createCrypto(appSecret: string): Crypto {
     // Telegram keeps the label it had before other platforms existed, so stored keys stay valid.
     identityKey: (platform, id) => hmac(platform === "telegram" ? "user" : `${platform}-user`, id),
     groupKey: (id) => hmac("group", id),
+    guildKey: (id) => hmac("discord-guild", id),
     linkCodeKey: (code) => hmac("link-code", code),
     webTokenKey: (token) => hmac("web-token", token),
     encrypt(plain) {

@@ -16,9 +16,12 @@
     "web:demo": "bun scripts/web-demo.ts"
   },
   "dependencies": {
+    "@discordjs/rest": "^2.6.3",
     "@grammyjs/runner": "^2.0.3",
     "@resvg/resvg-js": "^2.6.2",
     "@simplewebauthn/server": "13",
+    "discord-api-types": "^0.38.62",
+    "discord-interactions": "^4.4.0",
     "grammy": "^1.46.0",
     "zxing-wasm": "^3.1.6"
   },

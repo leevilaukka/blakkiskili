@@ -1,0 +1,128 @@
+// Typed input on Discord. Where the Telegram bot waits for the next message (a Pending state), a
+// press of the same button opens a modal instead. Its submit runs the button's node first (which
+// checks what it checks on Telegram and starts the flow), then feeds the fields one by one to the
+// same flowStep the Telegram bot uses, so validation and saving are shared. Flows that go on with
+// buttons (registration's gender and terms, the backdated drinks' "Tallenna") keep their state in
+// Pending, exactly as on Telegram; the others end with the modal.
+
+import { flowStep } from "../bot/flows.ts";
+import { findDrink, pressNode, routeNode } from "../bot/menu.ts";
+import { btn, type View } from "../bot/ui.ts";
+import type { PendingState } from "../services/pending.ts";
+import { cl } from "../lib/servings.ts";
+import { num } from "../lib/format.ts";
+import { D } from "../strings.ts";
+import { modal, type Field } from "./components.ts";
+import type { DiscordCtx } from "./context.ts";
+
+/** custom_id prefix of the modals: "f:" + the data of the button that opened it. */
+export const FORM_PREFIX = "f:";
+
+interface Form {
+  title: string;
+  fields: Field[];
+  /** The Pending kind the node starts; the submit goes on only if the node started it. */
+  kind: PendingState["kind"];
+}
+
+const F = D.forms;
+
+/** The modal a button opens instead of asking for a typed message; null for ordinary buttons. */
+export function formFor(ctx: DiscordCtx, data: string): Form | null {
+  const { node, arg } = routeNode(data);
+  const p = ctx.kili.profile;
+  // Nodes that need an account render their "register first" view instead.
+  if (!p && node !== "r") return null;
+  switch (node) {
+    case "jh":
+      return { title: F.search.title, kind: "productSearch", fields: [{ id: "q", label: F.search.query, placeholder: F.search.placeholder }] };
+    case "pc": {
+      const drink = findDrink(ctx, arg ?? "");
+      if (!drink) return null;
+      return { title: F.amount.title, kind: "productAmount", fields: [{ id: "amount", label: `${F.amount.amount}: ${drink.name}`, placeholder: F.amount.placeholder, max: 30 }] };
+    }
+    case "jo":
+      return { title: F.custom_drink.title, kind: "customDrink", fields: [{ id: "drink", label: F.custom_drink.drink, placeholder: F.custom_drink.placeholder, max: 30 }] };
+    case "jk":
+      return {
+        title: F.late.title,
+        kind: "late",
+        fields: [
+          { id: "hours", label: F.late.hours, placeholder: "3", max: 5 },
+          { id: "drinks", label: F.late.drinks, placeholder: F.late.placeholder, long: true, max: 1000 },
+        ],
+      };
+    case "amw":
+      return { title: F.weight.title, kind: "editWeight", fields: [{ id: "weight", label: F.weight.weight, value: String(p!.weight), max: 3 }] };
+    case "amh":
+      return { title: F.height.title, kind: "editHeight", fields: [{ id: "height", label: F.height.height, value: String(p!.height), max: 3 }] };
+    case "r":
+      if (!ctx.kili.identityId) return null;
+      return {
+        title: F.register.title,
+        kind: "register",
+        fields: [
+          { id: "weight", label: F.register.weight, value: p ? String(p.weight) : undefined, max: 3 },
+          { id: "height", label: F.register.height, value: p ? String(p.height) : undefined, max: 3 },
+        ],
+      };
+    case "bk": {
+      const ean = (arg ?? "").split(":")[0] ?? "";
+      const existing = ctx.kili.services.customProducts.get(ean);
+      return {
+        title: existing ? F.product.title_edit : F.product.title_add,
+        kind: "customProduct",
+        fields: [
+          { id: "name", label: F.product.name, value: existing?.name, max: 100 },
+          { id: "amount", label: F.product.amount, placeholder: F.product.amount_placeholder, value: existing ? `${cl(existing.sizeL)} ${num(existing.abv)}` : undefined, max: 30 },
+          { id: "kcal", label: F.product.kcal, required: false, value: existing?.kcal100 != null ? num(existing.kcal100) : undefined, max: 10 },
+        ],
+      };
+    }
+    case "br":
+      return { title: F.report.title, kind: "productReport", fields: [{ id: "message", label: F.report.message, long: true, max: 500 }] };
+    default:
+      return null;
+  }
+}
+
+/** The modal response data for a button's form. */
+export const formModal = (data: string, form: Form) => modal(FORM_PREFIX + data, form.title, form.fields);
+
+/** Flows that continue with buttons keep their state; the rest end with the modal. */
+const CONTINUES = new Set<PendingState["kind"]>(["register", "late"]);
+
+/** A submitted modal: the button's node, then each field through flowStep. Returns the view to show. */
+export async function submitForm(ctx: DiscordCtx, data: string, values: Record<string, string>): Promise<View> {
+  const form = formFor(ctx, data);
+  const { identityId } = ctx.kili;
+  const { pending } = ctx.kili.services;
+  // The node itself: starts the flow, or refuses (gone, not allowed, Alko knows the barcode…).
+  let view = await pressNode(ctx, data);
+  if (!form || !identityId) return view;
+  let state = pending.get(identityId);
+  if (state?.kind !== form.kind) return view;
+
+  for (const field of form.fields) {
+    const value = (values[field.id] ?? "").trim();
+    // An empty energy field is the "Ohita" button: the old value stays (or none).
+    if (form.kind === "customProduct" && field.id === "kcal" && !value) {
+      view = await pressNode(ctx, "bs");
+      state = null;
+      break;
+    }
+    const step = await flowStep(ctx, state!, value);
+    if (!step) break;
+    view = step.view;
+    state = step.next;
+    if (!step.ok) {
+      // Let them fix it: the same button opens the form again.
+      view = { ...view, keyboard: [[btn(D.retry, data)], ...view.keyboard] };
+      break;
+    }
+    if (!state) break;
+  }
+  if (state && CONTINUES.has(state.kind)) pending.set(identityId, state);
+  else pending.clear(identityId);
+  return view;
+}

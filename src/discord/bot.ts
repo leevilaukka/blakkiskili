@@ -1,0 +1,338 @@
+// The Discord bot: answers Discord's HTTP interactions (POST /api/discord/interactions, see
+// src/web/api/discord.ts). No gateway connection and no privileged intents.
+//
+// Discord wants an answer within 3 seconds. Everything that reads or writes data is answered
+// "deferred" at once and done after, in a queue per user (one user's interactions in order, as
+// the Telegram bot's sequentialize), then the answer is filled in through the interaction's
+// webhook. Only what needs no waiting is answered directly: PING, autocomplete (in-memory
+// catalogue search) and modals (which can't follow a deferred answer).
+
+import { InteractionResponseType, InteractionType, MessageFlags } from "discord-api-types/v10";
+import { verifyKey } from "discord-interactions";
+import { defaultBarcodeIO } from "../bot/barcode.ts";
+import { findDrink, pressNode, routeNode, servingButtonText } from "../bot/menu.ts";
+import { RateLimiter } from "../bot/ratelimit.ts";
+import { CB_MENU } from "../bot/ui.ts";
+import type { Config } from "../config.ts";
+import { fmt, longDate, raw } from "../lib/format.ts";
+import { describeError } from "../lib/redact.ts";
+import { customServing, emojiFor, splitAmount } from "../lib/servings.ts";
+import type { Services } from "../services/index.ts";
+import { D, S } from "../strings.ts";
+import type { DiscordApi } from "./api.ts";
+import { chartFor, chartReply, CHART_PREFIX, DEMO_CHART_PREFIX, DISCORD_COMMANDS, type Attachment, type CommandInput, type OptionValue, type Reply } from "./commands.ts";
+import { demoChartSource } from "../bot/commands.ts";
+import { embed, htmlMessage, SELECT_ID, viewMessage } from "./components.ts";
+import { discordContext, type DiscordBarcodeIO, type DiscordCtx, type DiscordDeps, type DiscordUser } from "./context.ts";
+import { FORM_PREFIX, formFor, formModal, submitForm } from "./forms.ts";
+import { GuildMembers } from "./groups.ts";
+import { notifyDiscordAdmins } from "./notify.ts";
+
+/** Interactions older (or newer) than this are refused: a captured request can't be replayed later. */
+const MAX_CLOCK_SKEW_S = 5 * 60;
+const EPHEMERAL = MessageFlags.Ephemeral;
+
+export interface DiscordBotOptions {
+  api: DiscordApi;
+  /** Default: 30 interactions per minute per user, as the Telegram bot. */
+  limiter?: RateLimiter;
+  /** Downloading and decoding barcode photos; replaced in tests. */
+  barcodeIO?: DiscordBarcodeIO;
+  /** Messages to the admins; default: DMs to ADMIN_IDS' discord:<id> entries. index.ts reaches Telegram's too. */
+  notifyAdmins?: (html: string) => Promise<void>;
+}
+
+interface Option {
+  name: string;
+  type: number;
+  value?: OptionValue;
+  focused?: boolean;
+  options?: Option[];
+}
+
+/** The parts of an interaction the bot reads (discord-api-types has the full, very wide union). */
+interface Interaction {
+  id: string;
+  type: number;
+  token: string;
+  guild_id?: string;
+  member?: { user: DiscordUser; permissions?: string };
+  user?: DiscordUser;
+  message?: { id: string };
+  data?: {
+    name?: string;
+    options?: Option[];
+    custom_id?: string;
+    values?: string[];
+    resolved?: { attachments?: Record<string, Attachment> };
+    components?: { components?: { custom_id: string; value?: string }[]; component?: { custom_id: string; value?: string } }[];
+  };
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+export function createDiscordBot(config: Config, services: Services, opts: DiscordBotOptions) {
+  if (!config.discord) throw new Error("The Discord bot is not configured");
+  const { api } = opts;
+  const publicKey = config.discord.publicKey;
+  const limiter = opts.limiter ?? new RateLimiter(30, 60_000, () => services.deps.now());
+  const adminKeys = new Set([
+    ...config.adminIds.map((id) => services.identities.key({ platform: "telegram", platformUserId: id })),
+    ...(config.adminDiscordIds ?? []).map((id) => services.identities.key({ platform: "discord", platformUserId: id })),
+  ]);
+  const io = defaultBarcodeIO();
+  const deps: DiscordDeps = {
+    config,
+    services,
+    api,
+    members: new GuildMembers(api, services),
+    barcodeIO: opts.barcodeIO ?? { download: (url) => api.download(url), decode: io.decode },
+    notifyAdmins: opts.notifyAdmins ?? ((html) => notifyDiscordAdmins(api, config.adminDiscordIds ?? [], html)),
+    adminKeys,
+  };
+
+  // One user's interactions in order; nothing blocks the answer to Discord.
+  const queues = new Map<string, Promise<void>>();
+  const enqueue = (userId: string, task: () => Promise<void>) => {
+    const run = (queues.get(userId) ?? Promise.resolve()).then(task).catch((e) => console.error("Discord interaction failed:", describeError(e)));
+    queues.set(userId, run);
+    void run.finally(() => {
+      if (queues.get(userId) === run) queues.delete(userId);
+    });
+  };
+  // Interaction ids seen lately (Discord retries nothing, so a repeat is a replay).
+  const seen = new Map<string, number>();
+
+  const userOf = (i: Interaction) => i.member?.user ?? i.user;
+  const ctxOf = (i: Interaction) => discordContext(deps, userOf(i)!, i.guild_id ?? null, i.member?.permissions);
+
+  /** Fills in the deferred answer, then sends what came on top (files, unseen announcements). */
+  async function answer(i: Interaction, ctx: DiscordCtx, reply: Reply) {
+    const message = viewMessage(reply, { image: reply.image });
+    await api.editOriginal(i.token, message, reply.files?.length ? reply.files : undefined);
+    for (const f of ctx.followUps) await api.followUp(i.token, f.message as never, f.files);
+    await announce(i, ctx);
+  }
+
+  /** Unseen announcements, once, only to the person (as Telegram's private message). */
+  async function announce(i: Interaction, ctx: DiscordCtx) {
+    const p = ctx.kili.profile;
+    if (!p) return;
+    const unseen = services.announcements.unseen(p);
+    if (unseen.length === 0) return;
+    services.announcements.markSeen(p.id, unseen.map((a) => a.id));
+    const html = unseen.map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) })).join("\n\n");
+    await api.followUp(i.token, { embeds: [embed(html)], flags: EPHEMERAL }).catch((e) => console.error("Could not send announcements:", describeError(e)));
+  }
+
+  const failed = (i: Interaction) => (e: unknown) => {
+    console.error("Discord interaction failed:", describeError(e));
+    return api.editOriginal(i.token, htmlMessage(S.error)).then(
+      () => {},
+      () => {},
+    );
+  };
+
+  // ---------- slash commands ----------
+
+  function command(i: Interaction): Response {
+    const name = i.data?.name ?? "";
+    const def = DISCORD_COMMANDS.find((c) => c.name === name);
+    if (!def || !(def.enabled?.(config) ?? true)) return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(S.unknown_text), flags: EPHEMERAL } });
+    services.stats.recordCommand(name);
+    const ctx = ctxOf(i);
+    const reply = (html: string) => json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(html), flags: EPHEMERAL } });
+    if (def.guildOnly && !ctx.guildId) return reply(D.guild_only);
+    const p = ctx.kili.profile;
+    if (def.needsUser && !p) return reply(D.user404);
+    if (def.needsUser && p && !p.acceptedTerms) return reply(D.terms_required);
+    // /tunnus, /jalkikellotus: the form at once (a modal can't follow a deferred answer).
+    if (def.form) {
+      const form = formFor(ctx, def.form);
+      if (form) return json({ type: InteractionResponseType.Modal, data: formModal(def.form, form) });
+    }
+
+    const input = commandInput(i);
+    const ephemeral = !(def.isPublic?.(ctx) ?? false);
+    enqueue(ctx.user.id, async () => {
+      const fresh = ctxOf(i);
+      // Starting a command abandons a flow in progress, as on Telegram.
+      if (fresh.kili.identityId) services.pending.clear(fresh.kili.identityId);
+      await answer(i, fresh, await def.run(fresh, input)).catch(failed(i));
+    });
+    return json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: ephemeral ? EPHEMERAL : 0 } });
+  }
+
+  function commandInput(i: Interaction): CommandInput {
+    let options = i.data?.options ?? [];
+    let subcommand: string | undefined;
+    if (options.length === 1 && options[0]!.type === 1) {
+      subcommand = options[0]!.name;
+      options = options[0]!.options ?? [];
+    }
+    const values: Record<string, OptionValue> = {};
+    const attachments: Record<string, Attachment> = {};
+    for (const o of options) {
+      if (o.value === undefined) continue;
+      values[o.name] = o.value;
+      if (o.type === 11 && typeof o.value === "string") {
+        const a = i.data?.resolved?.attachments?.[o.value];
+        if (a) attachments[o.name] = a;
+      }
+    }
+    return { options: values, attachments, subcommand };
+  }
+
+  // ---------- buttons and select menus ----------
+
+  function component(i: Interaction): Response {
+    const customId = i.data?.custom_id ?? "";
+    const data = customId === SELECT_ID ? (i.data?.values?.[0] ?? "") : customId;
+    const ctx = ctxOf(i);
+    if (data.startsWith(CB_MENU)) {
+      const node = data.slice(CB_MENU.length);
+      const form = formFor(ctx, node);
+      if (form) return json({ type: InteractionResponseType.Modal, data: formModal(node, form) });
+      enqueue(ctx.user.id, async () => {
+        const fresh = ctxOf(i);
+        const view = await menuNode(fresh, node);
+        await answer(i, fresh, view).catch(failed(i));
+      });
+    } else if (data.startsWith(CHART_PREFIX) || data.startsWith(DEMO_CHART_PREFIX)) {
+      const demo = data.startsWith(DEMO_CHART_PREFIX);
+      const page = Number.parseInt(data.slice(demo ? DEMO_CHART_PREFIX.length : CHART_PREFIX.length), 10) || 0;
+      enqueue(ctx.user.id, async () => {
+        const fresh = ctxOf(i);
+        const now = services.deps.now();
+        const reply = demo ? (fresh.kili.platform.admin ? chartReply(demoChartSource(now), now, page, DEMO_CHART_PREFIX) : null) : await chartFor(fresh, page);
+        if (reply) await api.editOriginal(i.token, viewMessage(reply, { image: reply.image }), reply.files).catch(failed(i));
+      });
+    }
+    return json({ type: InteractionResponseType.DeferredMessageUpdate });
+  }
+
+  /** A menu button: the shared node, except where Discord does it its own way. */
+  async function menuNode(ctx: DiscordCtx, data: string): Promise<Reply> {
+    const { node } = routeNode(data);
+    // Importing the original bot's files: an attachment to /tuo instead of a chat upload.
+    if (node === "i" || node === "i:y") return { text: D.import.intro, keyboard: [] };
+    return pressNode(ctx, data);
+  }
+
+  // ---------- modals ----------
+
+  function modalSubmit(i: Interaction): Response {
+    const customId = i.data?.custom_id ?? "";
+    const ctx = ctxOf(i);
+    const values: Record<string, string> = {};
+    for (const row of i.data?.components ?? []) {
+      for (const c of row.components ?? (row.component ? [row.component] : [])) values[c.custom_id] = c.value ?? "";
+    }
+    // From a button: update that message. From a command (/tunnus): a new, ephemeral one.
+    const fromMessage = !!i.message;
+    enqueue(ctx.user.id, async () => {
+      const fresh = ctxOf(i);
+      const view = customId.startsWith(FORM_PREFIX) ? await submitForm(fresh, customId.slice(FORM_PREFIX.length), values) : { text: S.error, keyboard: [] };
+      await answer(i, fresh, view).catch(failed(i));
+    });
+    return json(
+      fromMessage
+        ? { type: InteractionResponseType.DeferredMessageUpdate }
+        : { type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: EPHEMERAL } },
+    );
+  }
+
+  // ---------- autocomplete (Telegram's inline mode) ----------
+
+  function autocomplete(i: Interaction): Response {
+    const choices = i.data?.name === "juoma" ? drinkChoices(ctxOf(i), i.data.options ?? []) : [];
+    return json({ type: InteractionResponseType.ApplicationCommandAutocompleteResult, data: { choices } });
+  }
+
+  /**
+   * Choices for /juoma: products as the inline mode ranks them (recent ones first, user-added
+   * products too), each logging one amount when the query ends with one ("jallu 4 cl"); for the
+   * amount option, the chosen product's servings.
+   */
+  function drinkChoices(ctx: DiscordCtx, options: Option[]) {
+    const p = ctx.kili.profile;
+    const { products, drinks, customProducts } = services;
+    if (!p || !products.ready) return [];
+    const focused = options.find((o) => o.focused);
+    const value = typeof focused?.value === "string" ? focused.value.slice(0, 100) : "";
+    const cut = (s: string) => (s.length <= 100 ? s : `${s.slice(0, 99)}…`);
+    if (focused?.name === "maara") {
+      const product = options.find((o) => o.name === "tuote")?.value;
+      const drink = typeof product === "string" ? findDrink(ctx, product.split(":")[0] ?? "") : undefined;
+      if (!drink) return [];
+      return drink.servings.slice(0, 25).map((s) => ({ name: cut(servingButtonText(s)), value: s.key }));
+    }
+    const recent = drinks.recentProductIds(p.id, 10);
+    const { query, litres } = splitAmount(value);
+    const found = query ? products.search(query, 25, recent, customProducts.drinks()) : products.drinksFor(recent, 25);
+    const choices: { name: string; value: string }[] = [];
+    for (const d of found) {
+      const title = `${emojiFor(d.product)} ${d.name}`;
+      if (litres === undefined) {
+        choices.push({ name: cut(`${title} · ${d.product.abv} %`), value: d.id });
+        continue;
+      }
+      const r = customServing(d, litres);
+      if ("serving" in r) choices.push({ name: cut(`${title} · ${r.serving.label}`), value: `${d.id}:${r.serving.key}` });
+    }
+    return choices.slice(0, 25);
+  }
+
+  // ---------- the endpoint ----------
+
+  async function handle(req: Request): Promise<Response> {
+    const signature = req.headers.get("x-signature-ed25519") ?? "";
+    const timestamp = req.headers.get("x-signature-timestamp") ?? "";
+    const body = await req.text();
+    if (!/^[0-9a-f]{128}$/i.test(signature) || !/^\d{1,12}$/.test(timestamp)) return new Response("invalid request signature", { status: 401 });
+    const valid = await verifyKey(body, signature, timestamp, publicKey).catch(() => false);
+    if (!valid) return new Response("invalid request signature", { status: 401 });
+    const now = services.deps.now();
+    if (Math.abs(now / 1000 - Number(timestamp)) > MAX_CLOCK_SKEW_S) return new Response("stale request", { status: 401 });
+
+    let i: Interaction;
+    try {
+      i = JSON.parse(body) as Interaction;
+    } catch {
+      return new Response("bad request", { status: 400 });
+    }
+    if (i.type === InteractionType.Ping) return json({ type: InteractionResponseType.Pong });
+
+    for (const [id, at] of seen) if (now - at > 15 * 60_000) seen.delete(id);
+    if (seen.has(i.id)) return new Response("duplicate", { status: 409 });
+    seen.set(i.id, now);
+
+    const user = userOf(i);
+    if (!user || user.bot || !/^\d{1,20}$/.test(user.id) || typeof i.token !== "string") return new Response("bad request", { status: 400 });
+
+    if (i.type === InteractionType.ApplicationCommandAutocomplete) return autocomplete(i);
+    if (limiter.hit(user.id) !== "ok") {
+      return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(D.rate_limited), flags: EPHEMERAL } });
+    }
+    switch (i.type) {
+      case InteractionType.ApplicationCommand:
+        return command(i);
+      case InteractionType.MessageComponent:
+        return component(i);
+      case InteractionType.ModalSubmit:
+        return modalSubmit(i);
+      default:
+        return new Response("unknown interaction", { status: 400 });
+    }
+  }
+
+  return {
+    handle,
+    /** Resolves when every queued interaction is done (tests, shutdown). */
+    async idle() {
+      while (queues.size > 0) await Promise.all([...queues.values()]);
+    },
+  };
+}
+
+export type DiscordBot = ReturnType<typeof createDiscordBot>;

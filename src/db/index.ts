@@ -399,6 +399,29 @@ const MIGRATIONS: string[] = [
   -- (MIN_TRIAL_SAMPLES readings), before it has beaten the default on held-out evenings.
   ALTER TABLE users ADD COLUMN bac_model_trial INTEGER NOT NULL DEFAULT 0 CHECK (bac_model_trial IN (0, 1));
   `,
+
+  /* 25: Discord servers linked to web groups */ `
+  -- A web group can be linked to one Discord server (src/discord/groups.ts): /moro there joins the
+  -- group, and the group's listings and charts are shown there. discord_guild is the HMAC of the
+  -- guild id (Crypto.guildKey), for looking the group up; discord_guild_enc the AES-GCM encrypted
+  -- id, which the bot needs to ask Discord who is still in the server; discord_name_enc the
+  -- server's name for the group page. All NULL when not linked.
+  ALTER TABLE groups ADD COLUMN discord_guild TEXT;
+  ALTER TABLE groups ADD COLUMN discord_guild_enc TEXT;
+  ALTER TABLE groups ADD COLUMN discord_name_enc TEXT;
+  CREATE UNIQUE INDEX groups_discord_guild ON groups (discord_guild) WHERE discord_guild IS NOT NULL;
+  -- 1: joined with /moro on the linked server. Only these memberships follow the server (whoever
+  -- leaves it is taken out); people who joined on the website stay.
+  ALTER TABLE group_members ADD COLUMN via_discord INTEGER NOT NULL DEFAULT 0 CHECK (via_discord IN (0, 1));
+
+  -- One-time codes that link a web group to a server: made by the group's owner on the website,
+  -- redeemed with /yhdista-ryhma on the server. Only the hash is stored; one live code per group.
+  CREATE TABLE group_discord_codes (
+    code_hash  TEXT PRIMARY KEY,                 -- Crypto.linkCodeKey
+    group_id   TEXT NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL                  -- epoch ms
+  ) STRICT;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

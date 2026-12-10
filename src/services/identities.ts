@@ -141,6 +141,18 @@ export class Identities {
     })();
   }
 
+  /** Accounts with a login on `platform` and none on `without` (e.g. Discord-only, for DMs Telegram would send). */
+  accountsOnlyOn(platform: Platform, without: Platform): string[] {
+    return (
+      this.deps.db
+        .query(
+          `SELECT DISTINCT i.account_id FROM identities i
+           WHERE i.platform = ? AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.account_id = i.account_id AND o.platform = ?)`,
+        )
+        .all(platform, without) as { account_id: string }[]
+    ).map((r) => r.account_id);
+  }
+
   /** The account's login on `platform`, if any. */
   find(accountId: string, platform: Platform): Identity | null {
     return this.list(accountId).find((i) => i.platform === platform) ?? null;

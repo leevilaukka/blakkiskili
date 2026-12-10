@@ -22,6 +22,8 @@ export interface WebServerOptions {
   messageAccount?: WebAppOptions["messageAccount"];
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
+  /** The Discord bot, when configured (see WebAppOptions.discordBot). */
+  discordBot?: WebAppOptions["discordBot"];
   /** Tests shorten these; production uses the defaults. */
   idleTimeout?: number;
   live?: WebAppOptions["live"];
@@ -60,13 +62,15 @@ function readLogo(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, discordBot, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
     botUsername,
     origin: config.web.origin,
     adminIds: config.adminIds,
+    adminDiscordIds: config.adminDiscordIds,
+    discordBot,
     notifyAdmins,
     messageAccount,
     docs: docsHtml(config),

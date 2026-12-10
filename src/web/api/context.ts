@@ -49,6 +49,13 @@ export interface WebAppOptions {
   ogLogo?: Uint8Array;
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
+  /**
+   * The Discord bot (src/discord/bot.ts), when configured: Discord sends its interactions to
+   * POST /api/discord/interactions. Also turns on the Discord Activity's endpoint.
+   */
+  discordBot?: { handle(req: Request): Promise<Response> };
+  /** Discord user ids in ADMIN_IDS (discord:<id>); their sessions get /api/admin too. */
+  adminDiscordIds?: readonly string[];
   /** Live-update timing; tests shorten it. */
   live?: { tickMs?: number; minGapMs?: number; maxTotal?: number; maxPerOwner?: number };
 }

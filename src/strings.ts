@@ -577,3 +577,73 @@ export const S = {
     help_web: "\n\nVerkkosivun näyttölinkillä ryhmän promillet saa myös esimerkiksi tv:hen. Jos et halua nimeäsi näytölle, lähetä minulle privaviestinä /nimeton.",
   },
 } as const;
+
+/**
+ * The Discord bot's own texts (src/discord/): only what differs from Telegram, e.g. where a text
+ * says "privaviestinä" or names a Telegram feature. Everything else uses S, converted from
+ * Telegram HTML to Discord markdown. Same markup as S (Telegram HTML).
+ */
+export const D = {
+  user404: "Luo ensin tunnus komennolla /tunnus (tai valikosta /start → Luo tunnus).",
+  terms_required: "Hyväksy ensin käyttöehdot: luo tunnus uudelleen komennolla /tunnus.",
+  guild_only: "Käytä tätä komentoa palvelimella.",
+  rate_limited: "Hidasta vähän: liikaa komentoja lyhyessä ajassa.",
+  retry: "Yritä uudelleen",
+  /** Server ↔ group (src/discord/groups.ts). */
+  groups: {
+    not_linked:
+      "Tätä palvelinta ei ole yhdistetty Bläkkiskili-ryhmään. Ryhmän omistaja luo yhdistämiskoodin ryhmän sivulla verkossa, ja joku, jolla on Palvelimen hallinta -oikeus, antaa täällä <code>/yhdista-ryhma KOODI</code>.",
+    no_web: "Palvelimen ryhmät tarvitsevat verkkosivun, eikä se ole käytössä.",
+    need_manage: "Vain palvelimen hallintaoikeuden (Manage Server) omaava voi yhdistää tai irrottaa palvelimen.",
+    linked: "Palvelin on nyt yhdistetty ryhmään <b>{name}</b>. Jäsenet liittyvät ryhmän listauksiin komennolla /moro.",
+    already: "Palvelin on jo yhdistetty tähän ryhmään.",
+    taken: "Palvelin on jo yhdistetty toiseen ryhmään. Irrota se ensin komennolla /irrota-ryhma.",
+    group_taken: "Ryhmä on jo yhdistetty toiseen palvelimeen. Irrota se ensin ryhmän sivulla.",
+    invalid: "Koodi on väärä tai vanhentunut. Luo uusi koodi ryhmän sivulla.",
+    unlinked: "Palvelin on irrotettu ryhmästä <b>{name}</b>. Ryhmä ja sen jäsenet säilyvät verkossa.",
+    not_linked_short: "Palvelinta ei ole yhdistetty ryhmään.",
+    full: "Ryhmä on täynnä.",
+    moro_already: "Olet jo ryhmän {chat_title} listauksissa.",
+    poistu_not_member: "Et ole ryhmän {chat_title} listauksissa.",
+  },
+  import: {
+    no_telegram:
+      "Vanhan Bläkkisvuohen tiedostot on sidottu Telegram-tiliin. Yhdistä ensin Telegram-tilisi tunnukseesi (Asetukset → Yhdistetyt palvelut ja /yhdista), tai tuo tiedostot Telegramissa.",
+    intro:
+      "Tuo vanhan Bläkkisvuohen tiedostot komennolla <code>/tuo tiedosto:</code> yksi kerrallaan: ensin <b>user.csv</b>, sitten <b>drinks.csv</b> ja halutessasi <b>groups.csv</b>. Ne käyvät vain samalle Telegram-tilille, jolla ne ladattiin, joten tunnukseesi pitää olla yhdistetty se Telegram-tili.",
+  },
+  data_no_telegram:
+    "Vanhan Bläkkisvuohen muotoiset CSV-tiedostot tarvitsevat Telegram-tilin, eikä tunnukseesi ole yhdistetty sellaista. Kaikki tietosi saat komennolla /tiedot.",
+  barcode: {
+    usage: "Anna viivakoodin numero (<code>/viivakoodi numero:</code>) tai kuva viivakoodista (<code>/viivakoodi kuva:</code>).",
+    not_image: "Liite ei ole kuva.",
+  },
+  yhdista_usage:
+    "Tällä komennolla yhdistät tämän Discord-tilin tunnukseen, jonka olet luonut toisessa palvelussa. Luo siellä yhdistämiskoodi asetuksista ja anna täällä <code>/yhdista KOODI</code>.",
+  help:
+    "Bläkkiskili auttaa sinua ja ystäviäsi seuraamaan rippauksesi (lue: promillejesi) tasoa. Vastaukseni näkyvät vain sinulle, paitsi palvelimen yhteiset listaukset.\n\nLuo ensimmäiseksi tunnus komennolla /tunnus. Sen jälkeen voit kellottaa juomia valikosta /start tai komennolla /juoma, joka myös hakee Alkon valikoimasta. Palvelimella /promillet kertoo kaikkien listauksiin liittyneiden rippitasot, kun palvelin on yhdistetty Bläkkiskili-ryhmään ja jäsenet ovat sanoneet /moro.\n\nKaikki komennot: /komennot",
+  /** Modal titles and field labels (max 45 characters). */
+  forms: {
+    search: { title: "Hae Alkosta", query: "Tuotteen nimi (ja halutessasi määrä)", placeholder: "karhu 50 cl" },
+    amount: { title: "Muu määrä", amount: "Määrä", placeholder: "33 cl" },
+    custom_drink: { title: "Oma juoma", drink: "Määrä (cl) ja vahvuus (%)", placeholder: "33 4.7" },
+    late: {
+      title: "Jälkikellotus",
+      hours: "Montako tuntia sitten aloitit?",
+      drinks: "Juomat: määrä (cl) ja vahvuus (%)",
+      placeholder: "33 4.7 33 4.7 4 40",
+    },
+    weight: { title: "Paino", weight: "Paino (kg)" },
+    height: { title: "Pituus", height: "Pituus (cm)" },
+    register: { title: "Luo tunnus", weight: "Paino (kg)", height: "Pituus (cm)" },
+    product: {
+      title_add: "Lisää tuote",
+      title_edit: "Muokkaa tuotetta",
+      name: "Nimi",
+      amount: "Koko (cl) ja vahvuus (%)",
+      amount_placeholder: "33 4.7",
+      kcal: "Energia (kcal / 100 ml, vapaaehtoinen)",
+    },
+    report: { title: "Ilmoita virheestä", message: "Mikä tuotteessa on vialla?" },
+  },
+} as const;

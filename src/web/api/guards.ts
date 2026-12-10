@@ -20,7 +20,15 @@ type Limit = keyof Api["limits"];
 
 const CSRF_HEADER = "x-kili";
 
+/**
+ * Marks a handler that authenticates requests itself instead of by their origin: Discord's
+ * interactions (signed with the application's key) come from Discord's servers, not from a page.
+ */
+export const external = (h: Handler): Handler => Object.assign((c: Ctx) => h(c), { [EXTERNAL]: true });
+const EXTERNAL = Symbol("external");
+
 export const sameOrigin: Guard = (h) => (c) => {
+  if ((h as { [EXTERNAL]?: boolean })[EXTERNAL]) return h(c);
   if (c.req.method === "GET" || c.req.method === "HEAD") return h(c);
   const headers = c.req.headers;
   return headers.get("origin") === c.api.opts.origin && headers.get(CSRF_HEADER) === "1" ? h(c) : fail(403, "forbidden");

@@ -5,12 +5,19 @@
 // described without the URL where we know their shape (describeError), and as a safety net every
 // console line has the secrets replaced (installLogRedaction).
 
+import { DiscordAPIError, HTTPError as DiscordHTTPError } from "@discordjs/rest";
 import { GrammyError, HttpError } from "grammy";
 
 const MASK = "<redacted>";
 
-/** `text` with every secret (and its URL-encoded form) replaced. */
+// A Discord interaction's token (base64 of "interaction:…") is in the URL of every answer to it
+// and is a credential for 15 minutes. It changes with every interaction, so it can't be listed
+// as a secret: it is recognised by its prefix instead.
+const INTERACTION_TOKEN = /aW50ZXJhY3Rpb246[A-Za-z0-9_\-.]+/g;
+
+/** `text` with every secret (and its URL-encoded form) and every Discord interaction token replaced. */
 export function redact(text: string, secrets: readonly string[]): string {
+  text = text.replace(INTERACTION_TOKEN, MASK);
   for (const s of secrets) {
     if (!s || s.length < 8) continue; // nothing that short is a secret, and it would mangle the text
     text = text.replaceAll(s, MASK);
@@ -31,7 +38,10 @@ export function describeError(e: unknown): string {
     const kind = cause instanceof Error ? [cause.name, (cause as { code?: unknown }).code].filter(Boolean).join(" ") : "unknown";
     return `${methodOf(e)}: network error (${kind})`;
   }
-  if (e instanceof Error) return `${e.name}: ${e.message}`;
+  // @discordjs/rest keeps the request's URL (an interaction's token in it) in `url`: leave it out.
+  if (e instanceof DiscordAPIError) return `Discord ${e.method.toUpperCase()}: ${e.status} (${e.code}) ${e.message}`.replace(INTERACTION_TOKEN, MASK);
+  if (e instanceof DiscordHTTPError) return `Discord ${e.method.toUpperCase()}: HTTP ${e.status}`;
+  if (e instanceof Error) return `${e.name}: ${e.message}`.replace(INTERACTION_TOKEN, MASK);
   return String(e);
 }
 
@@ -47,7 +57,6 @@ const METHODS: Method[] = ["log", "info", "warn", "error", "debug"];
  */
 export function installLogRedaction(secrets: readonly string[], target: Pick<Console, Method> = console): () => void {
   const live = secrets.filter((s) => s && s.length >= 8);
-  if (live.length === 0) return () => {};
   const originals = METHODS.map((m) => [m, target[m]] as const);
   for (const [m, original] of originals) {
     target[m] = (...args: unknown[]) =>
