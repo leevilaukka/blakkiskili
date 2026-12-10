@@ -47,6 +47,8 @@ function fakeDiscord() {
   let webhookDelay = 0;
   /** Webhook calls Discord refuses first, as when the bot's edit beats its acknowledgement there. */
   let unacknowledged = 0;
+  /** While set, webhook calls wait for it (Discord being slow, for as long as a test wants). */
+  let held: Promise<void> | null = null;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
@@ -63,6 +65,7 @@ function fakeDiscord() {
     const ok = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
     const notFound = (code: number) => new Response(JSON.stringify({ code, message: "Unknown" }), { status: 404, headers: { "content-type": "application/json" } });
     if (path.startsWith("/webhooks/") && webhookDelay) await Bun.sleep(webhookDelay);
+    if (path.startsWith("/webhooks/") && held) await held;
     if (path.startsWith("/webhooks/") && unacknowledged > 0) {
       unacknowledged -= 1;
       return notFound(10015);
@@ -89,6 +92,15 @@ function fakeDiscord() {
     instances,
     setWebhookDelay: (ms: number) => (webhookDelay = ms),
     refuseWebhooks: (n: number) => (unacknowledged = n),
+    /** Holds every webhook call until the returned function is called. */
+    holdWebhooks: () => {
+      let release = () => {};
+      held = new Promise<void>((r) => (release = r));
+      return () => {
+        held = null;
+        release();
+      };
+    },
   };
 }
 
@@ -640,22 +652,29 @@ describe("Discord: secrets and order", () => {
     const h = await harness();
     const p = await h.register("62");
     await h.register("63");
-    // Discord's side is slow: answering must not wait for it (the bot's own work is far quicker).
-    h.discord.setWebhookDelay(600);
-    const order: string[] = [];
-    const sendRaw = async (user: string, id: string, name: string) => {
-      const body = JSON.stringify({ id, type: 2, token: `aW50ZXJhY3Rpb246${id}`, user: { id: user, username: `u${user}` }, data: { name } });
-      const req = await h.signed(body);
-      const started = Date.now();
-      const res = await h.bot.handle(req);
-      order.push(`${id}:${Date.now() - started < 300 ? "fast" : "slow"}`);
-      return res;
-    };
-    await Promise.all([sendRaw("62", "o1", "kalja033"), sendRaw("62", "o2", "kalja05"), sendRaw("63", "o3", "help")]);
-    // Every answer to Discord is immediate (deferred), whatever is queued.
-    expect(order.every((o) => o.endsWith("fast"))).toBe(true);
+    // Discord's side doesn't answer at all until released: every acknowledgement must still come
+    // back (if one waited for Discord, this would hang), and the answers follow afterwards.
+    const release = h.discord.holdWebhooks();
+    const request = (user: string, id: string, name: string) =>
+      h.signed(JSON.stringify({ id, type: 2, token: `aW50ZXJhY3Rpb246${id}`, user: { id: user, username: `u${user}` }, data: { name } }));
+    // Signed first, then delivered in this order (as Discord would send them).
+    const requests = await Promise.all([request("62", "o1", "kalja033"), request("62", "o2", "kalja05"), request("63", "o3", "help")]);
+    const acks: Response[] = [];
+    for (const r of requests) acks.push(await h.bot.handle(r));
+    expect(await Promise.all(acks.map((r) => r.json()))).toEqual([
+      { type: 5, data: { flags: 64 } },
+      { type: 5, data: { flags: 64 } },
+      { type: 5, data: { flags: 64 } },
+    ]);
+    // While Discord holds the first person's first answer, the other person's answer is on its way,
+    // and the first person's second command waits its turn.
+    const sentFor = (id: string) => h.discord.sent.some((x) => x.path.includes(`aW50ZXJhY3Rpb246${id}`));
+    for (let i = 0; i < 200 && !(sentFor("o1") && sentFor("o3")); i += 1) await Bun.sleep(10);
+    expect(sentFor("o1")).toBe(true);
+    expect(sentFor("o3")).toBe(true);
+    expect(sentFor("o2")).toBe(false);
+    release();
     await h.bot.idle();
-    h.discord.setWebhookDelay(0);
     const descriptions = h.services.drinks.since(p.id, 0).map((d) => d.description);
     expect(descriptions[0]).toContain("kalja033");
     expect(descriptions[1]).toContain("kalja05");
