@@ -25,6 +25,14 @@ process.umask(0o077);
 const config = loadConfig();
 // Bot API URLs contain the token, and network errors carry their URL: never let it reach the logs.
 installLogRedaction([config.botToken]);
+// An error nobody caught would be printed by Bun itself, past the redaction above, URL and all
+// (2026-12-10, a deleteWebhook reset at startup). Log it redacted instead and exit, as Bun would.
+for (const event of ["uncaughtException", "unhandledRejection"] as const) {
+  process.on(event, (e) => {
+    console.error(`Fatal (${event}):`, describeError(e));
+    process.exit(1);
+  });
+}
 if (config.dbPath !== ":memory:") mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
 const db = openDatabase(config.dbPath);
 const products = new Products({
@@ -141,17 +149,21 @@ const shutdown = async () => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-// Telegram has hung on every request for a bot for minutes at a time (2026-11-14). grammY's own
-// timeout is 500 s, so give up sooner and keep retrying instead of crashing the website with us.
-for (let attempt = 1; ; attempt++) {
-  try {
-    await bot.init(AbortSignal.timeout(30_000) as Parameters<typeof bot.init>[0]);
-    break;
-  } catch (e) {
-    console.warn(`Telegram getMe failed (attempt ${attempt}), retrying in 10 s:`, describeError(e));
-    await Bun.sleep(10_000);
+// Telegram has hung on every request for a bot for minutes at a time (2026-11-14), and reset
+// connections at startup (2026-12-10). grammY's own timeout is 500 s, so give up sooner and keep
+// retrying instead of crashing the website with us.
+async function untilDone(what: string, call: (signal: AbortSignal) => Promise<unknown>) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await call(AbortSignal.timeout(30_000));
+      return;
+    } catch (e) {
+      console.warn(`Telegram ${what} failed (attempt ${attempt}), retrying in 10 s:`, describeError(e));
+      await Bun.sleep(10_000);
+    }
   }
 }
+await untilDone("getMe", (signal) => bot.init(signal as Parameters<typeof bot.init>[0]));
 void publishCommandMenus(bot, config).catch((e) => console.warn("Could not set command menus:", describeError(e)));
 
 if (config.mode === "webhook") {
@@ -169,13 +181,12 @@ if (config.mode === "webhook") {
     },
     fetch: () => new Response("Not found", { status: 404 }),
   });
-  await bot.api.setWebhook(config.webhookUrl!, {
-    secret_token: config.webhookSecret,
-    allowed_updates: [...ALLOWED_UPDATES],
-  });
+  await untilDone("setWebhook", (signal) =>
+    bot.api.setWebhook(config.webhookUrl!, { secret_token: config.webhookSecret, allowed_updates: [...ALLOWED_UPDATES] }, signal as Parameters<typeof bot.api.setWebhook>[2]),
+  );
   console.log(`@${bot.botInfo.username} listening for webhooks on :${server.port}/telegram`);
 } else {
-  await bot.api.deleteWebhook();
+  await untilDone("deleteWebhook", (signal) => bot.api.deleteWebhook(undefined, signal as Parameters<typeof bot.api.deleteWebhook>[1]));
   console.log(`@${bot.botInfo.username} started (long polling)`);
   runner = startPolling(bot, ALLOWED_UPDATES);
   await runner.task();
