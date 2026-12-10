@@ -4,7 +4,8 @@ import { findPreset } from "../../lib/catalog.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../lib/units.ts";
 import { chartLabel } from "../../services/accounts.ts";
-import { EBAC_WINDOW_MS, type DrinkCursor, type DrinkFilter } from "../../services/drinks.ts";
+import { EBAC_WINDOW_MS, type Drink, type DrinkCursor, type DrinkFilter } from "../../services/drinks.ts";
+import type { Services } from "../../services/index.ts";
 import type { DrinkLog, LogDrinkRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
@@ -19,8 +20,47 @@ const LOG_PAGE_MAX = 200;
 /** How far back a forgotten drink may be dated (the estimate only looks 3 days back anyway). */
 const MAX_BACKDATE_MS = 7 * 24 * HOUR_MS;
 
-export function drinkRoutes({ services }: Api): Routes {
+/** Logs what the request asks for to the account, or answers why not. Also the Discord Activity's (activitydrinks.ts). */
+export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?: number): Drink | Response {
   const { drinks, favorites } = services;
+  switch (r.kind) {
+    case "preset": {
+      const preset = typeof r.id === "string" ? findPreset(r.id) : undefined;
+      if (!preset) return fail(404, "unknown_preset");
+      return drinks.add(id, preset.mg, preset.name, { at, kcal: preset.kcal });
+    }
+    case "product": {
+      const s = typeof r.productId === "string" && typeof r.serving === "string" ? servingDrink(services, r.productId, r.serving) : null;
+      if (!s) return fail(404, "unknown_product");
+      return drinks.add(id, s.alcoholMg, s.description, { at, productId: s.productId, kcal: s.kcal });
+    }
+    case "custom": {
+      const { cl, percent } = r;
+      if (typeof cl !== "number" || typeof percent !== "number") return fail(400, "bad_request");
+      if (!Number.isFinite(cl) || cl <= 0 || cl > 250 || !Number.isFinite(percent) || percent <= 0 || percent >= 100) {
+        return fail(422, "invalid_amount");
+      }
+      const mg = alcoholMgFromClPercent(cl, percent);
+      if (isAlcoholAmountOutOfLimits(mg)) return fail(422, "too_much");
+      return drinks.add(id, mg, `Oma juoma - ${cl}cl ${percent}%`, { at });
+    }
+    case "repeat": {
+      const last = drinks.last(id);
+      if (!last) return fail(404, "nothing_to_repeat");
+      return drinks.add(id, last.alcoholMg, last.description, { at, productId: last.productId, kcal: last.kcal });
+    }
+    case "favorite": {
+      const fav = typeof r.id === "number" ? favorites.get(id, r.id) : null;
+      if (!fav) return fail(404, "not_found");
+      return drinks.add(id, fav.alcoholMg, fav.description, { at, productId: fav.productId, kcal: fav.kcal });
+    }
+    default:
+      return fail(400, "bad_request");
+  }
+}
+
+export function drinkRoutes({ services }: Api): Routes {
+  const { drinks } = services;
 
   return {
     "/api/drinks": { GET: user(logbook), POST: user(logDrink) },
@@ -65,41 +105,8 @@ export function drinkRoutes({ services }: Api): Routes {
       }
       at = Math.min(r.at, t);
     }
-    switch (r.kind) {
-      case "preset": {
-        const preset = typeof r.id === "string" ? findPreset(r.id) : undefined;
-        if (!preset) return fail(404, "unknown_preset");
-        return json(toItem(drinks.add(id, preset.mg, preset.name, { at, kcal: preset.kcal })), 201);
-      }
-      case "product": {
-        const s = typeof r.productId === "string" && typeof r.serving === "string" ? servingDrink(services, r.productId, r.serving) : null;
-        if (!s) return fail(404, "unknown_product");
-        return json(toItem(drinks.add(id, s.alcoholMg, s.description, { at, productId: s.productId, kcal: s.kcal })), 201);
-      }
-      case "custom": {
-        const { cl, percent } = r;
-        if (typeof cl !== "number" || typeof percent !== "number") return fail(400, "bad_request");
-        if (!Number.isFinite(cl) || cl <= 0 || cl > 250 || !Number.isFinite(percent) || percent <= 0 || percent >= 100) {
-          return fail(422, "invalid_amount");
-        }
-        const mg = alcoholMgFromClPercent(cl, percent);
-        if (isAlcoholAmountOutOfLimits(mg)) return fail(422, "too_much");
-        return json(toItem(drinks.add(id, mg, `Oma juoma - ${cl}cl ${percent}%`, { at })), 201);
-      }
-      case "repeat": {
-        const last = drinks.last(id);
-        if (!last) return fail(404, "nothing_to_repeat");
-        const added = drinks.add(id, last.alcoholMg, last.description, { at, productId: last.productId, kcal: last.kcal });
-        return json(toItem(added), 201);
-      }
-      case "favorite": {
-        const fav = typeof r.id === "number" ? favorites.get(id, r.id) : null;
-        if (!fav) return fail(404, "not_found");
-        return json(toItem(drinks.add(id, fav.alcoholMg, fav.description, { at, productId: fav.productId, kcal: fav.kcal })), 201);
-      }
-      default:
-        return fail(400, "bad_request");
-    }
+    const added = addDrink(services, id, r, at);
+    return added instanceof Response ? added : json(toItem(added), 201);
   }
 
   /** A session's curve: from an hour before the first drink until the estimate is long gone (at most 12 h after the last), never past now. */

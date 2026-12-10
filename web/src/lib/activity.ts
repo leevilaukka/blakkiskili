@@ -4,7 +4,7 @@
 // EventSource can't send headers, so the live updates are read from a fetch body; if Discord's
 // proxy holds the stream back, the page polls instead.
 
-import type { ActivitySession, ScreenView } from "../../../shared/api.ts";
+import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "../../../shared/api.ts";
 import { ApiError, responseError } from "./api.ts";
 
 /** Exchanges the Embedded App SDK's authorize code for a screen token (src/web/api/discord.ts). */
@@ -24,6 +24,26 @@ export async function screenWith(token: string): Promise<ScreenView> {
   if (!res.ok) throw await responseError(res);
   return (await res.json()) as ScreenView;
 }
+
+/** The "Lisää juoma" popup's calls (src/web/api/activitydrinks.ts), on the token holder's own account. */
+async function drinksCall<T>(token: string, method: "GET" | "POST" | "DELETE", path = "", body?: ActivityDrinkRequest): Promise<T> {
+  const res = await fetch(`/api/discord/activity/drinks${path}`, {
+    method,
+    credentials: "omit",
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(method === "GET" ? {} : { "x-kili": "1" }),
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body && JSON.stringify(body),
+  });
+  if (!res.ok) throw await responseError(res);
+  return (await res.json()) as T;
+}
+
+export const activityDrinks = (token: string) => drinksCall<ActivityDrinks>(token, "GET");
+export const activityLog = (token: string, drink: ActivityDrinkRequest) => drinksCall<ActivityLogged>(token, "POST", "", drink);
+export const activityUndo = (token: string, drinkId: number) => drinksCall<ActivityDrinks>(token, "DELETE", `/${drinkId}`);
 
 export type WatchStatus = "live" | "reconnecting" | "polling";
 

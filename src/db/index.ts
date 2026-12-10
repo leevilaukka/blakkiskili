@@ -447,6 +447,12 @@ const MIGRATIONS: string[] = [
   CREATE INDEX activity_screens_group ON activity_screens (group_id);
   CREATE INDEX activity_screens_expires ON activity_screens (expires_at);
   `,
+  `
+  -- Who holds an Activity token, so that they can log drinks from the Activity: Crypto.identityKey
+  -- of their Discord id. Not an account id: the account is looked up on every request, so a /moro
+  -- after opening the Activity counts, and a removed login stops working at once.
+  ALTER TABLE activity_screens ADD COLUMN identity TEXT;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

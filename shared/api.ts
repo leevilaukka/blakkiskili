@@ -408,6 +408,30 @@ export interface ActivitySession {
   accessToken: string;
 }
 
+/**
+ * GET /api/discord/activity/drinks: what the Activity's "Lisää juoma" popup shows its holder, about
+ * their own account only. No account: they haven't said /moro yet.
+ */
+export type ActivityDrinks =
+  | { account: false }
+  | {
+      account: true;
+      /** In this server's group, so their drinks show on the Activity's chart. */
+      member: boolean;
+      permille: number;
+      favorites: FavoriteItem[];
+      /** What "repeat" would log. */
+      last: DrinkItem | null;
+    };
+
+/** POST /api/discord/activity/drinks: the same kinds as LogDrinkRequest, always dated now. */
+export type ActivityDrinkRequest = Extract<LogDrinkRequest, { kind: "preset" | "custom" | "repeat" | "favorite" }>;
+
+export interface ActivityLogged {
+  drink: DrinkItem;
+  state: ActivityDrinks;
+}
+
 export interface ScreenView {
   now: number;
   title: string;

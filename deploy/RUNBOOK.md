@@ -228,7 +228,7 @@ The Discord bot (`src/discord/`) is part of the same process and uses the websit
 
 ## 10. Discord Activity
 
-The Activity shows the server's group's event screen inside a Discord voice channel (`web/src/routes/discord`). It needs the Discord bot (§9) and `DISCORD_ACTIVITY=1`. Discord serves the page from `https://<application id>.discordsays.com` through its own proxy, which forwards to our site. The page signs in with the Embedded App SDK (`identify` only), and `POST /api/discord/activity` checks with Discord, using the bot token, that the person is in that Activity instance and which server it runs on. It then answers with a one-hour screen token for that server's group. The token is held in the page's memory and sent as `Authorization: Bearer`, since our cookies aren't sent inside Discord's iframe.
+The Activity shows the server's group's event screen inside a Discord voice channel (`web/src/routes/discord`). It needs the Discord bot (§9) and `DISCORD_ACTIVITY=1`. Discord serves the page from `https://<application id>.discordsays.com` through its own proxy, which forwards to our site. The page signs in with the Embedded App SDK (`identify` only), and `POST /api/discord/activity` checks with Discord, using the bot token, that the person is in that Activity instance and which server it runs on. It then answers with a one-hour screen token for that server's group. The token is held in the page's memory and sent as `Authorization: Bearer`, since our cookies aren't sent inside Discord's iframe. The same token lets its holder log drinks to their own account ("Lisää juoma", `/api/discord/activity/drinks`).
 
 **Set up** (once, after §9):
 1. Developer Portal → the application → *Activities* → *Settings*: turn on *Enable Activities*. Discord creates an Entry Point command ("Launch") for it.
@@ -254,5 +254,5 @@ The Activity shows the server's group's event screen inside a Discord voice chan
 
 **Incidents**:
 - Kill every Activity screen: same as §7's `DELETE FROM screen_tokens`, with `DELETE FROM activity_screens`.
-- An Activity token is valid for an hour and only for the group of the server where the Activity runs. It is minted only after Discord confirms the person is in that instance. A leaked one shows that group's screen until it expires.
+- An Activity token is valid for an hour and only for the group of the server where the Activity runs. It is minted only after Discord confirms the person is in that instance. A leaked one shows that group's screen until it expires, and lets whoever has it see its holder's favourites, last drink and promilles, log drinks to that account and take back those under 15 minutes old.
 - The endpoint accepts writes from exactly one other origin, `https://<application id>.discordsays.com`, still with the `X-Kili` header. No other endpoint accepts that origin.

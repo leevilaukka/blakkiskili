@@ -9,6 +9,7 @@ import type { ActivityInstance } from "../src/discord/api.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { MINUTE_MS } from "../src/lib/units.ts";
 import { ACTIVITY_SCREEN_TTL_MS, MAX_ACTIVITY_SCREENS_PER_GROUP, MAX_SCREENS_PER_TARGET } from "../src/services/screens.ts";
+import { ACTIVITY_UNDO_MS } from "../src/web/api/activitydrinks.ts";
 import { StaticSite } from "../src/web/static.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
@@ -267,6 +268,97 @@ describe("Discord Activity: screen tokens", () => {
     const link = w.services.screens.create({ groupId: w.group.id }, w.alice.id);
     if (link === "limit") throw new Error("limit");
     expect((await w.screen(link.token)).status).toBe(200);
+  });
+});
+
+describe("Discord Activity: logging drinks", () => {
+  const CARL = "800000000000000008";
+
+  async function opened(opts: { account?: boolean; member?: boolean } = {}) {
+    const w = world();
+    const register = () =>
+      w.services.accounts.register({ platform: "discord", platformUserId: CARL }, { name: "carl", fullName: "Carl", weight: 80, height: 180, gender: "mies" }).profile;
+    const carl = opts.account === false ? null : register();
+    if (carl && opts.member !== false) w.services.groups.joinDiscord(carl.id, GUILD, "Bileet");
+    const token: string = (await w.open(w.join(CARL))).body.token;
+    const call = async (method: string, path = "", body?: unknown, headers: Record<string, string> = {}) => {
+      const res = await w.app(
+        new Request(`${ORIGIN}/api/discord/activity/drinks${path}`, {
+          method,
+          headers: { ...w.bearer(token), origin: ACTIVITY_ORIGIN, "x-kili": "1", "content-type": "application/json", ...headers },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+      );
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    return { ...w, carl: carl!, register, token, call };
+  }
+
+  test("the holder logs to their own account, and the chart follows", async () => {
+    const w = await opened();
+    expect((await w.call("GET")).body).toEqual({ account: true, member: true, permille: 0, favorites: [], last: null });
+    const tv = reader(await w.app(new Request(`${ORIGIN}/api/screen/events`, { headers: w.bearer(w.token) })));
+    await tv.next();
+
+    const r = await w.call("POST", "", { kind: "preset", id: "b50" });
+    expect(r.status).toBe(201);
+    expect(r.body.drink.description).toBe(findPreset("b50")!.name);
+    expect(r.body.state.last.id).toBe(r.body.drink.id);
+    expect((await tv.next())!.event).toBe("update");
+    await tv.cancel();
+
+    expect((await w.call("POST", "", { kind: "repeat" })).status).toBe(201);
+    expect((await w.call("POST", "", { kind: "custom", cl: 4, percent: 40 })).status).toBe(201);
+    w.services.favorites.add(w.carl.id, w.services.drinks.last(w.carl.id)!);
+    const [fav] = (await w.call("GET")).body.favorites;
+    expect((await w.call("POST", "", { kind: "favorite", id: fav.id })).status).toBe(201);
+    expect(w.services.drinks.since(w.carl.id, 0)).toHaveLength(4);
+    expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(0);
+  });
+
+  test("undo takes back only the holder's own recent drinks", async () => {
+    const w = await opened();
+    const theirs = w.services.drinks.add(w.alice.id, 10_000, "x");
+    expect((await w.call("DELETE", `/${theirs.id}`)).status).toBe(404);
+    const own = (await w.call("POST", "", { kind: "preset", id: "b50" })).body.drink;
+    expect((await w.call("DELETE", `/${own.id}`)).body.last).toBeNull();
+    const old = w.services.drinks.add(w.carl.id, 10_000, "y", { at: w.clock.now - ACTIVITY_UNDO_MS - 1 });
+    expect(await w.call("DELETE", `/${old.id}`)).toMatchObject({ status: 409, body: { error: "too_old" } });
+    expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(1);
+    expect(w.services.drinks.since(w.carl.id, 0)).toHaveLength(1);
+  });
+
+  test("no products or backdating, and the same limits on custom drinks", async () => {
+    const w = await opened();
+    for (const body of [{ kind: "product", productId: "1", serving: "x" }, { kind: "preset", id: "b50", at: w.clock.now - MINUTE_MS }, {}]) {
+      expect((await w.call("POST", "", body)).status).toBe(400);
+    }
+    expect((await w.call("POST", "", { kind: "custom", cl: 250, percent: 99 })).status).toBe(422);
+    expect(w.services.drinks.since(w.carl.id, 0)).toHaveLength(0);
+  });
+
+  test("without an account nothing is logged; a /moro afterwards counts", async () => {
+    const w = await opened({ account: false });
+    expect((await w.call("GET")).body).toEqual({ account: false });
+    expect(await w.call("POST", "", { kind: "preset", id: "b50" })).toMatchObject({ status: 404, body: { error: "no_account" } });
+    const carl = w.register();
+    expect((await w.call("GET")).body).toMatchObject({ account: true, member: false });
+    expect((await w.call("POST", "", { kind: "preset", id: "b50" })).status).toBe(201);
+    expect(w.services.drinks.since(carl.id, 0)).toHaveLength(1);
+  });
+
+  test("only an Activity token, from the Activity's or our origin", async () => {
+    const w = await opened();
+    const drink = { kind: "preset", id: "b50" };
+    expect((await w.call("POST", "", drink, { origin: "https://evil.test" })).status).toBe(403);
+    expect((await w.call("POST", "", drink, { "x-kili": "" })).status).toBe(403);
+    const link = w.services.screens.create({ groupId: w.group.id }, w.alice.id);
+    if (link === "limit") throw new Error("limit");
+    expect((await w.call("GET", "", undefined, w.bearer(link.token))).status).toBe(401);
+    expect((await w.call("POST", "", drink, w.bearer(link.token))).status).toBe(401);
+    w.clock.now += ACTIVITY_SCREEN_TTL_MS;
+    expect((await w.call("POST", "", drink)).status).toBe(401);
+    expect(w.services.drinks.since(w.carl.id, 0)).toHaveLength(0);
   });
 });
 

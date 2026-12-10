@@ -13,6 +13,7 @@
 import type { ActivitySession } from "../../../shared/api.ts";
 import { describeError } from "../../lib/redact.ts";
 import { DiscordClient } from "../discord.ts";
+import { activityDrinkRoutes } from "./activitydrinks.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { external, fromActivity, limitByIp } from "./guards.ts";
@@ -21,7 +22,8 @@ const SNOWFLAKE = /^\d{1,20}$/;
 /** The SDK's authorize codes are short; anything long isn't one. */
 const MAX_CODE = 200;
 
-export function discordRoutes({ opts, auth, services, limits }: Api): Routes {
+export function discordRoutes(api: Api): Routes {
+  const { opts, auth, services, limits } = api;
   const bot = opts.discordBot;
   if (!bot) return {};
   const routes: Routes = {
@@ -37,6 +39,7 @@ export function discordRoutes({ opts, auth, services, limits }: Api): Routes {
   const activity = opts.discordActivity;
   const client = auth.oauth.discord;
   if (!activity || !(client instanceof DiscordClient)) return routes;
+  Object.assign(routes, activityDrinkRoutes(api));
 
   routes["/api/discord/activity"] = {
     // Everyone in Activities comes through Discord's proxy, maybe from a few addresses: the

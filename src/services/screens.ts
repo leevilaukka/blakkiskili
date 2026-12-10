@@ -80,6 +80,18 @@ export class Screens {
   }
 
   /**
+   * The person an Activity token was made for (their login's identity key) and the group it shows,
+   * or null for anything else: a screen link says nothing about who is holding it.
+   */
+  activityViewer(token: string): { hash: string; groupId: string; identityId: string } | null {
+    const hash = this.deps.crypto.webTokenKey(token);
+    const row = this.deps.db
+      .query("SELECT group_id, identity FROM activity_screens WHERE token_hash = ? AND expires_at > ?")
+      .get(hash, this.deps.now()) as { group_id: string; identity: string | null } | null;
+    return row?.identity ? { hash, groupId: row.group_id, identityId: row.identity } : null;
+  }
+
+  /**
    * A screen token of the group for one person in one Discord Activity instance (src/web/api/discord.ts
    * has checked that they are in it and that its server is linked to the group). It replaces the
    * person's previous one in that instance, whose screen stops. "limit" when the group already has
@@ -95,8 +107,8 @@ export class Screens {
     const token = randomBytes(24).toString("base64url");
     const expiresAt = now + ACTIVITY_SCREEN_TTL_MS;
     this.deps.db
-      .query("INSERT INTO activity_screens (token_hash, group_id, holder, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
-      .run(this.deps.crypto.webTokenKey(token), groupId, holder, now, expiresAt);
+      .query("INSERT INTO activity_screens (token_hash, group_id, holder, identity, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(this.deps.crypto.webTokenKey(token), groupId, holder, this.deps.crypto.identityKey("discord", userId), now, expiresAt);
     return { token, expiresAt };
   }
 

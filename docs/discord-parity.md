@@ -148,3 +148,10 @@ Discord (marked *modal*).
 | One user's updates in order (`sequentialize`) | per-user queue | ported | Interactions are acknowledged at once (deferred) and handled in order per user. |
 | Account name kept fresh on every update | login names kept fresh on every interaction | adapted | The Discord login's own names (`identities.name_enc`, `Identities.setNames`) are refreshed; the account's name isn't, as it may come from Telegram or the website. A server's group shows members by their Discord names (charts, listings, top 10, its web page and screens), so a server never sees an account's Telegram name. |
 | Encrypted contact (`ensureContact`) | same | ported | Stored for DMs. |
+
+## Discord only: the Activity
+
+| Feature | Notes |
+| --- | --- |
+| The server group's screen in a voice channel | `web/src/routes/discord`, with `DISCORD_ACTIVITY` (RUNBOOK §10). |
+| "Lisää juoma" in the Activity | A dialog on the person's own screen: same again, favourites, presets, a custom drink and undo. Needs an account (`/moro`); catalogue search and barcodes stay with `/juoma` and the website. |

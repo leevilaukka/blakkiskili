@@ -7,23 +7,31 @@
   // with Discord that the person is in this Activity instance and which server it is on (never the
   // SDK's guildId), and answers with an hour's screen token for that server's group. Names are as
   // on every screen: members who hide are "Nimetön". The token is asked for again before it ends.
+  // It also lets its holder log drinks to their own account ("Lisää juoma", ActivityDrinks).
   import { DiscordSDK } from "@discord/embedded-app-sdk";
   import { onMount } from "svelte";
-  import type { ScreenView } from "../../../../shared/api.ts";
+  import type { PresetItem, ScreenView } from "../../../../shared/api.ts";
+  import ActivityDrinks from "#lib/ActivityDrinks.svelte";
   import { activitySession, screenWith, watchScreen, type WatchStatus } from "#lib/activity.ts";
   import { api, ApiError } from "#lib/api.ts";
   import Chart from "#lib/Chart.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
+  import Icon from "#lib/Icon.svelte";
 
   let view = $state<ScreenView | null>(null);
   let status = $state<"starting" | WatchStatus | "ended">("starting");
   let problem = $state<{ title: string; text: string } | null>(null);
   let innerWidth = $state(800);
   let innerHeight = $state(450);
+  let token = $state("");
+  let presets = $state<PresetItem[]>([]);
+  let adding = $state(false);
 
   // Picture-in-picture and phones are small: the chart alone; the heading and the board when there's room.
   const small = $derived(innerWidth < 520 || innerHeight < 300);
   const showBoard = $derived(!small && innerWidth >= 900 && !!view && view.members.length > 1);
+  // Not in picture-in-picture, where there is no room for the dialog either; phones have it.
+  const canAdd = $derived(innerWidth >= 320 && innerHeight >= 300 && !!token);
   const boardRows = $derived(view?.members.filter((m) => m.permille > 0.005) ?? []);
 
   const PROBLEMS: Record<string, { title: string; text: string }> = {
@@ -53,9 +61,10 @@
       return activitySession(code, sdk.instanceId);
     }
 
-    function follow(token: string, expiresAt: number) {
+    function follow(next: string, expiresAt: number) {
+      token = next;
       stopWatch?.();
-      stopWatch = watchScreen(token, {
+      stopWatch = watchScreen(next, {
         update: (v) => (view = v),
         status: (s) => (status = s),
         end: () => {
@@ -78,6 +87,8 @@
       } catch (e) {
         if (afterEnd || (e instanceof ApiError && [403, 404].includes(e.status))) {
           stopWatch?.();
+          token = "";
+          adding = false;
           status = "ended";
           problem = (e instanceof ApiError && PROBLEMS[e.code]) || PROBLEMS.ended!;
         } else {
@@ -94,6 +105,7 @@
         const config = await api.config();
         if (!config.discordActivity) return void (problem = PROBLEMS.off!);
         clientId = config.discordActivity;
+        presets = config.presets;
       } catch {
         return void (problem = PROBLEMS.network!);
       }
@@ -136,6 +148,10 @@
   <meta name="referrer" content="no-referrer" />
 </svelte:head>
 
+{#snippet addButton(extra: string)}
+  <button type="button" class={["btn btn-primary", extra]} onclick={() => (adding = true)}><Icon name="plus" /> Lisää juoma</button>
+{/snippet}
+
 <main class={["flex h-screen min-h-0 flex-col overflow-hidden", small ? "gap-1 p-1.5" : "gap-3 p-[clamp(0.75rem,2vw,1.5rem)]"]}>
   {#if problem}
     <div class="m-auto max-w-[32rem] p-3 text-center">
@@ -146,14 +162,17 @@
     <p class="m-auto text-secondary">{status === "reconnecting" ? "Yhteys katkesi, yritetään uudelleen…" : "Ladataan…"}</p>
   {:else}
     {#if !small}
-      <header class="min-w-0">
-        <h1 class="flex items-center gap-[0.4em] truncate text-[clamp(1.3rem,3.5vw,2.4rem)] tracking-normal">
-          <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="40" height="40" />
-          {view.title}
-        </h1>
-        <p class="m-0 text-secondary">
-          Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}
-        </p>
+      <header class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="flex items-center gap-[0.4em] truncate text-[clamp(1.3rem,3.5vw,2.4rem)] tracking-normal">
+            <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="40" height="40" />
+            {view.title}
+          </h1>
+          <p class="m-0 text-secondary">
+            Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}
+          </p>
+        </div>
+        {#if canAdd}{@render addButton("flex-none")}{/if}
       </header>
     {/if}
     <div class={["grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4", showBoard ? "grid-cols-[minmax(0,2fr)_minmax(14rem,1fr)]" : "grid-cols-[minmax(0,1fr)]"]}>
@@ -181,6 +200,9 @@
         {/if}
       {/if}
     </div>
+    {#if small && canAdd}
+      {@render addButton("w-full flex-none")}
+    {/if}
     {#if !small}
       <footer class="text-xs text-secondary">
         Nimet ja promillet näkyvät kaikille tämän kanavan aktiviteetissa. Nimettömäksi pääsee komennolla <code>/nimeton</code>. Promillet ovat laskennallisia arvioita.
@@ -188,3 +210,7 @@
     {/if}
   {/if}
 </main>
+
+{#if adding && token}
+  <ActivityDrinks {token} {presets} onclose={() => (adding = false)} />
+{/if}

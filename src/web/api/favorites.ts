@@ -7,7 +7,7 @@ import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user } from "./guards.ts";
 
-const toFavoriteItem = (f: Favorite): FavoriteItem => ({
+export const toFavoriteItem = (f: Favorite): FavoriteItem => ({
   id: f.id,
   description: f.description,
   standardDrinks: toStandardDrinks(f.alcoholMg / 1000),
