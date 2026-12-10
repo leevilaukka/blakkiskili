@@ -330,9 +330,10 @@
 {#snippet freshLink(intro: string, label: string, url: string)}
   <div class="mt-3 grid gap-2 rounded-sm border border-dashed border-axis bg-surface-1 p-3">
     <p class="m-0">{intro}</p>
-    <div class="flex gap-2">
-      <input type="text" readonly value={url} onfocus={(e) => e.currentTarget.select()} aria-label={label} />
+    <input class="w-full" type="text" readonly value={url} onfocus={(e) => e.currentTarget.select()} aria-label={label} />
+    <div class="flex gap-2 *:flex-1">
       <button class="btn" onclick={() => copy(url)}><Icon name={copied ? "check" : "copy"} /> {copied ? "Kopioitu" : "Kopioi"}</button>
+      <a class="btn" href={url} target="_blank" rel="noopener"><Icon name="external-link" /> Avaa uuteen välilehteen</a>
     </div>
   </div>
 {/snippet}
