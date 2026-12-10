@@ -9,7 +9,7 @@ import type { Services } from "../../services/index.ts";
 import { user, userOrVisitor } from "./guards.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import type { DiscordLinkCode, JamPreview } from "../../../shared/api.ts";
+import type { JamPreview } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 
 interface Group {
@@ -19,7 +19,7 @@ interface Group {
 }
 type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
 
-export function groupRoutes({ services, views, live, groupAdmins, opts }: Api): Routes {
+export function groupRoutes({ services, views, live, groupAdmins }: Api): Routes {
   const { groups, screens } = services;
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
@@ -150,21 +150,6 @@ export function groupRoutes({ services, views, live, groupAdmins, opts }: Api): 
       DELETE: webOwner((_c, g) => {
         groups.revokeInvite(g.id);
         return json({ ok: true });
-      }),
-    },
-
-    // ---------- the group's Discord server (src/discord/groups.ts) ----------
-
-    "/api/groups/:group/discord": {
-      // A one-time code for /yhdista-ryhma on the server; the owner's, as the group is theirs to link.
-      POST: webOwner((_c, g) => {
-        if (!opts.discordBot) return fail(404, "not_found");
-        if (groups.discordLink(g.id)) return fail(409, "already_linked");
-        return json(groups.createDiscordCode(g.id) satisfies DiscordLinkCode);
-      }),
-      DELETE: webOwner((c, g) => {
-        if (!groups.unlinkDiscord(g.id)) return fail(404, "not_linked");
-        return view(c, g);
       }),
     },
 

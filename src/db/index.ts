@@ -400,27 +400,25 @@ const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN bac_model_trial INTEGER NOT NULL DEFAULT 0 CHECK (bac_model_trial IN (0, 1));
   `,
 
-  /* 25: Discord servers linked to web groups */ `
-  -- A web group can be linked to one Discord server (src/discord/groups.ts): /moro there joins the
-  -- group, and the group's listings and charts are shown there. discord_guild is the HMAC of the
-  -- guild id (Crypto.guildKey), for looking the group up; discord_guild_enc the AES-GCM encrypted
-  -- id, which the bot needs to ask Discord who is still in the server; discord_name_enc the
-  -- server's name for the group page. All NULL when not linked.
-  ALTER TABLE groups ADD COLUMN discord_guild TEXT;
-  ALTER TABLE groups ADD COLUMN discord_guild_enc TEXT;
-  ALTER TABLE groups ADD COLUMN discord_name_enc TEXT;
-  CREATE UNIQUE INDEX groups_discord_guild ON groups (discord_guild) WHERE discord_guild IS NOT NULL;
-  -- 1: joined with /moro on the linked server. Only these memberships follow the server (whoever
-  -- leaves it is taken out); people who joined on the website stay.
-  ALTER TABLE group_members ADD COLUMN via_discord INTEGER NOT NULL DEFAULT 0 CHECK (via_discord IN (0, 1));
-
-  -- One-time codes that link a web group to a server: made by the group's owner on the website,
-  -- redeemed with /yhdista-ryhma on the server. Only the hash is stored; one live code per group.
-  CREATE TABLE group_discord_codes (
-    code_hash  TEXT PRIMARY KEY,                 -- Crypto.linkCodeKey
-    group_id   TEXT NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL                  -- epoch ms
+  /* 25: Discord servers as groups */ `
+  -- A Discord server is a group of its own, like a Telegram chat (src/discord/groups.ts): made on
+  -- the first /moro there, with id Crypto.guildKey(server id), name_enc the server's name and
+  -- guild_enc the AES-GCM encrypted server id, which the bot needs to ask Discord who is still in
+  -- the server. The kind CHECK can't be altered, so the table is rebuilt; migrate() runs this with
+  -- foreign keys off, so dropping the old table doesn't cascade to the tables that reference it.
+  CREATE TABLE groups_new (
+    id         TEXT PRIMARY KEY,                 -- HMAC of the Telegram chat or Discord server id; random for web groups
+    created_at INTEGER NOT NULL,
+    name_enc   TEXT,
+    kind       TEXT NOT NULL DEFAULT 'telegram' CHECK (kind IN ('telegram', 'web', 'discord')),
+    owner_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
+    chat_enc   TEXT,
+    guild_enc  TEXT
   ) STRICT;
+  INSERT INTO groups_new (id, created_at, name_enc, kind, owner_id, chat_enc)
+    SELECT id, created_at, name_enc, kind, owner_id, chat_enc FROM groups;
+  DROP TABLE groups;
+  ALTER TABLE groups_new RENAME TO groups;
   `,
 ];
 
@@ -436,10 +434,25 @@ export function openDatabase(path: string): Database {
 /** Runs the pending migrations, up to `target` (tests use it to build an old schema). */
 export function migrate(db: Database, target = MIGRATIONS.length): void {
   const { user_version: current } = db.query("PRAGMA user_version").get() as { user_version: number };
-  for (let v = current; v < target; v += 1) {
-    db.transaction(() => {
-      db.run(MIGRATIONS[v]!);
-      db.run(`PRAGMA user_version = ${v + 1}`);
-    })();
+  if (current >= target) return;
+  // Foreign keys are off while migrating, as SQLite advises for rebuilding a table (its CHECKs
+  // can't be altered): with them on, dropping a table others reference would cascade. Each
+  // migration must leave no more violations than there were before it, or it is rolled back.
+  const violations = () => db.query("PRAGMA foreign_key_check").all().length;
+  const { foreign_keys: enforced } = db.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
+  db.run("PRAGMA foreign_keys = OFF");
+  try {
+    let before = violations();
+    for (let v = current; v < target; v += 1) {
+      db.transaction(() => {
+        db.run(MIGRATIONS[v]!);
+        const after = violations();
+        if (after > before) throw new Error(`Migration ${v + 1} broke ${after - before} foreign key reference(s)`);
+        before = after;
+        db.run(`PRAGMA user_version = ${v + 1}`);
+      })();
+    }
+  } finally {
+    if (enforced) db.run("PRAGMA foreign_keys = ON");
   }
 }

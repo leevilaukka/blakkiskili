@@ -171,3 +171,35 @@ describe("migration 6: platform identities", () => {
     expect(cols.map((c) => c.name)).not.toContain("tg_id_enc");
   });
 });
+
+describe("migration 25: Discord servers as groups", () => {
+  test("the groups table is rebuilt without losing what refers to it, and foreign keys still hold", () => {
+    const db = new Database(":memory:", { strict: true });
+    db.run("PRAGMA foreign_keys = ON");
+    migrate(db, 24);
+    const crypto = createCrypto(TEST_SECRET);
+    db.query(
+      `INSERT INTO users (id, name_enc, weight, height, gender, accepted_terms_at, created_at, last_active_at)
+       VALUES ('u', ?, 80, 180, 'mies', 1, 1000, 1)`,
+    ).run(crypto.encrypt("x"));
+    db.run("INSERT INTO groups (id, created_at, name_enc, kind, owner_id) VALUES ('g', 1, 'n', 'web', 'u')");
+    db.run("INSERT INTO group_members (user_id, group_id, joined_at, hide_on_screen) VALUES ('u', 'g', 2, 1)");
+    db.run("INSERT INTO screen_tokens (token_hash, group_id, created_by, created_at, expires_at) VALUES ('t', 'g', 'u', 1, 9)");
+    db.run("INSERT INTO group_jams (group_id, code_hash, code_enc, started_by, started_at, expires_at) VALUES ('g', 'c', 'e', 'u', 1, 9)");
+    db.run("INSERT INTO group_invites (code_hash, group_id, created_by, expires_at) VALUES ('i', 'g', 'u', 9)");
+
+    migrate(db);
+    expect(db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 }); // back on
+    expect(db.query("SELECT id, kind, owner_id, name_enc FROM groups").all()).toEqual([{ id: "g", kind: "web", owner_id: "u", name_enc: "n" }]);
+    for (const table of ["group_members", "screen_tokens", "group_jams", "group_invites"]) {
+      expect(db.query(`SELECT count(*) AS n FROM ${table}`).get()).toEqual({ n: 1 });
+    }
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    db.run("INSERT INTO groups (id, created_at, kind) VALUES ('d', 1, 'discord')");
+    expect(() => db.run("INSERT INTO groups (id, created_at, kind) VALUES ('x', 1, 'slack')")).toThrow();
+    // The children still point at the new table: deleting the group cascades
+    db.run("DELETE FROM groups WHERE id = 'g'");
+    expect(db.query("SELECT count(*) AS n FROM group_members").get()).toEqual({ n: 0 });
+    expect(() => db.run("INSERT INTO group_members (user_id, group_id, joined_at) VALUES ('u', 'nope', 1)")).toThrow();
+  });
+});

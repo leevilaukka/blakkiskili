@@ -213,7 +213,7 @@ The Discord bot (`src/discord/`) is part of the same process and uses the websit
 
 **Admins**: `ADMIN_IDS` takes Discord user ids as `discord:<id>` next to the Telegram ids (`ADMIN_IDS=12345,discord:80351110224678912`). Admin alerts, product reports and limit notices go to those admins by DM too. An account with an admin Telegram login is admin on Discord as well.
 
-**Servers and groups**: a Discord server is linked to one web group: the group's owner makes a code on the group page (valid 15 min) and someone with *Manage Server* runs `/yhdista-ryhma` with it on the server. `/irrota-ryhma` (Manage Server) or *Irrota* on the group page unlinks; deleting the group or the owner leaving unlinks too. People join with `/moro` and leave with `/poistu`; whether they are still on the server is checked from Discord when the group is listed (at most every 5 minutes), and those who left are taken out.
+**Servers and groups**: a Discord server is a group of its own, like a Telegram chat: the first `/moro` there makes it, named after the server (no owner; on the website members can view and leave it). People join with `/moro` and leave with `/poistu`; whether they are still on the server is checked from Discord when the group is listed (at most every 5 minutes), and those who left are taken out.
 
 **Messages to people**: inactivity warnings, push announcements and admin messages go by DM to accounts whose only chat login is Discord, after Telegram and before Web Push. People who don't share a server with the bot or have closed DMs from server members can't be reached by DM; the job counts them as undeliverable and tries the next channel (Web Push).
 

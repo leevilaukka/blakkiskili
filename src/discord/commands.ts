@@ -44,7 +44,6 @@ import { describeError } from "../lib/redact.ts";
 import type { Profile } from "../services/accounts.ts";
 import { D, S } from "../strings.ts";
 import { MAX_DOWNLOAD_BYTES } from "./api.ts";
-import { canManageGuild } from "./groups.ts";
 import { legacyExport, telegramIdOf, type DiscordCtx } from "./context.ts";
 
 /** Callback prefixes of the /kuvaaja page buttons (the Telegram bot's). */
@@ -105,15 +104,19 @@ export interface DiscordCommand {
 const text = (html: string): Reply => ({ text: html, keyboard: [] });
 const onServer = (ctx: DiscordCtx) => ctx.guildId !== null;
 
-/** The web group linked to the interaction's server, after taking out those who left the server. */
-export async function linkedGroup(ctx: DiscordCtx): Promise<{ id: string; name: string } | null> {
-  if (!ctx.guildId) return null;
+/**
+ * The server's group (src/discord/groups.ts), after taking out those who have left the server. Like
+ * a Telegram chat's, it may not exist yet: then nobody has said /moro there and the lists are empty.
+ */
+export async function serverGroup(ctx: DiscordCtx, guildId: string): Promise<{ id: string; name: string }> {
   const { groups } = ctx.kili.services;
-  const id = groups.byGuild(ctx.guildId);
-  if (!id) return null;
-  ctx.deps.members.markPresent(ctx.guildId, ctx.user.id);
-  await ctx.deps.members.sync(id, ctx.guildId);
-  return { id, name: groups.get(id)?.name ?? "Ryhmä" };
+  const id = groups.discordGroupId(guildId);
+  const info = groups.get(id);
+  if (info) {
+    ctx.deps.members.markPresent(guildId, ctx.user.id);
+    await ctx.deps.members.sync(id, guildId);
+  }
+  return { id, name: info?.name ?? (await ctx.deps.api.guildName(guildId)) ?? D.groups.server };
 }
 
 /** A chart page as a reply: the PNG in the embed and ‹ › buttons when there are more pages. */
@@ -132,9 +135,8 @@ export function chartReply(source: ChartSource | null, now: number, page: number
 export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
   const now = ctx.kili.services.deps.now();
   let source: ChartSource | null = null;
-  if (onServer(ctx)) {
-    const group = await linkedGroup(ctx);
-    if (!group) return text(D.groups.not_linked);
+  if (ctx.guildId) {
+    const group = await serverGroup(ctx, ctx.guildId);
     source = groupChartSource(ctx, group.id, group.name);
   } else if (ctx.kili.profile) {
     source = personalChartSource(ctx, ctx.kili.profile);
@@ -143,18 +145,18 @@ export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
 }
 
 const listing = (kind: "permilles" | "standardDrinks") => async (ctx: DiscordCtx) => {
-  if (onServer(ctx)) {
-    const group = await linkedGroup(ctx);
-    return text(group ? groupListingText(ctx, group.id, group.name, kind) : D.groups.not_linked);
+  if (ctx.guildId) {
+    const group = await serverGroup(ctx, ctx.guildId);
+    return text(groupListingText(ctx, group.id, group.name, kind));
   }
   return text(ctx.kili.profile ? personalSummaryText(ctx, ctx.kili.profile) : D.user404);
 };
 
 const stats = (metric: "count" | "grams") => async (ctx: DiscordCtx, input: CommandInput) => {
   const days = typeof input.options.paivat === "number" ? input.options.paivat : undefined;
-  if (onServer(ctx)) {
-    const group = await linkedGroup(ctx);
-    return text(group ? groupStatsText(ctx, group.id, metric, days) : D.groups.not_linked);
+  if (ctx.guildId) {
+    const group = await serverGroup(ctx, ctx.guildId);
+    return text(groupStatsText(ctx, group.id, metric, days));
   }
   return text(ctx.kili.profile ? personalStatsText(ctx, ctx.kili.profile, days) : D.user404);
 };
@@ -225,27 +227,6 @@ async function importCommand(ctx: DiscordCtx, p: Profile, input: CommandInput): 
 /** The /yhdista texts say "Telegram-tili"; here it is this Discord account. */
 const asDiscord = (html: string) => html.replaceAll("Telegram-tili", "Discord-tili");
 
-async function linkGuild(ctx: DiscordCtx, input: CommandInput): Promise<Reply> {
-  const t = D.groups;
-  if (!ctx.kili.config.web.enabled) return text(t.no_web);
-  if (!canManageGuild(ctx.permissions)) return text(t.need_manage);
-  const code = typeof input.options.koodi === "string" ? input.options.koodi : "";
-  const { groups } = ctx.kili.services;
-  const name = await ctx.deps.api.guildName(ctx.guildId!);
-  const r = groups.redeemDiscordCode(code, ctx.guildId!, name);
-  if (!r.ok) return text(t[r.reason]);
-  return text(fmt(t.linked, { name: groups.get(r.groupId)?.name ?? "" }));
-}
-
-function unlinkGuild(ctx: DiscordCtx): Reply {
-  const t = D.groups;
-  if (!canManageGuild(ctx.permissions)) return text(t.need_manage);
-  const { groups } = ctx.kili.services;
-  const id = groups.byGuild(ctx.guildId!);
-  if (!id || !groups.unlinkDiscord(id)) return text(t.not_linked_short);
-  return text(fmt(t.unlinked, { name: groups.get(id)?.name ?? "" }));
-}
-
 const O = ApplicationCommandOptionType;
 
 export const DISCORD_COMMANDS: DiscordCommand[] = [
@@ -258,12 +239,14 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     description: "liity ryhmän listauksiin",
     guildOnly: true,
     needsUser: true,
-    run: async (ctx, _input) => {
-      const group = await linkedGroup(ctx);
-      if (!group) return text(D.groups.not_linked);
-      const r = ctx.kili.services.groups.joinViaDiscord(ctx.kili.profile!.id, group.id);
-      if (!r.ok) return text(fmt(r.reason === "full" ? D.groups.full : D.groups.moro_already, { chat_title: group.name }));
-      return text(fmt(S.commands.moro, { chat_title: group.name }));
+    run: async (ctx) => {
+      // As in Telegram: the first /moro makes the server's group, and each one refreshes its name.
+      const { groups } = ctx.kili.services;
+      const guildId = ctx.guildId!;
+      const joined = groups.joinDiscord(ctx.kili.profile!.id, guildId, await ctx.deps.api.guildName(guildId));
+      ctx.deps.members.markPresent(guildId, ctx.user.id);
+      const name = groups.get(groups.discordGroupId(guildId))?.name ?? D.groups.server;
+      return text(fmt(joined ? S.commands.moro : D.groups.moro_already, { chat_title: name }));
     },
   },
   {
@@ -272,8 +255,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     guildOnly: true,
     needsUser: true,
     run: async (ctx) => {
-      const group = await linkedGroup(ctx);
-      if (!group) return text(D.groups.not_linked);
+      const group = await serverGroup(ctx, ctx.guildId!);
       if (!ctx.kili.services.groups.leaveGroup(ctx.kili.profile!.id, group.id)) return text(fmt(D.groups.poistu_not_member, { chat_title: group.name }));
       return text(fmt(S.commands.poistu, { chat_title: group.name }));
     },
@@ -367,7 +349,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     enabled: (c) => c.web.enabled,
     run: async (ctx) => {
       const p = ctx.kili.profile!;
-      const group = onServer(ctx) ? await linkedGroup(ctx) : null;
+      const group = ctx.guildId ? await serverGroup(ctx, ctx.guildId) : null;
       return text(group ? groupPageText(ctx, p, group.id, group.name) : webLoginText(ctx, p));
     },
   },
@@ -394,16 +376,6 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
   { name: "terms", description: "käyttöehdot", needsUser: false, run: (ctx) => text(termsHtml(ctx.kili.config)) },
   { name: "about", description: "tietoa botista", needsUser: false, run: (ctx) => text(fmt(S.about, contactExtras(ctx.kili.config))) },
-  {
-    name: "yhdista-ryhma",
-    description: "yhdistä palvelin Bläkkiskili-ryhmään koodilla",
-    options: [{ name: "koodi", description: "ryhmän sivulla luotu koodi", type: O.String, required: true, max_length: 20 }],
-    guildOnly: true,
-    needsUser: false,
-    enabled: (c) => c.web.enabled,
-    run: linkGuild,
-  },
-  { name: "irrota-ryhma", description: "irrota palvelin Bläkkiskili-ryhmästä", guildOnly: true, needsUser: false, enabled: (c) => c.web.enabled, run: unlinkGuild },
   {
     name: "admin",
     description: "ylläpito (admin)",

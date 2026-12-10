@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type { DrinkSample, Gender } from "../lib/alcomath.ts";
 import { estimateFor, type PersonBody } from "../lib/bac.ts";
 import { legacyHash } from "../lib/ids.ts";
@@ -34,26 +34,13 @@ export interface Jam {
   expiresAt: number;
 }
 
-/** How long a code that links a group to a Discord server lasts. */
-export const DISCORD_CODE_TTL_MS = 15 * 60 * 1000;
-// As account-linking codes: unambiguous when typed from another screen.
-const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-export type DiscordLinkResult =
-  | { ok: true; groupId: string }
-  | {
-      ok: false;
-      /** invalid: unknown or expired; already: linked to this server; taken: the server has another group; group_taken: the group has another server. */
-      reason: "invalid" | "already" | "taken" | "group_taken";
-    };
-
 export type JoinResult = { ok: true; groupId: string } | { ok: false; reason: "invalid" | "already_member" | "full" };
 
-export type GroupKind = "telegram" | "web";
+export type GroupKind = "telegram" | "web" | "discord";
 
 export interface GroupInfo {
   id: string;
-  /** Null for Telegram groups until someone says /moro in the chat after names were introduced. */
+  /** Null for Telegram groups until someone says /moro in the chat after names were introduced, and for Discord servers whose name the bot couldn't read. */
   name: string | null;
   kind: GroupKind;
   createdAt: number;
@@ -77,10 +64,14 @@ export interface Member extends MemberHistory {
   hideOnScreen: boolean;
 }
 
-/** "  Kaverit\n 2026 " → "Kaverit 2026"; null when empty or too long. */
-export function cleanGroupName(raw: unknown): string | null {
+/**
+ * "  Kaverit\n 2026 " → "Kaverit 2026"; null when empty or too long, or with `cut`, a long name cut
+ * to GROUP_NAME_MAX (a Discord server's name may be 100 characters).
+ */
+export function cleanGroupName(raw: unknown, cut = false): string | null {
   if (typeof raw !== "string") return null;
-  const name = raw.replace(/[\p{C}\s]+/gu, " ").trim();
+  let name = raw.replace(/[\p{C}\s]+/gu, " ").trim();
+  if (cut) name = [...name].slice(0, GROUP_NAME_MAX).join("").trim();
   return name.length >= 1 && [...name].length <= GROUP_NAME_MAX ? name : null;
 }
 
@@ -244,15 +235,10 @@ export class Groups {
     return changed;
   }
 
-  /**
-   * Takes the account out of the group. An emptied web group is deleted with its links. The owner
-   * leaving also unlinks the group's Discord server: the link was theirs to make.
-   */
+  /** Takes the account out of the group. An emptied web group is deleted with its links. */
   leaveGroup(accountId: string, groupId: string): boolean {
-    const wasOwner = this.ownerOf(groupId) === accountId;
     const left = this.deps.db.query("DELETE FROM group_members WHERE user_id = ? AND group_id = ?").run(accountId, groupId).changes > 0;
     if (!left) return false;
-    if (wasOwner) this.unlinkDiscord(groupId);
     this.revokeScreensOf(accountId, groupId);
     this.endJamsOf(accountId, groupId);
     this.deps.db.query("DELETE FROM groups WHERE id = ? AND kind = 'web' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = ?1)").run(groupId);
@@ -379,94 +365,39 @@ export class Groups {
     return { ok: true, groupId };
   }
 
-  // ---------- Discord servers (web groups) ----------
+  // ---------- Discord servers (the Discord bot) ----------
 
-  /** A new code that links the group to a Discord server; replaces the group's previous one. */
-  createDiscordCode(groupId: string): { code: string; expiresAt: number } {
-    const now = this.deps.now();
-    const code = Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
-    const expiresAt = now + DISCORD_CODE_TTL_MS;
-    this.deps.db.transaction(() => {
-      this.deps.db.query("DELETE FROM group_discord_codes WHERE group_id = ? OR expires_at <= ?").run(groupId, now);
-      this.deps.db.query("INSERT INTO group_discord_codes (code_hash, group_id, expires_at) VALUES (?, ?, ?)").run(this.deps.crypto.linkCodeKey(code), groupId, expiresAt);
-    })();
-    return { code, expiresAt };
+  /**
+   * A server's group id: like a Telegram chat's, an HMAC of its id. The group exists once someone
+   * has said /moro on the server.
+   */
+  discordGroupId(guildId: string): string {
+    return this.deps.crypto.guildKey(guildId);
   }
 
   /**
-   * Links the group whose code this is to the server `guildId` (the caller has checked the person
-   * may manage the server). The code works once. `name` is the server's, for the group page.
+   * /moro on a server: makes the server's group on first use and joins it, as join() does for a
+   * Telegram chat. `name` is the server's (null: couldn't be read, the stored one stays). False when
+   * the account already was a member.
    */
-  redeemDiscordCode(code: string, guildId: string, name: string | null): DiscordLinkResult {
+  joinDiscord(accountId: string, guildId: string, name: string | null): boolean {
+    const groupId = this.discordGroupId(guildId);
     const now = this.deps.now();
-    const hash = this.deps.crypto.linkCodeKey(code.toUpperCase().replace(/[\s-]/g, ""));
-    const guild = this.deps.crypto.guildKey(guildId);
-    return this.deps.db.transaction((): DiscordLinkResult => {
-      const row = this.deps.db.query("SELECT group_id, expires_at FROM group_discord_codes WHERE code_hash = ?").get(hash) as
-        | { group_id: string; expires_at: number }
-        | null;
-      if (!row || row.expires_at <= now) return { ok: false, reason: "invalid" };
-      const current = this.byGuild(guildId);
-      if (current === row.group_id) return { ok: false, reason: "already" };
-      if (current) return { ok: false, reason: "taken" };
-      const group = this.deps.db.query("SELECT discord_guild FROM groups WHERE id = ? AND kind = 'web'").get(row.group_id) as { discord_guild: string | null } | null;
-      if (!group) return { ok: false, reason: "invalid" };
-      if (group.discord_guild) return { ok: false, reason: "group_taken" };
+    const joined = this.deps.db.transaction(() => {
       this.deps.db
-        .query("UPDATE groups SET discord_guild = ?, discord_guild_enc = ?, discord_name_enc = ? WHERE id = ?")
-        .run(guild, this.deps.crypto.encrypt(guildId), name ? this.encryptName(name.slice(0, 100)) : null, row.group_id);
-      this.deps.db.query("DELETE FROM group_discord_codes WHERE code_hash = ?").run(hash);
-      this.bus.emit({ groupId: row.group_id });
-      return { ok: true, groupId: row.group_id };
+        .query("INSERT OR IGNORE INTO groups (id, created_at, kind, guild_enc) VALUES (?, ?, 'discord', ?)")
+        .run(groupId, now, this.deps.crypto.encrypt(guildId));
+      const clean = cleanGroupName(name, true);
+      if (clean) this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'discord'").run(this.encryptName(clean), groupId);
+      return this.deps.db.query("INSERT OR IGNORE INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)").run(accountId, groupId, now).changes > 0;
     })();
+    this.bus.emit({ accountId, groupId });
+    return joined;
   }
 
-  /** The web group linked to a Discord server. */
-  byGuild(guildId: string): string | null {
-    const row = this.deps.db.query("SELECT id FROM groups WHERE discord_guild = ?").get(this.deps.crypto.guildKey(guildId)) as { id: string } | null;
-    return row?.id ?? null;
-  }
-
-  /** The Discord server a group is linked to: its id and name. */
-  discordLink(groupId: string): { guildId: string; name: string | null } | null {
-    const row = this.deps.db.query("SELECT discord_guild_enc, discord_name_enc FROM groups WHERE id = ?").get(groupId) as
-      | { discord_guild_enc: string | null; discord_name_enc: string | null }
-      | null;
-    if (!row?.discord_guild_enc) return null;
-    return { guildId: this.deps.crypto.decrypt(row.discord_guild_enc), name: row.discord_name_enc ? this.deps.crypto.decrypt(row.discord_name_enc) : null };
-  }
-
-  /** Whether a link code is waiting to be used: its expiry. */
-  discordCodeExpiry(groupId: string): number | null {
-    const row = this.deps.db.query("SELECT expires_at FROM group_discord_codes WHERE group_id = ? AND expires_at > ?").get(groupId, this.deps.now()) as
-      | { expires_at: number }
-      | null;
-    return row?.expires_at ?? null;
-  }
-
-  /** Unlinks the group's Discord server. Memberships made there stay until the people leave the server. */
-  unlinkDiscord(groupId: string): boolean {
-    const changed =
-      this.deps.db
-        .query("UPDATE groups SET discord_guild = NULL, discord_guild_enc = NULL, discord_name_enc = NULL WHERE id = ? AND discord_guild IS NOT NULL")
-        .run(groupId).changes > 0;
-    this.deps.db.query("DELETE FROM group_discord_codes WHERE group_id = ?").run(groupId);
-    if (changed) this.bus.emit({ groupId });
-    return changed;
-  }
-
-  /** /moro on a linked server: joins the group, remembering it was made there. */
-  joinViaDiscord(accountId: string, groupId: string): JoinResult {
-    const r = this.addMember(accountId, groupId);
-    if (r.ok) this.deps.db.query("UPDATE group_members SET via_discord = 1 WHERE user_id = ? AND group_id = ?").run(accountId, groupId);
-    return r;
-  }
-
-  /** Members who joined on the linked server, whose membership follows the server's. */
-  discordMembers(groupId: string): string[] {
-    return (this.deps.db.query("SELECT user_id FROM group_members WHERE group_id = ? AND via_discord = 1").all(groupId) as { user_id: string }[]).map(
-      (r) => r.user_id,
-    );
+  /** The group's members' accounts. */
+  memberIds(groupId: string): string[] {
+    return (this.deps.db.query("SELECT user_id FROM group_members WHERE group_id = ?").all(groupId) as { user_id: string }[]).map((r) => r.user_id);
   }
 
   // ---------- jams (web groups) ----------
@@ -527,7 +458,6 @@ export class Groups {
     const now = this.deps.now();
     const a =
       this.deps.db.query("DELETE FROM group_invites WHERE expires_at <= ?").run(now).changes +
-      this.deps.db.query("DELETE FROM group_discord_codes WHERE expires_at <= ?").run(now).changes +
       this.deps.db.query("DELETE FROM group_jams WHERE expires_at <= ?").run(now).changes;
     const b = this.deps.db
       .query("DELETE FROM groups WHERE kind = 'web' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = groups.id)")

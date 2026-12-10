@@ -4,6 +4,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { createDiscordBot } from "../src/discord/bot.ts";
+import { commandPayload } from "../src/discord/commands.ts";
 import { DiscordApi } from "../src/discord/api.ts";
 import { runDiscordAnnouncementJob } from "../src/discord/jobs.ts";
 import { notifyAccount } from "../src/bot/notify.ts";
@@ -419,34 +420,18 @@ describe("Discord: drinks", () => {
   });
 });
 
-describe("Discord: servers and groups", () => {
-  async function linked() {
+describe("Discord: a server is a group", () => {
+  test("the first /moro makes the server's group; listings are public; people who left the server are taken out", async () => {
     const h = await harness();
-    const owner = await h.register("41");
-    const group = h.services.groups.createWeb(owner.id, "Kaverit");
-    if (group === "limit") throw new Error("limit");
-    return { h, owner, group };
-  }
-
-  test("only someone with Manage Server can link the server with the owner's code", async () => {
-    const { h, group } = await linked();
-    const { code } = h.services.groups.createDiscordCode(group.id);
-    const denied = await h.command("42", "yhdista-ryhma", [{ name: "koodi", type: 3, value: code }], { permissions: "0" });
-    expect(denied.text).toContain("Manage Server");
-    const ok = await h.command("42", "yhdista-ryhma", [{ name: "koodi", type: 3, value: code }], { permissions: String(1 << 5) });
-    expect(ok.text).toContain("Kaverit");
-    expect(h.services.groups.byGuild(GUILD)).toBe(group.id);
-    expect(h.services.groups.discordLink(group.id)).toEqual({ guildId: GUILD, name: "Testipalvelin" });
-  });
-
-  test("/moro joins the linked group; listings are public; people who left the server are taken out", async () => {
-    const { h, group } = await linked();
-    h.services.groups.redeemDiscordCode(h.services.groups.createDiscordCode(group.id).code, GUILD, null);
+    await h.register("41");
     const member = await h.register("43");
     h.discord.members.add("43");
+    const groupId = h.services.groups.discordGroupId(GUILD);
     const moro = await h.command("43", "moro", [], {});
-    expect(moro.text).toContain("Kaverit");
+    expect(moro.text).toContain("Testipalvelin");
     expect(moro.answer.data.flags).toBe(64);
+    expect(h.services.groups.get(groupId)).toMatchObject({ kind: "discord", name: "Testipalvelin", memberCount: 1 });
+    expect((await h.command("43", "moro", [], {})).text).toContain("Olet jo");
     await h.command("43", "kalja05");
     h.clock.now += 30 * 60_000;
     const listing = await h.command("41", "promillet", [], {});
@@ -458,92 +443,52 @@ describe("Discord: servers and groups", () => {
     h.clock.now += 10 * 60_000;
     const later = await h.command("41", "promillet", [], {});
     expect(later.text).not.toContain("user43");
-    expect(h.services.groups.isMemberOf(member.id, group.id)).toBe(false);
+    expect(h.services.groups.isMemberOf(member.id, groupId)).toBe(false);
   });
 
-  test("a server without a group says how to link one; group commands need a server", async () => {
+  test("before anyone says /moro nothing is stored and the lists are empty; group commands need a server", async () => {
     const h = await harness();
     await h.register("44");
-    expect((await h.command("44", "moro", [], {})).text).toContain("/yhdista-ryhma");
+    const listing = await h.command("44", "promillet", [], {});
+    expect(listing.answer).toEqual({ type: 5, data: { flags: 0 } });
+    expect(h.services.groups.get(h.services.groups.discordGroupId(GUILD))).toBeNull();
+    expect((await h.command("44", "poistu", [], {})).text).toContain("Et ole");
     const dm = await h.command("44", "moro");
     expect(dm.answer.data.embeds[0].description).toContain("palvelimella");
+    // No commands to link servers to web groups any more
+    expect(commandPayload(h.config).map((c) => c.name)).not.toContain("yhdista-ryhma");
   });
 
-  test("the owner leaving unlinks the server; /irrota-ryhma unlinks too", async () => {
-    const { h, owner, group } = await linked();
-    h.services.groups.redeemDiscordCode(h.services.groups.createDiscordCode(group.id).code, GUILD, null);
-    const other = await h.register("45");
-    h.services.groups.joinViaDiscord(other.id, group.id);
-    h.services.groups.leaveGroup(owner.id, group.id);
-    expect(h.services.groups.byGuild(GUILD)).toBeNull();
-
-    h.services.groups.redeemDiscordCode(h.services.groups.createDiscordCode(group.id).code, GUILD, null);
-    const r = await h.command("45", "irrota-ryhma", [], { permissions: String(1 << 3) });
-    expect(r.text).toContain("irrotettu");
-    expect(h.services.groups.byGuild(GUILD)).toBeNull();
-  });
-});
-
-describe("Discord: linking from the group's web page", () => {
-  async function site(withBot = true) {
+  test("/poistu leaves; on the website members see the server's group, can leave it, and nobody owns it", async () => {
     const h = await harness();
-    const owner = await h.register("61");
-    const member = await h.register("62");
-    const group = h.services.groups.createWeb(owner.id, "Kaverit");
-    if (group === "limit") throw new Error("limit");
-    h.services.groups.joinViaDiscord(member.id, group.id);
+    const a = await h.register("61");
+    const b = await h.register("62");
+    h.discord.members.add("61");
+    h.discord.members.add("62");
+    await h.command("61", "moro", [], {});
+    await h.command("62", "moro", [], {});
+    const groupId = h.services.groups.discordGroupId(GUILD);
+    expect((await h.command("62", "poistu", [], {})).text).toContain("Testipalvelin");
+    expect(h.services.groups.isMemberOf(b.id, groupId)).toBe(false);
+    await h.command("62", "moro", [], {});
+
     const { serveTestApp } = await import("./helpers.ts");
     const origin = "https://kili.test";
-    const app = serveTestApp({ services: h.services, botToken: "1:x", botUsername: "kili", origin, ...(withBot ? { discordBot: h.bot } : {}) });
-    const call = async (method: string, path: string, who: { id: string }) => {
+    const app = serveTestApp({ services: h.services, botToken: "1:x", botUsername: "kili", origin, discordBot: h.bot });
+    const call = async (method: string, path: string, who: { id: string }, body?: unknown) => {
       const cookie = `__Host-kili=${h.services.webSessions.createSession(who.id, null).sessionToken}`;
-      const headers: Record<string, string> = { cookie, ...(method === "GET" ? {} : { origin, "x-kili": "1" }) };
-      const res = await app(new Request(`${origin}${path}`, { method, headers }));
+      const headers: Record<string, string> = { cookie, ...(method === "GET" ? {} : { origin, "x-kili": "1", "content-type": "application/json" }) };
+      const res = await app(new Request(`${origin}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }));
       return { status: res.status, body: (await res.json()) as any };
     };
-    return { h, app, call, owner, member, group };
-  }
-
-  test("the owner makes a code, the server redeems it, the page shows the server, and either side unlinks", async () => {
-    const { h, app, call, owner, member, group } = await site();
     try {
-      const path = `/api/groups/${group.id}/discord`;
-      expect((await call("GET", `/api/groups/${group.id}`, owner)).body.discord).toEqual({ linked: false, serverName: null, codeExpiresAt: null });
-      expect((await call("POST", path, member)).status).toBe(403);
-
-      const made = await call("POST", path, owner);
-      expect(made.status).toBe(200);
-      expect(made.body.code).toHaveLength(8);
-      const shown = (await call("GET", `/api/groups/${group.id}`, owner)).body.discord;
-      expect(shown.codeExpiresAt).toBe(made.body.expiresAt);
-      // Members see whether it's linked, never the code's expiry.
-      expect((await call("GET", `/api/groups/${group.id}`, member)).body.discord.codeExpiresAt).toBeNull();
-
-      await h.command("63", "yhdista-ryhma", [{ name: "koodi", type: 3, value: made.body.code }], { permissions: String(1 << 5) });
-      expect((await call("GET", `/api/groups/${group.id}`, member)).body.discord).toEqual({ linked: true, serverName: "Testipalvelin", codeExpiresAt: null });
-      expect((await call("POST", path, owner)).status).toBe(409);
-
-      expect((await call("DELETE", path, member)).status).toBe(403);
-      const unlinked = await call("DELETE", path, owner);
-      expect(unlinked.body.discord.linked).toBe(false);
-      expect(h.services.groups.byGuild(GUILD)).toBeNull();
-      expect((await call("DELETE", path, owner)).status).toBe(404);
-    } finally {
-      app.close();
-    }
-  });
-
-  test("a code works once and expires; without the Discord bot the page has no Discord section", async () => {
-    const { h, app, call, owner, group } = await site(false);
-    try {
-      expect((await call("GET", `/api/groups/${group.id}`, owner)).body.discord).toBeNull();
-      expect((await call("POST", `/api/groups/${group.id}/discord`, owner)).status).toBe(404);
-      const { code } = h.services.groups.createDiscordCode(group.id);
-      h.clock.now += 16 * 60_000;
-      expect(h.services.groups.redeemDiscordCode(code, GUILD, null)).toMatchObject({ ok: false, reason: "invalid" });
-      const fresh = h.services.groups.createDiscordCode(group.id).code;
-      expect(h.services.groups.redeemDiscordCode(fresh, GUILD, null)).toMatchObject({ ok: true });
-      expect(h.services.groups.redeemDiscordCode(fresh, "500000000000000006", null)).toMatchObject({ ok: false, reason: "invalid" });
+      expect((await call("GET", "/api/groups", a)).body.groups).toEqual([expect.objectContaining({ id: groupId, kind: "discord", name: "Testipalvelin", isOwner: false })]);
+      const page = await call("GET", `/api/groups/${groupId}`, a);
+      expect(page.body.group).toMatchObject({ kind: "discord", memberCount: 2 });
+      expect((await call("PATCH", `/api/groups/${groupId}`, a, { name: "Muu" })).status).toBe(403);
+      expect((await call("POST", `/api/groups/${groupId}/invite`, a)).status).toBe(409);
+      expect((await call("POST", `/api/groups/${groupId}/leave`, a)).status).toBe(200);
+      expect(h.services.groups.memberIds(groupId)).toEqual([b.id]);
     } finally {
       app.close();
     }
@@ -626,10 +571,10 @@ describe("Discord: secrets and order", () => {
 
   test("an answer that reaches Discord before the acknowledgement is tried again, for a while", async () => {
     const h = await harness();
-    // Instant answers (an unlinked server's /stats): Discord doesn't know the interaction yet.
+    // Instant answers (/help): Discord doesn't know the interaction yet.
     h.discord.refuseWebhooks(2);
-    const r = await h.command("71", "stats", [], {});
-    expect(r.edit?.body?.embeds?.[0]?.description).toContain("/yhdista-ryhma");
+    const r = await h.command("71", "help", [], {});
+    expect(r.edit?.body?.embeds?.[0]?.description).toContain("/tunnus");
     expect(r.after.filter((s) => s.method === "PATCH")).toHaveLength(3);
 
     // Never acknowledged (Discord gave up on it): it stops trying, and the failure is logged without the token.

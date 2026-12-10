@@ -56,7 +56,7 @@ interface Interaction {
   type: number;
   token: string;
   guild_id?: string;
-  member?: { user: DiscordUser; permissions?: string };
+  member?: { user: DiscordUser };
   user?: DiscordUser;
   message?: { id: string };
   data?: {
@@ -109,7 +109,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   const seen = new Map<string, number>();
 
   const userOf = (i: Interaction) => i.member?.user ?? i.user;
-  const ctxOf = (i: Interaction) => discordContext(deps, userOf(i)!, i.guild_id ?? null, i.member?.permissions);
+  const ctxOf = (i: Interaction) => discordContext(deps, userOf(i)!, i.guild_id ?? null);
 
   /** Fills in the deferred answer, then sends what came on top (files, unseen announcements). */
   async function answer(i: Interaction, ctx: DiscordCtx, reply: Reply) {

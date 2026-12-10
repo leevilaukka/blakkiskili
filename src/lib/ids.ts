@@ -27,7 +27,7 @@ export interface Crypto {
   /** Key of one platform login (an identity). Discord ids exceed 2^53, so pass them as strings. */
   identityKey(platform: Platform, platformUserId: string | number): string;
   groupKey(telegramChatId: number): string;
-  /** Key of a Discord server (guild), for the web group it is linked to. Pass the id as a string. */
+  /** Key of a Discord server (guild): its group's id, as groupKey is a Telegram chat's. Pass the id as a string. */
   guildKey(guildId: string): string;
   /** Lookup key for a one-time account-linking code. */
   linkCodeKey(code: string): string;

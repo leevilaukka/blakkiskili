@@ -31,11 +31,11 @@ Telegram groups.
 | Telegram | Discord | Status | Notes |
 |---|---|---|---|
 | `/start` (+ deep links `juo`, `tunnus`) | `/start` | adapted | Opens the same menu tree. Deep links come from Telegram's inline mode, which Discord replaces with autocomplete, so they aren't needed. |
-| `/promillet` | `/promillet` | ported | Private: personal summary (ephemeral). Server: the linked group's listing (public). |
+| `/promillet` | `/promillet` | ported | Private: personal summary (ephemeral). Server: the server's group's listing (public). |
 | `/annokset` | `/annokset` | ported | As above. |
 | `/kuvaaja` (+ ‹ › pages) | `/kuvaaja` | ported | Same SVG (`chart.ts`) rendered to PNG (`render.ts`), sent as an attachment; ‹ › buttons swap the attachment. Same colours. |
-| `/moro` | `/moro` | adapted | Joins the web group linked to the server (see Groups). |
-| `/poistu` | `/poistu` | adapted | Leaves the linked group; the leaver's screen links of it are revoked (`Groups.leaveGroup`). |
+| `/moro` | `/moro` | ported | Joins the server's group, made on the first `/moro` like a Telegram chat's (`Groups.joinDiscord`, kind `discord`, named after the server). |
+| `/poistu` | `/poistu` | ported | Leaves the server's group; the leaver's screen links of it are revoked (`Groups.leaveGroup`). The group stays, as a Telegram chat's does. |
 | `/nimeton` | `/nimeton` | ported | Same view (per-group "Nimetön" on screens). |
 | `/stats [päivät]` | `/stats paivat:` | ported | Integer option instead of a typed argument. |
 | `/stats2 [päivät]` | `/stats2 paivat:` | ported | |
@@ -49,7 +49,7 @@ Telegram groups.
 | `/data` | `/data` | adapted | CSV files as attachments; needs a Telegram login on the account (`no_telegram` otherwise). |
 | `/tiedot` | `/tiedot` | ported | The GDPR zip as an attachment. |
 | `/yhdista KOODI` | `/yhdista koodi:` | ported | Links this Discord login to an existing account (e.g. a Telegram one). Only with `ACCOUNT_LINKING`, like Telegram. |
-| `/web` | `/web` | ported | Private: a single-use sign-in link (ephemeral). Server: the linked group's page. |
+| `/web` | `/web` | ported | Private: a single-use sign-in link (ephemeral). Server: the server's group's page. |
 | `/mittaus [lukema / oma / kokeile / oletus]` | `/mittaus [lukema:]` | ported | Same parser (`parseReadingText`) and service. |
 | `/whoami` | `/whoami` | ported | |
 | `/help` | `/help` | ported | |
@@ -59,7 +59,6 @@ Telegram groups.
 | `/admin_kuvaaja` | `/admin kuvaaja` | ported | Subcommand; admin check as below. |
 | `/admin_stats` | `/admin stats` | ported | |
 | — | `/viivakoodi [numero:] [kuva:]` | adapted | Replaces typed barcode digits and barcode photos (see Barcodes). |
-| — | `/yhdista-ryhma koodi:` / `/irrota-ryhma` | new | Links the server to a web group (needs Manage Server); see Groups. |
 
 ## Menu nodes (`NODES` in `src/bot/menu.ts`)
 
@@ -130,10 +129,10 @@ Discord (marked *modal*).
 | User-added products, edit/delete/report | same nodes | ported | Admin reports go to admins on both platforms (`notifyAdmins`). |
 | Favourites | same nodes | ported | |
 | Backdated drinks | `jk` modal | ported | (The website's `at` field is web-only on both bots.) |
-| Groups: `/moro` in a chat creates/joins the chat's group | server linked to a web group | adapted | See Groups. |
+| Groups: `/moro` in a chat creates/joins the chat's group | `/moro` in a server creates/joins the server's group | ported | Id `Crypto.guildKey(server id)`, the server id kept encrypted (`guild_enc`) for the membership checks. On the website it is view-and-leave like a Telegram group: no owner, invites or jams. |
 | `adoptLegacyMembers` (imported `groups.csv`) | — | not applicable | Imported memberships are Telegram chat ids (sha256); no Discord server can match them. |
 | `left_chat_member`, `chat_member` updates | on-demand check | adapted | No gateway: `GET /guilds/{id}/members/{user}` when the group is shown or counted; people who left are taken out (cached 5 min). |
-| `rememberChat` (group photo on screens) | — | not applicable | A linked server's group is a web group, and web groups have no photo on screens either. |
+| `rememberChat` (group photo on screens) | — | not done | Screens show no server icon. |
 | `/web` in a group: group page | `/web` in a server | ported | |
 | Announcements in private on next use (`announcement_seen`) | ephemeral follow-up on the next interaction | adapted | Marked seen per announcement, as on Telegram. |
 | `push: true` announcements (Web Push) | DM to Discord-only accounts | adapted | Accounts with a Telegram login get them from Telegram on next use, as before; accounts whose only chat login is Discord get a DM (job in `src/discord/jobs.ts`); Web Push is unchanged. |

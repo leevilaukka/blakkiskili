@@ -67,7 +67,7 @@ export class Stats {
     return this.groupById(this.deps.crypto.groupKey(chatId), metric, days);
   }
 
-  /** As group(), by group id (a Discord server's linked group). */
+  /** As group(), by group id (a Discord server's group). */
   groupById(groupId: string, metric: "count" | "grams", days?: number) {
     const now = this.deps.now();
     const since = days ? now - days * DAY_MS : 0;
@@ -211,6 +211,7 @@ export class Stats {
       activeGroups30: activeGroups(30),
       groupMembers: one("SELECT count(*) AS n FROM group_members"),
       telegramGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'telegram'"),
+      discordGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'discord'"),
       newUsers7: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 7 * DAY_MS),
       newUsers30: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 30 * DAY_MS),
       activeUsers30: activeUsers(30),

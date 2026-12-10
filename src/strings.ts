@@ -589,20 +589,10 @@ export const D = {
   guild_only: "Käytä tätä komentoa palvelimella.",
   rate_limited: "Hidasta vähän: liikaa komentoja lyhyessä ajassa.",
   retry: "Yritä uudelleen",
-  /** Server ↔ group (src/discord/groups.ts). */
+  /** A server as a group (src/discord/groups.ts). */
   groups: {
-    not_linked:
-      "Tätä palvelinta ei ole yhdistetty Bläkkiskili-ryhmään. Ryhmän omistaja luo yhdistämiskoodin ryhmän sivulla verkossa, ja joku, jolla on Palvelimen hallinta -oikeus, antaa täällä <code>/yhdista-ryhma KOODI</code>.",
-    no_web: "Palvelimen ryhmät tarvitsevat verkkosivun, eikä se ole käytössä.",
-    need_manage: "Vain palvelimen hallintaoikeuden (Manage Server) omaava voi yhdistää tai irrottaa palvelimen.",
-    linked: "Palvelin on nyt yhdistetty ryhmään <b>{name}</b>. Jäsenet liittyvät ryhmän listauksiin komennolla /moro.",
-    already: "Palvelin on jo yhdistetty tähän ryhmään.",
-    taken: "Palvelin on jo yhdistetty toiseen ryhmään. Irrota se ensin komennolla /irrota-ryhma.",
-    group_taken: "Ryhmä on jo yhdistetty toiseen palvelimeen. Irrota se ensin ryhmän sivulla.",
-    invalid: "Koodi on väärä tai vanhentunut. Luo uusi koodi ryhmän sivulla.",
-    unlinked: "Palvelin on irrotettu ryhmästä <b>{name}</b>. Ryhmä ja sen jäsenet säilyvät verkossa.",
-    not_linked_short: "Palvelinta ei ole yhdistetty ryhmään.",
-    full: "Ryhmä on täynnä.",
+    /** A server's group whose name the bot couldn't read. */
+    server: "Palvelin",
     moro_already: "Olet jo ryhmän {chat_title} listauksissa.",
     poistu_not_member: "Et ole ryhmän {chat_title} listauksissa.",
   },
@@ -621,7 +611,7 @@ export const D = {
   yhdista_usage:
     "Tällä komennolla yhdistät tämän Discord-tilin tunnukseen, jonka olet luonut toisessa palvelussa. Luo siellä yhdistämiskoodi asetuksista ja anna täällä <code>/yhdista KOODI</code>.",
   help:
-    "Bläkkiskili auttaa sinua ja ystäviäsi seuraamaan rippauksesi (lue: promillejesi) tasoa. Vastaukseni näkyvät vain sinulle, paitsi palvelimen yhteiset listaukset.\n\nLuo ensimmäiseksi tunnus komennolla /tunnus. Sen jälkeen voit kellottaa juomia valikosta /start tai komennolla /juoma, joka myös hakee Alkon valikoimasta. Palvelimella /promillet kertoo kaikkien listauksiin liittyneiden rippitasot, kun palvelin on yhdistetty Bläkkiskili-ryhmään ja jäsenet ovat sanoneet /moro.\n\nKaikki komennot: /komennot",
+    "Bläkkiskili auttaa sinua ja ystäviäsi seuraamaan rippauksesi (lue: promillejesi) tasoa. Vastaukseni näkyvät vain sinulle, paitsi palvelimen yhteiset listaukset.\n\nLuo ensimmäiseksi tunnus komennolla /tunnus. Sen jälkeen voit kellottaa juomia valikosta /start tai komennolla /juoma, joka myös hakee Alkon valikoimasta. Palvelin on oma ryhmänsä: /moro liittää sinut sen listauksiin, ja /promillet kertoo kaikkien liittyneiden rippitasot.\n\nKaikki komennot: /komennot",
   /** Modal titles and field labels (max 45 characters). */
   forms: {
     search: { title: "Hae Alkosta", query: "Tuotteen nimi (ja halutessasi määrä)", placeholder: "karhu 50 cl" },

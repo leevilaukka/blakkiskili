@@ -1,24 +1,17 @@
-// Discord servers as groups. A server is one group: a web group linked to it with a code the
-// group's owner makes on the website (/yhdista-ryhma). /moro on the server joins that group.
+// Discord servers as groups. A server is a group of its own, like a Telegram chat: made on the
+// first /moro there (Groups.joinDiscord), named after the server, with no owner.
 //
 // The bot gets no gateway events (it only answers interactions over HTTP), so it never hears
 // that someone left the server. Instead, whenever the group is shown or counted on the server,
-// the people who joined there are checked with Discord (GET /guilds/{id}/members/{user}), and
-// those who have left are taken out of the group, which also revokes their screen links. Answers
-// are cached for a few minutes so a busy channel doesn't ask Discord again on every command.
+// its members are checked with Discord (GET /guilds/{id}/members/{user}), and those who have left
+// are taken out of the group, which also revokes their screen links. Answers are cached for a few
+// minutes so a busy channel doesn't ask Discord again on every command.
 
 import type { Services } from "../services/index.ts";
 import { MINUTE_MS } from "../lib/units.ts";
 import type { DiscordApi } from "./api.ts";
 
 const CACHE_MS = 5 * MINUTE_MS;
-
-/** Manage Server (MANAGE_GUILD) or Administrator in an interaction's member.permissions. */
-export function canManageGuild(permissions: string | undefined): boolean {
-  if (!permissions || !/^\d+$/.test(permissions)) return false;
-  const p = BigInt(permissions);
-  return (p & (1n << 5n)) !== 0n || (p & (1n << 3n)) !== 0n;
-}
 
 export class GuildMembers {
   /** "guild:user" → when the user was last seen in the guild. In memory only. */
@@ -37,8 +30,8 @@ export class GuildMembers {
   }
 
   /**
-   * Takes out of the group the people who joined on the server and have left it. Returns how many
-   * were taken out. "unknown" answers (Discord down) keep the member.
+   * Takes out of the server's group the members who have left the server. Returns how many were
+   * taken out. "unknown" answers (Discord down) keep the member.
    */
   sync(groupId: string, guildId: string): Promise<number> {
     const running = this.checking.get(groupId);
@@ -51,7 +44,7 @@ export class GuildMembers {
   private async run(groupId: string, guildId: string): Promise<number> {
     const { groups, identities, deps } = this.services;
     let removed = 0;
-    for (const accountId of groups.discordMembers(groupId)) {
+    for (const accountId of groups.memberIds(groupId)) {
       const contact = identities.contacts(accountId).find((c) => c.platform === "discord");
       // Their Discord login was removed since: nothing to check against, so they stay.
       if (!contact) continue;

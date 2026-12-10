@@ -57,6 +57,7 @@ export function adminExportSheets(view: AdminView): AdminExportSheet[] {
     ["Aktiiviset käyttäjätilit · 30 vrk", view.bot.activeUsers30, "tiliä"],
     ["Ryhmät", view.bot.groups, "ryhmää"],
     ["Telegram-ryhmät", view.bot.telegramGroups, "ryhmää"],
+    ["Discord-palvelimet", view.bot.discordGroups, "ryhmää"],
     ["Verkkoryhmät", view.web.webGroups, "ryhmää"],
     ["Verkkoryhmät luotu · 30 vrk", view.web.webGroups30, "ryhmää"],
     ["Aktiiviset ryhmät · 7 vrk", view.bot.activeGroups7, "ryhmää"],

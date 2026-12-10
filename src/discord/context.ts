@@ -41,8 +41,6 @@ export interface DiscordCtx extends MenuCtx {
   user: DiscordUser;
   /** The server the interaction came from; null in DMs. */
   guildId: string | null;
-  /** The member's permissions in the server (a bitfield as a string). */
-  permissions?: string;
   /** Messages to send after the answer (e.g. the CSV files of "Lataa tiedot"). */
   followUps: { message: DiscordMessage; files?: RawFile[] }[];
   deps: DiscordDeps;
@@ -74,7 +72,7 @@ export function legacyExport(ctx: DiscordCtx): { html: string; files: RawFile[] 
  * every interaction (Telegram's are): the account may have a name from Telegram or chosen on
  * the website. /tunnus and "Päivitä nimi" take Discord's.
  */
-export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: string | null, permissions?: string): DiscordCtx {
+export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: string | null): DiscordCtx {
   const { services, config } = deps;
   const ref = { platform: "discord", platformUserId: user.id } as const;
   const identityId = services.identities.key(ref);
@@ -88,7 +86,6 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
   const ctx: DiscordCtx = {
     user,
     guildId,
-    permissions,
     followUps: [],
     deps,
     kili: {

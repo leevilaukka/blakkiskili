@@ -206,7 +206,7 @@
               <Stat label="Käyttäjätilit" value={n.format(view.bot.users)} />
               <Stat label="Uusia tilejä · 7 vrk" value={n.format(view.bot.newUsers7)} sub="30 vrk: {n.format(view.bot.newUsers30)}" />
               <Stat label="Aktiivisia käyttäjiä · 7 vrk" value={n.format(view.bot.activeUsers7)} sub="Juoman kirjanneet · 30 vrk: {n.format(view.bot.activeUsers30)}" />
-              <Stat label="Ryhmät" value={n.format(view.bot.groups)} sub="Telegram {n.format(view.bot.telegramGroups)} · verkko {n.format(view.web.webGroups)}" />
+              <Stat label="Ryhmät" value={n.format(view.bot.groups)} sub="Telegram {n.format(view.bot.telegramGroups)} · Discord {n.format(view.bot.discordGroups)} · verkko {n.format(view.web.webGroups)}" />
               <Stat label="Aktiivisia ryhmiä · 7 vrk" value={n.format(view.bot.activeGroups7)} sub="30 vrk: {n.format(view.bot.activeGroups30)}" />
               <Stat label="Jäsenyyksiä" value={n.format(view.bot.groupMembers)} sub="Käyttäjä–ryhmä-pareja" />
               <Stat label="Juomakirjauksia" value={n.format(view.bot.drinks)} />
