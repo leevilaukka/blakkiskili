@@ -64,9 +64,13 @@ export class Stats {
 
   /** Group totals and top 10 for `days` back (or the group's whole history). */
   group(chatId: number, metric: "count" | "grams", days?: number) {
+    return this.groupById(this.deps.crypto.groupKey(chatId), metric, days);
+  }
+
+  /** As group(), by group id (a Discord server's linked group). */
+  groupById(groupId: string, metric: "count" | "grams", days?: number) {
     const now = this.deps.now();
     const since = days ? now - days * DAY_MS : 0;
-    const groupId = this.deps.crypto.groupKey(chatId);
     const valueExpr = metric === "count" ? "count(*)" : "sum(d.alcohol_mg) / 1000.0";
 
     const top = this.top(

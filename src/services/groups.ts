@@ -455,16 +455,26 @@ export class Groups {
 
   /** Members who have drunk within the estimate window, with their recent drinks (ascending). */
   memberHistories(chatId: number, windowMs = EBAC_WINDOW_MS): MemberHistory[] {
-    return this.members(this.deps.crypto.groupKey(chatId), windowMs).filter((m) => m.drinks.length > 0);
+    return this.historiesOf(this.deps.crypto.groupKey(chatId), windowMs);
+  }
+
+  /** As memberHistories(), by group id. */
+  historiesOf(groupId: string, windowMs = EBAC_WINDOW_MS): MemberHistory[] {
+    return this.members(groupId, windowMs).filter((m) => m.drinks.length > 0);
   }
 
   /** Current status of every member who has drunk within the estimate window. */
   memberStatuses(chatId: number): GroupMemberStatus[] {
+    return this.statusesOf(this.deps.crypto.groupKey(chatId));
+  }
+
+  /** As memberStatuses(), by group id. */
+  statusesOf(groupId: string): GroupMemberStatus[] {
     const now = this.deps.now();
     const sumSince = (drinks: DrinkSample[], ms: number) =>
       drinks.filter((d) => d.createdAt > now - ms).reduce((s, d) => s + d.alcoholMg, 0) / 1000 / STANDARD_DRINK_GRAMS;
 
-    return this.memberHistories(chatId).map((m) => {
+    return this.historiesOf(groupId).map((m) => {
       const ebac = estimateFor(m.body, m.drinks, now);
       return {
         userId: m.userId,

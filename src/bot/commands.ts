@@ -1,5 +1,5 @@
 import type { Bot } from "grammy";
-import type { BotContext } from "./context.ts";
+import type { BotContext, MenuCtx } from "./context.ts";
 import { contactExtras, isPrivate, termsHtml } from "./context.ts";
 import { anonymityView, importIntro, juoView, lateView, registerView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
 import { sendExport, sendGdprExport, sendHtml, sendView } from "./ui.ts";
@@ -16,6 +16,7 @@ import { paramsAt } from "../lib/bac.ts";
 import { DAY_MS, MINUTE_MS, parseIntStrict, roundTo, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { LOGIN_LINK_TTL_MS } from "../services/websessions.ts";
 import { chartLabel, type Profile } from "../services/accounts.ts";
+import type { IdentityRef } from "../services/identities.ts";
 import type { Config } from "../config.ts";
 import type { InlineKeyboardButton } from "grammy/types";
 import { describeError } from "../lib/redact.ts";
@@ -45,11 +46,14 @@ const daysArg = (args: string) => {
   return n > 0 && n <= 3650 ? n : undefined;
 };
 
-async function drinkShortcut(ctx: BotContext, p: Profile, preset: DrinkPreset) {
+/** /kalja033, /kalja05: logs the preset; the reply. */
+export function drinkShortcutText(ctx: MenuCtx, p: Profile, preset: DrinkPreset): string {
   ctx.kili.services.drinks.add(p.id, preset.mg, preset.name, { kcal: preset.kcal });
   const energy = sessionEnergyText(ctx, p);
-  await sendHtml(ctx, `${escapeHtml(randomDrinkResponse())}\n\n${shortPermilles(ctx, p)}${energy ? "\n" + energy : ""}`);
+  return `${escapeHtml(randomDrinkResponse())}\n\n${shortPermilles(ctx, p)}${energy ? "\n" + energy : ""}`;
 }
+
+const drinkShortcut = (ctx: BotContext, p: Profile, preset: DrinkPreset) => sendHtml(ctx, drinkShortcutText(ctx, p, preset));
 
 const signedNum = (v: number) => (v > 0 ? "+" : "") + num(v);
 const READING_UNIT: Record<BacUnit, string> = { permille: "‰", percent: " %", mg_l: " mg/l" };
@@ -59,23 +63,23 @@ const READING_UNIT: Record<BacUnit, string> = { permille: "‰", percent: " %", 
  * estimate at that moment; without, the summary and the latest ones. Everything else (the device,
  * notes, editing, charts) is on the website. The work is the services' (calibration.ts), as there.
  */
-async function measurement(ctx: BotContext, p: Profile, args: string) {
+export function measurementText(ctx: MenuCtx, p: Profile, args: string): string {
   const { services, config } = ctx.kili;
   const t = S.commands.mittaus;
   const tail = `\n\n${t.usage}${config.web.enabled ? t.web : ""}\n${t.disclaimer}`;
-  if (!args.trim()) return sendHtml(ctx, measurementSummary(ctx, p) + tail);
+  if (!args.trim()) return (measurementSummary(ctx, p) + tail);
   const word = args.trim().toLowerCase();
   if (word === "oma" || word === "kokeile") return chooseModel(ctx, p, "calibrated", word === "kokeile");
   if (word === "oletus") return chooseModel(ctx, p, "default");
 
   const typed = parseReadingText(args);
-  if (!typed) return sendHtml(ctx, t.invalid + tail);
+  if (!typed) return (t.invalid + tail);
   const now = services.deps.now();
   const at = typed.clock ? lastClockTime(now, typed.clock.hour, typed.clock.minute) : now;
   const input = parseObservation({ measuredAt: at, value: typed.value, unit: typed.unit }, now);
-  if (typeof input === "string") return sendHtml(ctx, (input === "invalid_time" ? t.invalid_time : t.invalid_value) + tail);
+  if (typeof input === "string") return ((input === "invalid_time" ? t.invalid_time : t.invalid_value) + tail);
   const added = services.calibration.add(p.id, p, input);
-  if (added === "full") return sendHtml(ctx, t.full);
+  if (added === "full") return (t.full);
 
   const item = services.calibration.evaluate(p.id, added);
   const lines = [
@@ -101,17 +105,17 @@ async function measurement(ctx: BotContext, p: Profile, args: string) {
     lines.push(t.no_drinks);
   }
   const more = config.web.enabled ? t.web.trim() : "";
-  return sendHtml(ctx, `${lines.join("\n")}\n\n${t.disclaimer}${more ? ` ${more}` : ""}`);
+  return (`${lines.join("\n")}\n\n${t.disclaimer}${more ? ` ${more}` : ""}`);
 }
 
 /** /mittaus oma, /mittaus kokeile (before it is ready), /mittaus oletus: which model the account's estimates use from now on. */
-async function chooseModel(ctx: BotContext, p: Profile, choice: BacModelChoice, anyway = false) {
+function chooseModel(ctx: MenuCtx, p: Profile, choice: BacModelChoice, anyway = false): string {
   const t = S.commands.mittaus;
   const { calibration } = ctx.kili.services;
-  if (calibration.setModel(p.id, choice, anyway) === "not_ready") return sendHtml(ctx, modelText(calibration.model(p.id)));
+  if (calibration.setModel(p.id, choice, anyway) === "not_ready") return (modelText(calibration.model(p.id)));
   const m = calibration.model(p.id);
-  if (choice === "calibrated" && m.inUse) return sendHtml(ctx, fmt(m.status === "ready" ? t.model_on : t.model_on_trial, paramsText(m.inUse)));
-  return sendHtml(ctx, fmt(t.model_off, { algorithm: m.base.name, version: m.base.version }));
+  if (choice === "calibrated" && m.inUse) return (fmt(m.status === "ready" ? t.model_on : t.model_on_trial, paramsText(m.inUse)));
+  return (fmt(t.model_off, { algorithm: m.base.name, version: m.base.version }));
 }
 
 /** The personal model's two numbers, for the texts. */
@@ -152,7 +156,7 @@ function modelText(m: PersonalModelView): string {
 }
 
 /** The account's readings for /mittaus: counts, the error statistics (from enough readings) and the latest five. */
-function measurementSummary(ctx: BotContext, p: Profile): string {
+function measurementSummary(ctx: MenuCtx, p: Profile): string {
   const t = S.commands.mittaus;
   const { calibration } = ctx.kili.services;
   const items = calibration.items(p.id);
@@ -192,13 +196,12 @@ function modelNote(p: Profile, now: number): string {
 }
 
 /** Private /promillet and /annokset: the long personal summary. */
-async function personalSummary(ctx: BotContext, p: Profile) {
+export function personalSummaryText(ctx: MenuCtx, p: Profile): string {
   const { drinks } = ctx.kili.services;
   const e = drinks.ebacFor(p);
   const hm = hoursMinutes(e.burnHours);
   const recent = drinks.since(p.id, ctx.kili.services.deps.now() - 3 * DAY_MS);
-  await sendHtml(
-    ctx,
+  return (
     fmt(S.long_permilles, {
       permilles: num(e.permilles),
       permilles30Min: num(e.permilles30Min),
@@ -207,13 +210,19 @@ async function personalSummary(ctx: BotContext, p: Profile) {
       hours: hm.hours,
       minutes: hm.minutes,
       drink_list: raw(drinkList(recent, true)),
-    }) + modelNote(p, ctx.kili.services.deps.now()),
+    }) + modelNote(p, ctx.kili.services.deps.now())
   );
 }
 
-async function groupListing(ctx: BotContext, kind: "permilles" | "standardDrinks") {
+const personalSummary = (ctx: BotContext, p: Profile) => sendHtml(ctx, personalSummaryText(ctx, p));
+
+const groupListing = (ctx: BotContext, kind: "permilles" | "standardDrinks") =>
+  sendHtml(ctx, groupListingText(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx), kind));
+
+/** A group's /promillet or /annokset listing. */
+export function groupListingText(ctx: MenuCtx, groupId: string, title: string, kind: "permilles" | "standardDrinks"): string {
   const statuses = ctx.kili.services.groups
-    .memberStatuses(ctx.chat!.id)
+    .statusesOf(groupId)
     .filter((s) => s[kind] > 0)
     .sort((a, b) => b[kind] - a[kind]);
   const item = kind === "permilles" ? S.commands.promillet_item : S.commands.annokset_item;
@@ -229,28 +238,30 @@ async function groupListing(ctx: BotContext, kind: "permilles" | "standardDrinks
     )
     .join("\n");
   const template = kind === "permilles" ? S.commands.promillet_group : S.commands.annokset_group;
-  await sendHtml(ctx, fmt(template, { chat_title: chatTitle(ctx), list: raw(list || S.commands.nobody) }));
+  return fmt(template, { chat_title: title, list: raw(list || S.commands.nobody) });
 }
 
 async function stats(ctx: BotContext, p: Profile | null, args: string, metric: "count" | "grams") {
   const days = daysArg(args);
-  if (isPrivate(ctx)) {
-    if (!p) return sendHtml(ctx, S.user404);
-    const c = ctx.kili.services.drinks.consumption(p.id, days);
-    const std = c.grams / STANDARD_DRINK_GRAMS;
-    return sendHtml(
-      ctx,
-      fmt(S.commands.stats_private, { day_count: c.dayCount, grams: num(c.grams, 1), standard_drinks: num(std, 1), avg: num(std / c.dayCount, 1) }),
-    );
-  }
-  const g = ctx.kili.services.stats.group(ctx.chat!.id, metric, days);
+  if (isPrivate(ctx)) return sendHtml(ctx, p ? personalStatsText(ctx, p, days) : S.user404);
+  return sendHtml(ctx, groupStatsText(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), metric, days));
+}
+
+/** /stats in private: the account's consumption over `days` (or its whole history). */
+export function personalStatsText(ctx: MenuCtx, p: Profile, days?: number): string {
+  const c = ctx.kili.services.drinks.consumption(p.id, days);
+  const std = c.grams / STANDARD_DRINK_GRAMS;
+  return fmt(S.commands.stats_private, { day_count: c.dayCount, grams: num(c.grams, 1), standard_drinks: num(std, 1), avg: num(std / c.dayCount, 1) });
+}
+
+/** /stats and /stats2 in a group: totals and the top drinkers. */
+export function groupStatsText(ctx: MenuCtx, groupId: string, metric: "count" | "grams", days?: number): string {
+  const g = ctx.kili.services.stats.groupById(groupId, metric, days);
   const std = g.grams / STANDARD_DRINK_GRAMS;
   const list = g.top
     .map((t) => `${escapeHtml(t.name)} - ${metric === "count" ? t.value : roundTo(t.value / STANDARD_DRINK_GRAMS, 0)}`)
     .join("\n");
-  return sendHtml(
-    ctx,
-    fmt(S.commands.stats_group, {
+  return fmt(S.commands.stats_group, {
       day_count: g.dayCount,
       grams: num(g.grams, 1),
       standard_drinks: num(std, 1),
@@ -259,32 +270,45 @@ async function stats(ctx: BotContext, p: Profile | null, args: string, metric: "
         metric === "count" ? `${g.globalCount} juomaa` : `${roundTo(g.globalGrams / STANDARD_DRINK_GRAMS, 0)} annosta`,
       unit: metric === "count" ? "juomina" : "annoksina",
       list: raw(list || S.commands.nobody),
-    }),
-  );
+  });
 }
 
 /** The people on a /kuvaaja chart: yourself in private, the chat's members in a group. */
-interface ChartSource {
+export interface ChartSource {
   series: ChartSeries[];
   name: string;
   named: boolean; // a group: always show names
 }
 
 function chartSource(ctx: BotContext, p: Profile | null): ChartSource | null {
+  if (isPrivate(ctx)) return p ? personalChartSource(ctx, p) : null;
+  return groupChartSource(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx));
+}
+
+/** /kuvaaja in private: the account's own line. */
+export function personalChartSource(ctx: MenuCtx, p: Profile): ChartSource {
   const { services } = ctx.kili;
   const now = services.deps.now();
-  if (isPrivate(ctx)) {
-    if (!p) return null;
-    return { series: [{ id: p.id, name: chartLabel(p), body: p, drinks: services.drinks.since(p.id, now - EBAC_WINDOW_MS) }], name: p.name, named: false };
-  }
-  const series = services.groups.memberHistories(ctx.chat!.id).map((m) => ({ id: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks }));
-  return { series, name: chatTitle(ctx), named: true };
+  return { series: [{ id: p.id, name: chartLabel(p), body: p, drinks: services.drinks.since(p.id, now - EBAC_WINDOW_MS) }], name: p.name, named: false };
+}
+
+/** /kuvaaja in a group: the members who have drunk lately. */
+export function groupChartSource(ctx: MenuCtx, groupId: string, title: string): ChartSource {
+  const series = ctx.kili.services.groups.historiesOf(groupId).map((m) => ({ id: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks }));
+  return { series, name: title, named: true };
+}
+
+/** One page of the chart as a PNG, or null when there is nothing to draw. */
+export function chartImage(source: ChartSource | null, now: number, page: number) {
+  if (!source) return null;
+  const result = buildPermilleChart({ title: source.name ? `Promillekuvaaja feat. ${source.name}` : "Promillekuvaaja", series: source.series, now, page, named: source.named });
+  if (!result) return null;
+  return { png: svgToPng(result.svg), caption: fmt(S.commands.kuvaaja_title, { name: source.name }), page: result.page, pages: result.pages, label: result.label };
 }
 
 /** Renders one page of the chart with its ‹ › buttons (none when everything fits on one page). */
 function chartPage(source: ChartSource | null, now: number, page: number, prefix = CB_CHART) {
-  if (!source) return null;
-  const result = buildPermilleChart({ title: source.name ? `Promillekuvaaja feat. ${source.name}` : "Promillekuvaaja", series: source.series, now, page, named: source.named });
+  const result = chartImage(source, now, page);
   if (!result) return null;
   const keyboard: InlineKeyboardButton[][] = [];
   if (result.pages > 1) {
@@ -296,11 +320,7 @@ function chartPage(source: ChartSource | null, now: number, page: number, prefix
       { text: "Seuraava ›", callback_data: go(at + 1) },
     ]);
   }
-  return {
-    photo: new InputFile(svgToPng(result.svg), "kuvaaja.png"),
-    caption: fmt(S.commands.kuvaaja_title, { name: source.name }),
-    keyboard,
-  };
+  return { photo: new InputFile(result.png, "kuvaaja.png"), caption: result.caption, keyboard };
 }
 
 /** /kuvaaja: the group's (or your own) estimated permilles as a chart image, top drinkers first. */
@@ -317,7 +337,7 @@ export async function handleChartPage(ctx: BotContext, data: string) {
 }
 
 /** Fake 20-person group for trying the paging out: /admin_kuvaaja. */
-function demoChartSource(now: number): ChartSource {
+export function demoChartSource(now: number): ChartSource {
   const HOUR = 3_600_000;
   const series = Array.from({ length: 20 }, (_, i) => ({
     id: `demo${i}`,
@@ -406,9 +426,8 @@ export const COMMANDS: CommandDef[] = [
   { name: "web", description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", scope: "all", needsUser: true,
     enabled: (c) => c.web.enabled, run: (ctx, p) => (isPrivate(ctx) ? sendWebLogin(ctx, p!) : sendGroupPage(ctx, p!)) },
   { name: "mittaus", description: "alkometrin lukema arvion rinnalle, esim. /mittaus 0,45", scope: "private", needsUser: true,
-    run: (ctx, p, args) => measurement(ctx, p!, args) },
-  { name: "whoami", description: "näytä omat tietosi", scope: "private", needsUser: true, run: (ctx, p) =>
-      sendHtml(ctx, fmt(S.commands.whoami, { name: p!.name, weight: p!.weight, height: p!.height, gender: p!.gender === "mies" ? S.male : S.female, created: dateTime(p!.createdAt) })) },
+    run: (ctx, p, args) => sendHtml(ctx, measurementText(ctx, p!, args)) },
+  { name: "whoami", description: "näytä omat tietosi", scope: "private", needsUser: true, run: (ctx, p) => sendHtml(ctx, whoamiText(p!)) },
   { name: "help", description: "ohjeet", scope: "all", needsUser: false, run: (ctx) =>
       sendHtml(ctx, fmt(S.commands.help, { web: raw(ctx.kili.config.web.enabled ? S.commands.help_web : "") })) },
   { name: "komennot", description: "kaikki komennot", scope: "all", needsUser: false, run: (ctx) =>
@@ -423,12 +442,7 @@ export const COMMANDS: CommandDef[] = [
     } },
   { name: "admin_stats", description: "botin tilastot (admin)", scope: "private", needsUser: false, run: async (ctx) => {
       if (!ctx.from || !ctx.kili.config.adminIds.includes(ctx.from.id)) return sendHtml(ctx, S.unauthorized);
-      const g = ctx.kili.services.stats.global();
-      return sendHtml(ctx, fmt(S.commands.admin_stats, {
-        users: g.users, active14: g.activeUsers14, active7: g.activeUsers7,
-        groups: g.groups, groups14: g.activeGroups14, groups7: g.activeGroups7, drinks: g.drinks,
-        list: g.top.map((t) => `${t.name} - ${t.value}`).join("\n"),
-      }));
+      return sendHtml(ctx, adminStatsText(ctx));
     } },
 ];
 
@@ -465,39 +479,63 @@ const isEnabled = (def: CommandDef, config: Config) => def.enabled?.(config) ?? 
 
 /** /yhdista KOODI: links this Telegram login to an account made on another platform. */
 async function redeemLinkCode(ctx: BotContext, args: string) {
+  if (!ctx.from) return sendHtml(ctx, S.commands.yhdista.usage);
+  return sendHtml(ctx, redeemLinkCodeText(ctx, { platform: "telegram", platformUserId: ctx.from.id }, args));
+}
+
+/** Links the login `ref` to the account whose code `args` is; the reply. Sets the context's profile. */
+export function redeemLinkCodeText(ctx: MenuCtx, ref: IdentityRef, args: string): string {
   const { services } = ctx.kili;
   const t = S.commands.yhdista;
-  if (!args.trim() || !ctx.from) return sendHtml(ctx, t.usage);
-  const r = services.identities.redeemLinkCode(args, { platform: "telegram", platformUserId: ctx.from.id });
-  if (!r.ok) return sendHtml(ctx, t[r.reason]);
+  if (!args.trim()) return t.usage;
+  const r = services.identities.redeemLinkCode(args, ref);
+  if (!r.ok) return t[r.reason];
   const profile = services.accounts.get(r.accountId)!;
   ctx.kili.profile = profile;
-  return sendHtml(ctx, fmt(t.done, { name: profile.name }));
+  return fmt(t.done, { name: profile.name });
 }
+
+const sendWebLogin = (ctx: BotContext, p: Profile) => sendHtml(ctx, webLoginText(ctx, p));
 
 /**
  * /web: a single-use link that signs this account in on the website. The token is in the URL
  * fragment, which browsers never send to servers, so it doesn't end up in any access log.
  */
-async function sendWebLogin(ctx: BotContext, p: Profile) {
+export function webLoginText(ctx: MenuCtx, p: Profile): string {
   const { services, config, identityId } = ctx.kili;
   const { token } = services.webSessions.createLoginLink(p.id, identityId);
   const link = webLink(`${config.web.origin}/login#t=${token}`, "Avaa Bläkkiskili");
-  return sendHtml(ctx, fmt(S.commands.web, { link, minutes: LOGIN_LINK_TTL_MS / MINUTE_MS }));
+  return fmt(S.commands.web, { link, minutes: LOGIN_LINK_TTL_MS / MINUTE_MS });
 }
 
 /** /web in a group: a link to the group's page on the website. Signing in is left to /web in private. */
-async function sendGroupPage(ctx: BotContext, p: Profile) {
+const sendGroupPage = (ctx: BotContext, p: Profile) =>
+  sendHtml(ctx, groupPageText(ctx, p, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx)));
+
+export function groupPageText(ctx: MenuCtx, p: Profile, groupId: string, title: string): string {
   const { services, config } = ctx.kili;
-  const chatId = ctx.chat!.id;
-  const link = webLink(`${config.web.origin}/groups/${services.deps.crypto.groupKey(chatId)}`, "Avaa ryhmän sivu");
+  const link = webLink(`${config.web.origin}/groups/${groupId}`, "Avaa ryhmän sivu");
   const t = S.commands.web_group;
-  return sendHtml(ctx, fmt(t.text, { chat_title: chatTitle(ctx), link, join: services.groups.isMember(p.id, chatId) ? "" : t.join }));
+  return fmt(t.text, { chat_title: title, link, join: services.groups.isMemberOf(p.id, groupId) ? "" : t.join });
+}
+
+/** /whoami */
+export const whoamiText = (p: Profile) =>
+  fmt(S.commands.whoami, { name: p.name, weight: p.weight, height: p.height, gender: p.gender === "mies" ? S.male : S.female, created: dateTime(p.createdAt) });
+
+/** /admin_stats */
+export function adminStatsText(ctx: MenuCtx): string {
+  const g = ctx.kili.services.stats.global();
+  return fmt(S.commands.admin_stats, {
+    users: g.users, active14: g.activeUsers14, active7: g.activeUsers7,
+    groups: g.groups, groups14: g.activeGroups14, groups7: g.activeGroups7, drinks: g.drinks,
+    list: g.top.map((t) => `${t.name} - ${t.value}`).join("\n"),
+  });
 }
 
 // Telegram drops links to localhost (and other plain-http hosts) from HTML, which leaves only the
 // link text. For those (development) show the URL itself, to copy into a browser.
-const webLink = (url: string, text: string) =>
+export const webLink = (url: string, text: string) =>
   url.startsWith("https://") ? raw(`<a href="${escapeHtml(url)}">${escapeHtml(text)}</a>`) : raw(`<code>${escapeHtml(url)}</code>`);
 
 /** Commands shown in Telegram's "/" menu. */
