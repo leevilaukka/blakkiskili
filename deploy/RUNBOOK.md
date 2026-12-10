@@ -223,3 +223,34 @@ The Discord bot (`src/discord/`) is part of the same process and uses the websit
 - A leaked bot token: reset it (§0). Nothing in the database is reachable with it.
 - A leaked public key is harmless (it only verifies). Replace it only if the portal makes you.
 - The bot never logs interaction tokens, the bot token or raw Discord errors (`describeError`); if one ever shows up in the logs, the token is in the log line: reset it.
+
+## 10. Discord Activity
+
+The Activity shows the server's group's event screen inside a Discord voice channel (`web/src/routes/discord`). It needs the Discord bot (§9) and `DISCORD_ACTIVITY=1`. Discord serves the page from `https://<application id>.discordsays.com` through its own proxy, which forwards to our site. The page signs in with the Embedded App SDK (`identify` only), and `POST /api/discord/activity` checks with Discord, using the bot token, that the person is in that Activity instance and which server it runs on. It then answers with a one-hour screen token for that server's group. The token is held in the page's memory and sent as `Authorization: Bearer`, since our cookies aren't sent inside Discord's iframe.
+
+**Set up** (once, after §9):
+1. Developer Portal → the application → *Activities* → *Settings*: turn on *Enable Activities*. Discord creates an Entry Point command ("Launch") for it.
+2. *Activities* → *URL Mappings*: one mapping, prefix `/` → target `blakkiskili.party` (no scheme, no path). Discord opens the Activity at the mapping's root with its launch parameters (`frame_id`, `instance_id`…), and `src/web/static.ts` redirects that to `/discord` with the same query. API calls (`/api/...`) and the app's files go through the same mapping.
+3. *OAuth2*: nothing to add. The Activity's code exchange has no redirect URI.
+4. In `.env`: `DISCORD_ACTIVITY=1`, then `docker compose up -d`. On start, the bot replaces the commands and includes its own Entry Point command (`näyttö`, which launches the Activity). (Without `DISCORD_ACTIVITY`, registration keeps whatever Entry Point command Discord has, since Discord refuses a command list that drops it.) Turn on `DISCORD_ACTIVITY` **after** step 1: before that, Discord refuses the Entry Point command, and the log shows `Discord: could not register commands`.
+5. Check:
+   - `curl -sI https://blakkiskili.party/discord` shows `frame-ancestors https://discord.com https://ptb.discord.com https://canary.discord.com https://<id>.discordsays.com`, and every other page still shows `frame-ancestors 'none'`.
+   - On a test server where someone has said `/moro` (§9), join a voice channel → *Activities* (rocket button) → Bläkkiskili. Approve the sign-in once. The group's chart shows, and members who hide on screens are "Nimetön".
+   - Check that it updates within a few seconds after someone logs a drink. If it takes about 10 s, the live stream doesn't get through Discord's proxy and the page has fallen back to polling. That works, but note it.
+   - Try the Activity in picture-in-picture (leave the voice channel view) and on a phone.
+   - On a server where nobody has said `/moro`, it says "Palvelimella ei ole vielä ryhmää".
+
+**Local development**: use a second application in the Developer Portal for development, so the real one's URL mapping and commands are never pointed at a laptop.
+1. Run `bun run web:build`, then run the bot with `WEB_ENABLED=1`, the development application's `DISCORD_*` variables and `DISCORD_ACTIVITY=1`.
+2. Run `cloudflared tunnel --url http://localhost:8081` (a quick tunnel, no account needed). It prints `https://<random>.trycloudflare.com`. Set `WEB_ORIGIN` to it and restart the bot.
+3. Set the development application's URL mapping `/` → `<random>.trycloudflare.com` and its *Interactions Endpoint URL* → `https://<random>.trycloudflare.com/api/discord/interactions`.
+4. The quick tunnel's name changes on every run, so update both each time. Vite's dev server (`:5173`) won't do here: the Activity needs the bot's server for the start redirect and the frame policy.
+
+**Privacy**: everyone in the voice channel who opens the Activity sees the group's names and promilles, as on any screen (hidden members are "Nimetön"). Discord sees that the Activity is used and serves the page's traffic through its proxy. The privacy text says so (`src/strings.ts`).
+
+**Roll back**: remove `DISCORD_ACTIVITY` and restart. The endpoint answers 404 and `/discord` can no longer be framed. The Entry Point command stays registered (Discord doesn't allow a bulk update to remove it), so also turn *Enable Activities* off in the portal, or launching it shows an error.
+
+**Incidents**:
+- Kill every Activity screen: same as §7's `DELETE FROM screen_tokens`, with `DELETE FROM activity_screens`.
+- An Activity token is valid for an hour and only for the group of the server where the Activity runs. It is minted only after Discord confirms the person is in that instance. A leaked one shows that group's screen until it expires.
+- The endpoint accepts writes from exactly one other origin, `https://<application id>.discordsays.com`, still with the `X-Kili` header. No other endpoint accepts that origin.
