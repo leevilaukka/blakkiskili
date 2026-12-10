@@ -103,7 +103,7 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
         notifyAdmins: deps.notifyAdmins,
         sendLegacyExport: async () => {
           const out = legacyExport(ctx);
-          ctx.followUps.push({ message: { ...htmlMessage(out.html), flags: 64 }, files: out.files.length ? out.files : undefined });
+          ctx.followUps.push({ message: { ...htmlMessage(out.html), flags: guildId ? 64 : 0 }, files: out.files.length ? out.files : undefined });
           return out.files.length > 0;
         },
       },

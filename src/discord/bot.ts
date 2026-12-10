@@ -31,6 +31,11 @@ import { notifyDiscordAdmins } from "./notify.ts";
 /** Interactions older (or newer) than this are refused: a captured request can't be replayed later. */
 const MAX_CLOCK_SKEW_S = 5 * 60;
 const EPHEMERAL = MessageFlags.Ephemeral;
+/**
+ * An answer only for the person: ephemeral on a server. A DM is theirs alone, so there it is an
+ * ordinary message that stays in the chat, as the Telegram bot's private replies do.
+ */
+const privately = (i: { guild_id?: string }) => (i.guild_id ? EPHEMERAL : 0);
 
 export interface DiscordBotOptions {
   api: DiscordApi;
@@ -127,7 +132,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     if (unseen.length === 0) return;
     services.announcements.markSeen(p.id, unseen.map((a) => a.id));
     const html = unseen.map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) })).join("\n\n");
-    await api.followUp(i.token, { embeds: [embed(html)], flags: EPHEMERAL }).catch((e) => console.error("Could not send announcements:", describeError(e)));
+    await api.followUp(i.token, { embeds: [embed(html)], flags: privately(i) }).catch((e) => console.error("Could not send announcements:", describeError(e)));
   }
 
   const failed = (i: Interaction) => (e: unknown) => {
@@ -143,10 +148,10 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   function command(i: Interaction): Response {
     const name = i.data?.name ?? "";
     const def = DISCORD_COMMANDS.find((c) => c.name === name);
-    if (!def || !(def.enabled?.(config) ?? true)) return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(S.unknown_text), flags: EPHEMERAL } });
+    if (!def || !(def.enabled?.(config) ?? true)) return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(S.unknown_text), flags: privately(i) } });
     services.stats.recordCommand(name);
     const ctx = ctxOf(i);
-    const reply = (html: string) => json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(html), flags: EPHEMERAL } });
+    const reply = (html: string) => json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(html), flags: privately(i) } });
     if (def.guildOnly && !ctx.guildId) return reply(D.guild_only);
     const p = ctx.kili.profile;
     if (def.needsUser && !p) return reply(D.user404);
@@ -158,14 +163,13 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     }
 
     const input = commandInput(i);
-    const ephemeral = !(def.isPublic?.(ctx) ?? false);
     enqueue(ctx.user.id, async () => {
       const fresh = ctxOf(i);
       // Starting a command abandons a flow in progress, as on Telegram.
       if (fresh.kili.identityId) services.pending.clear(fresh.kili.identityId);
       await answer(i, fresh, await def.run(fresh, input)).catch(failed(i));
     });
-    return json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: ephemeral ? EPHEMERAL : 0 } });
+    return json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: def.isPublic?.(ctx) ? 0 : privately(i) } });
   }
 
   function commandInput(i: Interaction): CommandInput {
@@ -233,7 +237,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     for (const row of i.data?.components ?? []) {
       for (const c of row.components ?? (row.component ? [row.component] : [])) values[c.custom_id] = c.value ?? "";
     }
-    // From a button: update that message. From a command (/tunnus): a new, ephemeral one.
+    // From a button: update that message. From a command (/tunnus): a new one, only for the person.
     const fromMessage = !!i.message;
     enqueue(ctx.user.id, async () => {
       const fresh = ctxOf(i);
@@ -243,7 +247,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     return json(
       fromMessage
         ? { type: InteractionResponseType.DeferredMessageUpdate }
-        : { type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: EPHEMERAL } },
+        : { type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: privately(i) } },
     );
   }
 
@@ -317,7 +321,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 
     if (i.type === InteractionType.ApplicationCommandAutocomplete) return autocomplete(i);
     if (limiter.hit(user.id) !== "ok") {
-      return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(D.rate_limited), flags: EPHEMERAL } });
+      return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(D.rate_limited), flags: privately(i) } });
     }
     switch (i.type) {
       case InteractionType.ApplicationCommand:

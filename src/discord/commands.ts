@@ -2,8 +2,8 @@
 // and descriptions, with options where Telegram takes typed arguments. docs/discord-parity.md
 // lists what each one does here compared with Telegram.
 //
-// Answers are ephemeral (only the person sees them), except the group listings on a server,
-// which are public as they are in Telegram groups.
+// On a server, answers are ephemeral (only the person sees them), except the group listings,
+// which are public as they are in Telegram groups. In a DM they are ordinary messages.
 
 import type { RawFile } from "@discordjs/rest";
 import {
@@ -94,7 +94,7 @@ export interface DiscordCommand {
   guildOnly?: boolean;
   needsUser: boolean;
   enabled?: (config: Config) => boolean;
-  /** Answer publicly (group listings on a server); ephemeral otherwise. */
+  /** Answer publicly (group listings on a server); otherwise only for the person (bot.ts `privately`). */
   isPublic?: (ctx: DiscordCtx) => boolean;
   /** A button's data whose form opens instead of an answer (/tunnus, /jalkikellotus). */
   form?: string;

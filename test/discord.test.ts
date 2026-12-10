@@ -45,6 +45,8 @@ function fakeDiscord() {
   const members = new Set<string>();
   const closedDms = new Set<string>();
   const instances = new Map<string, unknown>();
+  /** The application's registered commands. */
+  let commands: any[] = [];
   let webhookDelay = 0;
   /** Webhook calls Discord refuses first, as when the bot's edit beats its acknowledgement there. */
   let unacknowledged = 0;
@@ -72,6 +74,16 @@ function fakeDiscord() {
       return notFound(10015);
     }
     if (path === "/users/@me/channels") return ok({ id: `dm${body.recipient_id}` });
+    if (/^\/applications\/\d+\/commands$/.test(path)) {
+      if (method === "PUT") {
+        // As Discord: a bulk overwrite may not drop the Entry Point command (50240).
+        if (commands.some((c) => c.type === 4) && !body.some((c: any) => c.type === 4)) {
+          return new Response(JSON.stringify({ code: 50240, message: "You cannot remove this app's Entry Point command" }), { status: 400, headers: { "content-type": "application/json" } });
+        }
+        commands = body.map((c: any, n: number) => ({ id: c.id ?? `c${n}`, ...c }));
+      }
+      return ok(commands);
+    }
     const dm = /^\/channels\/dm(\d+)\/messages$/.exec(path);
     if (dm) {
       return closedDms.has(dm[1]!)
@@ -91,6 +103,9 @@ function fakeDiscord() {
     members,
     closedDms,
     instances,
+    /** Commands Discord has, e.g. the Entry Point it makes when Activities are turned on. */
+    setCommands: (list: any[]) => (commands = list),
+    commands: () => commands,
     setWebhookDelay: (ms: number) => (webhookDelay = ms),
     refuseWebhooks: (n: number) => (unacknowledged = n),
     /** Holds every webhook call until the returned function is called. */
@@ -269,7 +284,7 @@ describe("Discord: accounts", () => {
     await h.command("22", "tunnus");
     const r = await h.submit("22", "f:r", { weight: "abc", height: "180" }, false);
     expect(r.answer.type).toBe(5);
-    expect(r.answer.data.flags).toBe(64);
+    expect(r.answer.data.flags).toBe(0); // a DM: an ordinary message
     expect(r.text).toContain("Paino");
     expect(h.buttons(r)).toContain("m:r");
     expect(h.services.accounts.byIdentity(h.services.identities.key({ platform: "discord", platformUserId: "22" }))).toBeNull();
@@ -277,10 +292,11 @@ describe("Discord: accounts", () => {
 
   test("commands that need an account say how to make one, privately", async () => {
     const h = await harness();
-    const r = await h.command("23", "kalja033");
+    const r = await h.command("23", "kalja033", [], {});
     expect(r.answer.type).toBe(4);
     expect(r.answer.data.flags).toBe(64);
     expect(r.answer.data.embeds[0].description).toContain("/tunnus");
+    expect((await h.command("23", "kalja033")).answer.data.flags).toBe(0); // in a DM nobody else sees it anyway
   });
 
   test("/yhdista links this Discord login to an existing Telegram account", async () => {
@@ -318,11 +334,12 @@ describe("Discord: accounts", () => {
 });
 
 describe("Discord: drinks", () => {
-  test("/kalja033 logs a beer and answers only to the person", async () => {
+  test("/kalja033 logs a beer and answers only to the person: ephemeral on a server, an ordinary message in a DM", async () => {
     const h = await harness();
     const p = await h.register("31");
+    expect((await h.command("31", "kalja033", [], {})).answer).toEqual({ type: 5, data: { flags: 64 } });
     const r = await h.command("31", "kalja033");
-    expect(r.answer).toEqual({ type: 5, data: { flags: 64 } });
+    expect(r.answer).toEqual({ type: 5, data: { flags: 0 } });
     expect(r.text).toContain("‰");
     expect(h.services.drinks.last(p.id)?.description).toContain("kalja033");
   });
@@ -526,6 +543,22 @@ describe("Discord: a server is a group", () => {
   });
 });
 
+describe("Discord: command registration", () => {
+  test("keeps the Entry Point command Discord made, which a bulk overwrite may not remove", async () => {
+    const h = await harness();
+    const entry = { id: "900", name: "launch", description: "", type: 4, handler: 2, integration_types: [0], contexts: [0], version: "1", application_id: APP_ID };
+    h.discord.setCommands([entry]);
+    await h.api.putCommands(commandPayload(h.config));
+    const names = h.discord.commands().map((c) => c.name);
+    expect(names).toContain("promillet");
+    expect(h.discord.commands().find((c) => c.type === 4)).toEqual({ id: "900", name: "launch", description: "", type: 4, handler: 2, integration_types: [0], contexts: [0] });
+    // Without one, the list is sent as it is.
+    h.discord.setCommands([]);
+    await h.api.putCommands(commandPayload(h.config));
+    expect(h.discord.commands().some((c) => c.type === 4)).toBe(false);
+  });
+});
+
 describe("Discord: admins and notifications", () => {
   test("admin commands: discord:<id> in ADMIN_IDS, or an account with an admin Telegram login", async () => {
     const h = await harness();
@@ -638,9 +671,9 @@ describe("Discord: secrets and order", () => {
     const acks: Response[] = [];
     for (const r of requests) acks.push(await h.bot.handle(r));
     expect(await Promise.all(acks.map((r) => r.json()))).toEqual([
-      { type: 5, data: { flags: 64 } },
-      { type: 5, data: { flags: 64 } },
-      { type: 5, data: { flags: 64 } },
+      { type: 5, data: { flags: 0 } },
+      { type: 5, data: { flags: 0 } },
+      { type: 5, data: { flags: 0 } },
     ]);
     // While Discord holds the first person's first answer, the other person's answer is on its way,
     // and the first person's second command waits its turn.

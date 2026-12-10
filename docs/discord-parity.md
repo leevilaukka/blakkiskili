@@ -23,15 +23,16 @@ of doing it), **not applicable** (with the reason).
 
 ## Commands (`COMMANDS` in `src/bot/commands.ts`)
 
-Scopes: Telegram's private-only commands work anywhere on Discord because replies are
-**ephemeral** (only the person sees them). Group listings (`/promillet`, `/annokset`, `/kuvaaja`,
+Scopes: Telegram's private-only commands work anywhere on Discord because on a server replies
+are **ephemeral** (only the person sees them). Group listings (`/promillet`, `/annokset`, `/kuvaaja`,
 `/stats`, `/stats2` in a server) are the only public replies, as they are the only public ones in
-Telegram groups.
+Telegram groups. In the bot's DM, replies are ordinary messages that stay in the chat, as the
+Telegram bot's private replies do (ephemeral ones there would vanish on reload).
 
 | Telegram | Discord | Status | Notes |
 |---|---|---|---|
 | `/start` (+ deep links `juo`, `tunnus`) | `/start` | adapted | Opens the same menu tree. Deep links come from Telegram's inline mode, which Discord replaces with autocomplete, so they aren't needed. |
-| `/promillet` | `/promillet` | ported | Private: personal summary (ephemeral). Server: the server's group's listing (public). |
+| `/promillet` | `/promillet` | ported | DM: personal summary. Server: the server's group's listing (public). |
 | `/annokset` | `/annokset` | ported | As above. |
 | `/kuvaaja` (+ ‹ › pages) | `/kuvaaja` | ported | Same SVG (`chart.ts`) rendered to PNG (`render.ts`), sent as an attachment; ‹ › buttons swap the attachment. Same colours. |
 | `/moro` | `/moro` | ported | Joins the server's group, made on the first `/moro` like a Telegram chat's (`Groups.joinDiscord`, kind `discord`, named after the server). |
@@ -49,7 +50,7 @@ Telegram groups.
 | `/data` | `/data` | adapted | CSV files as attachments; needs a Telegram login on the account (`no_telegram` otherwise). |
 | `/tiedot` | `/tiedot` | ported | The GDPR zip as an attachment. |
 | `/yhdista KOODI` | `/yhdista koodi:` | ported | Links this Discord login to an existing account (e.g. a Telegram one). Only with `ACCOUNT_LINKING`, like Telegram. |
-| `/web` | `/web` | ported | Private: a single-use sign-in link (ephemeral). Server: the server's group's page. |
+| `/web` | `/web` | ported | DM: a single-use sign-in link. Server: the server's group's page. |
 | `/mittaus [lukema / oma / kokeile / oletus]` | `/mittaus [lukema:]` | ported | Same parser (`parseReadingText`) and service. |
 | `/whoami` | `/whoami` | ported | |
 | `/help` | `/help` | ported | |
@@ -134,7 +135,7 @@ Discord (marked *modal*).
 | `left_chat_member`, `chat_member` updates | on-demand check | adapted | No gateway: `GET /guilds/{id}/members/{user}` when the group is shown or counted; people who left are taken out (cached 5 min). |
 | `rememberChat` (group photo on screens) | — | not done | Screens show no server icon. |
 | `/web` in a group: group page | `/web` in a server | ported | |
-| Announcements in private on next use (`announcement_seen`) | ephemeral follow-up on the next interaction | adapted | Marked seen per announcement, as on Telegram. |
+| Announcements in private on next use (`announcement_seen`) | follow-up on the next interaction, only for the person | adapted | Marked seen per announcement, as on Telegram. |
 | `push: true` announcements (Web Push) | DM to Discord-only accounts | adapted | Accounts with a Telegram login get them from Telegram on next use, as before; accounts whose only chat login is Discord get a DM (job in `src/discord/jobs.ts`); Web Push is unchanged. |
 | Inactivity warning DM (`inactivity.ts`, `notifyAccount`) | DM | ported | Order: Telegram → Discord DM → Web Push. Closed DMs count as undeliverable, like a blocked bot. |
 | Admin alerts (`createAdminAlerts`) | DM | ported | Sent to Telegram admins and Discord admins (`ADMIN_IDS` entries `discord:<id>`). |

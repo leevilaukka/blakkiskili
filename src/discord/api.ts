@@ -8,7 +8,9 @@
 
 import { REST, type RawFile } from "@discordjs/rest";
 import {
+  ApplicationCommandType,
   Routes,
+  type APIApplicationCommand,
   type RESTPatchAPIWebhookWithTokenMessageJSONBody,
   type RESTPostAPIChannelMessageJSONBody,
   type RESTPostAPIWebhookWithTokenJSONBody,
@@ -113,8 +115,25 @@ export class DiscordApi {
   // ---------- the bot ----------
 
   /** Replaces the application's global commands (scripts/discord-commands.ts and startup). */
-  putCommands(commands: RESTPutAPIApplicationCommandsJSONBody) {
-    return this.rest.put(Routes.applicationCommands(this.opts.applicationId), { body: commands });
+  /**
+   * Replaces the application's commands. An Entry Point command Discord already has (made when
+   * Activities were turned on in the portal) is kept when `commands` has none: Discord refuses a
+   * bulk overwrite that would remove it (50240), e.g. from a bot without DISCORD_ACTIVITY.
+   */
+  async putCommands(commands: RESTPutAPIApplicationCommandsJSONBody) {
+    const route = Routes.applicationCommands(this.opts.applicationId);
+    let body = commands;
+    if (!commands.some((c) => c.type === ApplicationCommandType.PrimaryEntryPoint)) {
+      const current = (await this.rest.get(route)) as APIApplicationCommand[];
+      const entry = Array.isArray(current) ? current.find((c) => c.type === ApplicationCommandType.PrimaryEntryPoint) : undefined;
+      if (entry) {
+        const { id, name, description, type, handler, integration_types, contexts } = entry;
+        // With its id, the overwrite keeps that same command (the type has no id field).
+        const keep = { id, name, description, type, handler, integration_types, contexts: contexts ?? undefined };
+        body = [...commands, keep as unknown as RESTPutAPIApplicationCommandsJSONBody[number]];
+      }
+    }
+    return this.rest.put(route, { body });
   }
 
   /** Sends a DM. Never throws. */
