@@ -446,9 +446,11 @@ describe("Discord: a server is a group", () => {
     const groupId = h.services.groups.discordGroupId(GUILD);
     const moro = await h.command("43", "moro", [], {});
     expect(moro.text).toContain("Testipalvelin");
-    expect(moro.answer.data.flags).toBe(64);
+    expect(moro.answer).toEqual({ type: 5, data: { flags: 0 } });
     expect(h.services.groups.get(groupId)).toMatchObject({ kind: "discord", name: "Testipalvelin", memberCount: 1 });
-    expect((await h.command("43", "moro", [], {})).text).toContain("Olet jo");
+    const again = await h.command("43", "moro", [], {});
+    expect(again.text).toContain("Olet jo");
+    expect(again.answer.data.flags).toBe(64);
     await h.command("43", "kalja05");
     h.clock.now += 30 * 60_000;
     const listing = await h.command("41", "promillet", [], {});

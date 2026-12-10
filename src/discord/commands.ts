@@ -2,8 +2,8 @@
 // and descriptions, with options where Telegram takes typed arguments. docs/discord-parity.md
 // lists what each one does here compared with Telegram.
 //
-// On a server, answers are ephemeral (only the person sees them), except the group listings,
-// which are public as they are in Telegram groups. In a DM they are ordinary messages.
+// On a server, answers are ephemeral (only the person sees them), except the group listings
+// and a joining /moro, which are public as they are in Telegram groups. In a DM they are ordinary messages.
 
 import type { RawFile } from "@discordjs/rest";
 import {
@@ -94,7 +94,7 @@ export interface DiscordCommand {
   guildOnly?: boolean;
   needsUser: boolean;
   enabled?: (config: Config) => boolean;
-  /** Answer publicly (group listings on a server); otherwise only for the person (bot.ts `privately`). */
+  /** Answer publicly (group listings and a joining /moro on a server); otherwise only for the person (bot.ts `privately`). */
   isPublic?: (ctx: DiscordCtx) => boolean;
   /** A button's data whose form opens instead of an answer (/tunnus, /jalkikellotus). */
   form?: string;
@@ -239,6 +239,8 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     description: "liity ryhmän listauksiin",
     guildOnly: true,
     needsUser: true,
+    // Joining is announced; "you already are in" is only for the person.
+    isPublic: (ctx) => onServer(ctx) && !ctx.kili.services.groups.isMemberOf(ctx.kili.profile!.id, ctx.kili.services.groups.discordGroupId(ctx.guildId!)),
     run: async (ctx) => {
       // As in Telegram: the first /moro makes the server's group, and each one refreshes its name.
       const { groups } = ctx.kili.services;

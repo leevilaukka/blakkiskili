@@ -25,7 +25,7 @@ of doing it), **not applicable** (with the reason).
 
 Scopes: Telegram's private-only commands work anywhere on Discord because on a server replies
 are **ephemeral** (only the person sees them). Group listings (`/promillet`, `/annokset`, `/kuvaaja`,
-`/stats`, `/stats2` in a server) are the only public replies, as they are the only public ones in
+`/stats`, `/stats2` in a server) and a `/moro` that joins are the only public replies, as they are public in
 Telegram groups. In the bot's DM, replies are ordinary messages that stay in the chat, as the
 Telegram bot's private replies do (ephemeral ones there would vanish on reload).
 
