@@ -33,6 +33,8 @@ export interface Config {
      * deletion. Both keys are required to turn it on; see scripts/vapid.ts.
      */
     push?: { publicKey: string; privateKey: string };
+    /** CAST_APP_ID: the Google Cast receiver registered as <origin>/cast; casting is off without. */
+    castAppId?: string;
   };
   /**
    * Website sign-in methods besides Telegram, each on only when configured (see .env.example).
@@ -96,6 +98,13 @@ function vapidKeys(): Config["web"]["push"] {
   if (!publicKey && !privateKey) return undefined;
   if (!publicKey || !privateKey) throw new Error("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be set together (or neither)");
   return { publicKey, privateKey };
+}
+
+function castAppId(): string | undefined {
+  const id = (process.env.CAST_APP_ID ?? "").trim().toUpperCase();
+  if (!id) return undefined;
+  if (!/^[0-9A-F]{8}$/.test(id)) throw new Error("CAST_APP_ID must be the Cast console's application id (8 characters, 0-9 and A-F)");
+  return id;
 }
 
 function required(name: string): string {
@@ -199,6 +208,7 @@ export function loadConfig(): Config {
       port: intEnv("WEB_PORT", 8081),
       distDir: process.env.WEB_DIST || "./web/build",
       push: vapidKeys(),
+      castAppId: castAppId(),
     },
     auth: {
       discord: oauthClient("DISCORD"),

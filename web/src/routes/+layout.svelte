@@ -18,7 +18,7 @@
   const onLogin = $derived(["/login", "/signup", "/liity", "/jam"].includes(page.url.pathname) || page.url.pathname.startsWith("/liity/"));
   // Event screens are opened by a link and need no account; so is the Discord Activity's screen,
   // matched by route: inside Discord the address is / with launch parameters (src/hooks.ts).
-  const onScreen = $derived(page.url.pathname === "/screen" || page.route.id === "/discord");
+  const onScreen = $derived(["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord");
   // The help, terms and privacy texts can be read before signing in.
   const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
 

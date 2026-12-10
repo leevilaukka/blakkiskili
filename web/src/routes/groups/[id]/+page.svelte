@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import type { GroupView } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import { canCast, castEnabled, castFailed, castScreen, castUnsupported } from "#lib/cast.ts";
+  import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
   import GroupAvatar from "#lib/GroupAvatar.svelte";
   import Icon from "#lib/Icon.svelte";
@@ -49,7 +49,9 @@
     }
   }
 
+  let castOffered = $state(false);
   onMount(() => {
+    canCast().then((can) => (castOffered = can));
     const source = new EventSource(`/api/groups/${id}/events`);
     source.addEventListener("update", (e) => {
       view = JSON.parse((e as MessageEvent).data);
@@ -124,16 +126,11 @@
       fresh = { kind: "screen", url: `${origin()}/screen#t=${r.token}` };
       view = await api.group(id);
     });
-  /** Makes a screen link and casts it straight to a display; the link is not shown. */
+  /** Makes a screen link and goes to send it to a display; the link is not shown. */
   const castNow = () =>
     run(async () => {
-      if (!canCast) {
-        error = castUnsupported;
-        return;
-      }
       const r = await api.createGroupScreen(id, Number(hours));
-      view = await api.group(id);
-      if (!(await castScreen(r.token, () => {}))) error = castFailed;
+      location.assign(castPage(r.token)); // a full page load: only that page may load Google's SDK
     });
   const revokeScreen = (ref: string) =>
     run(async () => {
@@ -214,7 +211,7 @@
           {/if}
           {#if !query.trim() && view.members.length > MEMBERS_SHOWN + 2}
             <button class="btn btn-ghost btn-sm mt-2" onclick={() => (allMembers = !allMembers)}>
-              {allMembers ? "Näytä vain parhaat" : `Näytä kaikki (${view.members.length})`}
+              {allMembers ? "Näytä vähemmän" : `Näytä kaikki (${view.members.length})`}
             </button>
           {/if}
         </section>
@@ -270,7 +267,7 @@
             </label>
             <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
               <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> Luo näyttölinkki</button>
-              {#if castEnabled}
+              {#if castOffered}
               <button class="btn" disabled={busy} onclick={castNow} title="Luo linkin ja lähettää sen suoraan tv:hen tai muulle näytölle.">
                 <Icon name="cast" /> Lähetä näytölle
               </button>

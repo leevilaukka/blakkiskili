@@ -26,15 +26,19 @@ const ANNOUNCER_STYLE = "'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='";
 
 // Telegram sign-in is a redirect to oauth.telegram.org and back (see web/src/routes/login), so no
 // page loads Telegram's widget script: it builds its callback with eval(), which this policy forbids.
-export function contentSecurityPolicy(scriptHashes: readonly string[], frameAncestors = "'none'"): string {
+export function contentSecurityPolicy(
+  scriptHashes: readonly string[],
+  frameAncestors = "'none'",
+  extra: { script?: string; connect?: string } = {},
+): string {
   return [
     "default-src 'self'",
     // 'wasm-unsafe-eval' lets the barcode scanner compile its WebAssembly decoder (served from
     // here); it does not allow eval() or any other JavaScript from strings.
-    `script-src 'self' ${scriptHashes.join(" ")} 'wasm-unsafe-eval'`.replace(/ +/g, " "),
+    `script-src 'self' ${scriptHashes.join(" ")} 'wasm-unsafe-eval' ${extra.script ?? ""}`.trim().replace(/ +/g, " "),
     `style-src 'self' 'unsafe-hashes' ${ANNOUNCER_STYLE}`.replace(/ +/g, " "),
     "img-src 'self' data:", // Alko's photos come through our own /api (see photos.ts)
-    "connect-src 'self'",
+    `connect-src 'self' ${extra.connect ?? ""}`.trim(),
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",
@@ -54,6 +58,19 @@ export const ACTIVITY_PATH = "/discord";
 export function activityFrameAncestors(applicationId: string): string {
   return `https://discord.com https://ptb.discord.com https://canary.discord.com https://${applicationId}.discordsays.com`;
 }
+
+/**
+ * Google Cast (CAST_APP_ID): the only two pages that may run Google's scripts, which can't be
+ * self-hosted. The receiver's SDK talks to the Cast device it runs on over a local WebSocket. The
+ * sender's loader takes its script from Chrome's built-in Cast component (the two extension ids in
+ * cast_sender.js) or from gstatic.
+ */
+export const CAST_POLICIES: Record<string, { script: string; connect?: string }> = {
+  "/cast": { script: "https://www.gstatic.com", connect: "ws://localhost:8008" },
+  "/cast/send": {
+    script: "https://www.gstatic.com chrome-extension://pkedcjkdefgpdelpbcmbmeomcjbeemfm chrome-extension://enhhojjnijigcajfphajepfemndkmdlo",
+  },
+};
 
 const BASE_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
@@ -103,16 +120,18 @@ export function withMeta(html: string, meta: PageMeta): string {
 
 export class StaticSite {
   private readonly root: string;
-  private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null }>();
+  private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null; hashes: string[] }>();
 
   /**
    * `meta`: a page's link preview by its path (src/web/api/og.ts); the build's generic one without.
    * `activity`: the Discord application whose Activity may frame ACTIVITY_PATH (DISCORD_ACTIVITY).
+   * `cast`: Google Cast is on (CAST_APP_ID), see CAST_POLICIES.
    */
   constructor(
     distDir: string,
     private readonly meta?: (pathname: string) => PageMeta,
     private readonly activity?: { applicationId: string },
+    private readonly cast = false,
   ) {
     this.root = resolve(distDir);
   }
@@ -161,13 +180,14 @@ export class StaticSite {
       const html = await Bun.file(file).text();
       const hashes = inlineScriptHashes(html);
       const activityCsp = this.activity ? contentSecurityPolicy(hashes, activityFrameAncestors(this.activity.applicationId)) : null;
-      cached = { modified, html, csp: contentSecurityPolicy(hashes), activityCsp };
+      cached = { modified, html, csp: contentSecurityPolicy(hashes), activityCsp, hashes };
       this.htmlCache.set(file, cached);
     }
     const shell = file === join(this.root, "index.html");
     // Only the app's shell gets the page's preview; the meta tags don't change the script hashes.
     const html = this.meta && shell ? withMeta(cached.html, this.meta(pathname)) : cached.html;
-    const csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;
+    let csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;
+    if (shell && this.cast && Object.hasOwn(CAST_POLICIES, pathname)) csp = contentSecurityPolicy(cached.hashes, "'none'", CAST_POLICIES[pathname]);
     return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }), csp);
   }
 }

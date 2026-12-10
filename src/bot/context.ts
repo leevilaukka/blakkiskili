@@ -98,7 +98,8 @@ export function webPrivacyText(config: Config) {
     logins += days > 0 ? fmt(t.account, { days }) : t.account_forever;
   }
   if (auth.local) logins += t.local;
-  return raw(fmt(S.privacy_web, { methods: methods.join(", "), logins: raw(logins) }));
+  const cast = config.web.castAppId ? S.privacy_cast : "";
+  return raw(fmt(S.privacy_web, { methods: methods.join(", "), logins: raw(logins) }) + cast);
 }
 
 /** The privacy text's Discord paragraph, or nothing when the Discord bot is off. */
