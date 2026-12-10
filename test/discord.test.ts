@@ -45,6 +45,8 @@ function fakeDiscord() {
   const closedDms = new Set<string>();
   const instances = new Map<string, unknown>();
   let webhookDelay = 0;
+  /** Webhook calls Discord refuses first, as when the bot's edit beats its acknowledgement there. */
+  let unacknowledged = 0;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
@@ -61,6 +63,10 @@ function fakeDiscord() {
     const ok = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
     const notFound = (code: number) => new Response(JSON.stringify({ code, message: "Unknown" }), { status: 404, headers: { "content-type": "application/json" } });
     if (path.startsWith("/webhooks/") && webhookDelay) await Bun.sleep(webhookDelay);
+    if (path.startsWith("/webhooks/") && unacknowledged > 0) {
+      unacknowledged -= 1;
+      return notFound(10015);
+    }
     if (path === "/users/@me/channels") return ok({ id: `dm${body.recipient_id}` });
     const dm = /^\/channels\/dm(\d+)\/messages$/.exec(path);
     if (dm) {
@@ -82,6 +88,7 @@ function fakeDiscord() {
     closedDms,
     instances,
     setWebhookDelay: (ms: number) => (webhookDelay = ms),
+    refuseWebhooks: (n: number) => (unacknowledged = n),
   };
 }
 
@@ -118,7 +125,7 @@ async function harness(opts: { announcements?: Announcement[]; products?: boolea
   const env = setup(undefined, opts.announcements ?? [], products, barcodes);
   const discord = fakeDiscord();
   const config = baseConfig(publicKey);
-  const api = new DiscordApi({ applicationId: APP_ID, botToken: BOT_TOKEN, fetch: discord.fetchFn });
+  const api = new DiscordApi({ applicationId: APP_ID, botToken: BOT_TOKEN, fetch: discord.fetchFn, ackRetryMs: [5, 5, 5, 5] });
   const adminNotes: string[] = [];
   const bot = createDiscordBot(config, env.services, {
     api,
@@ -603,6 +610,30 @@ describe("Discord: secrets and order", () => {
       expect(l).not.toContain(BOT_TOKEN);
       expect(l).not.toContain("aW50ZXJhY3Rpb246c2VjcmV0");
     }
+  });
+
+  test("an answer that reaches Discord before the acknowledgement is tried again, for a while", async () => {
+    const h = await harness();
+    // Instant answers (an unlinked server's /stats): Discord doesn't know the interaction yet.
+    h.discord.refuseWebhooks(2);
+    const r = await h.command("71", "stats", [], {});
+    expect(r.edit?.body?.embeds?.[0]?.description).toContain("/yhdista-ryhma");
+    expect(r.after.filter((s) => s.method === "PATCH")).toHaveLength(3);
+
+    // Never acknowledged (Discord gave up on it): it stops trying, and the failure is logged without the token.
+    h.discord.refuseWebhooks(100);
+    const logged: string[] = [];
+    const original = console.error;
+    console.error = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+    try {
+      const gone = await h.command("72", "help");
+      expect(gone.after.filter((s) => s.method === "PATCH").length).toBeLessThanOrEqual(10);
+    } finally {
+      console.error = original;
+      h.discord.refuseWebhooks(0);
+    }
+    expect(logged.join("\n")).toContain("(10015)");
+    expect(logged.join("\n")).not.toContain("aW50ZXJhY3Rpb246");
   });
 
   test("one user's interactions are handled in order, and others don't wait for them", async () => {

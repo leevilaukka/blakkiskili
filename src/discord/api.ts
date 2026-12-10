@@ -42,7 +42,18 @@ export interface DiscordApiOptions {
   botToken: string;
   /** Replaces fetch (tests talk to a fake Discord). */
   fetch?: typeof fetch;
+  /** Waits before each retry of an answer Discord can't place yet (ACK_RETRY_MS); tests shorten them. */
+  ackRetryMs?: readonly number[];
 }
+
+/**
+ * The first answer to an interaction goes back to Discord as the HTTP response (through the
+ * tunnel), while the bot edits it in by calling Discord's API directly. An answer that is ready
+ * at once can arrive before Discord has the acknowledgement, and Discord then says Unknown
+ * Webhook (10015). It has the acknowledgement within 3 s or never, so the edit is retried that long.
+ */
+const ACK_RETRY_MS = [250, 500, 1000, 2000];
+const UNKNOWN_WEBHOOK = 10015;
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{1,20}$/.test(v) ? v : null);
 const NO_MENTIONS = { allowed_mentions: { parse: [] } } as const;
@@ -66,20 +77,37 @@ export class DiscordApi {
 
   /** Replaces the interaction's first answer (after a deferred one). */
   editOriginal(interactionToken: string, message: DiscordMessage, files?: RawFile[]) {
-    return this.rest.patch(Routes.webhookMessage(this.opts.applicationId, interactionToken), {
-      body: { ...NO_MENTIONS, ...message, ...(files ? { attachments: files.map((f, id) => ({ id, filename: f.name })) } : {}) },
-      files,
-      auth: false,
-    });
+    return this.acknowledged(() =>
+      this.rest.patch(Routes.webhookMessage(this.opts.applicationId, interactionToken), {
+        body: { ...NO_MENTIONS, ...message, ...(files ? { attachments: files.map((f, id) => ({ id, filename: f.name })) } : {}) },
+        files,
+        auth: false,
+      }),
+    );
   }
 
   /** Another message after the first answer (e.g. unseen announcements). */
   followUp(interactionToken: string, message: RESTPostAPIWebhookWithTokenJSONBody & { flags?: number }, files?: RawFile[]) {
-    return this.rest.post(Routes.webhook(this.opts.applicationId, interactionToken), {
-      body: { ...NO_MENTIONS, ...message, ...(files ? { attachments: files.map((f, id) => ({ id, filename: f.name })) } : {}) },
-      files,
-      auth: false,
-    });
+    return this.acknowledged(() =>
+      this.rest.post(Routes.webhook(this.opts.applicationId, interactionToken), {
+        body: { ...NO_MENTIONS, ...message, ...(files ? { attachments: files.map((f, id) => ({ id, filename: f.name })) } : {}) },
+        files,
+        auth: false,
+      }),
+    );
+  }
+
+  /** `call`, tried again while Discord doesn't know the interaction yet (see ACK_RETRY_MS). */
+  private async acknowledged<T>(call: () => Promise<T>): Promise<T> {
+    const waits = this.opts.ackRetryMs ?? ACK_RETRY_MS;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await call();
+      } catch (e) {
+        if (!(e instanceof DiscordAPIError && e.code === UNKNOWN_WEBHOOK) || attempt >= waits.length) throw e;
+        await Bun.sleep(waits[attempt]!);
+      }
+    }
   }
 
   // ---------- the bot ----------

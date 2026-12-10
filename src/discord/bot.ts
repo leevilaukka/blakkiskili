@@ -94,7 +94,12 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   // One user's interactions in order; nothing blocks the answer to Discord.
   const queues = new Map<string, Promise<void>>();
   const enqueue = (userId: string, task: () => Promise<void>) => {
-    const run = (queues.get(userId) ?? Promise.resolve()).then(task).catch((e) => console.error("Discord interaction failed:", describeError(e)));
+    // The task starts on a later turn of the event loop: promise callbacks would otherwise run
+    // before the acknowledgement is even written, and its synchronous work would delay it.
+    const run = (queues.get(userId) ?? Promise.resolve())
+      .then(() => Bun.sleep(0))
+      .then(task)
+      .catch((e) => console.error("Discord interaction failed:", describeError(e)));
     queues.set(userId, run);
     void run.finally(() => {
       if (queues.get(userId) === run) queues.delete(userId);
