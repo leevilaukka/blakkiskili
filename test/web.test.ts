@@ -670,7 +670,9 @@ describe("API: catalogue", () => {
       expect(text).not.toMatch(/[<>{}]/); // no markup or unfilled placeholders reach the browser
     }
     const privacy = (await (await call("GET", "/api/docs/privacy")).json()) as any;
-    expect(privacy.blocks[0]).toMatchObject({ type: "heading", inline: [{ text: "Mitä tietoja kerätään?" }] });
+    // The controller comes first, so every clipped copy still names them.
+    expect(privacy.blocks[0]).toMatchObject({ type: "heading", inline: [{ text: "Rekisterinpitäjä" }] });
+    expect(privacy.blocks.some((b: any) => b.type === "heading" && b.inline[0].text === "Mitä tietoja kerätään?")).toBe(true);
     expect(privacy.blocks.some((b: any) => b.type === "item")).toBe(true);
     const help = (await (await call("GET", "/api/docs/help")).json()) as any;
     expect(help.blocks.some((b: any) => b.type === "section")).toBe(true);

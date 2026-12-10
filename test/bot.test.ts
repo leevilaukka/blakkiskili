@@ -1296,4 +1296,24 @@ describe("/mittaus", () => {
       expect(text).toContain("Tällä hetkellä tutkimusaineistoa ei kerätä");
     }
   });
+
+  test("the privacy text names the controller, the legal basis and where to complain, inside what Telegram shows", async () => {
+    for (const enabled of [true, false]) {
+      // A long name and a handle: without the website the whole text must still fit in one message.
+      const h = harness(undefined, [], undefined, {
+        maintainer: "Etunimi Pitkäsukunimi-Toinensukunimi",
+        maintainerTelegram: "pitka_kayttajanimi",
+        web: { enabled, origin: enabled ? "https://kili.test" : "", port: 0, distDir: "" },
+      });
+      const text = textOf(await h.press(7104, "m:hp"));
+      expect(text).toContain("Bläkkiskilin rekisterinpitäjä on sen ylläpitäjä Etunimi Pitkäsukunimi-Toinensukunimi. Tietosuoja-asioissa voit ottaa yhteyttä Telegramissa @pitka_kayttajanimi.");
+      expect(text).toContain("nimenomaiseen suostumukseesi");
+      expect(text).toContain("tietosuojavaltuutetun toimistolle");
+      expect(text).not.toContain("        <b>"); // no stray indentation
+      if (!enabled) {
+        expect(text).not.toContain("Koko teksti");
+        expect(text).toContain("Komentoja lasketaan");
+      }
+    }
+  });
 });

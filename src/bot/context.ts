@@ -101,9 +101,29 @@ export function webPrivacyText(config: Config) {
   return raw(fmt(S.privacy_web, { methods: methods.join(", "), logins: raw(logins) }));
 }
 
+/** The privacy text's Discord paragraph, or nothing when the Discord bot is off. */
+export function discordPrivacyText(config: Config) {
+  if (!config.discord) return raw("");
+  return raw(fmt(S.privacy_discord, { activity: raw(config.discord.activity ? S.privacy_discord_activity : "") }));
+}
+
+/** Who the controller is (MAINTAINER, required in production), and the Telegram contact when set. */
+export function controllerText(config: Config) {
+  const t = S.privacy_controller;
+  const handle = config.maintainerTelegram ? `@${config.maintainerTelegram}` : undefined;
+  if (!config.maintainer) return raw(handle ? fmt(t.named, { who: handle }) : t.unnamed);
+  return raw(fmt(t.named, { who: config.maintainer }) + (handle ? fmt(t.contact, { handle }) : ""));
+}
+
 /** The privacy text (bot help and the website's /privacy page), with the configured retention and contact details. */
 export function privacyHtml(config: Config): string {
-  return fmt(`${S.help.privacy.text}${S.help.privacy.command_usage}`, { ...contactExtras(config), retention: retentionText(config), calibration: raw(S.privacy_calibration), web: webPrivacyText(config) });
+  return fmt(`${S.help.privacy.text}${S.help.privacy.command_usage}`, {
+    controller: controllerText(config),
+    retention: retentionText(config),
+    calibration: raw(S.privacy_calibration),
+    discord: discordPrivacyText(config),
+    web: webPrivacyText(config),
+  });
 }
 
 /**
@@ -145,7 +165,7 @@ export function importResultText(r: ImportResult): string {
 
 /** Terms of service with the configured retention policy. */
 export function termsHtml(config: Config): string {
-  return fmt(S.terms, { retention: retentionText(config) });
+  return fmt(S.terms, { retention: retentionText(config), where: config.web.enabled ? fmt(" ja verkkosivulla {url}", { url: `${config.web.origin}/terms` }) : "" });
 }
 
 /**

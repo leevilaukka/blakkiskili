@@ -58,12 +58,14 @@ Never put `APP_SECRET` in the same place as the backups. Backups are only safe b
 
 ## 3. Deploy
 
+`MAINTAINER` must be set: the privacy text names the controller with it (and `MAINTAINER_TELEGRAM`, when set, as the contact for privacy matters). The image runs with `NODE_ENV=production`, and the bot doesn't start without it.
+
 ```sh
 ssh kili@<ip>
 git clone <repo-url> ~/blakkiskili && cd ~/blakkiskili
 cp .env.example .env && cp backup.env.example backup.env
 chmod 600 .env backup.env
-nano .env          # BOT_TOKEN, APP_SECRET (openssl rand -base64 48), ADMIN_IDS, COMPOSE_PROFILES=backup
+nano .env          # BOT_TOKEN, APP_SECRET (openssl rand -base64 48), ADMIN_IDS, MAINTAINER, COMPOSE_PROFILES=backup
 nano backup.env    # RESTIC_REPOSITORY, keys, RESTIC_PASSWORD (openssl rand -base64 48), BACKUP_PING_URL
 mkdir -m 700 data backups && sudo chown 1000:1000 data backups
 docker compose up -d --build
@@ -167,7 +169,7 @@ The only state on the server is `data/kili.sqlite` and the env files. Nothing el
 
 **Never run both servers at once.** Two bots polling get `409 Conflict` and updates bounce between them, two `cloudflared` with the same token split web traffic between the servers, and two backup containers write to one restic repository. Everything on the old server stops before anything starts on the new one.
 
-1. **Provision** the new server with §1 steps 1–4. Stay in the EU (§1 and the privacy text in `src/strings.ts` assume it). Arm works too: the image is built for amd64 and arm64. Leave room for the `mem_limit`s in `docker-compose.yml` plus the OS (about 1.5 GB RAM); there is no swap.
+1. **Provision** the new server with §1 steps 1–4. Stay in the EU (§1 and the privacy text in `src/strings.ts` assume it). The privacy text names the provider and city ("Palvelin on Suomessa (UpCloud, Helsinki)") and the backup storage (Cloudflare R2, EU): change it in the same deploy if either changes. Arm works too: the image is built for amd64 and arm64. Leave room for the `mem_limit`s in `docker-compose.yml` plus the OS (about 1.5 GB RAM); there is no swap.
 2. **Tailscale:** rename the old machine first (admin console → *Edit machine name* → `blakkiskili-old`), otherwise the new one comes up as `blakkiskili-1`. Then follow §1 step 5 on the new server, including the `tag:blakkiskili` tag; the existing policy rules then cover it.
 3. **Prepare, but don't start:**
    ```sh

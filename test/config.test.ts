@@ -94,3 +94,55 @@ describe("Discord bot settings", () => {
     expect(c.adminDiscordIds).toEqual(["123456789012345678"]);
   });
 });
+
+describe("legal texts", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  test("terms: the export as it is now, the website's copy, shared content, and who sees data", async () => {
+    const { termsHtml } = await import("../src/bot/context.ts");
+    const { testConfig } = await import("./helpers.ts");
+    const c = testConfig();
+    const off = termsHtml({ ...c, web: { ...c.web, enabled: false } });
+    expect(off).toContain("/tiedot tai Asetukset → Lataa kaikki tiedot");
+    expect(off).not.toContain("komennolla /data");
+    expect(off).not.toContain("koskaan anneta");
+    expect(off).toContain("Cloudflare");
+    expect(off).toContain("Jaettu sisältö");
+    expect(off).toContain("näkyvät kaikille käyttäjille");
+    expect(off).toContain("Näyttölinkin tai pikakutsun luoja vastaa");
+    expect(off).toMatch(/\/terms-komennolla\.$/);
+    expect(termsHtml({ ...c, web: { ...c.web, enabled: true, origin: "https://kili.test" } })).toMatch(/\/terms-komennolla ja verkkosivulla https:\/\/kili\.test\/terms\.$/);
+  });
+
+  test("privacy: the Discord paragraph only with the bot, the Activity only with DISCORD_ACTIVITY", async () => {
+    const { privacyHtml } = await import("../src/bot/context.ts");
+    const { testConfig } = await import("./helpers.ts");
+    const c = { ...testConfig(), web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } };
+    const bot = { applicationId: "1", clientSecret: "s", botToken: "t", publicKey: "ab".repeat(32), activity: false };
+    expect(privacyHtml(c)).not.toContain("<b>Discord</b>");
+    const withBot = privacyHtml({ ...c, discord: bot });
+    expect(withBot).toContain("<b>Discord</b>");
+    expect(withBot).toContain("tiiviste palvelimen tunnisteesta");
+    expect(withBot).not.toContain("Discord-aktiviteetti");
+    const withActivity = privacyHtml({ ...c, discord: { ...bot, activity: true } });
+    expect(withActivity).toContain("Discord-aktiviteetti näyttää");
+    expect(withActivity).toContain("Nimetön");
+    // Before the website part, so the copies Telegram and Discord clip still have it.
+    expect(withActivity.indexOf("<b>Discord</b>")).toBeLessThan(withActivity.indexOf("<b>Verkkosivu</b>"));
+    // Push is for announcements too; where the server is.
+    expect(privacyHtml(c)).toContain("tiedotteita");
+    expect(privacyHtml(c)).toContain("Palvelin on Suomessa");
+  });
+
+  test("MAINTAINER (the controller) is required in production", () => {
+    process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), MAINTAINER: "", NODE_ENV: "production" };
+    expect(() => loadConfig()).toThrow("MAINTAINER");
+    process.env.MAINTAINER = "Ylläpitäjä";
+    expect(loadConfig().maintainer).toBe("Ylläpitäjä");
+    process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), MAINTAINER: "", NODE_ENV: "development" };
+    expect(loadConfig().maintainer).toBeUndefined();
+  });
+});

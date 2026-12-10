@@ -15,7 +15,7 @@ export interface Config {
   webhookUrl?: string;
   webhookSecret?: string;
   port: number;
-  maintainer?: string; // name shown in /about and help, e.g. "leevilaukka"
+  maintainer?: string; // name shown in /about and help, and as the controller in the privacy text; required in production
   maintainerTelegram?: string; // Telegram username without "@", shown next to the name
   sourceUrl?: string; // link to this bot's source code, shown in /about
   inactivity: { deleteAfterDays: number; warnDaysBefore: number }; // deleteAfterDays 0 = keep forever
@@ -150,6 +150,18 @@ export function parseAdminIds(raw: string): { telegram: number[]; discord: strin
   return { telegram, discord };
 }
 
+/**
+ * MAINTAINER names the controller in the privacy text, which the law requires: in production
+ * (NODE_ENV=production, set by the Docker image) the bot won't start without it.
+ */
+function maintainer(): string | undefined {
+  const name = (process.env.MAINTAINER ?? "").trim();
+  if (!name && process.env.NODE_ENV === "production") {
+    throw new Error("MAINTAINER must be set in production: the privacy text names the controller (the person running Bläkkiskili)");
+  }
+  return name || undefined;
+}
+
 export function loadConfig(): Config {
   const mode = (process.env.BOT_MODE ?? "polling") as Config["mode"];
   if (mode !== "polling" && mode !== "webhook") throw new Error("BOT_MODE must be polling or webhook");
@@ -163,7 +175,7 @@ export function loadConfig(): Config {
     webhookUrl: process.env.WEBHOOK_URL || undefined,
     webhookSecret: process.env.WEBHOOK_SECRET || undefined,
     port: Number(process.env.PORT ?? 8080),
-    maintainer: process.env.MAINTAINER || undefined,
+    maintainer: maintainer(),
     maintainerTelegram: telegramHandle(process.env.MAINTAINER_TELEGRAM),
     sourceUrl: process.env.SOURCE_URL || undefined,
     inactivity: {
