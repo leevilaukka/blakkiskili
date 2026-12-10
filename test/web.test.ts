@@ -18,7 +18,7 @@ import { ADDERS_SHOWN_FROM } from "../src/web/api/admin.ts";
 import { ProductPhotos } from "../src/web/photos.ts";
 import { adminCsv, adminExportSheets } from "../web/src/lib/admin-export.ts";
 import { catalogJson } from "./fixtures.ts";
-import { serveTestApp, setup, testConfig, tg } from "./helpers.ts";
+import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
 
 const BOT_TOKEN = "123:TEST";
 const ORIGIN = "https://kili.test";
@@ -1028,6 +1028,7 @@ describe("WEB_* config", () => {
   });
   const load = (env: Record<string, string>) => {
     process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), ...env };
+    for (const k of DISCORD_BOT_ENV) if (!(k in env)) delete process.env[k];
     return testConfig();
   };
 

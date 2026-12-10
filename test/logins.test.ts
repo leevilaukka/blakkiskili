@@ -10,7 +10,7 @@ import { PLATFORM_NAMES } from "../src/strings.ts";
 import { webName } from "../src/services/accounts.ts";
 import { FlowStore } from "../src/web/authflows.ts";
 import { PROVIDERS } from "../src/web/oidc.ts";
-import { serveTestApp, setup, testConfig, tg } from "./helpers.ts";
+import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
 
 const BOT_TOKEN = "123:TEST";
 const ORIGIN = "https://kili.test";
@@ -234,7 +234,7 @@ describe("switches (Config.auth)", () => {
   });
   const load = (env: Record<string, string>) => {
     process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), ...env };
-    for (const k of ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "PASSKEYS"]) {
+    for (const k of ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "PASSKEYS", ...DISCORD_BOT_ENV]) {
       if (!(k in env)) delete process.env[k];
     }
     return loadConfig().auth;
