@@ -113,17 +113,23 @@
   }
   function blend(a: Frame, b: Frame, e: number): Frame {
     const old = new Map(a.data.lines.map((l) => [l.id, l]));
+    const now = lerp(a.data.now, b.data.now, e);
     const lines = b.data.lines.map((l) => {
       const o = old.get(l.id);
-      return {
-        ...l,
-        points: l.points.map(([t, v]): [number, number] => [t, lerp(o ? valueBetween(o.points, t) : 0, v, e)]),
-        current: lerp(o?.current ?? 0, l.current, e),
-        peak: lerp(o?.peak ?? 0, l.peak, e),
-      };
+      const points = l.points.map(([t, v]): [number, number] => [t, lerp(o ? valueBetween(o.points, t) : 0, v, e)]);
+      // The new data's points are the quarter hours and its own "now", but this frame's "now" is
+      // between the old one and that: give the line a point there, on the line, so the past and the
+      // forecast meet at it and the dot slides along the line as the chart steps forward (a polyline,
+      // so reading between its points is exactly where it is drawn).
+      const current = valueBetween(points, now);
+      const at = points.findIndex(([t]) => t >= now);
+      if (at === -1) points.push([now, current]);
+      else if (points[at]![0] === now) points[at] = [now, current];
+      else points.splice(at, 0, [now, current]);
+      return { ...l, points, current, peak: lerp(o?.peak ?? 0, l.peak, e) };
     });
     return {
-      data: { ...b.data, now: lerp(a.data.now, b.data.now, e), lines },
+      data: { ...b.data, now, lines },
       view: { start: lerp(a.view.start, b.view.start, e), end: lerp(a.view.end, b.view.end, e) },
       yMax: lerp(a.yMax, b.yMax, e),
     };
