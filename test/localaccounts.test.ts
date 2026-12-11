@@ -123,8 +123,14 @@ describe("catalogue for visitors", () => {
     const serving = (await res.json()) as { description: string; alcoholMg: number };
     expect(res.status).toBe(200);
     // The same as logging it on the server.
-    const logged = (await (await w.call("POST", "/api/drinks", { signedIn: true, body: { kind: "product", productId: p.id, serving: p.servings[0]!.key } })).json()) as { description: string; alcoholMg: number };
-    expect(serving).toMatchObject({ description: logged.description, alcoholMg: logged.alcoholMg });
+    const logged = (await (await w.call("POST", "/api/drinks", { signedIn: true, body: { kind: "product", productId: p.id, serving: p.servings[0]!.key } })).json()) as { description: string; alcoholMg: number; productId: string | null };
+    expect(serving).toMatchObject({ description: logged.description, alcoholMg: logged.alcoholMg, productId: logged.productId });
+    // The product goes along, so the tab bar's quick drinks can show its photo.
+    expect(logged.productId).toBe(p.id);
+    const data = core.newLocalData({ name: "x", weight: 80, height: 180, gender: "mies" }, w.clock.now);
+    const local = core.toItem(await core.logDrink(data, { kind: "product", productId: p.id, serving: p.servings[0]!.key }, w.clock.now, async () => serving as never));
+    expect(local.productId).toBe(p.id);
+    expect(core.pinFavorite(data, local.id, w.clock.now).favorites[0]!.productId).toBe(p.id);
     expect((await w.call("GET", `/api/products/${p.id}/servings/nope`)).status).toBe(404);
     // Visitors are limited per address.
     let last = 0;

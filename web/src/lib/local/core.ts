@@ -80,6 +80,7 @@ export const toItem = (d: StoredDrink): DrinkItem => ({
   standardDrinks: toStandardDrinks(d.alcoholMg / 1000),
   kcal: d.kcal,
   createdAt: d.createdAt,
+  productId: d.productId,
 });
 
 const order = (a: StoredDrink, b: StoredDrink) => a.createdAt - b.createdAt || a.id - b.id;
@@ -258,7 +259,7 @@ export function sessionChart(data: LocalData, first: number, last: number, now: 
 
 export function favorites(data: LocalData, result?: Favorites["result"]): Favorites {
   return {
-    favorites: data.favorites.map((f) => ({ id: f.id, description: f.description, standardDrinks: toStandardDrinks(f.alcoholMg / 1000), kcal: f.kcal })),
+    favorites: data.favorites.map((f) => ({ id: f.id, description: f.description, standardDrinks: toStandardDrinks(f.alcoholMg / 1000), kcal: f.kcal, productId: f.productId })),
     max: MAX_FAVORITES,
     ...(result ? { result } : {}),
   };

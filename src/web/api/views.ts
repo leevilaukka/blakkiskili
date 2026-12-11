@@ -37,6 +37,7 @@ export const toItem = (d: Drink): DrinkItem => ({
   standardDrinks: toStandardDrinks(d.alcoholMg / 1000),
   kcal: d.kcal,
   createdAt: d.createdAt,
+  productId: d.productId,
 });
 
 export const toProduct = (d: CatalogDrink): ProductItem => ({

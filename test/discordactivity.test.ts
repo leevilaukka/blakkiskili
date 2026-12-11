@@ -317,6 +317,13 @@ describe("Discord Activity: logging drinks", () => {
     expect((await w.call("POST", "", { kind: "favorite", id: fav.id })).status).toBe(201);
     expect(w.services.drinks.since(w.carl.id, 0)).toHaveLength(4);
     expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(0);
+
+    // Which product a drink was stays out of the answers: the popup shows no photos.
+    w.clock.now += MINUTE_MS;
+    w.services.favorites.add(w.carl.id, w.services.drinks.add(w.carl.id, 13_000, "Tuote 0,33 l", { productId: "700051" }));
+    const state = (await w.call("GET")).body;
+    expect(state.last.description).toBe("Tuote 0,33 l");
+    for (const item of [state.last, ...state.favorites]) expect(item).not.toHaveProperty("productId");
   });
 
   test("the sign-in is in the holder's export, and deleting the account unlinks it", async () => {

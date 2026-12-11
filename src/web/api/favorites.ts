@@ -12,6 +12,7 @@ export const toFavoriteItem = (f: Favorite): FavoriteItem => ({
   description: f.description,
   standardDrinks: toStandardDrinks(f.alcoholMg / 1000),
   kcal: f.kcal,
+  productId: f.productId,
 });
 
 export function favoriteRoutes({ services }: Api): Routes {

@@ -3,7 +3,7 @@
   // their own copy of the page), showing only their own account's quick drinks. The rest of the
   // channel just sees the chart change.
   import { onMount } from "svelte";
-  import type { ActivityDrinkRequest, ActivityDrinks, DrinkItem, PresetItem } from "../../../shared/api.ts";
+  import type { ActivityDrinkItem, ActivityDrinkRequest, ActivityDrinks, PresetItem } from "../../../shared/api.ts";
   import { activityDrinks, activityLog, activityUndo } from "#lib/activity.ts";
   import { ApiError, errorText } from "#lib/api.ts";
   import { decimal1, permille } from "#lib/format.ts";
@@ -20,7 +20,7 @@
   let dialog: HTMLDialogElement;
   let drinks = $state<ActivityDrinks | null>(null);
   /** The drink just logged here, which "Kumoa" takes back. */
-  let added = $state<DrinkItem | null>(null);
+  let added = $state<ActivityDrinkItem | null>(null);
   let message = $state("");
   let error = $state("");
   let busy = $state(false);
@@ -53,7 +53,7 @@
       dialog.scrollTo({ top: 0 });
     });
 
-  const undo = (drink: DrinkItem) =>
+  const undo = (drink: ActivityDrinkItem) =>
     run(async () => {
       drinks = await activityUndo(token, drink.id);
       added = null;

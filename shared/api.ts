@@ -159,6 +159,8 @@ export interface DrinkItem {
   standardDrinks: number;
   kcal: number | null;
   createdAt: number;
+  /** The Alko product it was picked from (its photo is at /api/products/<id>/photo), else null. */
+  productId: string | null;
 }
 
 /**
@@ -259,6 +261,8 @@ export interface FavoriteItem {
   description: string;
   standardDrinks: number;
   kcal: number | null;
+  /** As in DrinkItem: the Alko product, for its photo. */
+  productId: string | null;
 }
 
 /** GET /api/favorites; also the answer to POST (pinning a logged drink), with what happened. */
@@ -444,16 +448,19 @@ export type ActivityDrinks =
       /** In this server's group, so their drinks show on the Activity's chart. */
       member: boolean;
       permille: number;
-      favorites: FavoriteItem[];
+      favorites: Omit<FavoriteItem, "productId">[];
       /** What "repeat" would log. */
-      last: DrinkItem | null;
+      last: ActivityDrinkItem | null;
     };
+
+/** The Activity's answers leave out which product a drink was: only what the popup shows. */
+export type ActivityDrinkItem = Omit<DrinkItem, "productId">;
 
 /** POST /api/discord/activity/drinks: the same kinds as LogDrinkRequest, always dated now. */
 export type ActivityDrinkRequest = Extract<LogDrinkRequest, { kind: "preset" | "custom" | "repeat" | "favorite" }>;
 
 export interface ActivityLogged {
-  drink: DrinkItem;
+  drink: ActivityDrinkItem;
   state: ActivityDrinks;
 }
 

@@ -13,7 +13,7 @@
 
   let { current }: { current: boolean } = $props();
 
-  type Choice = { key: string; description: string; standardDrinks: number; badge: string | null; short: string; drink: LogDrinkRequest };
+  type Choice = { key: string; description: string; standardDrinks: number; badge: string | null; short: string; drink: LogDrinkRequest; photo: string | null };
 
   const HOLD_MS = 350;
   // Angles from straight up, nearest first: the top, then alternately left and right. Five, 32°
@@ -40,6 +40,11 @@
   let slideOut = 0; // the frame that starts the circles' slide; cancelled if the menu closes first
   let busy = $state(false); // a drink is being logged or taken back: Kumoa is off, a new hold waits
 
+  // An Alko product's photo, through our server (src/web/photos.ts); user-added products have none.
+  const photoUrl = (productId: string | null) => (productId ? `/api/products/${encodeURIComponent(productId)}/photo` : null);
+  /** Photos that failed to load (none at Alko, or offline): their circles keep the emoji or letters. */
+  let broken = $state<Record<string, true>>({});
+
   // A leading emoji becomes the circle's picture and the rest its caption; other names show
   // their first letters.
   const EMOJI = /^\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*\s*/u;
@@ -57,9 +62,10 @@
       standardDrinks: f.standardDrinks,
       ...face(f.description),
       drink: { kind: "favorite", id: f.id },
+      photo: photoUrl(f.productId),
     }));
     if (!last) return favs;
-    return [{ key: "repeat", description: `Toista: ${last.description}`, standardDrinks: last.standardDrinks, badge: null, short: "Toista", drink: { kind: "repeat" } }, ...favs];
+    return [{ key: "repeat", description: `Toista: ${last.description}`, standardDrinks: last.standardDrinks, badge: null, short: "Toista", drink: { kind: "repeat" }, photo: photoUrl(last.productId) }, ...favs];
   });
 
   // Circle centres on an arc above the button (at most 128° wide).
@@ -121,6 +127,8 @@
     // Keep getting the finger's moves after it leaves the button.
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     void refresh();
+    // Into the browser's cache while the finger holds, so the circles open with their photos.
+    for (const c of choices) if (c.photo && !broken[c.photo]) new Image().src = c.photo;
     clearTimeout(holdTimer);
     holdTimer = setTimeout(openMenu, HOLD_MS);
   }
@@ -241,16 +249,39 @@
       {/if}
     </p>
     {#each arc as s, i (s.key)}
+      {@const pic = s.photo && !broken[s.photo] ? s.photo : null}
       <div
         class="absolute flex w-[4.9rem] -translate-x-1/2 flex-col items-center gap-1"
         style:left="{centre.x + s.dx}px"
         style:top="{centre.y + s.dy - SIZE / 2}px"
       >
+        <!-- A photo sits on white, like the product cards' (white-backed bottles, dark mode too); a
+             hovered one gets a ring instead of the brand fill. -->
         <span
-          class={["flex size-[46px] items-center justify-center rounded-full border text-xl shadow-[0_2px_6px_rgb(0_0_0/30%)] transition-transform duration-150 motion-reduce:transition-none", hovered === i ? "border-brand-2 bg-brand-2 text-white" : "border-line bg-raised text-fg"]}
+          class={[
+            "relative flex size-[46px] items-center justify-center rounded-full border text-xl shadow-[0_2px_6px_rgb(0_0_0/30%)] transition-transform duration-150 motion-reduce:transition-none",
+            pic ? "bg-white text-black" : hovered === i ? "bg-brand-2 text-white" : "bg-raised text-fg",
+            hovered === i ? "border-brand-2" : "border-line",
+            pic && hovered === i ? "ring-2 ring-brand-2" : "",
+          ]}
           style:transform={shown ? (hovered === i ? "scale(1.2)" : "none") : `translate(${-s.dx}px, ${-s.dy}px) scale(0.3)`}
         >
           {#if s.badge === null}<Icon name="repeat" />{:else}{s.badge}{/if}
+          {#if pic}
+            <img
+              class="absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-full bg-white object-contain"
+              src={pic}
+              alt=""
+              decoding="async"
+              width="160"
+              height="192"
+              onerror={() => (broken[pic] = true)}
+            />
+            {#if s.badge === null}
+              <!-- Toista's photo keeps its meaning with a small repeat mark. -->
+              <span class="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border-2 border-white bg-brand-2 text-white [&_svg]:size-3"><Icon name="repeat" /></span>
+            {/if}
+          {/if}
         </span>
         <span class="max-w-full truncate text-[0.72rem] leading-tight font-semibold text-white">{s.short}</span>
       </div>
