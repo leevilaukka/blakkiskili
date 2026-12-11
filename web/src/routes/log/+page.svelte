@@ -279,8 +279,8 @@
     {#each categories as cat}
       <section class="card card-panel mt-4">
         <h2>{cat.title}</h2>
-        <!-- two columns down to 360px-wide phones -->
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+        <!-- phones: two columns down to 360px wide; wider screens keep three, so a drink fits on one line -->
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 max-[40rem]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
           {#each config.presets.filter((p) => p.category === cat.id) as p (p.id)}
             <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id })}>
               <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
