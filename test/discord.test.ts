@@ -498,6 +498,24 @@ describe("Discord: a server is a group", () => {
     expect(h.services.groups.isMemberOf(member.id, groupId)).toBe(false);
   });
 
+  test("/yhteenveto posts the server's night publicly, the chart in the embed; only on a server", async () => {
+    const h = await harness();
+    await h.register("45");
+    h.discord.members.add("45");
+    await h.command("45", "moro", [], {});
+    await h.command("45", "kalja05");
+    h.clock.now += 20 * 60_000;
+    await h.command("45", "kalja05");
+    const r = await h.command("45", "yhteenveto", [], {});
+    expect(r.answer).toEqual({ type: 5, data: { flags: 0 } });
+    expect(r.text).toContain("Perjantai-illan yhteenveto");
+    expect(r.text).toContain("Testipalvelin");
+    expect(r.text).toContain("2 juomaa");
+    expect(r.edit!.files).toEqual(["yhteenveto.png"]);
+    expect(r.edit!.body.embeds[0].image.url).toBe("attachment://yhteenveto.png");
+    expect((await h.command("45", "yhteenveto")).text).not.toContain("yhteenveto");
+  });
+
   test("a server shows an account with a Telegram login by its Discord names; Telegram and web groups keep the Telegram ones", async () => {
     const h = await harness();
     const { profile } = h.services.accounts.register(tg(77), { name: "tgname", fullName: "Tessa Telegram", weight: 70, height: 170, gender: "nainen" });

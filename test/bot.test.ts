@@ -1324,3 +1324,52 @@ describe("/mittaus", () => {
     }
   });
 });
+
+describe("/yhteenveto", () => {
+  test("posts the group's night: chart, totals, busiest hour and the drinks had more than once", async () => {
+    const h = harness();
+    const G = { id: -777, title: "Kilta <3" };
+    const [A, B, OUTSIDER] = [8001, 8002, 8003];
+    for (const id of [A, B, OUTSIDER]) await registerUser(h, id);
+    await h.send(A, "/moro", G);
+    await h.send(B, "/moro", G);
+    // The clock starts on Friday 6.11. at 22:00 in Helsinki.
+    const fri = (time: string) => Date.parse(`2026-11-06T${time}:00+02:00`);
+    const add = (who: number, description: string, at: number) => h.services.drinks.add(h.account(who), 14_000, description, { at });
+    add(A, "Aamukahvi ja konjakki", fri("11:00")); // before the night started
+    add(A, "🍺 Karhu 4,6 (33 cl)", fri("21:10"));
+    add(B, "🍺 Karhu 4,6 (50 cl)", fri("21:40"));
+    add(A, "🍺 Karhu 4,6 (33 cl)", fri("22:05"));
+    add(B, "Lonkero <3", fri("22:20"));
+    add(A, "Lonkero <3", fri("22:50"));
+    add(B, "🍸 Gin (4 cl)", fri("23:30"));
+    add(OUTSIDER, "🍺 Karhu 4,6 (33 cl)", fri("22:30")); // not in the group
+
+    h.clock.now = Date.parse("2026-11-07T10:00:00+02:00");
+    const sent = await h.send(B, "/yhteenveto", G);
+    const photo = sent.find((c) => c.method === "sendPhoto")!;
+    const caption: string = photo.payload.caption;
+    assertTelegramHtml(caption);
+    expect(photo.payload.parse_mode).toBe("HTML");
+    expect(caption).toContain("<b>Perjantai-illan yhteenveto</b>\nKilta &lt;3 · 6.11. klo 12 alkaen");
+    expect(caption).toContain("6 juomaa, 7 annosta, 2 juojaa");
+    expect(caption).toContain("Vilkkain tunti: klo 22–23, 3 juomaa");
+    expect(caption).toContain("1. 🍺 Karhu 4,6 ×3\n2. Lonkero &lt;3 ×2");
+    expect(caption).not.toContain("Gin");
+    expect(caption).not.toContain("konjakki");
+
+    // A hair-of-the-dog beer on Saturday afternoon: until 18:00 the recap is still Friday's.
+    add(A, "🍺 Karhu 4,6 (33 cl)", Date.parse("2026-11-07T13:00:00+02:00"));
+    h.clock.now = Date.parse("2026-11-07T14:00:00+02:00");
+    expect((await h.send(A, "/yhteenveto", G)).find((c) => c.method === "sendPhoto")!.payload.caption).toContain("6 juomaa");
+    h.clock.now = Date.parse("2026-11-07T19:00:00+02:00");
+    const saturday: string = (await h.send(A, "/yhteenveto", G)).find((c) => c.method === "sendPhoto")!.payload.caption;
+    expect(saturday).toContain("Lauantai-illan yhteenveto");
+    expect(saturday).toContain("1 juoma, 1.2 annosta, 1 juoja");
+    expect(saturday).not.toContain("Suosituimmat");
+
+    // Nobody drank, nobody has joined, or not in a group
+    expect(textOf(await h.send(A, "/yhteenveto", { id: -778, title: "Tyhjä" }))).toContain("Lauantai-iltana (7.11.) ryhmässä Tyhjä ei kellotettu juomia.");
+    expect(textOf(await h.send(A, "/yhteenveto"))).toContain("vain ryhmissä");
+  });
+});

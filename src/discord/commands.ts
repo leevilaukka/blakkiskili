@@ -24,6 +24,7 @@ import {
   groupPageText,
   groupStatsText,
   measurementText,
+  nightRecap,
   personalChartSource,
   personalStatsText,
   personalSummaryText,
@@ -145,6 +146,14 @@ export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
   return chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty);
 }
 
+/** /yhteenveto on a server: the server's group's night, the chart in the embed. */
+async function recapFor(ctx: DiscordCtx): Promise<Reply> {
+  const group = await serverGroup(ctx, ctx.guildId!);
+  const r = nightRecap(ctx, group.id, group.name);
+  if (!r.png) return text(r.text);
+  return { text: r.text, keyboard: [], files: [{ name: "yhteenveto.png", data: r.png, contentType: "image/png" }], image: "yhteenveto.png" };
+}
+
 const listing = (kind: "permilles" | "standardDrinks") => async (ctx: DiscordCtx) => {
   if (ctx.guildId) {
     const group = await serverGroup(ctx, ctx.guildId);
@@ -235,6 +244,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   { name: "promillet", description: "näytä sinun tai ryhmän promillet", needsUser: false, isPublic: onServer, run: listing("permilles") },
   { name: "annokset", description: "näytä ryhmän veressä olevat annokset", needsUser: false, isPublic: onServer, run: listing("standardDrinks") },
   { name: "kuvaaja", description: "promillekuvaaja: 24 h + ennuste", needsUser: false, isPublic: onServer, run: (ctx) => chartFor(ctx, 0) },
+  { name: "yhteenveto", description: "illan yhteenveto: kuvaaja, juomat ja vilkkain tunti", guildOnly: true, needsUser: false, isPublic: onServer, run: recapFor },
   {
     name: "moro",
     description: "liity ryhmän listauksiin",

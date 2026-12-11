@@ -24,7 +24,7 @@ of doing it), **not applicable** (with the reason).
 ## Commands (`COMMANDS` in `src/bot/commands.ts`)
 
 Scopes: Telegram's private-only commands work anywhere on Discord because on a server replies
-are **ephemeral** (only the person sees them). Group listings (`/promillet`, `/annokset`, `/kuvaaja`,
+are **ephemeral** (only the person sees them). Group listings (`/promillet`, `/annokset`, `/kuvaaja`, `/yhteenveto`,
 `/stats`, `/stats2` in a server) and a `/moro` that joins are the only public replies, as they are public in
 Telegram groups. In the bot's DM, replies are ordinary messages that stay in the chat, as the
 Telegram bot's private replies do (ephemeral ones there would vanish on reload).
@@ -38,6 +38,7 @@ Telegram bot's private replies do (ephemeral ones there would vanish on reload).
 | `/moro` | `/moro` | ported | Joins the server's group, made on the first `/moro` like a Telegram chat's (`Groups.joinDiscord`, kind `discord`, named after the server). |
 | `/poistu` | `/poistu` | ported | Leaves the server's group; the leaver's screen links of it are revoked (`Groups.leaveGroup`). The group stays, as a Telegram chat's does. |
 | `/nimeton` | `/nimeton` | ported | Same view (per-group "Nimetön" on screens). |
+| `/yhteenveto` | `/yhteenveto` | ported | Server only, public. Same text and chart (`nightRecap` in `commands.ts`, `src/lib/recap.ts`); the chart goes into the embed. |
 | `/stats [päivät]` | `/stats paivat:` | ported | Integer option instead of a typed argument. |
 | `/stats2 [päivät]` | `/stats2 paivat:` | ported | |
 | `/juoma` | `/juoma [tuote:] [maara:]` | adapted | No options: the Juo menu. `tuote` autocompletes from the Alko catalogue (replaces inline mode); picking a serving logs it. |

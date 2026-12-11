@@ -80,6 +80,14 @@ export function shortDate(ms: number): string {
   return `${p.day}.${p.month}.`;
 }
 
+const WEEKDAYS = ["sunnuntai", "maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai"];
+
+/** "perjantai" (in TIME_ZONE) */
+export function weekday(ms: number): string {
+  const p = parts(ms);
+  return WEEKDAYS[new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day))).getUTCDay()]!;
+}
+
 /** "5.11.2026" */
 export function longDate(ms: number): string {
   const p = parts(ms);

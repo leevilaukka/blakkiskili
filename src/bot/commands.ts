@@ -9,7 +9,8 @@ import { svgToPng } from "../lib/render.ts";
 import { EBAC_WINDOW_MS } from "../services/drinks.ts";
 import { S, randomDrinkResponse } from "../strings.ts";
 import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
-import { dateTime, drinkList, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate } from "../lib/format.ts";
+import { dateTime, drinkList, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
+import { hourSpan, nightWindow, summarizeNight } from "../lib/recap.ts";
 import { parseObservation, parseReadingText, type BacUnit } from "../lib/calibration.ts";
 import type { BacModelChoice, PersonalModelView, PersonalParamsView } from "../../shared/api.ts";
 import { paramsAt } from "../lib/bac.ts";
@@ -338,6 +339,52 @@ export async function handleChartPage(ctx: BotContext, data: string) {
   await swapChartPage(ctx, page);
 }
 
+/**
+ * /yhteenveto: the group's night (src/lib/recap.ts) for the morning after: the text, and the chart
+ * of those who drank (null when nobody did). One message: the text is the chart's caption.
+ */
+export function nightRecap(ctx: MenuCtx, groupId: string, title: string): { text: string; png: Uint8Array | null } {
+  const { groups, deps } = ctx.kili.services;
+  const t = S.commands.yhteenveto;
+  const now = deps.now();
+  const night = nightWindow(now);
+  const day = weekday(night.from);
+  const names = { Weekday: day[0]!.toUpperCase() + day.slice(1), date: shortDate(night.from), chat_title: title };
+  const drinks = groups.drinksBetween(groupId, night.from, night.to);
+  if (drinks.length === 0) return { text: fmt(t.empty, names), png: null };
+
+  const s = summarizeNight(drinks);
+  const count = (n: number, one: string, many: string) => fmt(n === 1 ? one : many, { n });
+  const lines = [
+    fmt(t.title, names),
+    "",
+    fmt(t.totals, {
+      drinks: count(s.drinks, t.drink_one, t.drink_many),
+      standard_drinks: num(s.standardDrinks, 1),
+      people: count(s.people, t.person_one, t.person_many),
+    }),
+  ];
+  if (s.busiestHour) lines.push(fmt(t.busiest, { hours: hourSpan(s.busiestHour.start), drinks: count(s.busiestHour.drinks, t.drink_one, t.drink_many) }));
+  if (s.popular.length) {
+    lines.push("", t.popular, ...s.popular.map((p, i) => fmt(t.popular_item, { rank: i + 1, name: p.name, count: p.count })));
+  }
+
+  // The lines of those who drank that night, with the drinks before it that still count.
+  const drank = new Set(drinks.map((d) => d.userId));
+  const series = groups
+    .historiesOf(groupId, now - night.from + EBAC_WINDOW_MS)
+    .filter((m) => drank.has(m.userId))
+    .map((m) => ({ id: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks.filter((d) => d.createdAt <= night.to) }));
+  const chart = buildPermilleChart({ title: `${names.Weekday}-ilta feat. ${title}`, series, now, named: true, range: night });
+  return { text: lines.join("\n"), png: chart ? svgToPng(chart.svg) : null };
+}
+
+async function recap(ctx: BotContext) {
+  const r = nightRecap(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx));
+  if (!r.png) return sendHtml(ctx, r.text);
+  await ctx.replyWithPhoto(new InputFile(r.png, "yhteenveto.png"), { caption: r.text, parse_mode: "HTML" });
+}
+
 /** Fake 20-person group for trying the paging out: /admin_kuvaaja. */
 export function demoChartSource(now: number): ChartSource {
   const HOUR = 3_600_000;
@@ -408,6 +455,7 @@ export const COMMANDS: CommandDef[] = [
     } },
   { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä", scope: "private", needsUser: true,
     enabled: (c) => c.web.enabled, run: (ctx, p) => sendView(ctx, anonymityView(ctx, p!)) },
+  { name: "yhteenveto", description: "illan yhteenveto: kuvaaja, juomat ja vilkkain tunti", scope: "group", needsUser: false, run: (ctx) => recap(ctx) },
   { name: "stats", description: "kulutustilastot juomina, esim. /stats 7", scope: "all", needsUser: false, run: (ctx, p, a) => stats(ctx, p, a, "count") },
   { name: "stats2", description: "kulutustilastot annoksina, esim. /stats2 7", scope: "all", needsUser: false, run: (ctx, p, a) => stats(ctx, p, a, "grams") },
   { name: "juoma", description: "lisää juoma", scope: "private", needsUser: true, run: (ctx, p) => sendView(ctx, juoView(ctx, p!)) },
