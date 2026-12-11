@@ -208,7 +208,7 @@ describe("API: sign-in", () => {
   test("sign-in attempts are rate limited per address", async () => {
     const { call } = world();
     let last = 0;
-    for (let i = 0; i < 12; i += 1) last = (await call("POST", "/api/auth/link", { body: { token: "x" }, ip: "9.9.9.9" })).status;
+    for (let i = 0; i < 61; i += 1) last = (await call("POST", "/api/auth/link", { body: { token: "x" }, ip: "9.9.9.9" })).status;
     expect(last).toBe(429);
     expect((await call("POST", "/api/auth/link", { body: { token: "x" }, ip: "8.8.8.8" })).status).toBe(401);
   });
