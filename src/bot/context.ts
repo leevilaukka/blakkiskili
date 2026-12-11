@@ -36,6 +36,8 @@ export interface PlatformHooks {
   inlineSearch: boolean;
   /** Sends a message to every admin. Never throws. */
   notifyAdmins(html: string): Promise<void>;
+  /** Registration finished: joins groups that were waiting for it; returns what to say (HTML), or "". */
+  joinWaitingGroups(accountId: string): Promise<string>;
   /** The original bot's CSV files (Asetukset → Lataa tiedot). */
   sendLegacyExport(): Promise<unknown>;
 }

@@ -21,6 +21,7 @@ import type { Config } from "../config.ts";
 import type { InlineKeyboardButton } from "grammy/types";
 import { describeError } from "../lib/redact.ts";
 import { adoptLegacyMembers } from "./groupmembers.ts";
+import { askToRegister } from "./moro.ts";
 
 /** Callback data prefix of the /kuvaaja page buttons. */
 export const CB_CHART = "kg:";
@@ -398,8 +399,9 @@ export const COMMANDS: CommandDef[] = [
     run: (ctx, p) => (isPrivate(ctx) ? (p ? personalSummary(ctx, p) : sendHtml(ctx, S.user404)) : groupListing(ctx, "standardDrinks")),
   },
   { name: "kuvaaja", description: "promillekuvaaja: 24 h + ennuste", scope: "all", needsUser: false, run: (ctx, p) => chart(ctx, p) },
-  { name: "moro", description: "liity ryhmän listauksiin", scope: "group", needsUser: true, run: async (ctx, p) => {
-      ctx.kili.services.groups.join(p!.id, ctx.chat!.id, "title" in ctx.chat! ? ctx.chat.title : undefined);
+  { name: "moro", description: "liity ryhmän listauksiin", scope: "group", needsUser: false, run: async (ctx, p) => {
+      if (!p?.acceptedTerms) return void (await askToRegister(ctx, chatTitle(ctx)));
+      ctx.kili.services.groups.join(p.id, ctx.chat!.id, "title" in ctx.chat! ? ctx.chat.title : undefined);
       await sendHtml(ctx, fmt(S.commands.moro, { chat_title: chatTitle(ctx) }));
     } },
   { name: "poistu", description: "poistu ryhmän listauksista", scope: "group", needsUser: true, run: async (ctx, p) => {

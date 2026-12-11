@@ -8,6 +8,7 @@ import { handleMenuCallback, searchResultsView } from "./menu.ts";
 import { handleFlowText, handleImportDocument } from "./flows.ts";
 import { CB_MENU, sendExport, sendHtml, sendView } from "./ui.ts";
 import { notifyAdmins as telegramNotifyAdmins } from "./admin.ts";
+import { joinWaitingGroups } from "./moro.ts";
 import { RateLimiter, rateLimit } from "./ratelimit.ts";
 import { registerInline, type InlineOptions } from "./inline.ts";
 import { registerMembershipUpdates } from "./groupmembers.ts";
@@ -77,6 +78,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
           return !!ctx.me?.supports_inline_queries;
         },
         notifyAdmins,
+        joinWaitingGroups: (accountId) => joinWaitingGroups(ctx, accountId),
         sendLegacyExport: () => (ctx.from ? sendExport(ctx, ctx.from.id) : Promise.resolve(false)),
       },
     };

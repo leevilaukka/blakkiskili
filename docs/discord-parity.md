@@ -35,7 +35,7 @@ Telegram bot's private replies do (ephemeral ones there would vanish on reload).
 | `/promillet` | `/promillet` | ported | DM: personal summary. Server: the server's group's listing (public). |
 | `/annokset` | `/annokset` | ported | As above. |
 | `/kuvaaja` (+ ‹ › pages) | `/kuvaaja` | ported | Same SVG (`chart.ts`) rendered to PNG (`render.ts`), sent as an attachment; ‹ › buttons swap the attachment. Same colours. |
-| `/moro` | `/moro` | ported | Joins the server's group, made on the first `/moro` like a Telegram chat's (`Groups.joinDiscord`, kind `discord`, named after the server). |
+| `/moro` | `/moro` | ported | Joins the server's group, made on the first `/moro` like a Telegram chat's (`Groups.joinDiscord`, kind `discord`, named after the server). Telegram's registration button that joins the chat afterwards isn't ported: register first, then `/moro`. |
 | `/poistu` | `/poistu` | ported | Leaves the server's group; the leaver's screen links of it are revoked (`Groups.leaveGroup`). The group stays, as a Telegram chat's does. |
 | `/nimeton` | `/nimeton` | ported | Same view (per-group "Nimetön" on screens). |
 | `/stats [päivät]` | `/stats paivat:` | ported | Integer option instead of a typed argument. |

@@ -101,6 +101,8 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
         admin,
         inlineSearch: false,
         notifyAdmins: deps.notifyAdmins,
+        // Telegram's /moro only (bot/moro.ts): nothing waits for registration here.
+        joinWaitingGroups: async () => "",
         sendLegacyExport: async () => {
           const out = legacyExport(ctx);
           ctx.followUps.push({ message: { ...htmlMessage(out.html), flags: guildId ? 64 : 0 }, files: out.files.length ? out.files : undefined });

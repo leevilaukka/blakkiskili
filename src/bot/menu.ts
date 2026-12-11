@@ -894,7 +894,7 @@ const NODES: Record<string, Handler> = {
     services.pending.set(userId, { ...state, step: "terms", gender: arg === "m" ? "mies" : "nainen" });
     return registerTermsView(ctx);
   },
-  "r:t": (ctx, arg) => {
+  "r:t": async (ctx, arg) => {
     const { identityId: userId, services } = ctx.kili;
     const state = userId ? services.pending.get(userId) : null;
     const { ref, names } = ctx.kili.platform;
@@ -912,7 +912,9 @@ const NODES: Record<string, Handler> = {
       gender: state.gender,
     });
     ctx.kili.profile = profile;
-    return startView(ctx, created ? fmt(S.register.created, { name }) : S.register.updated);
+    const done = created ? fmt(S.register.created, { name }) : S.register.updated;
+    const joined = await ctx.kili.platform.joinWaitingGroups(profile.id);
+    return startView(ctx, joined ? `${done}\n\n${joined}` : done);
   },
 
   // Import from the original bot

@@ -513,6 +513,27 @@ describe("bot end-to-end", () => {
     expect(isMember(A)).toBe(true);
   });
 
+  test("/moro without an account offers registration, which then joins the chat", async () => {
+    const h = harness();
+    const G = { id: -555, title: "Kilta <3" };
+    const OTHER = { id: -556, title: "Lähdetty" };
+    const asked = await h.send(3001, "/moro", G);
+    expect(textOf(asked)).toContain("Kilta &lt;3");
+    expect(asked.at(-1)!.payload.reply_markup.inline_keyboard[0][0].url).toBe("https://t.me/kili_test_bot?start=tunnus");
+    await h.send(3001, "/moro", OTHER); // and then left that one before registering
+    h.chatMembers.add("-555:3001");
+
+    await h.send(3001, "/start tunnus");
+    await h.send(3001, "80");
+    await h.send(3001, "180");
+    await h.press(3001, "m:r:g:m");
+    const done = textOf(await h.press(3001, "m:r:t:y"));
+    expect(done).toContain("Lisäsin sinut ryhmään Kilta &lt;3.");
+    expect(done).not.toContain("Lähdetty");
+    // In the chat they're still in, and not in the one they left.
+    expect(h.services.groups.listFor(h.account(3001)).map((g) => g.name)).toEqual(["Kilta <3"]);
+  });
+
   test("flooding is rate limited per user", async () => {
     const h = harness(new RateLimiter(5, 60_000));
     for (let i = 0; i < 5; i++) expect(textOf(await h.send(7, "/help"))).toContain("Bläkkiskili");

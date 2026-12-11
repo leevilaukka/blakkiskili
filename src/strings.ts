@@ -514,6 +514,10 @@ export const S = {
 
   commands: {
     moro: "Rippaa rauhassa kera {chat_title} -kavereiden.",
+    // /moro without an account (moro.ts): a button to registration, then the bot joins them.
+    moro_register: "Rekisteröidy ensiksi alla olevalla napilla. Kun tunnus on valmis, lisään sinut ryhmään {chat_title}.",
+    moro_joined: "Lisäsin sinut ryhmään {chat_title}.",
+    moro_retry: "En saanut lisättyä sinua ryhmään {chat_title}: kirjoita siellä /moro uudestaan.",
     poistu: "Ei enää rippausta kera {chat_title} -kavereiden.",
     promillet_group: "<b>{chat_title}</b> -käyttäjien rippitaso:\nKäyttäjä...‰ (annoksia 12h/24h)\n\n{list}",
     promillet_item: "{name}... {permilles} ({std12h}/{std24h})",

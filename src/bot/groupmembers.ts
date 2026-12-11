@@ -53,6 +53,11 @@ async function membership(ctx: BotContext, chatId: number, accountId: string): P
   const telegramId = Number(contact?.address);
   // No stored contact (yet): they are adopted when they use the bot in the chat themselves.
   if (!contact || !Number.isSafeInteger(telegramId)) return "unknown";
+  return membershipOf(ctx, chatId, telegramId);
+}
+
+/** Whether Telegram says this user is in the chat; "unknown" when it couldn't be asked. */
+export async function membershipOf(ctx: BotContext, chatId: number, telegramId: number): Promise<"in" | "out" | "unknown"> {
   try {
     return inChat(await ctx.api.getChatMember(chatId, telegramId)) ? "in" : "out";
   } catch (e) {
