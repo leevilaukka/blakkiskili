@@ -22,6 +22,15 @@ export interface Board {
 export const memberRef = (services: Services, groupId: string, accountId: string) =>
   services.deps.crypto.webTokenKey(`member:${groupId}:${accountId}`).slice(0, 16);
 
+/**
+ * A member's line on the group's screens. Not memberRef: members see every memberRef next to a
+ * name on the group page, so a screen keyed by it would tell who "Nimetön n" is (by the line's id,
+ * by its colour, which is a public hash of its key, or by the numbering's order). This one is
+ * derived from the app secret and shown nowhere else.
+ */
+const screenRef = (services: Services, groupId: string, accountId: string) =>
+  services.deps.crypto.webTokenKey(`screen-line:${groupId}:${accountId}`).slice(0, 16);
+
 export function buildBoard(
   services: Services,
   groupId: string,
@@ -32,18 +41,19 @@ export function buildBoard(
   // On a screen, those who chose to stay off it aren't there at all: no line, no row.
   const members = opts.screen ? all.filter((m) => m.screen !== "absent") : all;
   const anonymous = (m: Member) => opts.screen && m.screen === "anonymous";
-  // "Nimetön 1, 2, ...": numbered in the order of their handles, so the numbers stay put.
-  const hidden = members
-    .filter(anonymous)
-    .map((m) => memberRef(services, groupId, m.userId))
-    .sort();
-  const nameOf = (m: Member) => (anonymous(m) ? `Nimetön ${hidden.indexOf(memberRef(services, groupId, m.userId)) + 1}` : chartLabel(m));
+  // A line's id: on a screen its own handle, which nothing else shows (see screenRef).
+  const lineId = (m: Member) => (opts.screen ? screenRef : memberRef)(services, groupId, m.userId);
+  // "Nimetön 1, 2, ...": numbered in the order of their screen handles, so the numbers stay put
+  // and their order says nothing about who is who.
+  const hidden = members.filter(anonymous).map(lineId).sort();
+  const nameOf = (m: Member) => (anonymous(m) ? `Nimetön ${hidden.indexOf(lineId(m)) + 1}` : chartLabel(m));
 
   const series: ChartSeries[] = members.map((m) => ({
-    id: memberRef(services, groupId, m.userId),
+    id: lineId(m),
     // Keyed by account like /kuvaaja, so a line is the same colour there and here; except someone
-    // shown as "Nimetön n", whose colour would otherwise give away who they are.
-    colorKey: anonymous(m) ? memberRef(services, groupId, m.userId) : m.userId,
+    // shown as "Nimetön n", whose colour would otherwise give away who they are: theirs is keyed by
+    // the screen handle, which members can't hash themselves.
+    colorKey: anonymous(m) ? lineId(m) : m.userId,
     name: nameOf(m),
     body: m.body,
     drinks: m.drinks,

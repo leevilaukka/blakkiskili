@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { assignColors } from "../src/lib/chart.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { ADMINS_FRESH_MS, GroupAdmins } from "../src/web/groupadmins.ts";
@@ -365,6 +366,22 @@ describe("event screens", () => {
     for (const p of [w.alice, w.bob]) expect(text).not.toContain(p.id);
     // the leaderboard has no member handles that could be used to manage anyone
     expect(view.members[0]).not.toHaveProperty("ref");
+
+    // Bob also sees the group page, with every member's handle next to their name. Nothing on the
+    // screen may match one: not the lines' ids, and not the key Nimetön's colour comes from (a
+    // public hash), or he could tell that Nimetön 1 is Alice.
+    const page = await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.bob }));
+    const handles: string[] = page.members.map((m: any) => m.ref);
+    expect(handles).toHaveLength(2);
+    for (const h of handles) expect(text).not.toContain(h);
+    expect(new Set(page.chart.lines.map((l: any) => l.id))).toEqual(new Set(handles)); // the group page itself is unchanged
+    // Nimetön's colour is keyed by its screen line's id (checked above to be no group handle), a
+    // named member's by their account
+    const nimeton = view.chart.lines.find((l: any) => l.name === "Nimetön 1");
+    const bobLine = view.chart.lines.find((l: any) => l.name === "Bob Berg");
+    const slots = assignColors([nimeton.id, w.bob.id]);
+    expect(nimeton.slot).toBe(slots.get(nimeton.id));
+    expect(bobLine.slot).toBe(slots.get(w.bob.id));
   });
 
   test("members who stay off screens aren't on them at all, while the group page still shows them", async () => {
