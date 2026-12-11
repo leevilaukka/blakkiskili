@@ -7,6 +7,7 @@
   //   title=0           no heading (name, picture, time)
   //   legend=0          no names-and-values list above the chart
   //   board=1           the leaderboard beside the chart (also overrides the saved choice outside embed)
+//   scroll=1          the leaderboard scrolls by itself when it has more rows than fit (scroll=0 turns it off)
   //   qr=1              a QR code to the group's page (always shown outside embed)
   //   bg=transparent    transparent background, for an overlay
   //   theme=dark|light  fixed colours (otherwise the system's)
@@ -34,6 +35,9 @@
   /** The leaderboard beside the chart; closed by default so the chart gets the whole width. */
   let boardOpen = $state(false);
   const showBoard = $derived(boardOpen && !!view && view.members.length > 1);
+  /** The board scrolls by itself when it has more rows than fit (off by default, saved per device). */
+  let autoScroll = $state(false);
+  let boardEl = $state<HTMLElement>();
   /** The board lists only people above zero. */
   const boardRows = $derived(view?.members.filter((m) => m.permille > 0.005) ?? []);
   // Rows slide to a new rank and their numbers count to the new values, in step with the chart.
@@ -110,13 +114,14 @@
   }
   let castOffered = $state(false);
   let copied = $state(false);
-  const opt = $state({ title: true, legend: true, board: false, qr: false, transparent: true, theme: "dark" as Theme });
+  const opt = $state({ title: true, legend: true, board: false, scroll: false, qr: false, transparent: true, theme: "dark" as Theme });
   const embedUrl = $derived.by(() => {
     if (typeof location === "undefined") return "";
     const p = new URLSearchParams({ embed: "1" });
     if (!opt.title) p.set("title", "0");
     if (!opt.legend) p.set("legend", "0");
     if (opt.board) p.set("board", "1");
+    if (opt.board && opt.scroll) p.set("scroll", "1");
     if (opt.qr) p.set("qr", "1");
     if (opt.transparent) p.set("bg", "transparent");
     if (opt.theme !== "auto") p.set("theme", opt.theme);
@@ -133,6 +138,51 @@
       localStorage.setItem("kili-screen-board", boardOpen ? "open" : "closed");
     } catch {}
   }
+  function toggleAutoScroll() {
+    autoScroll = !autoScroll;
+    try {
+      localStorage.setItem("kili-screen-autoscroll", autoScroll ? "on" : "off");
+    } catch {}
+  }
+  // Auto-scroll: down at a steady pace, a pause at the bottom, then back to the top and a pause.
+  // Whoever scrolls the board by hand (wheel, touch, scrollbar) holds it still for a while: that
+  // is noticed as the position differing from where this loop left it. Not with reduced motion.
+  const SCROLL_PX_PER_S = 40;
+  const SCROLL_HOLD_MS = 4000;
+  const SCROLL_IDLE_MS = 15_000;
+  $effect(() => {
+    const el = boardEl;
+    if (!el || !autoScroll || reducedMotion()) return;
+    let raf = 0;
+    let last = performance.now();
+    let pos = el.scrollTop;
+    let holdUntil = last + SCROLL_HOLD_MS;
+    const tick = (now: number) => {
+      const dt = Math.min(now - last, 100);
+      last = now;
+      const max = el.scrollHeight - el.clientHeight;
+      if (max > 1) {
+        pos = Math.min(pos, max); // the list shrank under us
+        if (Math.abs(el.scrollTop - pos) > 2) {
+          pos = el.scrollTop;
+          holdUntil = now + SCROLL_IDLE_MS;
+        } else if (now >= holdUntil) {
+          if (pos >= max - 1) {
+            pos = 0;
+            el.scrollTop = 0;
+            holdUntil = now + SCROLL_HOLD_MS;
+          } else {
+            pos = Math.min(max, pos + (SCROLL_PX_PER_S * scale * dt) / 1000);
+            el.scrollTop = pos;
+            if (pos >= max) holdUntil = now + SCROLL_HOLD_MS;
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  });
   const subtitle = "mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-secondary";
   const headerButton = "btn flex-none text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
   const themeButton =
@@ -172,6 +222,10 @@
     } catch {}
     if (embed) boardOpen = false;
     if (params.has("board")) boardOpen = params.get("board") === "1";
+    try {
+      autoScroll = !embed && localStorage.getItem("kili-screen-autoscroll") === "on";
+    } catch {}
+    if (params.has("scroll")) autoScroll = params.get("scroll") === "1";
     const fixed = params.get("theme");
     if (fixed === "dark" || fixed === "light") applyTheme(fixed, false);
 
@@ -399,7 +453,7 @@
               Kenelläkään ei ole nyt promilleja.
             </p>
           {:else}
-            <ol class={["grid gap-1", fit && "max-h-full self-start overflow-hidden"]} id="board" aria-label="Tilanne">
+            <ol bind:this={boardEl} class={["grid gap-1", fit && "max-h-full self-start overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:thin]"]} id="board" aria-label="Tilanne">
               {#each boardRows as m, i (m.name)}
                 <li
                   class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
@@ -435,6 +489,7 @@
           <label><input type="checkbox" bind:checked={opt.title} /> Otsikko</label>
           <label><input type="checkbox" bind:checked={opt.legend} /> Nimet kuvaajan yllä</label>
           <label><input type="checkbox" bind:checked={opt.board} /> Tilanne kuvaajan vieressä</label>
+          {#if opt.board}<label><input type="checkbox" bind:checked={opt.scroll} /> Tilanne vierittyy itsestään</label>{/if}
           {#if view?.groupId}<label><input type="checkbox" bind:checked={opt.qr} /> QR-koodi ryhmän sivulle</label>{/if}
           <label><input type="checkbox" bind:checked={opt.transparent} /> Läpinäkyvä tausta</label>
           <label>Värit
@@ -488,6 +543,9 @@
       <div class={presenting ? "hidden" : "flex flex-none gap-3"}>
         {#if view}
           <button class={themeButton} aria-expanded={panelOpen} aria-controls="embed-panel" onclick={() => (panelOpen = !panelOpen)}>OBS-upotus</button>
+        {/if}
+        {#if showBoard}
+          <button class={themeButton} aria-pressed={autoScroll} onclick={toggleAutoScroll} title="Vierittää tilannetta itsestään, kun siinä on enemmän rivejä kuin mahtuu.">Vieritä</button>
         {/if}
         <span class="flex gap-1" role="group" aria-label="Teema">
           {#each [["auto", "Auto"], ["dark", "Tumma"], ["light", "Vaalea"]] as [value, label]}
