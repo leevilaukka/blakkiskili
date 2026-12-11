@@ -112,12 +112,15 @@ export function discordPrivacyText(config: Config) {
   return raw(fmt(S.privacy_discord, { activity: raw(config.discord.activity ? S.privacy_discord_activity : "") }));
 }
 
-/** Who the controller is (MAINTAINER, required in production), and the Telegram contact when set. */
+/** Who the controller is (MAINTAINER, required in production), and the email and Telegram contacts when set. */
 export function controllerText(config: Config) {
   const t = S.privacy_controller;
   const handle = config.maintainerTelegram ? `@${config.maintainerTelegram}` : undefined;
-  if (!config.maintainer) return raw(handle ? fmt(t.named, { who: handle }) : t.unnamed);
-  return raw(fmt(t.named, { who: config.maintainer }) + (handle ? fmt(t.contact, { handle }) : ""));
+  const email = config.maintainerEmail;
+  const emailOnly = email ? fmt(t.contact_email, { email }) : "";
+  if (!config.maintainer) return raw((handle ? fmt(t.named, { who: handle }) : t.unnamed) + emailOnly);
+  const contact = email && handle ? fmt(t.contact_both, { email, handle }) : handle ? fmt(t.contact, { handle }) : emailOnly;
+  return raw(fmt(t.named, { who: config.maintainer }) + contact);
 }
 
 /** The privacy text (bot help and the website's /privacy page), with the configured retention and contact details. */

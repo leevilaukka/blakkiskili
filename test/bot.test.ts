@@ -252,7 +252,7 @@ describe("bot end-to-end", () => {
       { name: "start", count: 2 },
       { name: "stats", count: 1 },
     ]);
-    expect(privacyHtml(config)).toContain("Komentoja lasketaan komentokohtaisina kokonaismäärinä");
+    expect(privacyHtml(config)).toContain("Komennoista tilastoidaan vain nimi ja käyttökertojen määrä");
   });
 
   test("registration, drinking, menus, groups, export, delete", async () => {
@@ -1331,20 +1331,21 @@ describe("/mittaus", () => {
 
   test("the privacy text names the controller, the legal basis and where to complain, inside what Telegram shows", async () => {
     for (const enabled of [true, false]) {
-      // A long name and a handle: without the website the whole text must still fit in one message.
+      // A long name, a handle and an email: without the website the whole text must still fit in one message.
       const h = harness(undefined, [], undefined, {
         maintainer: "Etunimi Pitkäsukunimi-Toinensukunimi",
         maintainerTelegram: "pitka_kayttajanimi",
+        maintainerEmail: "tietosuoja@blakkiskili.party",
         web: { enabled, origin: enabled ? "https://kili.test" : "", port: 0, distDir: "" },
       });
       const text = textOf(await h.press(7104, "m:hp"));
-      expect(text).toContain("Bläkkiskilin rekisterinpitäjä on sen ylläpitäjä Etunimi Pitkäsukunimi-Toinensukunimi. Tietosuoja-asioissa voit ottaa yhteyttä Telegramissa @pitka_kayttajanimi.");
+      expect(text).toContain("Bläkkiskilin rekisterinpitäjä on sen ylläpitäjä Etunimi Pitkäsukunimi-Toinensukunimi. Tietosuoja-asioissa voit ottaa yhteyttä sähköpostitse tietosuoja@blakkiskili.party tai Telegramissa @pitka_kayttajanimi.");
       expect(text).toContain("nimenomaiseen suostumukseesi");
       expect(text).toContain("tietosuojavaltuutetun toimistolle");
       expect(text).not.toContain("        <b>"); // no stray indentation
       if (!enabled) {
         expect(text).not.toContain("Koko teksti");
-        expect(text).toContain("Komentoja lasketaan");
+        expect(text).toContain("Komennoista tilastoidaan");
       }
     }
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { contactExtras } from "../src/bot/context.ts";
+import { contactExtras, controllerText } from "../src/bot/context.ts";
 import { loadConfig, type Config } from "../src/config.ts";
 import { fmt } from "../src/lib/format.ts";
 import { S } from "../src/strings.ts";
@@ -45,6 +45,37 @@ describe("MAINTAINER_TELEGRAM", () => {
     expect(load("")).toBeUndefined();
     expect(() => load("ab")).toThrow(/Telegram username/);
     expect(() => load("<script>")).toThrow(/Telegram username/);
+  });
+});
+
+describe("MAINTAINER_EMAIL", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+  const load = (address: string) => {
+    process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), MAINTAINER_EMAIL: address };
+    return loadConfig().maintainerEmail;
+  };
+
+  test("accepts a plain address, rejects anything else", () => {
+    expect(load(" tietosuoja@blakkiskili.party ")).toBe("tietosuoja@blakkiskili.party");
+    expect(load("")).toBeUndefined();
+    expect(() => load("Leevi <a@b.fi>")).toThrow(/plain email address/);
+    expect(() => load("mailto:a@b.fi")).toThrow(/plain email address/);
+    expect(() => load("a@localhost")).toThrow(/plain email address/);
+  });
+
+  test("the privacy text's contact sentence", () => {
+    const text = (c: Partial<Config>) => controllerText({ ...base, maintainer: "Ylläpitäjä", ...c }).html;
+    expect(text({ maintainerEmail: "t@example.fi" })).toBe(
+      "Bläkkiskilin rekisterinpitäjä on sen ylläpitäjä Ylläpitäjä. Tietosuoja-asioissa voit ottaa yhteyttä sähköpostitse t@example.fi.",
+    );
+    expect(text({ maintainerEmail: "t@example.fi", maintainerTelegram: "leevi_l" })).toContain(
+      "sähköpostitse t@example.fi tai Telegramissa @leevi_l.",
+    );
+    expect(text({ maintainerTelegram: "leevi_l" })).toContain("Tietosuoja-asioissa voit ottaa yhteyttä Telegramissa @leevi_l.");
+    expect(text({})).not.toContain("Tietosuoja-asioissa");
   });
 });
 

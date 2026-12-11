@@ -58,7 +58,7 @@ Never put `APP_SECRET` in the same place as the backups. Backups are only safe b
 
 ## 3. Deploy
 
-`MAINTAINER` must be set: the privacy text names the controller with it (and `MAINTAINER_TELEGRAM`, when set, as the contact for privacy matters). The image runs with `NODE_ENV=production`, and the bot doesn't start without it.
+`MAINTAINER` must be set: the privacy text names the controller with it (and `MAINTAINER_EMAIL` and `MAINTAINER_TELEGRAM`, when set, as the contacts for privacy matters; production's `tietosuoja@blakkiskili.party` is a Cloudflare Email Routing address forwarded to the maintainer, §7). The image runs with `NODE_ENV=production`, and the bot doesn't start without it.
 
 ```sh
 ssh kili@<ip>
@@ -137,6 +137,8 @@ The website runs inside the bot's process (`src/web/`) and is off unless `WEB_EN
 4. BotFather → `/setdomain` → the bot → `blakkiskili.party` (needed for the Telegram login button).
 5. `git pull && docker compose pull kili && docker compose up -d`. The logs should show `Web: listening on :8081` and the tunnel `Registered tunnel connection`. The cloudflared image is pinned in `docker-compose.yml`; to update it, change the tag, `docker compose up -d tunnel` and check that it registers again.
 6. Check: `https://blakkiskili.party/healthz` says `ok`; `/web` in the bot gives a link that signs you in; `curl -sI https://blakkiskili.party/` shows **one** `content-security-policy` header that contains `default-src 'self'`, `script-src 'self' 'sha256-…'` and `frame-ancestors 'none'` (if it shows only a `frame-ancestors` line, a Cloudflare Transform Rule is overwriting the app's policy: exclude this hostname from zone-wide header rules); `ss -ltn` on the server shows nothing listening on 8081 or 8080.
+
+**Zone settings** (blakkiskili.party, set 2026-12-11): Browser Cache TTL must stay *Respect Existing Headers*, or Cloudflare replaces the app's `cache-control` (the service worker's `no-cache` became 4 h). DNSSEC is on (the DS record is published by Cloudflare Registrar). The domain sends no mail: DMARC is `p=reject`. It receives mail only through Email Routing: `tietosuoja@blakkiskili.party` (the privacy contact, `MAINTAINER_EMAIL`) forwards to the maintainer, and the catch-all is off, so other addresses bounce. Email Routing owns the MX and SPF records; if it is ever disabled, put back a null MX (`MX 0 .`) and `v=spf1 -all`, and remove `MAINTAINER_EMAIL` from `.env` in the same change. A notification policy emails the maintainer when the `blakkiskili` tunnel goes down or recovers; it doesn't notice a crashed bot behind a healthy tunnel.
 
 **More sign-in methods** (optional; each is on only when configured, and the login page, `/api/config`, the routes and the privacy text all follow the configuration). Accounts made with them have no Telegram login until the person adds one in Settings, so they can't use data export or import. They are warned before deletion only if they turned notifications on (Web Push).
 - **Google**: Google Cloud console → APIs & Services → Credentials → *Create credentials* → OAuth client ID → *Web application*. Authorised redirect URI: `https://blakkiskili.party/api/auth/google/callback`. On the OAuth consent screen ask for no scopes beyond the defaults (`openid` only is requested), then *Publish app*. Put the id and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.

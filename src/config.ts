@@ -17,6 +17,7 @@ export interface Config {
   port: number;
   maintainer?: string; // name shown in /about and help, and as the controller in the privacy text; required in production
   maintainerTelegram?: string; // Telegram username without "@", shown next to the name
+  maintainerEmail?: string; // contact for privacy matters, named in the privacy text
   sourceUrl?: string; // link to this bot's source code, shown in /about
   inactivity: { deleteAfterDays: number; warnDaysBefore: number }; // deleteAfterDays 0 = keep forever
   backup: { dir?: string; everyMinutes: number }; // no dir = snapshots disabled
@@ -123,6 +124,16 @@ function telegramHandle(raw: string | undefined): string | undefined {
   return handle;
 }
 
+/** A plain address (no name, no "mailto:"): it is shown as text in the privacy text. */
+function email(raw: string | undefined): string | undefined {
+  const address = raw?.trim();
+  if (!address) return undefined;
+  if (address.length > 254 || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(address)) {
+    throw new Error("MAINTAINER_EMAIL must be a plain email address, e.g. tietosuoja@example.com");
+  }
+  return address;
+}
+
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw === "") return fallback;
@@ -186,6 +197,7 @@ export function loadConfig(): Config {
     port: Number(process.env.PORT ?? 8080),
     maintainer: maintainer(),
     maintainerTelegram: telegramHandle(process.env.MAINTAINER_TELEGRAM),
+    maintainerEmail: email(process.env.MAINTAINER_EMAIL),
     sourceUrl: process.env.SOURCE_URL || undefined,
     inactivity: {
       deleteAfterDays: intEnv("INACTIVE_DELETE_DAYS", 730),
