@@ -26,6 +26,7 @@ import { Passkeys } from "./passkeys.ts";
 import { PushSubscriptions } from "./push.ts";
 import { Calibration } from "./calibration.ts";
 import { Research } from "./research.ts";
+import { Restrictions } from "./restrictions.ts";
 
 export interface Deps {
   db: Database;
@@ -55,14 +56,15 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const announcements = new Announcements(deps, opts.announcements ?? ANNOUNCEMENTS);
   const products = opts.products ?? new Products();
   const barcodes = opts.barcodes ?? new Barcodes();
-  const customProducts = new CustomProducts(deps);
+  const restrictions = new Restrictions(deps);
+  const customProducts = new CustomProducts(deps, restrictions);
   const webSessions = new WebSessions(deps);
   const screens = new Screens(deps, bus);
   const passkeys = new Passkeys(deps, identities);
   const push = new PushSubscriptions(deps);
   const calibration = new Calibration(deps, bus);
   const research = new Research(deps);
-  return { passkeys, identities, accounts, drinks, favorites, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, calibration, research, bus, deps };
+  return { passkeys, identities, accounts, drinks, favorites, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, calibration, research, restrictions, bus, deps };
 }
 
 export type Services = ReturnType<typeof createServices>;

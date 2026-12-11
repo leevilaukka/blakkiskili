@@ -11,6 +11,7 @@
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal } from "#lib/local/store.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
+  import Suspended from "#lib/Suspended.svelte";
 
   let { children } = $props();
 
@@ -29,8 +30,10 @@
     { href: "/groups", label: "Ryhmät", icon: "users" },
     { href: "/settings", label: "Asetukset", icon: "settings" },
   ];
+  // An admin has suspended the account: only its data, signing out and the texts (Suspended.svelte).
+  const suspension = $derived(session.me?.restrictions.find((r) => r.scope === "all") ?? null);
   // Only for admins (ADMIN_IDS); the API answers 404 to everyone else anyway.
-  const links = $derived(session.me?.admin ? [...nav, { href: "/admin", label: "Ylläpito", icon: "shield" as IconName }] : nav);
+  const links = $derived(suspension ? [] : session.me?.admin ? [...nav, { href: "/admin", label: "Ylläpito", icon: "shield" as IconName }] : nav);
   const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
 
@@ -42,7 +45,7 @@
     }
     try {
       session.me = await api.me();
-      await loadAnnouncements();
+      if (!session.me.restrictions.some((r) => r.scope === "all")) await loadAnnouncements();
     } catch (e) {
       session.me = null;
       // Not signed in on the server (or it can't be reached): a local account on this device is
@@ -140,6 +143,8 @@
   <p class="page text-secondary">Ladataan…</p>
 {:else if session.offline && !session.me && !onLogin && !onScreen && !onDocs}
   <p class="page text-danger">Yhteys palvelimeen ei toimi. Päivitä sivu hetken päästä.</p>
+{:else if suspension && !onDocs && !onScreen && !onLogin}
+  <Suspended restriction={suspension} />
 {:else}
   {@render children()}
 {/if}

@@ -135,6 +135,28 @@ export function privacyHtml(config: Config): string {
 }
 
 /**
+ * The bots' privacy text while the website is on: the key points, and a link to the whole text
+ * on /privacy (privacyHtml), which can grow without fitting in a message.
+ */
+export function privacySummaryHtml(config: Config): string {
+  return fmt(S.help.privacy.summary, { controller: controllerText(config), retention: retentionText(config), url: `${config.web.origin}/privacy` });
+}
+
+/**
+ * The whole privacy text in pages of at most `max` characters, split between paragraphs (for the
+ * bots while the website is off, when there is no page to link to).
+ */
+export function privacyPages(config: Config, max: number): string[] {
+  const pages: string[] = [];
+  for (const paragraph of privacyHtml(config).split("\n\n")) {
+    const last = pages.length - 1;
+    if (last >= 0 && pages[last]!.length + 2 + paragraph.length <= max) pages[last] += `\n\n${paragraph}`;
+    else pages.push(paragraph);
+  }
+  return pages;
+}
+
+/**
  * The texts of the website's help, terms and privacy pages (Telegram HTML, plus <h2> lines for
  * the help page's sections): the bot's own texts, so the two can't drift apart.
  */

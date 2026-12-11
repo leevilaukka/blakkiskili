@@ -11,7 +11,8 @@ import { InteractionResponseType, InteractionType, MessageFlags } from "discord-
 import { verifyKey } from "discord-interactions";
 import { defaultBarcodeIO } from "../bot/barcode.ts";
 import { findDrink, pressNode, routeNode, servingButtonText } from "../bot/menu.ts";
-import { RateLimiter } from "../bot/ratelimit.ts";
+import { BOT_ESCALATION, cooldownText, RateLimiter } from "../bot/ratelimit.ts";
+import { SUSPENSION_EXEMPT_COMMANDS, SUSPENSION_EXEMPT_NODES, suspendedView } from "../bot/restricted.ts";
 import { CB_MENU } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
@@ -39,7 +40,7 @@ const privately = (i: { guild_id?: string }) => (i.guild_id ? EPHEMERAL : 0);
 
 export interface DiscordBotOptions {
   api: DiscordApi;
-  /** Default: 30 interactions per minute per user, as the Telegram bot. */
+  /** Default: 30 interactions per minute per user, with cooldowns for repeat floods, as the Telegram bot. */
   limiter?: RateLimiter;
   /** Downloading and decoding barcode photos; replaced in tests. */
   barcodeIO?: DiscordBarcodeIO;
@@ -80,7 +81,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   if (!config.discord) throw new Error("The Discord bot is not configured");
   const { api } = opts;
   const publicKey = config.discord.publicKey;
-  const limiter = opts.limiter ?? new RateLimiter(30, 60_000, () => services.deps.now());
+  const limiter = opts.limiter ?? new RateLimiter(30, 60_000, () => services.deps.now(), BOT_ESCALATION);
   const adminKeys = new Set([
     ...config.adminIds.map((id) => services.identities.key({ platform: "telegram", platformUserId: id })),
     ...(config.adminDiscordIds ?? []).map((id) => services.identities.key({ platform: "discord", platformUserId: id })),
@@ -292,6 +293,21 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     return choices.slice(0, 25);
   }
 
+  // ---------- suspended accounts ----------
+
+  function suspensionOf(userId: string) {
+    const profile = services.accounts.byIdentity(services.identities.key({ platform: "discord", platformUserId: userId }));
+    return profile ? services.restrictions.blocking(profile.id, "all") : null;
+  }
+
+  /** What a suspended account may still do (see src/bot/restricted.ts). */
+  function suspensionExempt(i: Interaction): boolean {
+    if (i.type === InteractionType.ApplicationCommand) return SUSPENSION_EXEMPT_COMMANDS.has(i.data?.name ?? "");
+    if (i.type !== InteractionType.MessageComponent) return false;
+    const data = i.data?.custom_id === SELECT_ID ? (i.data?.values?.[0] ?? "") : (i.data?.custom_id ?? "");
+    return data.startsWith(CB_MENU) && SUSPENSION_EXEMPT_NODES.has(routeNode(data.slice(CB_MENU.length)).node);
+  }
+
   // ---------- the endpoint ----------
 
   async function handle(req: Request): Promise<Response> {
@@ -319,9 +335,16 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     const user = userOf(i);
     if (!user || user.bot || !/^\d{1,20}$/.test(user.id) || typeof i.token !== "string") return new Response("bad request", { status: 400 });
 
+    // A suspended account (an admin's restriction "all") gets only its data, the texts and deletion.
+    const suspension = suspensionOf(user.id);
+    if (suspension && !suspensionExempt(i)) {
+      if (i.type === InteractionType.ApplicationCommandAutocomplete) return json({ type: InteractionResponseType.ApplicationCommandAutocompleteResult, data: { choices: [] } });
+      return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...viewMessage(suspendedView(suspension)), flags: privately(i) } });
+    }
     if (i.type === InteractionType.ApplicationCommandAutocomplete) return autocomplete(i);
     if (limiter.hit(user.id) !== "ok") {
-      return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(D.rate_limited), flags: privately(i) } });
+      const left = limiter.cooldownLeft(user.id);
+      return json({ type: InteractionResponseType.ChannelMessageWithSource, data: { ...htmlMessage(left > 0 ? cooldownText(left) : D.rate_limited), flags: privately(i) } });
     }
     switch (i.type) {
       case InteractionType.ApplicationCommand:

@@ -764,3 +764,26 @@ describe("Discord: command registration", () => {
     expect(entry[0].name).toMatch(/^[-_\p{Ll}\p{N}]{1,32}$/u);
   });
 });
+
+describe("restrictions", () => {
+  test("a suspended account gets only its data, the texts and deletion", async () => {
+    const h = await harness({ products: true });
+    const p = await h.register("41");
+    h.services.restrictions.set(p.id, "all", null);
+
+    for (const r of [await h.command("41", "start"), await h.command("41", "kalja05"), await h.press("41", "m:j"), await h.submit("41", "f:jo", { drink: "33 4.7" })]) {
+      expect(r.answer.type).toBe(4); // answered at once, nothing deferred
+      expect(r.text).toContain("estänyt tunnuksesi käytön toistaiseksi");
+      expect(r.answer.data.components.flatMap((row: any) => row.components).map((c: any) => c.custom_id)).toEqual(["m:h", "m:ad"]);
+    }
+    expect(h.services.drinks.last(p.id)).toBeNull();
+    expect((await h.autocomplete("41", [{ name: "tuote", type: 3, value: "karhu", focused: true }])).answer.data.choices).toEqual([]);
+
+    expect((await h.command("41", "tiedot")).edit!.files).toEqual(["blakkiskili-tiedot.zip"]);
+    expect((await h.press("41", "m:hp")).text).toContain("Rekisterinpitäjä");
+    await h.press("41", "m:ad");
+    await h.press("41", "m:ad1");
+    await h.press("41", "m:ad2");
+    expect(h.services.accounts.get(p.id)).toBeNull();
+  });
+});

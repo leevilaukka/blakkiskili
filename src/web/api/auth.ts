@@ -6,7 +6,7 @@ import type { Config } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import { verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Routes } from "./context.ts";
-import { limitByIp, user } from "./guards.ts";
+import { limitByIp, user, whileSuspended } from "./guards.ts";
 
 export function authRoutes({ services, opts, cookies, live, now, auth }: Api): Routes {
   const signInLimit = limitByIp("signIn");
@@ -70,20 +70,20 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
 
     // This browser's open live pages are told to stop too.
     "/api/auth/logout": {
-      POST: user((c) => {
+      POST: user(whileSuspended((c) => {
         services.webSessions.revoke(c.sessionToken!);
         live.endSession(c.sessionToken!);
         return signedOut({});
-      }),
+      })),
     },
 
     // Every browser signed in to this account, this one included; open live pages are told to stop.
     "/api/auth/logout-all": {
-      POST: user((c) => {
+      POST: user(whileSuspended((c) => {
         const sessions = services.webSessions.revokeAll(c.user.id);
         live.endOwner(c.user.id);
         return signedOut({ sessions });
-      }),
+      })),
     },
 
     "/api/auth/sessions": {

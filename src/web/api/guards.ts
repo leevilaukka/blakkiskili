@@ -71,17 +71,30 @@ export const signedIn: Guard = (h) => (c) => {
   return h(c);
 };
 
-/** A session and its account, under the general rate limit. Most routes use this. */
-export const user: Guard = (h) =>
-  signedIn(
+/**
+ * Marks a handler (inside `user`) that a suspended account may still use: what it needs to get
+ * its data, sign out and delete the account (src/services/restrictions.ts, scope "all").
+ */
+export const whileSuspended = (h: Handler): Handler => Object.assign((c: Ctx) => h(c), { [SUSPENDED_OK]: true });
+const SUSPENDED_OK = Symbol("suspended ok");
+
+/**
+ * A session and its account, under the general rate limit. Most routes use this. A suspended
+ * account gets 403 suspended, except from `whileSuspended` handlers.
+ */
+export const user: Guard = (h) => {
+  const suspendedOk = (h as { [SUSPENDED_OK]?: boolean })[SUSPENDED_OK] === true;
+  return signedIn(
     limitByAccount("api")((c) => {
       const p = c.api.services.accounts.get(c.session.accountId);
       if (!p) return fail(401, "unauthorized");
+      if (!suspendedOk && c.api.services.restrictions.blocking(p.id, "all")) return fail(403, "suspended");
       c.user = p;
       c.admin = c.api.isAdmin(c.session);
       return h(c);
     }),
   );
+};
 
 /**
  * A signed-in person (as `user`), or else, when `visitors` (LOCAL_ACCOUNTS), a signed-out visitor
@@ -96,8 +109,11 @@ export const userOrVisitor =
     return visitors ? limitByIp(limit, "visitor:")(h)(c) : fail(401, "unauthorized");
   };
 
-/** Not an admin: the same answer as for a path that doesn't exist. */
-export const admin: Guard = (h) => user((c) => (c.admin ? h(c) : fail(404, "not_found")));
+/**
+ * Not an admin: the same answer as for a path that doesn't exist, suspended or not. (Admins
+ * can't be restricted.)
+ */
+export const admin: Guard = (h) => user(whileSuspended((c) => (c.admin ? h(c) : fail(404, "not_found"))));
 
 /**
  * Event screens are authorised by the link's token, kept in a cookie after /api/screen/open, or

@@ -3,14 +3,16 @@
 import { isGender, isValidHeight, isValidWeight, webName } from "../../services/accounts.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
-import { user } from "./guards.ts";
+import { user, whileSuspended } from "./guards.ts";
 import { toMe } from "./views.ts";
 
 export function meRoutes({ services, views, live }: Api): Routes {
   const hasTelegram = (accountId: string) => services.identities.find(accountId, "telegram") !== null;
+  const restrictions = (accountId: string) => services.restrictions.forAccount(accountId);
   return {
     "/api/me": {
-      GET: user((c) => json(toMe(c.user, c.admin, hasTelegram(c.user.id)))),
+      // Also when suspended: it tells the site so.
+      GET: user(whileSuspended((c) => json(toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id))))),
 
       PATCH: user(async (c) => {
         const data = await c.body();
@@ -34,7 +36,7 @@ export function meRoutes({ services, views, live }: Api): Routes {
           if (height !== undefined) services.accounts.updateHeight(id, height as number);
           if (gender !== undefined) services.accounts.updateGender(id, gender as "mies" | "nainen");
         })();
-        return json(toMe(services.accounts.get(id)!, c.admin, telegram));
+        return json(toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id)));
       }),
     },
 

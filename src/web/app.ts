@@ -90,6 +90,7 @@ export function createWebApp(opts: WebAppOptions) {
       s.identityId !== null &&
       services.identities.accountOf(s.identityId) === s.accountId &&
       services.identities.list(s.accountId).some((identity) => adminIdentities.has(identity.id)),
+    isAdminAccount: (accountId: string) => services.identities.list(accountId).some((identity) => adminIdentities.has(identity.id)),
     limits: {
       signIn: new RateLimiter(60, 60_000, now),
       signUp: new RateLimiter(60, 60 * 60_000, now),

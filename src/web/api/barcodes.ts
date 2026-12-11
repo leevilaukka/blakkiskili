@@ -87,6 +87,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     }
     const r = customProducts.save({ ean, kind, name, sizeL, abv, kcal100 }, c.user.id, c.admin);
     if (!r.ok) {
+      if (r.reason === "restricted") return fail(403, "products_restricted");
       if (r.reason === "not_allowed") return fail(403, "not_allowed");
       if (r.reason === "too_many" || r.reason === "full") {
         const notice = limitNotice(services, c.user.id, r.reason, opts.origin);
@@ -112,7 +113,11 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     if (!data) return fail(400, "bad_request");
     if (typeof data.message !== "string") return fail(422, "invalid_report");
     const r = customProducts.report(ean, c.user.id, data.message);
-    if (!r.ok) return r.reason === "gone" ? fail(404, "not_found") : r.reason === "invalid" ? fail(422, "invalid_report") : fail(429, "too_many_reports");
+    if (!r.ok) {
+      if (r.reason === "gone") return fail(404, "not_found");
+      if (r.reason === "restricted") return fail(403, "reports_restricted");
+      return r.reason === "invalid" ? fail(422, "invalid_report") : fail(429, "too_many_reports");
+    }
     if (r.created) {
       console.log(`Custom barcode product reported (web): ${r.product.ean} ${JSON.stringify(r.product.name)}`);
       void opts.notifyAdmins?.(productReportNotice(r.product, r.message));

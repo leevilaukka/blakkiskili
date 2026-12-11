@@ -33,6 +33,7 @@ export function activityDrinkRoutes({ services, limits, now }: Api): Routes {
       const found = bearer ? screens.activityViewer(bearer) : null;
       if (!found) return limitByIp("api", "screen:")(() => fail(401, "unauthorized"))(c);
       const profile = accounts.byIdentity(found.identityId);
+      if (profile && services.restrictions.blocking(profile.id, "all")) return fail(403, "suspended");
       // Per account, as everywhere; a new token doesn't start a new budget.
       if (limits.api.hit(profile?.id ?? `activity-drinks:${found.identityId}`) !== "ok") return fail(429, "rate_limited");
       if (profile) accounts.touch(profile.id);

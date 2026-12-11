@@ -35,6 +35,7 @@ import { isValidHeight, isValidWeight } from "../services/accounts.ts";
 import { customCatalogDrink, customDrinkId, customServing, parseAmount } from "../lib/servings.ts";
 import { ABV_MAX, ABV_MIN, cleanProductName, cleanReportMessage, SIZE_MAX_L, SIZE_MIN_L } from "../services/customproducts.ts";
 import { productReportNotice } from "./admin.ts";
+import { restrictionText } from "./restricted.ts";
 
 /** What one typed answer did: the view to show, and the flow's state after it. */
 export interface FlowStep {
@@ -220,7 +221,8 @@ export async function flowStep(ctx: MenuCtx, state: PendingState, text: string):
       const r = services.customProducts.report(product.ean, profile.id, message);
       if (!r.ok) {
         if (r.reason === "gone") return { view: juoView(ctx, profile, S.custom.gone), next: null, ok: false };
-        return { view: productView(ctx, customDrinkId(product.ean), S.custom.report_too_many), next: null, ok: false };
+        const why = r.reason === "restricted" ? restrictionText(r.restriction) : S.custom.report_too_many;
+        return { view: productView(ctx, customDrinkId(product.ean), why), next: null, ok: false };
       }
       if (r.created) {
         console.log(`Custom barcode product reported: ${product.ean} ${JSON.stringify(product.name)}`);

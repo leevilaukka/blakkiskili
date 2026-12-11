@@ -820,6 +820,18 @@ function barcodeHarness(photos: Record<string, string | null> = {}) {
   return { h: harness(undefined, [], products, {}, { service, io }), worker };
 }
 
+/** Every page of the privacy text (one with the website on: the summary), following the » buttons. */
+async function privacyPages(h: ReturnType<typeof harness>, id: number) {
+  const pages: string[] = [];
+  let calls = await h.press(id, "m:hp");
+  for (;;) {
+    pages.push(textOf(calls));
+    const next = buttonsOf(calls).find((b) => b.text === "Seuraava »");
+    if (!next || pages.length > 10) return pages;
+    calls = await h.press(id, next.callback_data);
+  }
+}
+
 async function registerUser(h: ReturnType<typeof harness>, id: number) {
   await h.press(id, "m:r");
   await h.send(id, "80");
@@ -1122,23 +1134,29 @@ describe("/web", () => {
     expect(urlButtonsOf(await h.send(7005, "/start"))).toEqual([]);
   });
 
-  test("the privacy text describes the website only while it is on", async () => {
-    const on = harness(undefined, [], undefined, { web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } });
-    const privacyOn = textOf(await on.press(7010, "m:hp"));
-    expect(privacyOn).toContain("Verkkosivu");
-    expect(privacyOn).toContain("ryhmien nimet salattuna"); // stored whenever someone says /moro, website or not
-    // Longer than a Telegram message: the clipped copy ends with where to read all of it.
-    expect(privacyOn).toEndWith("…\n\nKoko teksti: https://kili.test/privacy");
-    expect(privacyOn.length).toBeLessThanOrEqual(4000);
-    expect(privacyHtml({ ...config, web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } })).toContain("näyttölinkin");
+  test("the privacy text: a summary and a link with the website, the whole text in pages without it", async () => {
+    const web = { enabled: true, origin: "https://kili.test", port: 0, distDir: "" };
+    const on = harness(undefined, [], undefined, { web });
+    const summary = await privacyPages(on, 7010);
+    expect(summary).toHaveLength(1);
+    expect(summary[0]).toEndWith("<b>Koko tietosuojaseloste</b>\nhttps://kili.test/privacy");
+    expect(summary[0]).not.toContain("Verkkosivu"); // that is on the page
+    const full = privacyHtml({ ...config, web });
+    expect(full).toContain("Verkkosivu");
+    expect(full).toContain("näyttölinkin");
 
     const off = harness(undefined, [], undefined, { web: { enabled: false, origin: "", port: 0, distDir: "" } });
-    const privacyOff = textOf(await off.press(7011, "m:hp"));
-    expect(privacyOff).not.toContain("Verkkosivu");
-    expect(privacyOff).not.toContain("näyttölinkin");
-    expect(privacyOff).toContain("ryhmien nimet salattuna");
-    expect(privacyOff).toContain("Varmuuskopiot"); // the whole text fits in one message
-    expect(privacyOff).not.toContain("Koko teksti");
+    const pages = await privacyPages(off, 7011);
+    expect(pages.length).toBeGreaterThan(1);
+    for (const p of pages) expect(p.length).toBeLessThanOrEqual(4000);
+    expect(buttonsOf(await off.press(7011, "m:hp:1")).map((b) => b.callback_data)).toContain("m:hp:0"); // and back
+    const all = pages.join("\n");
+    expect(all).not.toContain("Verkkosivu");
+    expect(all).not.toContain("näyttölinkin");
+    expect(all).not.toContain("Koko tietosuojaseloste");
+    expect(all).toContain("ryhmien nimet salattuna"); // stored whenever someone says /moro, website or not
+    expect(all).toContain("Varmuuskopiot"); // the whole text
+    expect(all).not.toContain("…"); // nothing clipped
   });
 
   test("does not exist while the website is off", async () => {
@@ -1320,10 +1338,9 @@ describe("/mittaus", () => {
     expect(h.services.calibration.list(h.account(A))).toEqual([]);
   });
 
-  test("the privacy text covers the readings with or without the website, inside what Telegram shows", async () => {
-    for (const enabled of [true, false]) {
-      const h = harness(undefined, [], undefined, { web: { enabled, origin: enabled ? "https://kili.test" : "", port: 0, distDir: "" } });
-      const text = textOf(await h.press(7103, "m:hp"));
+  test("the privacy text covers the readings with or without the website", async () => {
+    const h = harness(undefined, [], undefined, { web: { enabled: false, origin: "", port: 0, distDir: "" } });
+    for (const text of [(await privacyPages(h, 7103)).join("\n"), privacyHtml({ ...config, web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } })]) {
       expect(text).toContain("Alkometrimittaukset");
       expect(text).toContain("Tällä hetkellä tutkimusaineistoa ei kerätä");
     }
@@ -1331,22 +1348,21 @@ describe("/mittaus", () => {
 
   test("the privacy text names the controller, the legal basis and where to complain, inside what Telegram shows", async () => {
     for (const enabled of [true, false]) {
-      // A long name, a handle and an email: without the website the whole text must still fit in one message.
+      // A long name, a handle and an email.
       const h = harness(undefined, [], undefined, {
         maintainer: "Etunimi Pitkäsukunimi-Toinensukunimi",
         maintainerTelegram: "pitka_kayttajanimi",
         maintainerEmail: "tietosuoja@blakkiskili.party",
         web: { enabled, origin: enabled ? "https://kili.test" : "", port: 0, distDir: "" },
       });
-      const text = textOf(await h.press(7104, "m:hp"));
+      const pages = await privacyPages(h, 7104);
+      for (const p of pages) expect(p.length).toBeLessThanOrEqual(4000);
+      const text = pages[0]!; // up front, in the summary or on the first page
       expect(text).toContain("Bläkkiskilin rekisterinpitäjä on sen ylläpitäjä Etunimi Pitkäsukunimi-Toinensukunimi. Tietosuoja-asioissa voit ottaa yhteyttä sähköpostitse tietosuoja@blakkiskili.party tai Telegramissa @pitka_kayttajanimi.");
       expect(text).toContain("nimenomaiseen suostumukseesi");
       expect(text).toContain("tietosuojavaltuutetun toimistolle");
       expect(text).not.toContain("        <b>"); // no stray indentation
-      if (!enabled) {
-        expect(text).not.toContain("Koko teksti");
-        expect(text).toContain("Komennoista tilastoidaan");
-      }
+      if (!enabled) expect(pages.join("\n")).toContain("Komennoista tilastoidaan");
     }
   });
 });
@@ -1397,5 +1413,84 @@ describe("/yhteenveto", () => {
     // Nobody drank, nobody has joined, or not in a group
     expect(textOf(await h.send(A, "/yhteenveto", { id: -778, title: "Tyhjä" }))).toContain("Lauantai-iltana (7.11.) ryhmässä Tyhjä ei kellotettu juomia.");
     expect(textOf(await h.send(A, "/yhteenveto"))).toContain("vain ryhmissä");
+  });
+});
+
+describe("restrictions", () => {
+  test("a suspended account gets only its data, the texts and deletion; groups hear nothing", async () => {
+    const h = harness();
+    const A = 7301;
+    const group = { id: -100930, title: "Porukka" };
+    await registerUser(h, A);
+    await h.send(A, "/moro", group);
+    const id = h.account(A);
+    h.services.restrictions.set(id, "all", h.clock.now + 3_600_000);
+
+    const start = await h.send(A, "/start");
+    expect(textOf(start)).toContain("estänyt tunnuksesi käytön");
+    expect(buttonsOf(start).map((b) => b.callback_data)).toEqual(["m:h", "m:ad"]);
+    expect(textOf(await h.press(A, "m:j"))).toContain("estänyt tunnuksesi käytön");
+    expect(textOf(await h.send(A, "/kalja05"))).toContain("estänyt tunnuksesi käytön");
+    expect(h.services.drinks.last(id)).toBeNull();
+    const inline = await h.inlineQuery(A, "karhu");
+    expect(inline.map((c) => [c.method, c.payload.results])).toEqual([["answerInlineQuery", []]]);
+    expect(await h.send(A, "/promillet", group)).toEqual([]);
+
+    // What still works
+    expect(textOf(await h.send(A, "/whoami"))).not.toContain("estänyt");
+    expect((await h.send(A, "/tiedot")).filter((c) => c.method === "sendDocument")).toHaveLength(1);
+    expect(textOf(await h.press(A, "m:hp"))).toContain("Rekisterinpitäjä");
+    expect(textOf(await h.send(A, "/poistu", group))).not.toContain("estänyt");
+
+    // Lifted: back to normal
+    h.services.restrictions.lift(id, "all");
+    expect(textOf(await h.send(A, "/kalja05"))).not.toContain("estänyt");
+    expect(h.services.drinks.last(id)).not.toBeNull();
+
+    // And deleting the account works while suspended
+    h.services.restrictions.set(id, "all", null);
+    await h.press(A, "m:ad");
+    await h.press(A, "m:ad1");
+    expect(textOf(await h.press(A, "m:ad2"))).not.toContain("estänyt");
+    expect(h.account(A)).toBe("none");
+  });
+
+  test("restricting products or reports stops only those", async () => {
+    const { h } = barcodeHarness();
+    const A = 7311;
+    const B = 7312;
+    await registerUser(h, A);
+    await registerUser(h, B);
+    h.services.restrictions.set(h.account(A), "products", null);
+    expect(textOf(await h.press(A, `m:bn:${UNKNOWN_EAN}`))).toContain("tuotteiden lisäämisen ja muokkaamisen toistaiseksi");
+    expect(textOf(await h.press(A, `m:bk:${UNKNOWN_EAN}:olut`))).toContain("tuotteiden lisäämisen");
+    expect(h.services.pending.get(h.services.identities.key({ platform: "telegram", platformUserId: A }))).toBeNull();
+
+    expect(h.services.customProducts.save({ ean: UNKNOWN_EAN, kind: "olut", name: "Bebin olut", sizeL: 0.33, abv: 4.7, kcal100: null }, h.account(B), false).ok).toBe(true);
+    h.services.restrictions.set(h.account(A), "reports", null);
+    expect(textOf(await h.press(A, `m:br:${UNKNOWN_EAN}`))).toContain("virheilmoitusten lähettämisen");
+
+    // A report typed before the restriction came isn't sent either
+    await h.press(B, `m:br:${UNKNOWN_EAN}`);
+    h.services.restrictions.set(h.account(B), "reports", null);
+    expect(textOf(await h.send(B, "väärä prosentti"))).toContain("virheilmoitusten lähettämisen");
+    expect(h.services.customProducts.reported()).toEqual([]);
+
+    // Everything else works
+    expect(textOf(await h.send(A, "/kalja05"))).not.toContain("estänyt");
+    expect(h.services.drinks.last(h.account(A))).not.toBeNull();
+  });
+
+  test("flooding again and again earns a cooldown, said once", async () => {
+    let t = 0;
+    const h = harness(new RateLimiter(3, 60_000, () => t, { strikes: 1, withinMs: 600_000, firstMs: 600_000, maxMs: 600_000, resetMs: 86_400_000 }));
+    const A = 7321;
+    const replies = [];
+    for (let i = 0; i < 6; i++) replies.push(textOf(await h.send(A, "/help")));
+    expect(replies.slice(0, 3).every((r) => r.includes("/start"))).toBe(true);
+    expect(replies[3]).toContain("vastaan taas noin 10 min päästä");
+    expect(replies.slice(4)).toEqual(["", ""]);
+    t += 600_000;
+    expect(textOf(await h.send(A, "/help"))).toContain("/start");
   });
 });

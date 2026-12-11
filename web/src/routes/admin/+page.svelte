@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { AdminAdder, AdminProduct, AdminView } from "../../../../shared/api.ts";
+  import type { AdminAccount, AdminAdder, AdminProduct, AdminView, RestrictionScope } from "../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
@@ -10,8 +10,8 @@
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 
-  type AdminTab = "overview" | "analytics" | "products" | "adders";
-  const TAB_ORDER: AdminTab[] = ["overview", "analytics", "products", "adders"];
+  type AdminTab = "overview" | "analytics" | "products" | "adders" | "restrictions";
+  const TAB_ORDER: AdminTab[] = ["overview", "analytics", "products", "adders", "restrictions"];
   let view = $state<AdminView | null>(null);
   let error = $state("");
   let busy = $state(false);
@@ -23,6 +23,14 @@
 
   const KINDS: Record<AdminProduct["kind"], string> = { olut: "Olut", viini: "Viini", kuohu: "Kuohuviini", vakeva: "Väkevä", muu: "Muu" };
   const PLATFORMS: Record<string, string> = { telegram: "Telegram", discord: "Discord", google: "Google", microsoft: "Microsoft", passkey: "Passkey" };
+  const SCOPES: Record<RestrictionScope, string> = { all: "Koko palvelu", products: "Tuotteiden lisääminen ja muokkaus", reports: "Virheilmoitukset" };
+  const DURATIONS: { hours: number | null; label: string }[] = [
+    { hours: 1, label: "1 tunti" },
+    { hours: 24, label: "1 vuorokausi" },
+    { hours: 7 * 24, label: "1 viikko" },
+    { hours: 30 * 24, label: "30 vuorokautta" },
+    { hours: null, label: "Toistaiseksi" },
+  ];
   const n = new Intl.NumberFormat("fi-FI");
   const date = (ms: number) => new Date(ms).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", year: "numeric" });
 
@@ -162,6 +170,70 @@
     }
   }
 
+  // ---------- restrictions ----------
+
+  let login = $state("");
+  /** The account the restriction form is for: found by a login, or picked from a list. */
+  let target = $state<Pick<AdminAccount, "ref" | "name" | "fullName"> & Partial<AdminAccount> | null>(null);
+  let scope = $state<RestrictionScope>("products");
+  let hours = $state<number | null>(24);
+
+  const until = (ms: number | null) => (ms === null ? "toistaiseksi" : `${date(ms)} klo ${clock(ms)} asti`);
+
+  async function findAccount(e: SubmitEvent) {
+    e.preventDefault();
+    busy = true;
+    error = "";
+    try {
+      target = await api.adminFindAccount(login.trim());
+    } catch (err) {
+      target = null;
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** Opens the restriction form for someone in the lists (an adder of products). */
+  function restrictFromList(account: { ref: string; name: string; fullName: string | null }, preset: RestrictionScope) {
+    target = account;
+    scope = preset;
+    activeTab = "restrictions";
+  }
+
+  async function restrict() {
+    if (!target) return;
+    if (scope === "all" && !confirm(`Estetäänkö käyttäjältä ${target.name} koko palvelu ${until(hours === null ? null : Date.now() + hours * 3600_000)}? Hän voi silti ladata ja poistaa tietonsa.`)) return;
+    busy = true;
+    error = "";
+    try {
+      const r = await api.adminRestrict(target.ref, scope, hours);
+      notice = r.notified ? `${target.name} rajoitettu. Hänelle kerrottiin siitä botissa.` : `${target.name} rajoitettu, mutta viestiä ei saatu lähetettyä hänelle.`;
+      target = null;
+      login = "";
+      await load();
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function lift(a: AdminAccount, s: RestrictionScope) {
+    if (!confirm(`Poistetaanko käyttäjän ${a.name} rajoitus (${SCOPES[s].toLowerCase()})?`)) return;
+    busy = true;
+    error = "";
+    try {
+      await api.adminLift(a.ref, s);
+      notice = `Käyttäjän ${a.name} rajoitus poistettu.`;
+      await load();
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function removeProduct(p: AdminProduct) {
     if (!confirm(`Poistetaanko tuote ${p.name} (${p.ean}) kaikilta? Jo kirjatut juomat säilyvät.`)) return;
     busy = true;
@@ -195,6 +267,7 @@
       <button id="admin-tab-analytics" role="tab" aria-selected={activeTab === "analytics"} aria-controls="admin-panel-analytics" tabindex={activeTab === "analytics" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "analytics" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "analytics")} onkeydown={(event) => moveTab(event, "analytics")}>Tunnusluvut ja vienti</button>
       <button id="admin-tab-products" role="tab" aria-selected={activeTab === "products"} aria-controls="admin-panel-products" tabindex={activeTab === "products" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "products" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "products")} onkeydown={(event) => moveTab(event, "products")}>Tuotteet ja ilmoitukset{#if view.reported.length}<span class={count} aria-label="Ilmoitettuja tuotteita: {n.format(view.reported.length)}">{n.format(view.reported.length)}</span>{/if}</button>
       <button id="admin-tab-adders" role="tab" aria-selected={activeTab === "adders"} aria-controls="admin-panel-adders" tabindex={activeTab === "adders" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "adders" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "adders")} onkeydown={(event) => moveTab(event, "adders")}>Tuotteiden lisääjät</button>
+      <button id="admin-tab-restrictions" role="tab" aria-selected={activeTab === "restrictions"} aria-controls="admin-panel-restrictions" tabindex={activeTab === "restrictions" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "restrictions" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "restrictions")} onkeydown={(event) => moveTab(event, "restrictions")}>Rajoitukset{#if view.restricted.length}<span class={count} aria-label="Rajoitettuja tunnuksia: {n.format(view.restricted.length)}">{n.format(view.restricted.length)}</span>{/if}</button>
     </div>
 
     {#if activeTab === "overview"}
@@ -345,6 +418,7 @@
                   </span>
                   <span class="flex flex-none gap-1">
                     <button class="btn btn-sm" disabled={busy} onclick={() => clearReports(p)} title="Merkitse käsitellyksi"><Icon name="check" /> Kuittaa</button>
+                    {#if p.adderRef}<button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => restrictFromList({ ref: p.adderRef!, name: p.adderName ?? "Lisääjä", fullName: null }, "products")} title="Rajoita tuotteen lisääjää">Rajoita lisääjää</button>{/if}
                     <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => removeProduct(p)} aria-label="Poista {p.name}" title="Poista tuote"><Icon name="trash" /></button>
                   </span>
                 </li>
@@ -400,6 +474,7 @@
                   </span>
                   <span class="flex flex-none gap-1">
                     {#if a.products}<button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => (filter = a.name)} title="Näytä hänen tuotteensa listassa">Tuotteet</button>{/if}
+                    <button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => restrictFromList(a, "products")}>Rajoita</button>
                     {#if a.trusted}
                       <button class="btn btn-sm" disabled={busy} onclick={() => setTrusted(a, false)}>Peru vahvistus</button>
                     {:else}
@@ -411,6 +486,79 @@
             </ul>
           {:else}
             <p class="text-secondary">Vahvistettuja lisääjiä ei ole, eikä kukaan ole lähellä tuotemäärän rajaa.</p>
+          {/if}
+        </section>
+      </div>
+    {:else if activeTab === "restrictions"}
+      <div id="admin-panel-restrictions" role="tabpanel" aria-labelledby="admin-tab-restrictions" tabindex="0" class="grid gap-4">
+        <section class="card">
+          <h2>Rajoita tunnusta</h2>
+          <p class="text-[0.9rem] text-secondary">
+            Hae tunnus Telegram-käyttäjän numerolla tai muodossa <code>discord:numero</code> (Discordin kehittäjätilassa: Kopioi käyttäjätunnus).
+            Tuotteiden lisääjiä voi rajoittaa myös lisääjien ja ilmoitettujen tuotteiden listoista. Rajoitettu saa siitä viestin botilta.
+            Koko palvelun rajoitus jättää hänelle vain tietojen latauksen, tunnuksen poiston ja ohjeet.
+          </p>
+          {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+          <form class="flex flex-wrap items-end gap-2" onsubmit={findAccount}>
+            <label class="grid gap-1.25">Telegram- tai Discord-tunnus
+              <input type="text" bind:value={login} placeholder="123456789 tai discord:…" autocomplete="off" />
+            </label>
+            <button class="btn" type="submit" disabled={busy || !login.trim()}>Hae</button>
+          </form>
+          {#if target}
+            <div class="mt-4 grid gap-3 border-t border-line-soft pt-3">
+              <p class="m-0">
+                <strong>{target.name}</strong>{#if target.fullName} · {target.fullName}{/if}
+                {#if target.logins?.length}<span class="text-[0.9rem] text-secondary"> · {target.logins.map((l) => PLATFORMS[l] ?? l).join(", ")}</span>{/if}
+              </p>
+              {#if target.restrictions?.length}
+                <p class="m-0 text-[0.9rem] text-secondary">Voimassa: {target.restrictions.map((r) => `${SCOPES[r.scope].toLowerCase()} ${until(r.until)}`).join(", ")}</p>
+              {/if}
+              {#if target.admin}
+                <p class="m-0 text-secondary">Ylläpitäjän tunnusta ei voi rajoittaa.</p>
+              {:else}
+                <div class="flex flex-wrap items-end gap-2">
+                  <label class="grid gap-1.25">Mitä
+                    <select bind:value={scope}>
+                      {#each Object.entries(SCOPES) as [value, label] (value)}<option {value}>{label}</option>{/each}
+                    </select>
+                  </label>
+                  <label class="grid gap-1.25">Kuinka kauan
+                    <select bind:value={hours}>
+                      {#each DURATIONS as d (d.label)}<option value={d.hours}>{d.label}</option>{/each}
+                    </select>
+                  </label>
+                  <button class="btn btn-danger" disabled={busy} onclick={restrict}>Rajoita</button>
+                  <button class="btn btn-ghost" disabled={busy} onclick={() => (target = null)}>Peruuta</button>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </section>
+
+        <section class="card">
+          <h2 class="flex items-center gap-2">Rajoitetut tunnukset <span class={count}>{n.format(view.restricted.length)}</span></h2>
+          {#if view.restricted.length}
+            <ul>
+              {#each view.restricted as a (a.ref)}
+                <li class={[productRow, "items-start"]}>
+                  <span class="grid min-w-0 gap-0.5 wrap-anywhere">
+                    <strong>{a.name}</strong>
+                    <span class="text-[0.9rem] text-secondary">{[a.fullName, a.logins.map((l) => PLATFORMS[l] ?? l).join(", ")].filter(Boolean).join(" · ")}</span>
+                    <ul class="mt-1.25 grid gap-1">
+                      {#each a.restrictions as r (r.scope)}
+                        <li class="flex flex-wrap items-center gap-2">
+                          <span>{SCOPES[r.scope]} <span class="text-[0.9rem] text-secondary">{until(r.until)} · asetettu {date(r.createdAt)}</span></span>
+                          <button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => lift(a, r.scope)}>Poista rajoitus</button>
+                        </li>
+                      {/each}
+                    </ul>
+                  </span>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="text-secondary">Ei rajoitettuja tunnuksia.</p>
           {/if}
         </section>
       </div>

@@ -8,6 +8,7 @@ import { customCatalogDrink, isCustomKind, type CatalogDrink, type CustomKind, t
 import type { Deps } from "./index.ts";
 import type { Barcodes } from "./barcodes.ts";
 import type { Products } from "./products.ts";
+import type { Restriction, Restrictions } from "./restrictions.ts";
 
 export interface CustomProduct extends CustomProductData {
   addedBy: string | null; // account id; null once that account is deleted
@@ -69,11 +70,13 @@ export interface ReportedProduct {
 
 export type ReportResult =
   | { ok: true; created: boolean; product: CustomProduct; message: string }
-  | { ok: false; reason: "gone" | "invalid" | "too_many" };
+  | { ok: false; reason: "gone" | "invalid" | "too_many" }
+  | { ok: false; reason: "restricted"; restriction: Restriction };
 
 export type SaveResult =
   | { ok: true; created: boolean; product: CustomProduct }
-  | { ok: false; reason: "invalid" | "not_allowed" | "too_many" | "full" };
+  | { ok: false; reason: "invalid" | "not_allowed" | "too_many" | "full" }
+  | { ok: false; reason: "restricted"; restriction: Restriction };
 
 /**
  * Products one account may have added, and in all. Shared data, so capped; admins and the adders
@@ -117,7 +120,10 @@ export interface ProductAdder {
 export class CustomProducts {
   private readonly limitNoticed = new Map<string, number>();
 
-  constructor(private readonly deps: Deps) {}
+  constructor(
+    private readonly deps: Deps,
+    private readonly restrictions: Restrictions,
+  ) {}
 
   /**
    * Whether to tell the admins that `key` (an account, or "full" for the total cap) hit the limit:
@@ -164,6 +170,8 @@ export class CustomProducts {
       data.abv <= ABV_MAX &&
       (data.kcal100 === null || (data.kcal100 >= 0 && data.kcal100 < 1000));
     if (!valid) return { ok: false, reason: "invalid" };
+    const restriction = this.restrictions.blocking(accountId, "products");
+    if (restriction) return { ok: false, reason: "restricted", restriction };
     const clean = { ...data, ean, name };
     if (customCatalogDrink(clean).servings.length === 0) return { ok: false, reason: "invalid" };
 
@@ -263,6 +271,8 @@ export class CustomProducts {
   report(input: string, accountId: string, rawMessage: string): ReportResult {
     const product = this.get(input);
     if (!product) return { ok: false, reason: "gone" };
+    const restriction = this.restrictions.blocking(accountId, "reports");
+    if (restriction) return { ok: false, reason: "restricted", restriction };
     const message = cleanReportMessage(rawMessage);
     if (!message) return { ok: false, reason: "invalid" };
     const db = this.deps.db;

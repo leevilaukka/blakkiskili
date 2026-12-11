@@ -124,6 +124,8 @@ Delete `restore/` when done. It contains the whole database.
 
 **A wrong or offensive user-added barcode product:** users add products for barcodes Alko doesn't know, and everyone sees them. As an admin (in `ADMIN_IDS`), send the barcode to the bot and press 🗑 Poista tuote (or ✏️ Muokkaa tuotetta). Additions and deletions are logged (`docker compose logs kili | grep "Custom barcode"`). To list them all: `docker compose exec kili bun -e 'import {Database} from "bun:sqlite"; console.table(new Database("/app/data/kili.sqlite").query("SELECT ean, kind, name, size_l, abv, created_at FROM custom_products ORDER BY created_at DESC").all())'`
 
+**A misbehaving user:** on `/admin` → Rajoitukset, find the account by Telegram user id or `discord:<id>` (Discord: developer mode → Copy User ID; product adders also have a Rajoita button in their lists), pick what to restrict (the whole service, adding and changing barcode products, or reports) and for how long (1 h to 30 days, or until lifted). The person is told by the bot. A whole-service restriction leaves them only their data export (`/tiedot`, `/data`), the help and privacy texts, `/poistu` and deleting the account, on both bots and the website. Admins can't be restricted. Restrictions are stored per account without a reason, deleted when they end, and logged only as "Admin restricted an account: <scope>". Flooding needs nothing: the bots give repeat flooders an automatic cooldown (10 min, doubling up to a day; in memory, gone on restart). A restriction doesn't stop someone from deleting the account and registering again.
+
 **Lost `APP_SECRET`:** the data can't be recovered, by design. Start fresh, and tell users they can re-import their `/data` exports.
 
 ## 7. Website (Cloudflare Tunnel)

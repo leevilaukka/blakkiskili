@@ -559,6 +559,15 @@ export class Accounts {
       this.deps.db.query("SELECT granted_at FROM trusted_product_adders WHERE user_id = ?").get(userId) as { granted_at: number } | null
     );
 
+    // An admin's restrictions on the account, including ended ones not yet pruned.
+    const restrictions = (
+      this.deps.db.query("SELECT scope, until, created_at FROM account_restrictions WHERE user_id = ? ORDER BY created_at").all(userId) as {
+        scope: string;
+        until: number | null;
+        created_at: number;
+      }[]
+    ).map((r) => ({ scope: r.scope, until: iso(r.until), createdAt: iso(r.created_at) }));
+
     const addedProducts = (
       this.deps.db
         .query("SELECT ean, kind, name, size_l, abv, kcal100, created_at, updated_at FROM custom_products WHERE added_by = ? ORDER BY created_at")
@@ -684,6 +693,7 @@ export class Accounts {
       trustedProductAdderSince: trustedAdder ? iso(trustedAdder.granted_at) : null,
       addedProducts,
       openProductReports: reports,
+      restrictions,
       createdScreenLinks: screens,
       createdGroupInvites: invites,
       startedJams: jams,

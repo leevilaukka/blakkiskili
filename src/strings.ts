@@ -87,6 +87,19 @@ export const S = {
   unauthorized: "Ei käyttöoikeutta.",
   error: "Vakava virhe! Aloita komento alusta, niin yleensä poistuu sillä.",
   unknown_text: "Mitä? Avaa valikko komennolla /start tai katso ohjeet komennolla /help.",
+  // Restrictions an admin has set on an account (src/services/restrictions.ts, src/bot/restricted.ts).
+  // The same texts tell the person when one is set (sent to them) and when it stops them.
+  restricted: {
+    until: "{date} asti",
+    forever: "toistaiseksi",
+    all: "🚫 Ylläpitäjä on estänyt tunnuksesi käytön {when}.\n\nVoit silti ladata kaikki tietosi komennolla /tiedot, lukea ohjeet ja tietosuojaselosteen (/help) ja poistaa tunnuksesi.",
+    products: "🚫 Ylläpitäjä on estänyt sinulta tuotteiden lisäämisen ja muokkaamisen {when}.",
+    reports: "🚫 Ylläpitäjä on estänyt sinulta virheilmoitusten lähettämisen {when}.",
+    delete_button: "🗑 Poista tunnus",
+    help_button: "ℹ Ohjeet ja tietosuoja",
+    /** Flooding again and again (RateLimiter's cooldown): no answers for a while. */
+    cooldown: "Hidasta vähän! 🐐 Liikaa viestejä toistuvasti, joten vastaan taas noin {minutes} min päästä.",
+  },
 
   start: {
     title: "Bläkkiskili",
@@ -432,11 +445,18 @@ export const S = {
     privacy: {
       button: "Yksityisyys",
       title: "Help: Yksityisyys",
-      full: "Koko teksti: {url}",
+      // With the website on, the bots show this summary and link to the whole text on /privacy (a
+      // layered notice). It keeps what must be said up front: the controller, the legal basis and
+      // the rights, the right to complain included. Say nothing here the whole text doesn't.
+      summary:
+        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Lyhyesti</b>\n- Promilleja varten tallennetaan paino, pituus, sukupuoli ja kellottamasi juomat, sekä nimimerkkisi ja tunnisteesi (nimet ja tunnisteet salattuina)\n- Ryhmät, joihin liityt (/moro), näkevät nimesi, promillearviosi ja annostesi määrän. Alkometrimittauksesi näkyvät vain sinulle\n- Alkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi\n- Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n- Palvelin on Suomessa, ja salatut varmuuskopiot ovat EU:ssa\n\n<b>Oikeutesi</b>\n/tiedot antaa kaikki tallennetut tietosi, ja Asetukset → Poista tunnus poistaa ne heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).\n\n<b>Koko tietosuojaseloste</b>\n{url}",
+      // Without the website, the whole text in pages.
+      prev: "« Edellinen",
+      next: "Seuraava »",
       command_usage:
         "\n\n<b>Botin komentotilastot</b>\nKomennoista tilastoidaan vain nimi ja käyttökertojen määrä, ei käyttäjää, ryhmää, komennolle annettuja tietoja tai viestin sisältöä.",
       text:
-        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Mitä tietoja kerätään?</b>\n- Telegramiin määritelty nimimerkki ja koko nimi (salattuna)\n- Tiiviste (HMAC) Telegram-tilisi ja muiden tunnukseen yhdistämiesi palveluiden tunnisteista, sekä tunnisteet salattuna viestien lähettämistä varten\n- Paino, pituus ja sukupuoli\n- Juomien alkoholimäärät, nimet ja ajat, arvioitu energiamäärä (kun se tiedetään) ja Alkon tuotteille tuotenumero\n- Suosikkijuomat (nimi, alkoholimäärä, energia ja mahdollinen tuotenumero)\n- Viivakoodihaussa Alkometriikalle (ja sen kautta Alkolle) lähetetään vain viivakoodin numero. Kuvia ei tallenneta\n- Jos lisäät viivakoodille tuotteen, jota Alko ei tunne, sen tiedot (viivakoodi, nimi, koko, vahvuus, energia) näkyvät kaikille, eikä niitä lähetetä Alkometriikalle. Tunnukseesi tallennetaan, että lisäsit sen, jotta voit muokata sitä. Ylläpitäjät näkevät lisääjän nimen ja voivat vahvistaa tunnuksen, jolloin lisäyksiä ei rajoiteta. Tuote jää muiden käyttöön, vaikka tunnuksesi poistetaan\n- Virheilmoitus käyttäjän lisäämästä tuotteesta tallennetaan tunnukseesi liitettynä, kunnes ylläpitäjä käsittelee sen. Ylläpitäjät näkevät viestin ja tuotteen, mutta eivät ilmoittajaa\n- Tiivisteet ryhmiesi tunnisteista sekä ryhmien nimet salattuna (Telegram-ryhmän otsikko, kun sanot ryhmässä /moro)\n\nRyhmien viestejä, puhelinnumeroa tai muita tietoja ei tallenneta.\n\n<b>Peruste ja säilytys</b>\nAlkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi. Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n\n<b>Voinko saada tai poistaa tietoni?</b>\nKyllä. /tiedot tai Asetukset → Lataa kaikki tiedot antaa kaikki tallennetut tietosi JSON-tiedostona zip-paketissa. /data on vanhan Bläkkisvuohen kanssa yhteensopiva CSV-vienti. Asetukset → Poista tunnus poistaa kaiken sinuun liittyvän tiedon heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Varmuuskopiot ja sijainti</b>\nPalvelin on Suomessa (UpCloud, Helsinki). Salatut varmuuskopiot ovat Cloudflaren EU-tallennustilassa (R2), ja poistetut tiedot häviävät niistäkin noin kolmessa kuukaudessa.",
+        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Mitä tietoja kerätään?</b>\n- Telegramiin määritelty nimimerkki ja koko nimi (salattuna)\n- Tiiviste (HMAC) Telegram-tilisi ja muiden tunnukseen yhdistämiesi palveluiden tunnisteista, sekä tunnisteet salattuna viestien lähettämistä varten\n- Paino, pituus ja sukupuoli\n- Juomien alkoholimäärät, nimet ja ajat, arvioitu energiamäärä (kun se tiedetään) ja Alkon tuotteille tuotenumero\n- Suosikkijuomat (nimi, alkoholimäärä, energia ja mahdollinen tuotenumero)\n- Viivakoodihaussa Alkometriikalle (ja sen kautta Alkolle) lähetetään vain viivakoodin numero. Kuvia ei tallenneta\n- Jos lisäät viivakoodille tuotteen, jota Alko ei tunne, sen tiedot (viivakoodi, nimi, koko, vahvuus, energia) näkyvät kaikille, eikä niitä lähetetä Alkometriikalle. Tunnukseesi tallennetaan, että lisäsit sen, jotta voit muokata sitä. Ylläpitäjät näkevät lisääjän nimen ja voivat vahvistaa tunnuksen, jolloin lisäyksiä ei rajoiteta. Tuote jää muiden käyttöön, vaikka tunnuksesi poistetaan\n- Virheilmoitus käyttäjän lisäämästä tuotteesta tallennetaan tunnukseesi liitettynä, kunnes ylläpitäjä käsittelee sen. Ylläpitäjät näkevät viestin ja tuotteen, mutta eivät ilmoittajaa\n- Jos ylläpitäjä rajoittaa tunnuksesi käyttöä väärinkäytön takia, tunnukseesi tallennetaan, mitä rajoitus koskee ja milloin se päättyy (syytä ei tallenneta). Tieto poistetaan, kun rajoitus päättyy\n- Tiivisteet ryhmiesi tunnisteista sekä ryhmien nimet salattuna (Telegram-ryhmän otsikko, kun sanot ryhmässä /moro)\n\nRyhmien viestejä, puhelinnumeroa tai muita tietoja ei tallenneta.\n\n<b>Peruste ja säilytys</b>\nAlkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi. Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n\n<b>Voinko saada tai poistaa tietoni?</b>\nKyllä. /tiedot tai Asetukset → Lataa kaikki tiedot antaa kaikki tallennetut tietosi JSON-tiedostona zip-paketissa. /data on vanhan Bläkkisvuohen kanssa yhteensopiva CSV-vienti. Asetukset → Poista tunnus poistaa kaiken sinuun liittyvän tiedon heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Varmuuskopiot ja sijainti</b>\nPalvelin on Suomessa (UpCloud, Helsinki). Salatut varmuuskopiot ovat Cloudflaren EU-tallennustilassa (R2), ja poistetut tiedot häviävät niistäkin noin kolmessa kuukaudessa.",
     },
   },
 
@@ -465,8 +485,8 @@ export const S = {
     unnamed: "Bläkkiskilin rekisterinpitäjä on sen ylläpitäjä.",
   },
 
-  // Added to the privacy text when the Discord bot is on (src/discord/), before the website part
-  // so Discord's and Telegram's clipped copies still have it; {activity} when its Activity is on.
+  // Added to the privacy text when the Discord bot is on (src/discord/), before the website part;
+  // {activity} when its Activity is on.
   privacy_discord:
     "\n\n<b>Discord</b>\nDiscord-botista tallennetaan samat tiedot kuin Telegramista: tiiviste (HMAC) Discord-tilisi tunnisteesta sekä tunniste salattuna, jotta botti voi lähettää sinulle yksityisviestejä (poistovaroitukset, tiedotteet ja ylläpidon viestit). Jos yksityisviestit botilta eivät ole sallittuja, viesti jää tulematta. Discord-käyttäjänimesi ja -näyttönimesi tallennetaan salattuina ja päivitetään, kun käytät bottia; palvelimien ryhmissä sinut näytetään niillä, vaikka tunnukseesi olisi yhdistetty Telegram. Kun palvelimella sanotaan ensimmäisen kerran /moro, palvelimesta tulee ryhmä, kuten Telegram-ryhmästä: siihen tallennetaan tiiviste palvelimen tunnisteesta sekä tunniste ja palvelimen nimi salattuina. Jäsenyys tarkistetaan Discordilta, ja palvelimelta lähteneet poistetaan ryhmästä. Ryhmän listaukset ja kuvaajat näkyvät palvelimella kaikille kanavan lukijoille. Discord näkee komennot, niihin antamasi tiedot ja botin vastaukset, koska ne kulkevat Discordin kautta.{activity}",
   privacy_discord_activity:
@@ -481,8 +501,8 @@ export const S = {
     "\n\n<b>Näytölle lähettäminen (Google Cast)</b>\nKun avaat sivun, jolta näyttölinkki lähetetään tv:hen tai muulle näytölle, selaimesi lataa Googlen Cast-ohjelmiston Googlen palvelimilta, ja samoin tekee näyttö. Google näkee silloin esimerkiksi IP-osoitteesi ja laitteen tiedot ja käsittelee niitä omien ehtojensa mukaan. Näyttölinkin avain välitetään näytölle Cast-yhteyden kautta. Muilla sivuston sivuilla Googlen ohjelmistoa ei ladata.",
 
   // The privacy text's paragraph on Calibrate (breathalyzer measurements: /mittaus and the website's
-  // Kalibrointi page) and the research opt-in. Before the website paragraph, so Telegram's clipped
-  // copy still has it. Keep it in step with services/calibration.ts and services/research.ts.
+  // Kalibrointi page) and the research opt-in. Before the website paragraph. Keep it in step with
+  // services/calibration.ts and services/research.ts.
   privacy_calibration:
     "\n\n<b>Alkometrimittaukset</b>\nVoit tallentaa alkometrin lukemia (/mittaus tai verkkosivun Kalibrointi) verrataksesi niitä arvioihin. Mittauksesta tallennetaan aika, lukema ja yksikkö, alkometrin valmistaja ja malli (jos kerrot), muistiinpanot salattuna sekä paino, pituus ja sukupuoli lisäyshetkellä. Mittaukset näkyvät vain sinulle, eivät ryhmille, näyttölinkeillä tai ylläpidolle. Palvelimen ylläpitäjä pystyy teknisesti lukemaan ne kuten muutkin tietosi, koska hänellä on pääsy tietokantaan ja salausavaimeen. Jos otat käyttöön oman kalibroidun mallin, tunnukseesi tallennetaan valintasi sekä mittauksista lasketut luvut ja niiden käyttöönottoajat (jotta aiemmat arviot eivät muutu), kunnes poistat tunnuksesi. Promillesi lasketaan silloin mallilla kaikkialla, myös ryhmissä ja näyttölinkeillä.\n\nTutkimukseen ilmoittautuminen (verkkosivulla) on vapaaehtoista, ei oletuksena päällä, ja sen voi perua milloin tahansa. Siitä tallennetaan vain hyväksytyn tekstin versio ja ajankohta. Tällä hetkellä tutkimusaineistoa ei kerätä, eikä tietojasi siirretä tai luovuteta mihinkään.",
 

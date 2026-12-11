@@ -117,6 +117,8 @@ export interface Api {
   };
   /** Signed in to an account that still has a linked Telegram login in ADMIN_IDS. */
   isAdmin: (s: WebSession) => boolean;
+  /** The account has a login in ADMIN_IDS (admins can't be restricted). */
+  isAdminAccount: (accountId: string) => boolean;
   limits: {
     /** Per client address. */
     signIn: RateLimiter;

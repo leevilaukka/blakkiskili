@@ -145,7 +145,8 @@ Discord (marked *modal*).
 | `limitNotice` | shared | ported | |
 | Admin check (`ADMIN_IDS`) | same rule as the website | adapted | The account must have an admin login (a Telegram id in `ADMIN_IDS`, or `discord:<id>`), and the Discord login is the one the interaction came from. |
 | Command usage stats (`command_usage`) | same table | ported | Same command names, still only totals per command. |
-| Rate limit (`ratelimit.ts`) | same limiter per Discord user | ported | |
+| Rate limit (`ratelimit.ts`) | same limiter per Discord user | ported | With the same cooldowns for repeat floods (`BOT_ESCALATION`); Discord answers every interaction, so each one in a cooldown gets the notice. |
+| Suspended account (restriction `all`): middleware in `index.ts` | check in `handle()` before anything is deferred | ported | Same exempt commands and nodes (`src/bot/restricted.ts`); everything else is answered at once with `suspendedView`, autocomplete with nothing, modals refused. Telegram stays silent in groups; Discord answers ephemerally. |
 | One user's updates in order (`sequentialize`) | per-user queue | ported | Interactions are acknowledged at once (deferred) and handled in order per user. |
 | Account name kept fresh on every update | login names kept fresh on every interaction | adapted | The Discord login's own names (`identities.name_enc`, `Identities.setNames`) are refreshed; the account's name isn't, as it may come from Telegram or the website. A server's group shows members by their Discord names (charts, listings, top 10, its web page and screens), so a server never sees an account's Telegram name. |
 | Encrypted contact (`ensureContact`) | same | ported | Stored for DMs. |

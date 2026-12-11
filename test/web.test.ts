@@ -1233,3 +1233,103 @@ describe("API: the account's data", () => {
     expect(services.accounts.get(bob.id)).not.toBeNull();
   });
 });
+
+describe("API: restrictions", () => {
+  const UNKNOWN_EAN = "4006381333948";
+  const beer = { kind: "olut", name: "Kalja", sizeL: 0.33, abv: 4.7 };
+  const restrictionsWorld = () => {
+    const toUsers: [string, string][] = [];
+    const w = world({
+      adminIds: [1],
+      barcodes: new Barcodes({ url: "https://api.test", fetch: (async () => new Response("{}", { status: 404 })) as unknown as typeof fetch }), // knows no codes
+      messageAccount: async (id, html) => (toUsers.push([id, html]), true),
+    });
+    return { ...w, toUsers, admin: w.telegramCookie(w.alice.id, 1), bobCookie: w.telegramCookie(w.bob.id, 2) };
+  };
+  const error = async (res: Response) => [res.status, ((await res.json()) as any).error];
+
+  test("a suspended account may only read /api/me, get its data, sign out and delete itself", async () => {
+    const { call, bob, bobCookie, services, clock } = restrictionsWorld();
+    services.restrictions.set(bob.id, "all", clock.now + HOUR_MS);
+
+    const me = (await (await call("GET", "/api/me", { cookie: bobCookie })).json()) as any;
+    expect(me.restrictions).toEqual([{ scope: "all", until: clock.now + HOUR_MS }]);
+    expect(await error(await call("GET", "/api/dashboard", { cookie: bobCookie }))).toEqual([403, "suspended"]);
+    expect(await error(await call("POST", "/api/drinks", { cookie: bobCookie, body: { kind: "preset", id: "b33a" } }))).toEqual([403, "suspended"]);
+    expect(await error(await call("PATCH", "/api/me", { cookie: bobCookie, body: { weight: 80 } }))).toEqual([403, "suspended"]);
+    expect((await call("GET", "/api/account/gdpr-export", { cookie: bobCookie })).status).toBe(200);
+    expect((await call("GET", "/api/account/export", { cookie: bobCookie })).status).toBe(200);
+
+    // Ended: everything works again
+    clock.now += HOUR_MS;
+    expect((await call("GET", "/api/dashboard", { cookie: bobCookie })).status).toBe(200);
+    services.restrictions.set(bob.id, "all", null);
+    expect((await call("POST", "/api/auth/logout", { cookie: bobCookie })).status).toBe(200);
+    expect((await call("DELETE", "/api/account", { cookie: freshSession(services, bob.id), body: { confirm: true } })).status).toBe(200);
+    expect(services.accounts.get(bob.id)).toBeNull();
+  });
+
+  test("products and reports restrictions answer their own errors", async () => {
+    const { call, alice, bob, bobCookie, services } = restrictionsWorld();
+    services.restrictions.set(bob.id, "products", null);
+    expect(await error(await call("PUT", `/api/barcodes/${UNKNOWN_EAN}/product`, { cookie: bobCookie, body: beer }))).toEqual([403, "products_restricted"]);
+    expect(services.customProducts.save({ ean: UNKNOWN_EAN, ...beer, kind: "olut", kcal100: null }, alice.id, false).ok).toBe(true);
+    services.restrictions.set(bob.id, "reports", null);
+    expect(await error(await call("POST", `/api/barcodes/${UNKNOWN_EAN}/report`, { cookie: bobCookie, body: { message: "väärin" } }))).toEqual([403, "reports_restricted"]);
+    expect((await call("GET", "/api/dashboard", { cookie: bobCookie })).status).toBe(200);
+  });
+
+  test("admins find accounts by login, restrict them (who are told) and lift it", async () => {
+    const { call, bob, admin, bobCookie, services, toUsers, clock } = restrictionsWorld();
+    services.identities.link(bob.id, { platform: "discord", platformUserId: "123456789012345678" });
+
+    // Only admins; bad logins; unknown accounts
+    expect((await call("POST", "/api/admin/accounts/find", { cookie: bobCookie, body: { login: "1" } })).status).toBe(404);
+    expect(await error(await call("POST", "/api/admin/accounts/find", { cookie: admin, body: { login: "@bob" } }))).toEqual([422, "invalid_login"]);
+    expect(await error(await call("POST", "/api/admin/accounts/find", { cookie: admin, body: { login: "999" } }))).toEqual([404, "not_found"]);
+
+    const byTelegram = (await (await call("POST", "/api/admin/accounts/find", { cookie: admin, body: { login: "2" } })).json()) as any;
+    const byDiscord = (await (await call("POST", "/api/admin/accounts/find", { cookie: admin, body: { login: " Discord:123456789012345678 " } })).json()) as any;
+    expect(byDiscord).toEqual(byTelegram);
+    expect(byTelegram).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "bob", fullName: null, logins: ["telegram", "discord"], admin: false, restrictions: [] });
+    const ref = byTelegram.ref;
+
+    // Bad requests; admins can't be restricted
+    const put = (body: unknown, r = ref, cookie = admin) => call("PUT", `/api/admin/accounts/${r}/restrictions`, { cookie, body });
+    expect((await put({ scope: "everything", hours: 1 })).status).toBe(422);
+    expect((await put({ scope: "all", hours: 0 })).status).toBe(422);
+    expect((await put({ scope: "all", hours: 1.5 })).status).toBe(422);
+    expect((await put({ scope: "all", hours: 24 * 366 })).status).toBe(422);
+    expect((await put({ scope: "all" })).status).toBe(422);
+    expect((await put({ scope: "all", hours: 1 }, "0".repeat(16))).status).toBe(404);
+    expect((await put({ scope: "all", hours: 1 }, ref, bobCookie)).status).toBe(404);
+    const adminRef = ((await (await call("POST", "/api/admin/accounts/find", { cookie: admin, body: { login: "1" } })).json()) as any).ref;
+    expect(await error(await put({ scope: "all", hours: 1 }, adminRef))).toEqual([409, "admin"]);
+    expect(services.restrictions.list()).toEqual([]);
+
+    const set = (await (await put({ scope: "products", hours: 24 })).json()) as any;
+    expect(set).toMatchObject({ ok: true, notified: true, account: { ref, restrictions: [{ scope: "products", until: clock.now + 24 * HOUR_MS }] } });
+    expect(toUsers).toEqual([[bob.id, expect.stringContaining("tuotteiden lisäämisen ja muokkaamisen")]]);
+    expect((await put({ scope: "all", hours: null })).status).toBe(200);
+    expect(toUsers[1]![1]).toContain("toistaiseksi");
+
+    const view = (await (await call("GET", "/api/admin", { cookie: admin })).json()) as any;
+    expect(view.restricted).toEqual([{ ref, name: "bob", fullName: null, logins: ["telegram", "discord"], admin: false, restrictions: [
+      { scope: "all", until: null, createdAt: clock.now },
+      { scope: "products", until: clock.now + 24 * HOUR_MS, createdAt: clock.now },
+    ] }]);
+    expect(JSON.stringify(view)).not.toContain(bob.id); // handles, never account ids
+
+    expect((await call("DELETE", `/api/admin/accounts/${ref}/restrictions/all`, { cookie: bobCookie })).status).toBe(404); // as for anyone not an admin
+    expect((await call("DELETE", `/api/admin/accounts/${ref}/restrictions/nothing`, { cookie: admin })).status).toBe(404);
+    const lifted = (await (await call("DELETE", `/api/admin/accounts/${ref}/restrictions/all`, { cookie: admin })).json()) as any;
+    expect(lifted.account.restrictions.map((r: any) => r.scope)).toEqual(["products"]);
+    expect((await call("DELETE", `/api/admin/accounts/${ref}/restrictions/all`, { cookie: admin })).status).toBe(404);
+    expect((await call("GET", "/api/dashboard", { cookie: bobCookie })).status).toBe(200);
+  });
+});
+
+/** A new session for the account (after signing out of the earlier one). */
+function freshSession(services: ReturnType<typeof setup>["services"], accountId: string) {
+  return `__Host-kili=${services.webSessions.createSession(accountId, null).sessionToken}`;
+}

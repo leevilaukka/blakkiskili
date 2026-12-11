@@ -38,7 +38,22 @@ export interface Me {
    * bot keeps it in step with Telegram), and data export and import aren't available.
    */
   telegram: boolean;
+  /**
+   * An admin's restrictions on the account in force now. With scope "all" the account is
+   * suspended: only /api/me, signing out, the data exports and deleting the account answer, the
+   * rest is 403 suspended. "products" makes saving barcode products 403 products_restricted,
+   * "reports" reporting them 403 reports_restricted. Local accounts have none.
+   */
+  restrictions: MeRestriction[];
 }
+
+export interface MeRestriction {
+  scope: RestrictionScope;
+  /** Epoch ms; null until an admin lifts it. */
+  until: number | null;
+}
+
+export type RestrictionScope = "all" | "products" | "reports";
 
 /** GET /api/announcements: notices not yet served to this account on any channel. */
 export interface AnnouncementsView {
@@ -167,7 +182,7 @@ export interface DrinkLog {
 
 export interface Dashboard {
   now: number;
-  me: Omit<Me, "admin" | "telegram">;
+  me: Omit<Me, "admin" | "telegram" | "restrictions">;
   permille: number;
   /** When the estimate reaches zero; null when sober now. */
   soberAt: number | null;
@@ -691,6 +706,45 @@ export interface AdminAdder {
   trusted: boolean;
 }
 
+/** An admin's restriction on an account (MeRestriction, with when it was set). */
+export interface AdminRestriction {
+  scope: RestrictionScope;
+  /** Epoch ms; null until lifted. */
+  until: number | null;
+  createdAt: number;
+}
+
+/**
+ * An account on the admin page, by an opaque handle (never the account id): from the
+ * restrictions list, or found by a login with POST /api/admin/accounts/find.
+ */
+export interface AdminAccount {
+  ref: string;
+  name: string;
+  fullName: string | null;
+  /** The kinds of login it has. */
+  logins: string[];
+  /** Has a login in ADMIN_IDS: can't be restricted. */
+  admin: boolean;
+  restrictions: AdminRestriction[];
+}
+
+/** POST /api/admin/accounts/find: a Telegram user id ("123456789"), or "discord:<user id>". Errors: 422 invalid_login, 404 not_found. */
+export interface AdminFindAccountRequest {
+  login: string;
+}
+
+/**
+ * PUT /api/admin/accounts/<ref>/restrictions: sets (or replaces) the restriction for `scope`, for
+ * `hours` (1–8760) or until lifted (null). The person is told by the bot. DELETE
+ * /api/admin/accounts/<ref>/restrictions/<scope> lifts it. Errors: 404 not_found, 409 admin
+ * (admins can't be restricted), 422 bad_request.
+ */
+export interface AdminRestrictRequest {
+  scope: RestrictionScope;
+  hours: number | null;
+}
+
 /** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
 export interface AdminView {
   now: number;
@@ -757,6 +811,8 @@ export interface AdminView {
    * `shownFrom` products), and the verified. `limit` is what the unverified may add.
    */
   adders: { limit: number; shownFrom: number; items: AdminAdder[] };
+  /** Accounts with restrictions in force, the most recently restricted first. */
+  restricted: AdminAccount[];
 }
 
 export interface ApiError {

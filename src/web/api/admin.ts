@@ -1,9 +1,12 @@
-// The admin page: statistics, moderating user-added barcode products, and verifying the people
-// who add good ones (no limit on adding).
+// The admin page: statistics, moderating user-added barcode products, verifying the people who
+// add good ones (no limit on adding), and restricting accounts that misbehave
+// (src/services/restrictions.ts).
 
 import { PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../../services/customproducts.ts";
 import type { Services } from "../../services/index.ts";
-import type { AdminAdder, AdminProduct, AdminView } from "../../../shared/api.ts";
+import { isRestrictionScope, RESTRICTION_MAX_MS } from "../../services/restrictions.ts";
+import { restrictionText } from "../../bot/restricted.ts";
+import type { AdminAccount, AdminAdder, AdminProduct, AdminView } from "../../../shared/api.ts";
 import { S } from "../../strings.ts";
 import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
@@ -13,8 +16,9 @@ import { admin } from "./guards.ts";
 /** Adders show up on the admin page from this many products (80 % of the limit), to be verified. */
 export const ADDERS_SHOWN_FROM = Math.ceil(PRODUCTS_PER_ACCOUNT * 0.8);
 
-/** An adder's handle on the admin page: the account id stays on the server. */
-const adderRef = (services: Services, accountId: string) => services.deps.crypto.webTokenKey(`adder:${accountId}`).slice(0, 16);
+/** An account's handle on the admin page: the account id stays on the server. */
+const accountRef = (services: Services, accountId: string) => services.deps.crypto.webTokenKey(`account:${accountId}`).slice(0, 16);
+const REF = /^[0-9a-f]{16}$/;
 
 const toAdminProduct = (services: Services, names: Map<string, string>, c: CustomProduct): AdminProduct => ({
   ean: c.ean,
@@ -24,7 +28,7 @@ const toAdminProduct = (services: Services, names: Map<string, string>, c: Custo
   abv: c.abv,
   kcal100: c.kcal100,
   orphan: c.addedBy === null,
-  adderRef: c.addedBy === null ? null : adderRef(services, c.addedBy),
+  adderRef: c.addedBy === null ? null : accountRef(services, c.addedBy),
   adderName: c.addedBy === null ? null : (names.get(c.addedBy) ?? null),
   createdAt: c.createdAt,
   updatedAt: c.updatedAt,
@@ -32,8 +36,28 @@ const toAdminProduct = (services: Services, names: Map<string, string>, c: Custo
 
 const ean = (c: Ctx) => c.param("ean", /^\d{8,14}$/);
 
-export function adminRoutes({ services, live, now, opts }: Api): Routes {
-  const { customProducts } = services;
+export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api): Routes {
+  const { customProducts, restrictions } = services;
+
+  /** The account behind a handle: any account, so every id is tried (admins only, and rarely). */
+  const accountByRef = (ref: string | null): string | null => {
+    if (!ref) return null;
+    const ids = services.deps.db.query("SELECT id FROM users").all() as { id: string }[];
+    return ids.find((r) => accountRef(services, r.id) === ref)?.id ?? null;
+  };
+
+  const toAdminAccount = (accountId: string): AdminAccount | null => {
+    const p = services.accounts.get(accountId);
+    if (!p) return null;
+    return {
+      ref: accountRef(services, accountId),
+      name: p.name,
+      fullName: p.fullName,
+      logins: services.identities.list(accountId).map((i) => i.platform),
+      admin: isAdminAccount(accountId),
+      restrictions: restrictions.forAccount(accountId),
+    };
+  };
 
   return {
     "/api/admin": { GET: admin(overview) },
@@ -51,12 +75,58 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
         const ref = c.param("ref", /^[0-9a-f]{16}$/);
         const trusted = (await c.body())?.trusted;
         if (typeof trusted !== "boolean") return fail(400, "bad_request");
-        const adder = ref ? customProducts.adders().find((a) => adderRef(services, a.accountId) === ref) : undefined;
+        const adder = ref ? customProducts.adders().find((a) => accountRef(services, a.accountId) === ref) : undefined;
         if (!adder) return fail(404, "not_found");
         // Newly verified: they hear it from the bot, so they know they can add more.
         const changed = customProducts.setTrusted(adder.accountId, trusted);
         const notified = changed && trusted ? ((await opts.messageAccount?.(adder.accountId, S.custom.verified_user)) ?? false) : false;
         return json({ ok: true, notified });
+      }),
+    },
+
+    // An account by one of its logins: a Telegram user id, or discord:<user id>.
+    "/api/admin/accounts/find": {
+      POST: admin(async (c) => {
+        const login = (await c.body())?.login;
+        const m = typeof login === "string" ? /^(?:(telegram|discord):)?(\d{1,20})$/.exec(login.trim().toLowerCase()) : null;
+        if (!m) return fail(422, "invalid_login");
+        const platform = m[1] === "discord" ? "discord" : "telegram";
+        const key = services.identities.key({ platform, platformUserId: platform === "telegram" ? Number(m[2]) : m[2]! });
+        const account = services.accounts.byIdentity(key);
+        const found = account ? toAdminAccount(account.id) : null;
+        return found ? json(found) : fail(404, "not_found");
+      }),
+    },
+
+    // Restricts the account (or changes how long), and tells them through the bot.
+    "/api/admin/accounts/:ref/restrictions": {
+      PUT: admin(async (c) => {
+        const id = accountByRef(c.param("ref", REF));
+        if (!id) return fail(404, "not_found");
+        const data = await c.body();
+        const scope = data?.scope;
+        const hours = data?.hours;
+        if (!isRestrictionScope(scope)) return fail(422, "bad_request");
+        if (hours !== null && !(typeof hours === "number" && Number.isInteger(hours) && hours >= 1 && hours * 3600_000 <= RESTRICTION_MAX_MS)) {
+          return fail(422, "bad_request");
+        }
+        if (isAdminAccount(id)) return fail(409, "admin");
+        const until = hours === null ? null : now() + hours * 3600_000;
+        restrictions.set(id, scope, until);
+        console.log(`Admin restricted an account: ${scope}, ${hours === null ? "until lifted" : `${hours} h`}`);
+        const notified = (await opts.messageAccount?.(id, restrictionText({ scope, until, createdAt: now() }))) ?? false;
+        return json({ ok: true, notified, account: toAdminAccount(id) });
+      }),
+    },
+
+    "/api/admin/accounts/:ref/restrictions/:scope": {
+      DELETE: admin((c) => {
+        const id = accountByRef(c.param("ref", REF));
+        const scope = c.param("scope", /^[a-z]{1,10}$/);
+        if (!id || !isRestrictionScope(scope)) return fail(404, "not_found");
+        if (!restrictions.lift(id, scope)) return fail(404, "not_found");
+        console.log(`Admin lifted an account's restriction: ${scope}`);
+        return json({ ok: true, account: toAdminAccount(id) });
       }),
     },
 
@@ -138,7 +208,7 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
           .filter((a) => a.trustedSince !== null || a.products >= ADDERS_SHOWN_FROM)
           .map(
           (a): AdminAdder => ({
-            ref: adderRef(services, a.accountId),
+            ref: accountRef(services, a.accountId),
             name: a.name,
             fullName: a.fullName,
             products: a.products,
@@ -148,6 +218,7 @@ export function adminRoutes({ services, live, now, opts }: Api): Routes {
           }),
         ),
       },
+      restricted: [...new Set(restrictions.list().map((r) => r.accountId))].flatMap((id) => toAdminAccount(id) ?? []),
     };
     return json(view);
   }

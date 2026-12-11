@@ -12,8 +12,9 @@ import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
 import { buildBoard, memberRef, type Board } from "../boards.ts";
+import type { Restriction } from "../../services/restrictions.ts";
 
-export const toBody = (p: Profile): Omit<Me, "admin" | "telegram"> => ({
+export const toBody = (p: Profile): Omit<Me, "admin" | "telegram" | "restrictions"> => ({
   name: p.name,
   chartName: p.chartName,
   chartLabel: chartLabel(p),
@@ -22,7 +23,12 @@ export const toBody = (p: Profile): Omit<Me, "admin" | "telegram"> => ({
   gender: p.gender,
 });
 
-export const toMe = (p: Profile, admin: boolean, telegram: boolean): Me => ({ ...toBody(p), admin, telegram });
+export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions: Restriction[]): Me => ({
+  ...toBody(p),
+  admin,
+  telegram,
+  restrictions: restrictions.map(({ scope, until }) => ({ scope, until })),
+});
 
 export const toItem = (d: Drink): DrinkItem => ({
   id: d.id,

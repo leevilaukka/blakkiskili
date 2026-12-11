@@ -3,6 +3,9 @@
 // cross-site form can't), and the browser adds the Origin header on its own.
 
 import type {
+  AdminAccount,
+  AdminFindAccountRequest,
+  AdminRestrictRequest,
   AdminView,
   AnnouncementsView,
   BarcodeResult,
@@ -28,6 +31,7 @@ import type {
   PushKey,
   PushSubscriptionRequest,
   ProductItem,
+  RestrictionScope,
   ScreenLinkItem,
   ScreenPresence,
   ScreenView,
@@ -149,6 +153,10 @@ const server = {
   adminDeleteProduct: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}`),
   adminClearReports: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}/reports`),
   adminTrustAdder: (ref: string, trusted: boolean) => request<{ ok: true; notified: boolean }>("PUT", `/api/admin/adders/${ref}`, { trusted }),
+  adminFindAccount: (login: string) => request<AdminAccount>("POST", "/api/admin/accounts/find", { login } satisfies AdminFindAccountRequest),
+  adminRestrict: (ref: string, scope: RestrictionScope, hours: number | null) =>
+    request<{ ok: true; notified: boolean; account: AdminAccount }>("PUT", `/api/admin/accounts/${ref}/restrictions`, { scope, hours } satisfies AdminRestrictRequest),
+  adminLift: (ref: string, scope: RestrictionScope) => request<{ ok: true; account: AdminAccount }>("DELETE", `/api/admin/accounts/${ref}/restrictions/${scope}`),
 
   groups: () => request<{ groups: GroupSummary[] }>("GET", "/api/groups"),
   createGroup: (name: string) => request<GroupSummary>("POST", "/api/groups", { name }),
@@ -272,6 +280,11 @@ export function errorText(e: unknown): string {
     products_full: "Tuotteita on lisätty jo niin paljon, ettei uusia voi lisätä juuri nyt. Kerro ylläpitäjille.",
     invalid_report: "Kirjoita viesti, enintään 300 merkkiä.",
     too_many_reports: "Sinulla on jo monta käsittelemätöntä ilmoitusta. Kokeile uudelleen, kun ylläpitäjät ovat käsitelleet niitä.",
+    suspended: "Ylläpitäjä on estänyt tunnuksesi käytön.",
+    products_restricted: "Ylläpitäjä on estänyt sinulta tuotteiden lisäämisen ja muokkaamisen.",
+    reports_restricted: "Ylläpitäjä on estänyt sinulta virheilmoitusten lähettämisen.",
+    invalid_login: "Anna Telegram-käyttäjän numero tai discord:numero.",
+    admin: "Ylläpitäjän tunnusta ei voi rajoittaa.",
     invalid_time: "Ajan pitää olla enintään viikon takaa, eikä tulevaisuudessa.",
     no_telegram: "Tälle tunnukselle ei löydy Telegram-kirjautumista, jota tietojen lataus ja tuonti tarvitsevat.",
     // Sign-in, sign-up and logins

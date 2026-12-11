@@ -4,12 +4,13 @@ import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
 import { displayName, fullName, type BotContext } from "./context.ts";
 import { CB_CHART, CB_CHART_DEMO, commandMenus, handleChartPage, handleDemoChartPage, registerCommands } from "./commands.ts";
-import { handleMenuCallback, searchResultsView } from "./menu.ts";
+import { handleMenuCallback, routeNode, searchResultsView } from "./menu.ts";
 import { handleFlowText, handleImportDocument } from "./flows.ts";
-import { CB_MENU, sendExport, sendHtml, sendView } from "./ui.ts";
+import { CB_MENU, editView, sendExport, sendHtml, sendView } from "./ui.ts";
 import { notifyAdmins as telegramNotifyAdmins } from "./admin.ts";
 import { joinWaitingGroups } from "./moro.ts";
-import { RateLimiter, rateLimit } from "./ratelimit.ts";
+import { BOT_ESCALATION, RateLimiter, rateLimit } from "./ratelimit.ts";
+import { SUSPENSION_EXEMPT_COMMANDS, SUSPENSION_EXEMPT_NODES, suspendedView } from "./restricted.ts";
 import { registerInline, type InlineOptions } from "./inline.ts";
 import { registerMembershipUpdates } from "./groupmembers.ts";
 import { barcodeFromText, defaultBarcodeIO, handleBarcodePhoto, type BarcodeIO } from "./barcode.ts";
@@ -26,7 +27,7 @@ import { describeError } from "../lib/redact.ts";
 export const ALLOWED_UPDATES = ["message", "callback_query", "inline_query", "chosen_inline_result", "chat_member"] as const;
 
 export interface BotOptions extends InlineOptions {
-  /** Default: 30 updates per minute per user, far above normal use. */
+  /** Default: 30 updates per minute per user, far above normal use, with cooldowns for repeat floods. */
   limiter?: RateLimiter;
   /** Downloading and decoding barcode photos; replaced in tests. */
   barcodeIO?: BarcodeIO;
@@ -38,7 +39,7 @@ export interface BotOptions extends InlineOptions {
 }
 
 export function createBot(config: Config, services: Services, opts: BotOptions = {}): Bot<BotContext> {
-  const limiter = opts.limiter ?? new RateLimiter(30, 60_000);
+  const limiter = opts.limiter ?? new RateLimiter(30, 60_000, undefined, BOT_ESCALATION);
   const bot = new Bot<BotContext>(config.botToken);
   const notifyAdmins = opts.notifyAdmins ?? ((html: string) => telegramNotifyAdmins(bot.api, config.adminIds, html));
 
@@ -83,6 +84,20 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
       },
     };
     await next();
+  });
+
+  // A suspended account (an admin's restriction "all") gets only its data, the texts and deletion.
+  bot.use(async (ctx, next) => {
+    const { profile } = ctx.kili;
+    const restriction = profile ? services.restrictions.blocking(profile.id, "all") : null;
+    if (!restriction || suspensionExempt(ctx)) return next();
+    const view = suspendedView(restriction);
+    if (ctx.inlineQuery) await ctx.answerInlineQuery([], { cache_time: 0, is_personal: true }).catch(() => {});
+    else if (ctx.callbackQuery) {
+      await ctx.answerCallbackQuery().catch(() => {});
+      if (ctx.chat?.type === "private") await editView(ctx, view);
+    } else if (ctx.message && ctx.chat?.type === "private") await sendView(ctx, view);
+    // In groups nothing: the group needn't know.
   });
 
   // Unseen announcements, once, in the user's private chat (never spammed into groups).
@@ -135,6 +150,16 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
   });
 
   return bot;
+}
+
+/** What a suspended account may still do on Telegram (see restricted.ts), and updates that aren't theirs to stop. */
+function suspensionExempt(ctx: BotContext): boolean {
+  // Membership changes keep group listings true (groupmembers.ts), whoever they come from.
+  if (ctx.chatMember || ctx.myChatMember || ctx.message?.left_chat_member || ctx.message?.new_chat_members) return true;
+  const command = /^\/([A-Za-z0-9_]+)(?:@\w+)?(?:\s|$)/.exec(ctx.message?.text ?? "")?.[1];
+  if (command) return SUSPENSION_EXEMPT_COMMANDS.has(command.toLowerCase());
+  const data = ctx.callbackQuery?.data;
+  return !!data?.startsWith(CB_MENU) && SUSPENSION_EXEMPT_NODES.has(routeNode(data.slice(CB_MENU.length)).node);
 }
 
 export async function publishCommandMenus(bot: Bot<BotContext>, config: Config) {

@@ -4,7 +4,7 @@
 // Copyright (C) 2017 Joonas Ulmanen, GPL-3.0-or-later; ported and modified November 2026.
 
 import type { BotContext, MenuCtx } from "./context.ts";
-import { contactExtras, privacyHtml, retentionText, termsHtml, webPrivacyText } from "./context.ts";
+import { contactExtras, privacyPages, privacySummaryHtml, retentionText, termsHtml, webPrivacyText } from "./context.ts";
 import { back, btn, editView, type View } from "./ui.ts";
 import { PLATFORM_NAMES, S, randomDrinkResponse } from "../strings.ts";
 import { formatLinkCode, LINK_CODE_TTL_MS } from "../services/identities.ts";
@@ -42,6 +42,7 @@ import { MAX_FAVORITES } from "../services/favorites.ts";
 import { alkoKnows, PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../services/customproducts.ts";
 import { limitNotice } from "./admin.ts";
 import { SCREEN_PRESENCES } from "../../shared/api.ts";
+import { restrictionText } from "./restricted.ts";
 
 type Handler = (ctx: MenuCtx, arg: string | undefined) => View | Promise<View>;
 
@@ -330,6 +331,7 @@ export function saveCustomProduct(
   if (alkoId && products.get(alkoId)) return productView(ctx, alkoId, fmt(S.custom.in_catalogue, { ean: data.ean }));
   const r = customProducts.save(data, profile.id, ctx.kili.platform.admin);
   if (!r.ok) {
+    if (r.reason === "restricted") return juoView(ctx, profile, restrictionText(r.restriction));
     if (r.reason === "not_allowed") return productView(ctx, customDrinkId(data.ean), S.custom.not_allowed);
     if (r.reason === "too_many" || r.reason === "full") {
       const { config } = ctx.kili;
@@ -345,7 +347,10 @@ export function saveCustomProduct(
 
 /** Why the add/edit flow can't go on for this barcode (Alko knows it, or not the user's product), or null. */
 async function customBlockedView(ctx: MenuCtx, ean: string): Promise<View | null> {
-  const { products, barcodes, customProducts } = ctx.kili.services;
+  const { products, barcodes, customProducts, restrictions } = ctx.kili.services;
+  const profile = ctx.kili.profile;
+  const restriction = profile ? restrictions.blocking(profile.id, "products") : null;
+  if (restriction) return juoView(ctx, profile!, restrictionText(restriction));
   const alkoId = products.productIdByEan(ean);
   if (alkoId && products.get(alkoId)) return productView(ctx, alkoId, fmt(S.custom.in_catalogue, { ean }));
   const existing = customProducts.get(ean);
@@ -587,6 +592,9 @@ export function registerTermsView(ctx: MenuCtx): View {
 
 // ---------- Help ----------
 
+/** A privacy text page, header included: what one Telegram message shows (clip's limit). */
+const PRIVACY_PAGE_MAX = 4000;
+
 const textNode = (title: string, text: string, parent: string, more?: string): View => ({
   text: header(title) + text,
   keyboard: [back(parent)],
@@ -711,6 +719,8 @@ const NODES: Record<string, Handler> = {
   br: withProfile((ctx, p, arg) => {
     const product = ctx.kili.services.customProducts.get(arg ?? "");
     if (!product) return juoView(ctx, p, S.custom.gone);
+    const restriction = ctx.kili.services.restrictions.blocking(p.id, "reports");
+    if (restriction) return productView(ctx, customDrinkId(product.ean), restrictionText(restriction));
     ctx.kili.services.pending.set(ctx.kili.identityId!, { kind: "productReport", ean: product.ean });
     return reportView(product);
   }),
@@ -937,10 +947,19 @@ const NODES: Record<string, Handler> = {
     ],
   }),
   hg: () => textNode(S.help.general.title, S.help.general.text, "h"),
-  // Longer than a Telegram message while the website is on: the whole text is on its /privacy page.
-  hp: (ctx) => {
-    const { web } = ctx.kili.config;
-    return textNode(S.help.privacy.title, privacyHtml(ctx.kili.config), "h", web.enabled ? fmt(S.help.privacy.full, { url: `${web.origin}/privacy` }) : undefined);
+  // With the website on, a summary and a link to the whole text on /privacy; without it, the
+  // whole text in pages (hp:<page>), so it never has to fit in one message.
+  hp: (ctx, arg) => {
+    const { config } = ctx.kili;
+    if (config.web.enabled) return textNode(S.help.privacy.title, privacySummaryHtml(config), "h");
+    const top = header(S.help.privacy.title);
+    const pages = privacyPages(config, PRIVACY_PAGE_MAX - top.length);
+    const page = Math.min(Math.max(Number.parseInt(arg ?? "0", 10) || 0, 0), pages.length - 1);
+    const turn = [
+      ...(page > 0 ? [btn(S.help.privacy.prev, `hp:${page - 1}`)] : []),
+      ...(page < pages.length - 1 ? [btn(S.help.privacy.next, `hp:${page + 1}`)] : []),
+    ];
+    return { text: top + pages[page]!, keyboard: [...(turn.length ? [turn] : []), back("h")] };
   },
   hf: () => ({
     text: header(S.help.faq.title) + S.help.faq.on_select,

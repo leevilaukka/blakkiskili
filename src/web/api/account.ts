@@ -7,7 +7,7 @@ import { isAlkoProductId } from "../../lib/servings.ts";
 import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
-import { user } from "./guards.ts";
+import { user, whileSuspended } from "./guards.ts";
 
 /** Telegram's import limit in the bot; the same here. */
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -52,7 +52,7 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
   return {
     // Complete personal-data export (GDPR-style). It does not require a Telegram login.
     "/api/account/gdpr-export": {
-      GET: user((c) => {
+      GET: user(whileSuspended((c) => {
         const exportData = services.accounts.exportGdpr(c.user.id);
         if (!exportData) return fail(409, "no_account");
         const archive = zip([{ name: exportData.filename, data: exportData.json }], now());
@@ -64,11 +64,11 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
             "cache-control": "no-store",
           },
         });
-      }),
+      })),
     },
     // All the account's data as CSV files in a zip, like /data in the bot.
     "/api/account/export": {
-      GET: user((c) => {
+      GET: user(whileSuspended((c) => {
         const id = telegramId(c.user.id);
         const files = id === null ? null : services.accounts.exportCsv(c.user.id, id);
         if (!files) return fail(409, "no_telegram");
@@ -84,7 +84,7 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
             "cache-control": "no-store",
           },
         });
-      }),
+      })),
     },
 
     // One CSV file per request (user.csv, drinks.csv or groups.csv), as the raw text.
@@ -130,12 +130,12 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
 
     // Deletes the account and everything with it, for good. The body must confirm.
     "/api/account": {
-      DELETE: user(async (c) => {
+      DELETE: user(whileSuspended(async (c) => {
         const data = await c.body();
         if (data?.confirm !== true) return fail(400, "bad_request");
         services.accounts.delete(c.user.id);
         return json({ ok: true }, 200, { "set-cookie": cookies.clear(cookies.session) });
-      }),
+      })),
     },
   };
 }

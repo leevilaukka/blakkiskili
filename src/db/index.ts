@@ -461,6 +461,22 @@ const MIGRATIONS: string[] = [
   UPDATE group_members SET on_screen = 'anonymous' WHERE hide_on_screen = 1;
   ALTER TABLE group_members DROP COLUMN hide_on_screen;
   `,
+
+  /* 30: restricting misbehaving accounts */ `
+  -- An admin can stop an account from using the service ('all': only exporting and deleting its
+  -- data still work) or from one shared thing ('products': adding or changing user-added barcode
+  -- products; 'reports': reporting them). One row per account and scope; until NULL means until
+  -- an admin lifts it. Ended ones are deleted (src/services/restrictions.ts), and all go with the
+  -- account. No reason is stored.
+  CREATE TABLE account_restrictions (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope      TEXT NOT NULL CHECK (scope IN ('all', 'products', 'reports')),
+    until      INTEGER,                          -- epoch ms; NULL = until lifted
+    created_at INTEGER NOT NULL,                 -- epoch ms
+    PRIMARY KEY (user_id, scope)
+  ) STRICT;
+  CREATE INDEX account_restrictions_until ON account_restrictions (until);
+  `,
 ];
 
 export function openDatabase(path: string): Database {

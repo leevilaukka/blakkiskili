@@ -131,6 +131,15 @@ if (config.inactivity.deleteAfterDays > 0) {
   });
 }
 jobs.push({
+  name: "restrictions cleanup",
+  everyMs: 6 * 3600_000,
+  firstDelayMs: 75_000,
+  run: () => {
+    const n = services.restrictions.prune();
+    if (n > 0) console.log(`Removed ${n} ended account restriction(s)`);
+  },
+});
+jobs.push({
   name: "announcements",
   everyMs: 5 * 60_000,
   firstDelayMs: 45_000,
