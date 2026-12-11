@@ -25,7 +25,7 @@
   const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
 
   // The logo is the way home, as on Alkometriikka; these are the header buttons after it. Phones get
-  // them as a tab bar at the bottom instead, with Etusivu first and signing out moved to Settings.
+  // them as a tab bar at the bottom instead (see `tabs`), and sign out in Settings.
   const nav: { href: string; label: string; icon: IconName }[] = [
     { href: "/log", label: "Juo", icon: "plus" },
     { href: "/logbook", label: "Päiväkirja", icon: "book" },
@@ -73,7 +73,10 @@
     }
   });
 
-  const tabs = $derived(links.length ? [{ href: "/", label: "Etusivu", icon: "home" as IconName }, ...links] : []);
+  // Phones: five tabs with Juo raised in the middle as the main action. Ylläpito stays in the header
+  // (as an icon) so that Juo can stay centred; a suspended account gets no tabs.
+  const tab = (href: string) => nav.find((n) => n.href === href)!;
+  const tabs = $derived(links.length ? [{ href: "/", label: "Etusivu", icon: "home" as IconName }, tab("/logbook"), tab("/log"), tab("/groups"), tab("/settings")] : []);
   const currentTab = (href: string) => (href === "/" ? page.url.pathname === "/" : current(href));
 </script>
 
@@ -93,8 +96,9 @@
     <!-- phones: the links are the bottom tab bar -->
     <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
       {#each links as item (item.href)}
-        <a class={[navButton, "max-[40rem]:hidden"]} href={item.href} aria-current={current(item.href) ? "page" : undefined} aria-label={item.label}>
-          <span>{item.label}</span><Icon name={item.icon} />
+        <!-- Ylläpito isn't one of the phones' tabs, so it stays here as an icon. -->
+        <a class={[navButton, item.href !== "/admin" && "max-[40rem]:hidden"]} href={item.href} aria-current={current(item.href) ? "page" : undefined} aria-label={item.label}>
+          <span class="max-[40rem]:hidden">{item.label}</span><Icon name={item.icon} />
         </a>
       {/each}
       <!-- A local account has nothing to sign out of (Settings can delete it or move it online).
@@ -160,17 +164,30 @@
 
 {#if session.me && !onScreen && tabs.length}
   <!-- Phones: the main links at the bottom, where a thumb reaches them, above the home indicator.
-       The spacer keeps the end of the page from hiding behind the bar. -->
-  <div class="hidden h-[calc(4rem+env(safe-area-inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
+       The spacer keeps the end of the page from hiding behind the bar and Juo's raised circle. -->
+  <div class="hidden h-[calc(5.25rem+env(safe-area-inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
   <nav class="fixed inset-x-0 bottom-0 z-20 hidden border-t border-line bg-surface-1 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] max-[40rem]:flex" aria-label="Päävalikko">
     {#each tabs as item (item.href)}
-      <a
-        class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
-        href={item.href}
-        aria-current={currentTab(item.href) ? "page" : undefined}
-      >
-        <Icon name={item.icon} /><span class="max-w-full truncate">{item.label}</span>
-      </a>
+      {#if item.href === "/log"}
+        <!-- The main action: a bigger circle rising out of the bar. Its ring is the bar's colour, so
+             it cuts through the bar's top line. -->
+        <a
+          class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
+          href={item.href}
+          aria-current={currentTab(item.href) ? "page" : undefined}
+        >
+          <span class={["-mt-7 flex size-[3.9rem] items-center justify-center rounded-full border-4 border-surface-1 text-white shadow-[0_3px_8px_rgb(0_0_0/28%)] [&_svg]:size-[1.75rem] [&_svg]:stroke-[2.6]", currentTab(item.href) ? "bg-brand-3" : "bg-brand-2"]}><Icon name={item.icon} /></span>
+          <span class="max-w-full truncate">{item.label}</span>
+        </a>
+      {:else}
+        <a
+          class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
+          href={item.href}
+          aria-current={currentTab(item.href) ? "page" : undefined}
+        >
+          <Icon name={item.icon} /><span class="max-w-full truncate">{item.label}</span>
+        </a>
+      {/if}
     {/each}
   </nav>
 {/if}
