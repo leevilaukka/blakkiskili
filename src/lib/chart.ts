@@ -9,7 +9,7 @@
 
 import type { DrinkSample } from "./alcomath.ts";
 import { estimateFor, type PersonBody } from "./bac.ts";
-import { hhmm, longDate, num } from "./format.ts";
+import { hhmm, longDate, num, shortDate } from "./format.ts";
 import type { ChartData, ChartLine } from "../../shared/api.ts";
 import { FIXED_COLORS, seriesColor } from "../../shared/colors.ts";
 
@@ -37,6 +37,9 @@ export interface ChartInput {
   named?: boolean; // group chats: show the name even when only one person has drunk
   page?: number; // 0-based. With more than CHART_PAGE_SIZE people, page 0 is the overview of everyone,
   // then the people ranked by peak, CHART_PAGE_SIZE per page.
+  /** A past night instead of the last 24 h (/yhteenveto): drawn up to `to` (≤ now), no forecast or
+   * "nyt" marker, and the legend gives each person's peak instead of their current value. */
+  range?: { from: number; to: number };
 }
 
 export interface ChartResult {
@@ -151,15 +154,24 @@ export function buildChartData(series: readonly ChartSeries[], now: number, hist
   return history ? { now, from, to, lines, history: true } : { now, from, to, lines };
 }
 
+/** The line under the title: when the chart was drawn, or which night it shows. */
+function subtitle(input: ChartInput, end: number): string {
+  if (!input.range) return `Arvioitu veren alkoholipitoisuus · ${longDate(end)} klo ${hhmm(end)}`;
+  const { from } = input.range;
+  return `Arvioitu veren alkoholipitoisuus ${shortDate(from)} klo ${hhmm(from)} – ${shortDate(end)} klo ${hhmm(end)} · luvut ovat huippuja`;
+}
+
 function niceStep(max: number): number {
   for (const step of [0.1, 0.2, 0.25, 0.5, 1, 2]) if (max / step <= 6) return step;
   return 5;
 }
 
 export function buildPermilleChart(input: ChartInput): ChartResult | null {
-  const { now } = input;
-  const from = floorHour(now - PAST_MS);
-  const to = ceilHour(now + FORECAST_MS);
+  const { range } = input;
+  // With a range, "now" is where drawing ends.
+  const now = range ? Math.min(range.to, input.now) : input.now;
+  const from = range ? floorHour(range.from) : floorHour(now - PAST_MS);
+  const to = range ? now : ceilHour(now + FORECAST_MS);
 
   const sampled = input.series
     .map((s) => {
@@ -195,21 +207,23 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
   // Visible time range: trim empty hours at both ends, keep at least 6 h and 2 h of forecast.
   const nonZero = sampled.flatMap((x) => x.points.filter((p) => p.v > EPS).map((p) => p.t));
   let viewStart = Math.max(from, floorHour(Math.min(...nonZero) - HOUR_MS));
-  let viewEnd = Math.min(to, ceilHour(Math.max(Math.max(...nonZero) + 30 * 60_000, now + 2 * HOUR_MS)));
+  let viewEnd = Math.min(to, ceilHour(Math.max(Math.max(...nonZero) + 30 * 60_000, range ? 0 : now + 2 * HOUR_MS)));
   if (viewEnd - viewStart < MIN_SPAN_MS) viewStart = Math.max(from, viewEnd - MIN_SPAN_MS);
   if (viewEnd - viewStart < MIN_SPAN_MS) viewEnd = Math.min(to, viewStart + MIN_SPAN_MS);
 
   // Layout
-  const single = shown.length === 1 && pages === 1 && !input.named;
+  const single = !range && shown.length === 1 && pages === 1 && !input.named;
   // Direct labels for up to four people still above zero: someone back at zero keeps their line,
   // dot and legend entry, but their name doesn't crowd the axis. A single person's chart has no
   // legend, so their label stays.
   const labelled = single ? shown : shown.filter((x) => x.current > EPS);
-  const direct = labelled.length > 0 && labelled.length <= DIRECT_LABEL_MAX;
+  const direct = !range && labelled.length > 0 && labelled.length <= DIRECT_LABEL_MAX;
+  // The legend's number: the current value, or over a past night the peak.
+  const value = (x: (typeof shown)[number]) => (range ? x.peak : x.current);
   // Legend: as many equal-width columns as the longest entry allows (at most 5), rows centred.
   const legendFont = overview ? 12 : 14;
   const legendName = overview ? 14 : 22;
-  const legendText = (x: (typeof shown)[number]) => `${truncate(x.s.name, legendName)} ${pm(x.current)}`;
+  const legendText = (x: (typeof shown)[number]) => `${truncate(x.s.name, legendName)} ${pm(value(x))}`;
   const LEGEND_GAP = 24;
   const legendColW = Math.max(...shown.map((x) => 28 + [...legendText(x)].length * legendFont * 0.58)) + LEGEND_GAP;
   const legendCols = Math.max(1, Math.min(5, Math.floor((W - 2 * PAD + LEGEND_GAP) / legendColW), shown.length));
@@ -234,14 +248,16 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">`,
     `<rect width="${W}" height="${H}" fill="${SURFACE}"/>`,
     `<text x="${W / 2}" y="40" font-size="22" font-weight="bold" fill="${INK.primary}" text-anchor="middle">${esc(title)}</text>`,
-    `<text x="${W / 2}" y="66" font-size="14" fill="${INK.secondary}" text-anchor="middle">Arvioitu veren alkoholipitoisuus · ${esc(longDate(now))} klo ${esc(hhmm(now))}</text>`,
+    `<text x="${W / 2}" y="66" font-size="14" fill="${INK.secondary}" text-anchor="middle">${esc(subtitle(input, now))}</text>`,
   );
 
   // Forecast wash + "nyt" marker
-  out.push(
-    `<rect x="${f(nowX)}" y="${plotTop}" width="${f(plotRight - nowX)}" height="${plotBottom - plotTop}" fill="${WASH}" opacity="0.7"/>`,
-    `<text x="${f(plotRight - 6)}" y="${plotTop + 16}" font-size="12" fill="${INK.muted}" text-anchor="end">ennuste</text>`,
-  );
+  if (!range) {
+    out.push(
+      `<rect x="${f(nowX)}" y="${plotTop}" width="${f(plotRight - nowX)}" height="${plotBottom - plotTop}" fill="${WASH}" opacity="0.7"/>`,
+      `<text x="${f(plotRight - 6)}" y="${plotTop + 16}" font-size="12" fill="${INK.muted}" text-anchor="end">ennuste</text>`,
+    );
+  }
 
   // Y grid + labels
   for (let v = 0; v <= yMax + 1e-9; v += yStep) {
@@ -267,10 +283,12 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
     out.push(`<text x="${f(x(t))}" y="${plotBottom + 22}" font-size="13" fill="${INK.muted}" text-anchor="middle">${hour}</text>`);
   }
 
-  out.push(
-    `<line x1="${f(nowX)}" x2="${f(nowX)}" y1="${plotTop}" y2="${plotBottom}" stroke="${INK.muted}" stroke-width="1"/>`,
-    `<text x="${f(nowX)}" y="${plotTop - 8}" font-size="12" fill="${INK.secondary}" text-anchor="middle">nyt</text>`,
-  );
+  if (!range) {
+    out.push(
+      `<line x1="${f(nowX)}" x2="${f(nowX)}" y1="${plotTop}" y2="${plotBottom}" stroke="${INK.muted}" stroke-width="1"/>`,
+      `<text x="${f(nowX)}" y="${plotTop - 8}" font-size="12" fill="${INK.secondary}" text-anchor="middle">nyt</text>`,
+    );
+  }
 
   // Lines: past solid, forecast dashed (same colour)
   const pathOf = (pts: Point[]) =>
@@ -290,7 +308,7 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
     }
   }
   // "now" dots with a surface ring, drawn above all lines
-  for (const s of shown) {
+  for (const s of range ? [] : shown) {
     out.push(`<circle cx="${f(nowX)}" cy="${f(y(s.current))}" r="4.5" fill="${color.get(s.s.id)}" stroke="${SURFACE}" stroke-width="2"/>`);
   }
 
@@ -319,9 +337,9 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
     }
   }
 
-  // Legend (two or more series): line key + name + current value, ordered by current value
+  // Legend (two or more series): line key + name + current value (a night's: peak), ordered by it
   if (!single) {
-    const entries = [...shown].sort((a, b) => b.current - a.current || b.peak - a.peak);
+    const entries = [...shown].sort((a, b) => value(b) - value(a) || b.peak - a.peak);
     entries.forEach((s, i) => {
       const row = Math.floor(i / legendCols);
       const inRow = Math.min(legendCols, entries.length - row * legendCols);
@@ -330,7 +348,7 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
       out.push(
         `<line x1="${f(lx)}" x2="${f(lx + 20)}" y1="${ly - 5}" y2="${ly - 5}" stroke="${color.get(s.s.id)}" stroke-width="2" stroke-linecap="round"/>`,
         `<circle cx="${f(lx + 10)}" cy="${ly - 5}" r="4" fill="${color.get(s.s.id)}"/>`,
-        `<text x="${f(lx + 28)}" y="${ly}" font-size="${legendFont}" fill="${INK.primary}">${esc(truncate(s.s.name, legendName))} <tspan fill="${INK.secondary}">${pm(s.current)}</tspan></text>`,
+        `<text x="${f(lx + 28)}" y="${ly}" font-size="${legendFont}" fill="${INK.primary}">${esc(truncate(s.s.name, legendName))} <tspan fill="${INK.secondary}">${pm(value(s))}</tspan></text>`,
       );
     });
   }

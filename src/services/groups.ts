@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DrinkSample, Gender } from "../lib/alcomath.ts";
 import { estimateFor, type PersonBody } from "../lib/bac.ts";
 import { legacyHash } from "../lib/ids.ts";
+import type { RecapDrink } from "../lib/recap.ts";
 import { DAY_MS, HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { EBAC_WINDOW_MS } from "./drinks.ts";
 import { modelHistories } from "./bacmodel.ts";
@@ -517,6 +518,19 @@ export class Groups {
   /** As memberHistories(), by group id. */
   historiesOf(groupId: string, windowMs = EBAC_WINDOW_MS): MemberHistory[] {
     return this.members(groupId, windowMs).filter((m) => m.drinks.length > 0);
+  }
+
+  /** The members' drinks in (from, to], oldest first (/yhteenveto). */
+  drinksBetween(groupId: string, from: number, to: number): RecapDrink[] {
+    const rows = this.deps.db
+      .query(
+        `SELECT d.user_id, d.description, d.alcohol_mg, d.created_at
+         FROM group_members m JOIN drinks d ON d.user_id = m.user_id
+         WHERE m.group_id = ? AND d.created_at > ? AND d.created_at <= ?
+         ORDER BY d.created_at, d.id`,
+      )
+      .all(groupId, from, to) as { user_id: string; description: string; alcohol_mg: number; created_at: number }[];
+    return rows.map((r) => ({ userId: r.user_id, description: r.description, alcoholMg: r.alcohol_mg, createdAt: r.created_at }));
   }
 
   /** Current status of every member who has drunk within the estimate window. */

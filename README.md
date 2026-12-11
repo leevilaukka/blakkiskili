@@ -13,6 +13,7 @@ Bläkkiskili is a Bun + TypeScript bot based on the original [BläkkisVuohi](htt
   - **Help.**
 - Group commands: `/moro`, `/poistu`, `/promillet`, `/annokset`, `/stats [days]`, `/stats2 [days]`.
 - `/kuvaaja`: a chart image of everyone's estimated ‰ over the last hours plus a 12 h forecast, in a group or for yourself.
+- `/yhteenveto`: the group's night for the morning after (noon to noon, Helsinki time): the night's chart, total drinks, the busiest hour and the most popular drinks.
 - **Alko product search** using [Alkometriikka](https://alkometriikka.fi)'s catalogue (about 11,000 products, refreshed every 6 h, cached on disk):
   - **Inline mode** (`@blakkiskilibot karhu`) shows results as you type, one result per product. Picking one opens it in the private chat to choose the serving (with an amount in the query, a tap logs that amount).
   - **Typed search** in the Juo menu is the fallback.
