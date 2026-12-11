@@ -85,6 +85,13 @@
     }
   }
 
+  // A drink logged or taken back from the tab bar's quick drinks changes what "Toista" repeats.
+  onMount(() => {
+    const changed = (e: Event) => (e as CustomEvent).detail === "tab" && void loadLast();
+    window.addEventListener("kili:drinks", changed);
+    return () => window.removeEventListener("kili:drinks", changed);
+  });
+
   onMount(async () => {
     void loadLast();
     void api.favorites().then(takeFavorites, () => {});
@@ -114,6 +121,7 @@
       const added = await api.log(at === undefined ? drink : { ...drink, at });
       message = `Lisätty: ${added.description}${at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`}`;
       last = added;
+      window.dispatchEvent(new CustomEvent("kili:drinks")); // the tab bar's quick drinks
       if (config?.catalogue && drink.kind === "product") await search(); // recents move to the top
     } catch (e) {
       error = errorText(e);
@@ -129,6 +137,7 @@
     try {
       const undone = await api.undo();
       message = `Peruttu: ${undone.description}`;
+      window.dispatchEvent(new CustomEvent("kili:drinks"));
       await loadLast();
     } catch (e) {
       error = errorText(e);

@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import { api, ApiError } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
+  import JuoTab from "#lib/JuoTab.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
   import { logout } from "#lib/logout.ts";
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
@@ -169,16 +170,8 @@
   <nav class="fixed inset-x-0 bottom-0 z-20 hidden border-t border-line bg-surface-1 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] max-[40rem]:flex" aria-label="Päävalikko">
     {#each tabs as item (item.href)}
       {#if item.href === "/log"}
-        <!-- The main action: a bigger circle rising out of the bar. Its ring is the bar's colour, so
-             it cuts through the bar's top line. -->
-        <a
-          class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
-          href={item.href}
-          aria-current={currentTab(item.href) ? "page" : undefined}
-        >
-          <span class={["-mt-7 flex size-[3.9rem] items-center justify-center rounded-full border-4 border-surface-1 text-white shadow-[0_3px_8px_rgb(0_0_0/28%)] [&_svg]:size-[1.75rem] [&_svg]:stroke-[2.6]", currentTab(item.href) ? "bg-brand-3" : "bg-brand-2"]}><Icon name={item.icon} /></span>
-          <span class="max-w-full truncate">{item.label}</span>
-        </a>
+        <!-- The main action: a bigger circle rising out of the bar; hold it for quick drinks. -->
+        <JuoTab current={currentTab(item.href)} />
       {:else}
         <a
           class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}

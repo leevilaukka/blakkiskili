@@ -26,7 +26,12 @@
     // A local account: nothing to stream; the estimate is worked out here as the clock moves.
     if (session.local) {
       const tick = setInterval(load, 15_000);
-      return () => clearInterval(tick);
+      // nor anything to push a drink from the tab bar's quick drinks (accounts get it in the stream)
+      window.addEventListener("kili:drinks", load);
+      return () => {
+        clearInterval(tick);
+        window.removeEventListener("kili:drinks", load);
+      };
     }
     // The server pushes a fresh dashboard whenever something changes (a drink from the bot or
     // another tab) and every 15 s as the estimate falls with the clock. If nothing arrives for a
