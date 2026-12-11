@@ -1,0 +1,16 @@
+<!-- A number that counts to its new value (the live screens' scoreboard), in step with the chart. -->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { cubicInOut } from "svelte/easing";
+  import { Tween } from "svelte/motion";
+  import { GLIDE_MS, reducedMotion } from "#lib/motion.ts";
+
+  let { value, format }: { value: number; format: (n: number) => string } = $props();
+
+  const shown = new Tween(untrack(() => value), { duration: GLIDE_MS, easing: cubicInOut });
+  $effect(() => {
+    void shown.set(value, reducedMotion() ? { duration: 0 } : undefined);
+  });
+</script>
+
+{format(shown.current)}

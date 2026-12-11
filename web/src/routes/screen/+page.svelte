@@ -15,7 +15,12 @@
   import { api, ApiError } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
+  import { flip } from "svelte/animate";
+  import { fade } from "svelte/transition";
+  import CountTo from "#lib/CountTo.svelte";
+  import SeriesKey from "#lib/SeriesKey.svelte";
   import Icon from "#lib/Icon.svelte";
+  import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import QrCode from "#lib/QrCode.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
 
@@ -31,6 +36,15 @@
   const showBoard = $derived(boardOpen && !!view && view.members.length > 1);
   /** The board lists only people above zero. */
   const boardRows = $derived(view?.members.filter((m) => m.permille > 0.005) ?? []);
+  // Rows slide to a new rank and their numbers count to the new values, in step with the chart.
+  const reorderMs = reducedMotion() ? 0 : REORDER_MS;
+  // A row that moves up passes over the others, on the page's colour (none in a transparent embed).
+  const watchRanks = rankWatcher();
+  const risers = $derived(watchRanks(boardRows.map((m) => m.name)));
+  // With rows on the board, the board is the legend: each row has the person's key, and the chart
+  // drops its own legend to give the plot the room.
+  const boardIsLegend = $derived(showBoard && boardRows.length > 0);
+  const slots = $derived(new Map(view?.chart.lines.map((l) => [l.name, l.slot]) ?? []));
 
   /** From the search parameters (see the top of this file). */
   let embed = $state(false);
@@ -108,7 +122,11 @@
     return `${location.origin}/screen?${p}${linkToken ? `#t=${linkToken}` : ""}`;
   });
 
+  /** The board opens and closes with motion only after a click (not as the page loads). */
+  let boardMotion = $state(false);
+  const boardMs = $derived(boardMotion ? BOARD_MS : 0);
   function toggleBoard() {
+    boardMotion = !reducedMotion();
     boardOpen = !boardOpen;
     try {
       localStorage.setItem("kili-screen-board", boardOpen ? "open" : "closed");
@@ -349,38 +367,58 @@
       </header>
     {/if}
 
-    <!-- board closed (or a person's screen): the chart gets the whole width -->
+    <!-- board closed (or a person's screen): the chart gets the whole width. Both states have two
+         columns, the board's at 0fr when closed, so the change can glide; the gap between them is the
+         board's own padding, so a closed board leaves none. -->
     <div
       class={[
-        "grid flex-1 gap-[clamp(1rem,2.5vw,2.5rem)]",
-        showBoard ? "grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)] max-[800px]:grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]",
+        "@container grid flex-1 gap-y-[clamp(1rem,2.5vw,2.5rem)] max-[800px]:grid-cols-[minmax(0,1fr)]",
+        showBoard ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,2fr)_minmax(0,0fr)]",
+        boardMotion && "transition-[grid-template-columns] duration-[450ms] ease-in-out",
         fit ? "min-h-0 grid-rows-[minmax(0,1fr)] items-stretch" : "items-start",
       ]}
     >
       <section class={[fit && "min-h-0"]}>
         {#if view.chart.lines.length}
-          <Chart data={view.chart} big legend={showLegend} fill={fit} {scale} {mouseIdle} animate />
+          <Chart data={view.chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate />
         {:else}
           <p class="text-[calc(1.6rem*var(--k,1))] text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
         {/if}
       </section>
 
-      {#if showBoard && !boardRows.length}
-        <!-- everyone back at zero: say so, rather than leave the board's column empty -->
-        <p class="m-0 self-start border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] text-secondary" id="board">
-          Kenelläkään ei ole nyt promilleja.
-        </p>
-      {:else if showBoard}
-        <ol class={["grid gap-1", fit && "max-h-full self-start overflow-hidden"]} id="board" aria-label="Tilanne">
-          {#each boardRows as m, i (m.name)}
-            <li class="grid grid-cols-[2ch_1fr_auto_auto] items-baseline gap-3.5 border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))]">
-              <span class="text-muted tabular-nums">{i + 1}</span>
-              <span class="wrap-anywhere">{m.name}</span>
-              <span class="font-bold tabular-nums">{permille(m.permille)}<small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
-              <span class="text-[0.65em] whitespace-nowrap text-secondary">{decimal1(m.standardDrinks12h)} ann.</span>
-            </li>
-          {/each}
-        </ol>
+      <!-- Opening and closing (after a click): its column grows from nothing or shrinks away while it
+           fades, and the chart resizes with it. The inside is always as wide as the open column (a
+           third of the grid, cqw), so the column uncovers it rather than rows rewrapping. -->
+      {#if showBoard}
+        <div class={["min-w-0 overflow-hidden", fit && "min-h-0"]} transition:fade={{ duration: boardMs }}>
+          <div class={["w-[33.333cqw] min-w-[16rem] pl-[clamp(1rem,2.5vw,2.5rem)] max-[800px]:w-full max-[800px]:pl-0", fit && "h-full"]}>
+          {#if !boardRows.length}
+            <!-- everyone back at zero: say so, rather than leave the board's column empty -->
+            <p class="m-0 self-start border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] text-secondary" id="board">
+              Kenelläkään ei ole nyt promilleja.
+            </p>
+          {:else}
+            <ol class={["grid gap-1", fit && "max-h-full self-start overflow-hidden"]} id="board" aria-label="Tilanne">
+              {#each boardRows as m, i (m.name)}
+                <li
+                  class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
+                  class:z-10={risers.has(m.name)}
+                  animate:flip={{ duration: reorderMs }}
+                  in:fade={{ duration: reorderMs }}
+                >
+                  <span class="text-muted tabular-nums">{i + 1}</span>
+                  <!-- the key beside the name, and the portions under the value, leave the name room -->
+                  <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
+                  <span class="grid justify-items-end leading-tight">
+                    <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
+                    <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> ann.</span>
+                  </span>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+          </div>
+        </div>
       {/if}
     </div>
   {/if}

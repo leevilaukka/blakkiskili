@@ -10,9 +10,12 @@
   // Content-Security-Policy allows; the app renders only in the browser, so there are no inline
   // style attributes), and the `series` class picks one by theme (app.css).
   import { untrack } from "svelte";
+  import { flip } from "svelte/animate";
+  import { fade, slide } from "svelte/transition";
   import type { ChartData } from "../../../shared/api.ts";
   import { seriesColor } from "../../../shared/colors.ts";
   import { clock, permille } from "./format.ts";
+  import { GLIDE_MS, REORDER_MS, reducedMotion } from "./motion.ts";
 
   let {
     data,
@@ -87,7 +90,6 @@
   // someone gone just goes. Plain numbers on requestAnimationFrame, so the Chromecast's old Chromium
   // manages it too. Reduced motion, and the first data, are drawn as they are.
   type Frame = { data: ChartData; view: View; yMax: number };
-  const GLIDE_MS = 700;
   let frame = $state<Frame | null>(null);
   let settled: Frame | null = null; // what was on screen when no glide was running
 
@@ -126,7 +128,6 @@
       yMax: lerp(a.yMax, b.yMax, e),
     };
   }
-  const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $effect(() => {
     const target: Frame = { data, view: targetView, yMax: targetYMax };
@@ -156,6 +157,9 @@
   /** What is drawn: the data itself, or a frame of the glide to it. */
   const shown = $derived(frame?.data ?? data);
   const lines = $derived(shown.lines);
+  // The legend's entries slide to their new places when the order (by peak) changes, and a new
+  // person's fades in; their values count along with the chart, as they come from the frame.
+  const reorderMs = $derived(animate && !reducedMotion() ? REORDER_MS : 0);
   const view = $derived(frame?.view ?? targetView);
   const yMax = $derived(frame?.yMax ?? targetYMax);
   // Mid-glide the top of the scale is between steps: no tick above it.
@@ -290,14 +294,16 @@
 <!-- --k: the scale prop, for a big display -->
 <figure class={["m-0", fill && "flex h-full flex-col"]} style:--k={k}>
   {#if legend && lines.length >= 1}
+    <!-- a live screen's legend slides away or back (the event screen's board takes over its job) -->
     <ul
+      transition:slide={{ duration: animate && !reducedMotion() ? REORDER_MS : 0 }}
       class={[
         "mb-2 flex flex-wrap",
         big ? "gap-x-[calc(1.6rem*var(--k,1))] gap-y-[calc(0.4rem*var(--k,1))] text-[calc(1.2rem*var(--k,1))]" : "gap-x-[1.1rem] gap-y-1 text-[0.9rem]",
       ]}
     >
       {#each drawn as d (d.line.id)}
-        <li class={["flex items-center", big ? "gap-[calc(0.4rem*var(--k,1))]" : "gap-1.5"]}>
+        <li class={["flex items-center", big ? "gap-[calc(0.4rem*var(--k,1))]" : "gap-1.5"]} animate:flip={{ duration: reorderMs }} in:fade={{ duration: reorderMs }}>
           <svg
             class={["block flex-none series", big && "h-[calc(10px*var(--k,1))] w-[calc(22px*var(--k,1))]"]}
             style:--c-light={d.light} style:--c-dark={d.dark}

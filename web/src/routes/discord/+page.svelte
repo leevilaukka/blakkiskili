@@ -16,7 +16,12 @@
   import { api, ApiError } from "#lib/api.ts";
   import Chart from "#lib/Chart.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
+  import { flip } from "svelte/animate";
+  import { fade } from "svelte/transition";
+  import CountTo from "#lib/CountTo.svelte";
+  import SeriesKey from "#lib/SeriesKey.svelte";
   import Icon from "#lib/Icon.svelte";
+  import { rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
 
   let view = $state<ScreenView | null>(null);
   let status = $state<"starting" | WatchStatus | "ended">("starting");
@@ -33,6 +38,15 @@
   // Not in picture-in-picture, where there is no room for the dialog either; phones have it.
   const canAdd = $derived(innerWidth >= 320 && innerHeight >= 300 && !!token);
   const boardRows = $derived(view?.members.filter((m) => m.permille > 0.005) ?? []);
+  // Rows slide to a new rank and their numbers count to the new values, in step with the chart.
+  const reorderMs = reducedMotion() ? 0 : REORDER_MS;
+  // A row that moves up passes over the others, on the page's colour (none in a transparent embed).
+  const watchRanks = rankWatcher();
+  const risers = $derived(watchRanks(boardRows.map((m) => m.name)));
+  // With rows on the board, the board is the legend: each row has the person's key, and the chart
+  // drops its own legend to give the plot the room.
+  const boardIsLegend = $derived(showBoard && boardRows.length > 0);
+  const slots = $derived(new Map(view?.chart.lines.map((l) => [l.name, l.slot]) ?? []));
 
   const PROBLEMS: Record<string, { title: string; text: string }> = {
     no_group: {
@@ -178,7 +192,7 @@
     <div class={["grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4", showBoard ? "grid-cols-[minmax(0,2fr)_minmax(14rem,1fr)]" : "grid-cols-[minmax(0,1fr)]"]}>
       <section class="min-h-0">
         {#if view.chart.lines.length}
-          <Chart data={view.chart} big legend={!small} fill animate />
+          <Chart data={view.chart} big legend={!small && !boardIsLegend} fill animate />
         {:else}
           <p class="text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
         {/if}
@@ -187,11 +201,19 @@
         {#if boardRows.length}
           <ol class="grid max-h-full gap-1 self-start overflow-hidden" aria-label="Tilanne">
             {#each boardRows as m, i (m.name)}
-              <li class="grid grid-cols-[2ch_1fr_auto_auto] items-baseline gap-3 border-b border-line-soft py-1.5 text-[1.15rem]">
+              <li
+                class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-1.5 text-[1.15rem] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
+                class:z-10={risers.has(m.name)}
+                animate:flip={{ duration: reorderMs }}
+                in:fade={{ duration: reorderMs }}
+              >
                 <span class="text-muted tabular-nums">{i + 1}</span>
-                <span class="wrap-anywhere">{m.name}</span>
-                <span class="font-bold tabular-nums">{permille(m.permille)}<small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
-                <span class="text-[0.7em] whitespace-nowrap text-secondary">{decimal1(m.standardDrinks12h)} ann.</span>
+                <!-- the key beside the name, and the portions under the value, leave the name room -->
+                <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
+                <span class="grid justify-items-end leading-tight">
+                  <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
+                  <span class="text-[0.65em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> ann.</span>
+                </span>
               </li>
             {/each}
           </ol>
