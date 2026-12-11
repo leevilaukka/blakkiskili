@@ -5,6 +5,7 @@
   import { api, ApiError, errorText, responseError } from "#lib/api.ts";
   import { date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
+  import { logout } from "#lib/logout.ts";
   import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import { moveToAccount, setMoving } from "#lib/local/migrate.ts";
@@ -459,7 +460,11 @@
       {/if}
       Jos olet kirjautunut esimerkiksi kaverin puhelimella tai kadotit laitteen, voit kirjautua ulos kaikkialta. Ryhmien näyttölinkit eivät ole kirjautumisia, joten ne pysyvät voimassa: ne perutaan ryhmän sivulla.
     </p>
-    <div class="flex items-center gap-4">
+    <!-- On phones this is the only sign-out: the header has no button for it there. -->
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {#if !session.local}
+        <button class="btn" disabled={outBusy} onclick={logout}><Icon name="logout" /> Kirjaudu ulos</button>
+      {/if}
       <button class="btn btn-danger" disabled={outBusy} onclick={logoutEverywhere}><Icon name="logout" /> Kirjaudu ulos kaikkialta</button>
       {#if outError}<p class="m-0 text-danger" role="alert">{outError}</p>{/if}
     </div>

@@ -185,13 +185,15 @@
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
-  <div class="mb-5">
+  <div class="mb-5 max-[40rem]:mb-3">
     <h1>Lisää juoma</h1>
-    <p class="mt-1.5 mb-0 text-lg text-secondary">Hae Alkon valikoimasta nimellä tai viivakoodilla, valitse valmis juoma tai kirjoita oma. Juoma merkitään valitsemaasi aikaan, oletuksena tähän hetkeen.</p>
+    <!-- Phones: hidden, so the first screen holds drinks, not instructions. -->
+    <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">Hae Alkon valikoimasta nimellä tai viivakoodilla, valitse valmis juoma tai kirjoita oma. Juoma merkitään valitsemaasi aikaan, oletuksena tähän hetkeen.</p>
   </div>
 
-  <div class="flex flex-wrap items-end gap-2">
-    <label class="grid w-[12.5rem] gap-1.25">Milloin
+  <!-- Phones: one row (narrower select, Toista takes what is left, Kumoa as an icon), unless the date fields are open. -->
+  <div class={["flex items-end gap-2", when === "custom" ? "flex-wrap" : "flex-wrap max-[40rem]:flex-nowrap"]}>
+    <label class="grid w-[12.5rem] shrink-0 gap-1.25 max-[40rem]:w-[9.5rem]">Milloin
       <select bind:value={when} onchange={startCustom}>
         {#each AGO as a (a.minutes)}<option value={String(a.minutes)}>{a.label}</option>{/each}
         <option value="custom">Valitse aika…</option>
@@ -207,10 +209,10 @@
       </div>
     {/if}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0" disabled={busy || last === null} onclick={() => log({ kind: "repeat" })} title={last ? `Toista: ${last.description}` : undefined}>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[9rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" })} title={last ? `Toista: ${last.description}` : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? `Toista: ${last.description}` : "Toista viimeisin"}</span>
     </button>
-    <button class="btn" disabled={busy} onclick={undo}><Icon name="undo" /> Kumoa viimeisin</button>
+    <button class="btn shrink-0" disabled={busy} onclick={undo} aria-label="Kumoa viimeisin" title="Kumoa viimeisin"><Icon name="undo" /> <span class="max-[40rem]:hidden">Kumoa viimeisin</span></button>
   </div>
 
   <!-- Takes room only while it has a message; the cards follow at the usual distance. -->
@@ -236,35 +238,28 @@
         {/each}
       </ul>
     {:else}
-      <p class="text-secondary">Pikavalintoja: yksi napautus kirjaa saman juoman uudestaan (enintään {maxFavorites}). Lisää suosikki alta tai päiväkirjasta.</p>
+      <p class="text-secondary max-[40rem]:hidden">Pikavalintoja: yksi napautus kirjaa saman juoman uudestaan (enintään {maxFavorites}). Lisää suosikki alta tai päiväkirjasta.</p>
+      <p class="text-secondary min-[40rem]:hidden">Yhden napautuksen pikavalinnat.</p>
     {/if}
     <button class="btn btn-sm" disabled={busy || !last || favorites.length >= maxFavorites} onclick={pinLast}>
       <Icon name="star" /> {last ? `Lisää suosikiksi: ${last.description}` : "Lisää viimeisin suosikiksi"}
     </button>
   </section>
 
-  {#if config}
-    {#each categories as cat}
-      <section class="card card-panel mt-4">
-        <h2>{cat.title}</h2>
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
-          {#each config.presets.filter((p) => p.category === cat.id) as p (p.id)}
-            <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id })}>
-              <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/each}
-  {/if}
-
   {#if config?.catalogue}
+    <!-- First: finding a drink by name is the common case besides favourites. -->
     <section class="card card-panel mt-4">
       <h2>Hae Alkon tuotteista</h2>
-      <div class="relative flex items-center">
-        <Icon name="search" class="pointer-events-none absolute left-2.75 text-muted" />
-        <label class="sr-only" for="q">Hae juomaa</label>
-        <input id="q" class="pl-8.75" type="search" placeholder="Esim. karhu, jaloviina, prosecco" bind:value={query} oninput={onInput} autocomplete="off" />
+      <div class="flex items-center gap-2">
+        <div class="relative flex min-w-0 flex-1 items-center">
+          <Icon name="search" class="pointer-events-none absolute left-2.75 text-muted" />
+          <label class="sr-only" for="q">Hae juomaa</label>
+          <input id="q" class="pl-8.75" type="search" placeholder="Esim. karhu, jaloviina, prosecco" bind:value={query} oninput={onInput} autocomplete="off" />
+        </div>
+        <!-- The reader stays in its own card below; this only jumps there. -->
+        {#if config.barcodes && !session.local}
+          <a class="btn btn-icon shrink-0" href="#viivakoodi" aria-label="Lue viivakoodi" title="Lue viivakoodi"><Icon name="camera" /></a>
+        {/if}
       </div>
       {#if products.length}
         <ul class="mt-3 rounded-sm border border-line bg-surface-1">
@@ -280,9 +275,25 @@
     </section>
   {/if}
 
+  {#if config}
+    {#each categories as cat}
+      <section class="card card-panel mt-4">
+        <h2>{cat.title}</h2>
+        <!-- two columns down to 360px-wide phones -->
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+          {#each config.presets.filter((p) => p.category === cat.id) as p (p.id)}
+            <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id })}>
+              <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/each}
+  {/if}
+
   <!-- Barcodes can add products for everyone and use a shared lookup quota: accounts only. -->
   {#if config?.barcodes && !session.local}
-    <section class="card card-panel mt-4">
+    <section class="card card-panel mt-4 scroll-mt-4" id="viivakoodi">
       <h2>Viivakoodi</h2>
       <BarcodePanel {busy} {log} />
     </section>

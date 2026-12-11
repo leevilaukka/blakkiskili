@@ -6,7 +6,8 @@
   import { onMount } from "svelte";
   import { api, ApiError } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
-  import { rememberReturn, session, takeReturn } from "#lib/session.svelte.ts";
+  import { rememberReturn, session } from "#lib/session.svelte.ts";
+  import { logout } from "#lib/logout.ts";
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal } from "#lib/local/store.ts";
@@ -23,7 +24,8 @@
   // The help, terms and privacy texts can be read before signing in.
   const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
 
-  // The logo is the way home, as on Alkometriikka; these are the header buttons after it.
+  // The logo is the way home, as on Alkometriikka; these are the header buttons after it. Phones get
+  // them as a tab bar at the bottom instead, with Etusivu first and signing out moved to Settings.
   const nav: { href: string; label: string; icon: IconName }[] = [
     { href: "/log", label: "Juo", icon: "plus" },
     { href: "/logbook", label: "Päiväkirja", icon: "book" },
@@ -71,39 +73,34 @@
     }
   });
 
-  async function logout() {
-    if (session.local) return;
-    await api.logout().catch(() => {});
-    session.me = null;
-    session.announcements = [];
-    await goto("/login");
-    takeReturn(); // the redirect above kept the page logged out from; the next sign-in starts at home
-  }
+  const tabs = $derived(links.length ? [{ href: "/", label: "Etusivu", icon: "home" as IconName }, ...links] : []);
+  const currentTab = (href: string) => (href === "/" ? page.url.pathname === "/" : current(href));
 </script>
 
 <svelte:head><title>Bläkkiskili</title></svelte:head>
 
-{#snippet brand(href: string, label: string, crowded: boolean)}
+{#snippet brand(href: string, label: string)}
   <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label}>
     <img class="block size-[40px] rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
-    <!-- the wordmark only where it still fits beside the buttons (one more of them for admins) -->
-    <span class={["text-[1.75rem] leading-none tracking-tight text-wordmark max-[40rem]:text-[1.45rem] max-[25rem]:hidden", crowded && "max-[28rem]:hidden"]}>Bläkkiskili</span>
+    <!-- phones have at most one icon beside it (the buttons are the bottom tab bar), so it always fits -->
+    <span class="text-[1.75rem] leading-none tracking-tight text-wordmark max-[40rem]:text-[1.45rem]">Bläkkiskili</span>
   </a>
 {/snippet}
 
 {#if session.me && !onScreen}
   <header class="flex items-center gap-3 border-b border-line bg-surface-1 px-4 py-2">
-    {@render brand("/", "Bläkkiskili, etusivu", links.length > nav.length)}
-    <!-- phones: icons only -->
+    {@render brand("/", "Bläkkiskili, etusivu")}
+    <!-- phones: the links are the bottom tab bar -->
     <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
       {#each links as item (item.href)}
-        <a class={navButton} href={item.href} aria-current={current(item.href) ? "page" : undefined} aria-label={item.label}>
-          <span class="max-[40rem]:hidden">{item.label}</span><Icon name={item.icon} />
+        <a class={[navButton, "max-[40rem]:hidden"]} href={item.href} aria-current={current(item.href) ? "page" : undefined} aria-label={item.label}>
+          <span>{item.label}</span><Icon name={item.icon} />
         </a>
       {/each}
-      <!-- A local account has nothing to sign out of (Settings can delete it or move it online). -->
+      <!-- A local account has nothing to sign out of (Settings can delete it or move it online).
+           Phones sign out in Settings, except a suspended account, which has no tab bar or Settings. -->
       {#if !session.local}
-        <button class={navButton} onclick={logout} aria-label="Kirjaudu ulos" title="Kirjaudu ulos">
+        <button class={[navButton, links.length > 0 && "max-[40rem]:hidden"]} onclick={logout} aria-label="Kirjaudu ulos" title="Kirjaudu ulos">
           <Icon name="logout" />
         </button>
       {/if}
@@ -114,7 +111,7 @@
 {#if session.ready && !session.me && onDocs}
   <!-- Signed out on a public text: the way back to the sign-in. -->
   <header class="flex items-center gap-3 border-b border-line bg-surface-1 px-4 py-2">
-    {@render brand("/login", "Bläkkiskili, kirjautuminen", false)}
+    {@render brand("/login", "Bläkkiskili, kirjautuminen")}
     <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
       <a class={navButton} href="/login"><span class="max-[40rem]:hidden">Kirjaudu</span><Icon name="login" /></a>
     </nav>
@@ -159,4 +156,21 @@
       <span>Tuotetiedot: <a href="https://alkometriikka.fi" rel="noopener">Alkometriikka</a></span>
     </span>
   </footer>
+{/if}
+
+{#if session.me && !onScreen && tabs.length}
+  <!-- Phones: the main links at the bottom, where a thumb reaches them, above the home indicator.
+       The spacer keeps the end of the page from hiding behind the bar. -->
+  <div class="hidden h-[calc(4rem+env(safe-area-inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
+  <nav class="fixed inset-x-0 bottom-0 z-20 hidden border-t border-line bg-surface-1 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] max-[40rem]:flex" aria-label="Päävalikko">
+    {#each tabs as item (item.href)}
+      <a
+        class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
+        href={item.href}
+        aria-current={currentTab(item.href) ? "page" : undefined}
+      >
+        <Icon name={item.icon} /><span class="max-w-full truncate">{item.label}</span>
+      </a>
+    {/each}
+  </nav>
 {/if}
