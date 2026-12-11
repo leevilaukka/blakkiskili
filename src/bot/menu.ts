@@ -41,6 +41,7 @@ import type { Energy } from "../services/drinks.ts";
 import { MAX_FAVORITES } from "../services/favorites.ts";
 import { alkoKnows, PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../services/customproducts.ts";
 import { limitNotice } from "./admin.ts";
+import { SCREEN_PRESENCES } from "../../shared/api.ts";
 
 type Handler = (ctx: MenuCtx, arg: string | undefined) => View | Promise<View>;
 
@@ -533,9 +534,10 @@ function settingsView(ctx: MenuCtx, notice = ""): View {
 }
 
 /**
- * Per group: show as "Nimetön N" on the website's event screens. In private, so choosing it isn't
- * announced to the group. Buttons carry the first 16 hex characters of the group id (callback
- * data has 64 bytes); a press only ever matches the user's own groups.
+ * Per group: appear on the website's event screens by name, as "Nimetön N", or not at all; a press
+ * moves to the next choice. In private, so choosing it isn't announced to the group. Buttons carry
+ * the first 16 hex characters of the group id (callback data has 64 bytes); a press only ever
+ * matches the user's own groups.
  */
 export function anonymityView(ctx: MenuCtx, p: Profile): View {
   const t = S.asetukset.nimettomyys;
@@ -544,7 +546,7 @@ export function anonymityView(ctx: MenuCtx, p: Profile): View {
     text: header(S.asetukset.title) + t.on_select + (groups.length ? "" : "\n\n" + t.none),
     keyboard: [
       // Button labels are plain text, not HTML: the name goes in as is (fmt would escape it).
-      ...groups.map((g) => [btn((g.hideOnScreen ? t.hidden : t.shown).replace("{name}", g.name ?? t.unnamed), `ant:${g.id.slice(0, 16)}`)]),
+      ...groups.map((g) => [btn(({ name: t.shown, anonymous: t.hidden, absent: t.absent } as const)[g.screen].replace("{name}", g.name ?? t.unnamed), `ant:${g.id.slice(0, 16)}`)]),
       back("a"),
     ],
   };
@@ -829,12 +831,12 @@ const NODES: Record<string, Handler> = {
     await ctx.kili.platform.sendLegacyExport();
     return settingsView(ctx);
   }),
-  // Nimettömyys näytöillä
+  // Näkyminen näytöillä
   an: withProfile((ctx, p) => (ctx.kili.config.web.enabled ? anonymityView(ctx, p) : settingsView(ctx))),
   ant: withProfile((ctx, p, arg) => {
     if (!ctx.kili.config.web.enabled) return settingsView(ctx);
     const g = arg && /^[0-9a-f]{16}$/.test(arg) ? ctx.kili.services.groups.listFor(p.id).find((x) => x.id.startsWith(arg)) : undefined;
-    if (g) ctx.kili.services.groups.setHidden(p.id, g.id, !g.hideOnScreen);
+    if (g) ctx.kili.services.groups.setScreen(p.id, g.id, SCREEN_PRESENCES[(SCREEN_PRESENCES.indexOf(g.screen) + 1) % SCREEN_PRESENCES.length]!);
     return anonymityView(ctx, p);
   }),
 

@@ -327,6 +327,14 @@ export interface CustomProductRequest {
 /** discord: a Discord server, a group of its own like a Telegram chat. */
 export type GroupKind = "telegram" | "web" | "discord";
 
+/**
+ * How a member appears on their group's screens (screen links, Cast, the Discord Activity): by name,
+ * as "Nimetön n" (still with a line and a row), or not at all. Only the member is told their choice.
+ */
+export type ScreenPresence = "name" | "anonymous" | "absent";
+export const SCREEN_PRESENCES: readonly ScreenPresence[] = ["name", "anonymous", "absent"];
+export const isScreenPresence = (x: unknown): x is ScreenPresence => (SCREEN_PRESENCES as readonly unknown[]).includes(x);
+
 export interface GroupSummary {
   id: string;
   name: string;
@@ -334,8 +342,8 @@ export interface GroupSummary {
   memberCount: number;
   /** May rename, remove members, delete and rotate the invite (web groups only). */
   isOwner: boolean;
-  /** This member shows as "Nimetön" on shared screens. */
-  hideOnScreen: boolean;
+  /** How this member appears on the group's screens. */
+  screen: ScreenPresence;
   /** A Telegram photo or Discord server icon can be asked for at /api/groups/<id>/photo (there may turn out to be none). */
   photo: boolean;
 }
@@ -347,8 +355,6 @@ export interface BoardRow {
   permille: number;
   /** Alcohol drunk in the last 12 hours, in standard drinks. */
   standardDrinks12h: number;
-  /** Chooses to be shown as "Nimetön" on screens. Only ever true on the viewer's own row (isMe). */
-  hidden: boolean;
   isMe: boolean;
 }
 
@@ -400,7 +406,7 @@ export interface JamPreview {
 }
 
 
-/** What an event screen shows: no controls, and hidden members are anonymised. */
+/** What an event screen shows: no controls; members who chose so are anonymised or left out. */
 /**
  * POST /api/discord/activity: the Discord Activity's screen token (sent as `Authorization: Bearer`
  * to /api/screen and /api/screen/events), and the Discord access token for the Embedded App SDK's

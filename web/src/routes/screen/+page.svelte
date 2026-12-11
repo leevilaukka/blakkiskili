@@ -437,8 +437,8 @@
         {#if view?.kind === "group"}
           <p>
             Nimet ja promillet näkyvät kaikille tämän näytön katsojille.
-            Nimettömäksi pääsee lähettämällä botille yksityisviestinä <code>/nimeton</code> tai valitsemalla
-            ryhmän sivulla <strong>Näytä minut näytöillä nimettömänä</strong> ({host}).
+            Nimettömäksi tai kokonaan pois näytöltä pääsee lähettämällä botille yksityisviestinä <code>/nimeton</code>
+            tai valitsemalla sen ryhmän sivulla ({host}).
           </p>
         {/if}
         <p>Promillet ovat laskennallisia arvioita. Päivittyy automaattisesti.</p>

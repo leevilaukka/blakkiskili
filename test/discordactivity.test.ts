@@ -136,7 +136,7 @@ describe("Discord Activity: sign-in", () => {
     const w = world();
     w.services.drinks.add(w.alice.id, findPreset("b50")!.mg, "x", { at: w.clock.now - 20 * MINUTE_MS });
     w.services.drinks.add(w.bob.id, findPreset("b33a")!.mg, "y", { at: w.clock.now - 20 * MINUTE_MS });
-    w.services.groups.setHidden(w.alice.id, w.group.id, true);
+    w.services.groups.setScreen(w.alice.id, w.group.id, "anonymous");
 
     const r = await w.open(w.join("800000000000000008"));
     expect(r.status).toBe(200);
@@ -155,6 +155,9 @@ describe("Discord Activity: sign-in", () => {
     expect(text).toContain("Nimetön 1");
     expect(text).toContain("Bob Berg");
     for (const p of [w.alice, w.bob]) expect(text).not.toContain(p.id);
+    // Someone who stays off screens isn't in the Activity either.
+    w.services.groups.setScreen(w.alice.id, w.group.id, "absent");
+    expect(((await (await w.screen(r.body.token)).json()) as any).members.map((m: any) => m.name)).toEqual(["Bob Berg"]);
 
     // The site tells the page which application it is.
     expect(((await (await w.app(new Request(`${ORIGIN}/api/config`))).json()) as any).discordActivity).toBe(APP_ID);

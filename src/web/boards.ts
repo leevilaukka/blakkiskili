@@ -1,6 +1,6 @@
 // Turns the members of a group (or one person) into what the website shows: a chart and a
 // leaderboard. Used by the group page and by event screens; screens anonymise members who asked
-// to be hidden.
+// for it and leave out those who chose not to appear at all.
 
 import { estimateFor } from "../lib/bac.ts";
 import { buildChartData, type ChartSeries } from "../lib/chart.ts";
@@ -10,8 +10,8 @@ import type { Services } from "../services/index.ts";
 import { HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import type { BoardRow, ChartData } from "../../shared/api.ts";
 
-/** A member's row as everyone sees it; the viewer's own `hidden` and `isMe` are added per viewer. */
-export type SharedRow = Omit<BoardRow, "hidden" | "isMe">;
+/** A member's row as everyone sees it; `isMe` is added per viewer. */
+export type SharedRow = Omit<BoardRow, "isMe">;
 
 export interface Board {
   chart: ChartData;
@@ -25,22 +25,25 @@ export const memberRef = (services: Services, groupId: string, accountId: string
 export function buildBoard(
   services: Services,
   groupId: string,
-  members: readonly Member[],
+  all: readonly Member[],
   now: number,
-  opts: { anonymize: boolean },
+  opts: { screen: boolean },
 ): Board {
+  // On a screen, those who chose to stay off it aren't there at all: no line, no row.
+  const members = opts.screen ? all.filter((m) => m.screen !== "absent") : all;
+  const anonymous = (m: Member) => opts.screen && m.screen === "anonymous";
   // "Nimetön 1, 2, ...": numbered in the order of their handles, so the numbers stay put.
   const hidden = members
-    .filter((m) => opts.anonymize && m.hideOnScreen)
+    .filter(anonymous)
     .map((m) => memberRef(services, groupId, m.userId))
     .sort();
-  const nameOf = (m: Member) => (opts.anonymize && m.hideOnScreen ? `Nimetön ${hidden.indexOf(memberRef(services, groupId, m.userId)) + 1}` : chartLabel(m));
+  const nameOf = (m: Member) => (anonymous(m) ? `Nimetön ${hidden.indexOf(memberRef(services, groupId, m.userId)) + 1}` : chartLabel(m));
 
   const series: ChartSeries[] = members.map((m) => ({
     id: memberRef(services, groupId, m.userId),
     // Keyed by account like /kuvaaja, so a line is the same colour there and here; except someone
     // shown as "Nimetön n", whose colour would otherwise give away who they are.
-    colorKey: opts.anonymize && m.hideOnScreen ? memberRef(services, groupId, m.userId) : m.userId,
+    colorKey: anonymous(m) ? memberRef(services, groupId, m.userId) : m.userId,
     name: nameOf(m),
     body: m.body,
     drinks: m.drinks,

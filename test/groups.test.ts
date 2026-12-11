@@ -162,10 +162,12 @@ describe("Telegram groups keep working", () => {
     const { services, alice } = world();
     services.groups.join(alice.id, -100);
     const id = services.groups.listFor(alice.id)[0]!.id;
-    expect(services.groups.listFor(alice.id)[0]!.hideOnScreen).toBe(false);
-    expect(services.groups.setHidden(alice.id, id, true)).toBe(true);
-    expect(services.groups.members(id)[0]!.hideOnScreen).toBe(true);
-    expect(services.groups.setHidden(alice.id, "nope", true)).toBe(false);
+    expect(services.groups.listFor(alice.id)[0]!.screen).toBe("name");
+    expect(services.groups.setScreen(alice.id, id, "anonymous")).toBe(true);
+    expect(services.groups.members(id)[0]!.screen).toBe("anonymous");
+    expect(services.groups.setScreen(alice.id, id, "absent")).toBe(true);
+    expect(services.groups.listFor(alice.id)[0]!.screen).toBe("absent");
+    expect(services.groups.setScreen(alice.id, "nope", "absent")).toBe(false);
   });
 });
 

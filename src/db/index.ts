@@ -453,6 +453,14 @@ const MIGRATIONS: string[] = [
   -- after opening the Activity counts, and a removed login stops working at once.
   ALTER TABLE activity_screens ADD COLUMN identity TEXT;
   `,
+
+  /* 29: staying off screens entirely */ `
+  -- How a member appears on the group's screens (screen links, Cast, the Discord Activity): by
+  -- name, as "Nimetön n", or not at all. Replaces hide_on_screen (1 = 'anonymous').
+  ALTER TABLE group_members ADD COLUMN on_screen TEXT NOT NULL DEFAULT 'name' CHECK (on_screen IN ('name', 'anonymous', 'absent'));
+  UPDATE group_members SET on_screen = 'anonymous' WHERE hide_on_screen = 1;
+  ALTER TABLE group_members DROP COLUMN hide_on_screen;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

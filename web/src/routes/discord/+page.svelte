@@ -6,7 +6,7 @@
   // Sign-in: the Embedded App SDK's authorize gives a code, which the server exchanges, checking
   // with Discord that the person is in this Activity instance and which server it is on (never the
   // SDK's guildId), and answers with an hour's screen token for that server's group. Names are as
-  // on every screen: members who hide are "Nimetön". The token is asked for again before it ends.
+  // on every screen: members who hide are "Nimetön", those who stay off screens aren't there. The token is asked for again before it ends.
   // It also lets its holder log drinks to their own account ("Lisää juoma", ActivityDrinks).
   import { DiscordSDK } from "@discord/embedded-app-sdk";
   import { onMount } from "svelte";

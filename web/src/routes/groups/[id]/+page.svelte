@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import type { GroupView } from "../../../../../shared/api.ts";
+  import type { GroupView, ScreenPresence } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
@@ -141,7 +141,13 @@
     e.preventDefault();
     return run(async () => (view = await api.renameGroup(id, rename)));
   };
-  const toggleHide = (hidden: boolean) => run(async () => (view = await api.hideOnScreens(id, hidden)));
+  const setScreen = (screen: ScreenPresence) => run(async () => (view = await api.setScreenPresence(id, screen)));
+  const SCREEN_CHOICES: { value: ScreenPresence; label: string }[] = [
+    { value: "name", label: "Nimellä" },
+    { value: "anonymous", label: "Nimettömänä (Nimetön 1, 2, …)" },
+    { value: "absent", label: "En lainkaan" },
+  ];
+  const SCREEN_TAGS: Record<ScreenPresence, string | null> = { name: null, anonymous: "nimetön näytöillä", absent: "ei näytöillä" };
   const remove = (ref: string, name: string) => {
     if (!confirm(`Poistetaanko ${name} ryhmästä?`)) return;
     return run(async () => {
@@ -195,7 +201,7 @@
           <ul>
             {#each shownMembers as m (m.ref)}
               <li class="grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0">
-                <span class="wrap-anywhere">{m.name}{#if m.isMe} <span class={tag}>sinä</span>{/if}{#if m.hidden && m.isMe} <span class={tag}>nimetön näytöillä</span>{/if}</span>
+                <span class="wrap-anywhere">{m.name}{#if m.isMe} <span class={tag}>sinä</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]} <span class={tag}>{SCREEN_TAGS[view.group.screen]}</span>{/if}</span>
                 <span class="text-right font-bold whitespace-nowrap tabular-nums">{permille(m.permille)}‰</span>
                 <span class="text-right whitespace-nowrap text-secondary tabular-nums">{decimal1(m.standardDrinks12h)} ann. / 12 h</span>
                 {#if view.group.isOwner && !m.isMe}
@@ -292,10 +298,16 @@
             </ul>
           {/if}
 
-          <label class="mt-4 flex items-center gap-2.5">
-            <input type="checkbox" checked={view.group.hideOnScreen} disabled={busy} onchange={(e) => toggleHide(e.currentTarget.checked)} />
-            Näytä minut näytöillä nimettömänä (Nimetön 1, 2, …)
-          </label>
+          <fieldset class="mt-4">
+            <legend class="mb-1">Näyn tämän ryhmän näytöillä</legend>
+            {#each SCREEN_CHOICES as c (c.value)}
+              <label class="flex items-center gap-2.5 py-1.25">
+                <input type="radio" name="screen" value={c.value} checked={view.group.screen === c.value} disabled={busy} onchange={() => setScreen(c.value)} />
+                {c.label}
+              </label>
+            {/each}
+            <p class="mt-1 text-sm text-secondary">Ryhmän jäsenet näkevät sinut täällä joka tapauksessa. Valinnasta ei kerrota muille.</p>
+          </fieldset>
         </section>
 
 

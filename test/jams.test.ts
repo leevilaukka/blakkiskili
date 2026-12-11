@@ -66,8 +66,10 @@ describe("jams", () => {
     expect(((await (await w.call("POST", "/api/jam/preview", { body: { code }, cookie: w.cookieOf(w.bob) })).json()) as JamPreview).member).toBe(true);
     expect((await w.call("POST", "/api/jam/preview", { body: { code: "x".repeat(22) } })).status).toBe(404);
 
-    // Bob appears anonymously on screens: outsiders aren't told his name.
-    w.services.groups.setHidden(w.bob.id, w.group.id, true);
+    // Bob appears anonymously on screens, or not at all: outsiders aren't told his name.
+    w.services.groups.setScreen(w.bob.id, w.group.id, "anonymous");
+    expect(((await (await w.call("POST", "/api/jam/preview", { body: { code } })).json()) as JamPreview).startedBy).toBe("Ryhmän jäsen");
+    w.services.groups.setScreen(w.bob.id, w.group.id, "absent");
     expect(((await (await w.call("POST", "/api/jam/preview", { body: { code } })).json()) as JamPreview).startedBy).toBe("Ryhmän jäsen");
 
     expect((await w.call("POST", "/api/jam/join", { body: { code } })).status).toBe(401);

@@ -9,6 +9,7 @@ import { modelHistories } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 import type { ChartName } from "./accounts.ts";
+import type { ScreenPresence } from "../../shared/api.ts";
 
 export interface GroupMemberStatus {
   userId: string;
@@ -62,7 +63,7 @@ export interface MemberHistory {
 /** A member of a group, whether or not they have drunk recently. */
 export interface Member extends MemberHistory {
   joinedAt: number;
-  hideOnScreen: boolean;
+  screen: ScreenPresence;
 }
 
 /**
@@ -188,16 +189,16 @@ export class Groups {
   }
 
   /** The account's groups, newest membership first, with whether they hide on shared screens. */
-  listFor(accountId: string): (GroupInfo & { hideOnScreen: boolean })[] {
+  listFor(accountId: string): (GroupInfo & { screen: ScreenPresence })[] {
     const rows = this.deps.db
       .query(
-        `SELECT g.id, g.name_enc, g.kind, g.created_at, m.hide_on_screen,
+        `SELECT g.id, g.name_enc, g.kind, g.created_at, m.on_screen,
                 (SELECT count(*) FROM group_members WHERE group_id = g.id) AS members
          FROM group_members m JOIN groups g ON g.id = m.group_id
          WHERE m.user_id = ? ORDER BY m.joined_at DESC, g.id`,
       )
-      .all(accountId) as (Parameters<Groups["info"]>[0] & { hide_on_screen: number })[];
-    return rows.map((r) => ({ ...this.info(r), hideOnScreen: r.hide_on_screen === 1 }));
+      .all(accountId) as (Parameters<Groups["info"]>[0] & { on_screen: ScreenPresence })[];
+    return rows.map((r) => ({ ...this.info(r), screen: r.on_screen }));
   }
 
   groupIdsOf(accountId: string): string[] {
@@ -268,10 +269,10 @@ export class Groups {
     return deleted;
   }
 
-  setHidden(accountId: string, groupId: string, hidden: boolean): boolean {
+  setScreen(accountId: string, groupId: string, screen: ScreenPresence): boolean {
     const changed = this.deps.db
-      .query("UPDATE group_members SET hide_on_screen = ? WHERE user_id = ? AND group_id = ?")
-      .run(hidden ? 1 : 0, accountId, groupId).changes > 0;
+      .query("UPDATE group_members SET on_screen = ? WHERE user_id = ? AND group_id = ?")
+      .run(screen, accountId, groupId).changes > 0;
     if (changed) this.bus.emit({ accountId, groupId });
     return changed;
   }
@@ -282,7 +283,7 @@ export class Groups {
     const rows = this.deps.db
       .query(
         `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.weight, u.height, u.gender,
-                m.joined_at, m.hide_on_screen, d.alcohol_mg, d.created_at
+                m.joined_at, m.on_screen, d.alcohol_mg, d.created_at
          FROM group_members m
          JOIN users u ON u.id = m.user_id
          ${GROUP_LOGINS}
@@ -299,7 +300,7 @@ export class Groups {
       height: number;
       gender: Gender;
       joined_at: number;
-      hide_on_screen: number;
+      on_screen: ScreenPresence;
       alcohol_mg: number | null;
       created_at: number | null;
     }[];
@@ -316,7 +317,7 @@ export class Groups {
           body: { weight: r.weight, height: r.height, gender: r.gender },
           drinks: [],
           joinedAt: r.joined_at,
-          hideOnScreen: r.hide_on_screen === 1,
+          screen: r.on_screen,
         };
         byUser.set(r.id, entry);
       }

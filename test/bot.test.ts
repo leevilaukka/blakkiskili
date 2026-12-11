@@ -359,21 +359,25 @@ describe("bot end-to-end", () => {
     h.services.deps.db.query("UPDATE groups SET chat_enc = NULL").run();
 
     // /nimeton: in private, so choosing it isn't announced to the group
-    const hidden = () => h.services.groups.listFor(h.account(A)).find((g) => g.id === gid)!.hideOnScreen;
+    const hidden = () => h.services.groups.listFor(h.account(A)).find((g) => g.id === gid)!.screen;
     expect(textOf(await h.send(A, "/nimeton", G))).toContain("privaviestinä");
     const page = await h.send(A, "/nimeton");
     expect(textOf(page)).toContain("Nimetön 1, 2");
     const toggle = buttonsOf(page).find((b) => b.text.includes("Kilta <3 & co"))!;
     expect(toggle.text).toContain("nimellä");
     expect(toggle.callback_data).toBe(`m:ant:${gid.slice(0, 16)}`);
+    // a press moves to the next choice: by name → anonymous → not at all → by name
     const pressed = await h.press(A, toggle.callback_data);
-    expect(hidden()).toBe(true);
+    expect(hidden()).toBe("anonymous");
     expect(buttonsOf(pressed).find((b) => b.text.includes("Kilta"))!.text).toContain("nimettömänä");
+    const again = await h.press(A, toggle.callback_data);
+    expect(hidden()).toBe("absent");
+    expect(buttonsOf(again).find((b) => b.text.includes("Kilta"))!.text).toContain("ei näytöillä");
     await h.press(A, toggle.callback_data);
-    expect(hidden()).toBe(false);
+    expect(hidden()).toBe("name");
     await h.press(A, "m:ant:0123456789abcdef"); // not one of A's groups: nothing changes
     await h.press(A, "m:ant:../../x");
-    expect(hidden()).toBe(false);
+    expect(hidden()).toBe("name");
     expect(buttonsOf(await h.press(A, "m:a")).some((b) => b.callback_data === "m:an")).toBe(true); // also under Asetukset
     expect(textOf(await h.send(A, "/help"))).toContain("/nimeton"); // and the help mentions it
     expect(textOf(await h.press(A, "m:hfr"))).toContain("/nimeton");

@@ -273,7 +273,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
       return text(fmt(S.commands.poistu, { chat_title: group.name }));
     },
   },
-  { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä", needsUser: true, enabled: (c) => c.web.enabled, run: (ctx) => anonymityView(ctx, ctx.kili.profile!) },
+  { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä tai ei lainkaan", needsUser: true, enabled: (c) => c.web.enabled, run: (ctx) => anonymityView(ctx, ctx.kili.profile!) },
   {
     name: "stats",
     description: "kulutustilastot juomina",

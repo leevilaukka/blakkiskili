@@ -60,7 +60,7 @@ describe("groups API", () => {
     const created = await call("POST", "/api/groups", { as: alice, body: { name: "  Mökki  2026 " } });
     expect(created.status).toBe(201);
     const g = await json(created);
-    expect(g).toMatchObject({ name: "Mökki 2026", kind: "web", memberCount: 1, isOwner: true, hideOnScreen: false });
+    expect(g).toMatchObject({ name: "Mökki 2026", kind: "web", memberCount: 1, isOwner: true, screen: "name" });
 
     const invite = await json(await call("POST", `/api/groups/${g.id}/invite`, { as: alice }));
     expect(invite.code.length).toBeGreaterThan(16);
@@ -70,7 +70,7 @@ describe("groups API", () => {
     expect((await call("POST", "/api/groups/join", { as: carol, body: { code: "nope" } })).status).toBe(404);
 
     const list = await json(await call("GET", "/api/groups", { as: bob }));
-    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, hideOnScreen: false, photo: false }]);
+    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, screen: "name", photo: false }]);
     expect((await json(await call("GET", "/api/groups", { as: carol }))).groups).toEqual([]);
   });
 
@@ -86,7 +86,7 @@ describe("groups API", () => {
     const { id } = await party();
     const probes: [string, string][] = [["GET", ""], ["PATCH", ""], ["DELETE", ""], ["POST", "/leave"], ["POST", "/invite"], ["POST", "/screens"], ["GET", "/events"], ["PATCH", "/me"]];
     for (const [method, sub] of probes) {
-      const res = await call(method, `/api/groups/${id}${sub}`, { as: carol, body: { name: "x", hideOnScreen: true } });
+      const res = await call(method, `/api/groups/${id}${sub}`, { as: carol, body: { name: "x", screen: "absent" } });
       expect(res.status).toBe(404);
     }
     expect((await call("GET", `/api/groups/${"0".repeat(32)}`, { as: carol })).status).toBe(404);
@@ -156,16 +156,22 @@ describe("groups API", () => {
   test("hiding on screens", async () => {
     const { call, json, party, alice, bob } = world();
     const { id } = await party();
-    await call("PATCH", `/api/groups/${id}/me`, { as: bob, body: { hideOnScreen: true } });
-    const v = await json(await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { hideOnScreen: true } }));
-    expect(v.group.hideOnScreen).toBe(true);
-    expect(v.members.find((m: any) => m.isMe)).toMatchObject({ name: "Alice Aalto", hidden: true }); // members still see each other
-    // Who else is anonymous on screens is not told, in the answer or in the group view.
-    expect(v.members.filter((m: any) => !m.isMe).map((m: any) => m.hidden)).toEqual([false]);
+    await call("PATCH", `/api/groups/${id}/me`, { as: bob, body: { screen: "absent" } });
+    const v = await json(await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { screen: "anonymous" } }));
+    expect(v.group.screen).toBe("anonymous");
+    // Members still see each other by name, absent or not; how others appear on screens is not told.
+    expect(v.members.map((m: any) => m.name).sort()).toEqual(["Alice Aalto", "Bob Berg"]);
+    for (const m of v.members) expect(Object.keys(m).sort()).toEqual(["isMe", "name", "permille", "ref", "standardDrinks12h"]);
     const seen = await json(await call("GET", `/api/groups/${id}`, { as: bob }));
-    expect(seen.members.find((m: any) => !m.isMe).hidden).toBe(false);
-    expect(seen.members.find((m: any) => m.isMe).hidden).toBe(true);
-    expect((await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { hideOnScreen: "yes" } })).status).toBe(400);
+    expect(seen.group.screen).toBe("absent");
+    expect(seen.members.map((m: any) => m.name).sort()).toEqual(["Alice Aalto", "Bob Berg"]);
+    expect(JSON.stringify(seen)).not.toContain("anonymous");
+    for (const bad of ["yes", true, "hidden", null]) {
+      expect((await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { screen: bad } })).status).toBe(400);
+    }
+    expect((await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { hideOnScreen: true } })).status).toBe(400);
+    await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { screen: "name" } });
+    expect((await json(await call("GET", `/api/groups/${id}`, { as: alice }))).group.screen).toBe("name");
   });
 });
 
@@ -346,7 +352,7 @@ describe("event screens", () => {
     const { id, cookie } = await screen(w);
     w.services.drinks.add(w.alice.id, findPreset("b50")!.mg, "x", { at: w.clock.now - 20 * MINUTE_MS });
     w.services.drinks.add(w.bob.id, findPreset("b33a")!.mg, "y", { at: w.clock.now - 20 * MINUTE_MS });
-    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.alice, body: { hideOnScreen: true } });
+    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.alice, body: { screen: "anonymous" } });
 
     const view = await w.json(await w.call("GET", "/api/screen", { cookie }));
     const text = JSON.stringify(view);
@@ -359,6 +365,27 @@ describe("event screens", () => {
     for (const p of [w.alice, w.bob]) expect(text).not.toContain(p.id);
     // the leaderboard has no member handles that could be used to manage anyone
     expect(view.members[0]).not.toHaveProperty("ref");
+  });
+
+  test("members who stay off screens aren't on them at all, while the group page still shows them", async () => {
+    const w = world();
+    const { id, cookie } = await screen(w);
+    w.services.drinks.add(w.alice.id, findPreset("b50")!.mg, "x", { at: w.clock.now - 20 * MINUTE_MS });
+    w.services.drinks.add(w.bob.id, findPreset("b33a")!.mg, "y", { at: w.clock.now - 20 * MINUTE_MS });
+    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.alice, body: { screen: "absent" } });
+
+    const view = await w.json(await w.call("GET", "/api/screen", { cookie }));
+    const text = JSON.stringify(view);
+    expect(text).not.toContain("Alice");
+    expect(text).not.toContain("Nimetön");
+    expect(view.members.map((m: any) => m.name)).toEqual(["Bob Berg"]);
+    expect(view.chart.lines.map((l: any) => l.name)).toEqual(["Bob Berg"]);
+    // with someone else anonymous, the numbering doesn't count the absent member
+    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.bob, body: { screen: "anonymous" } });
+    expect((await w.json(await w.call("GET", "/api/screen", { cookie }))).members.map((m: any) => m.name)).toEqual(["Nimetön 1"]);
+
+    const page = await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.bob }));
+    expect(page.members.map((m: any) => m.name).sort()).toEqual(["Alice Aalto", "Bob Berg"]);
   });
 
   test("lifetime and number of links are limited; any member can make one, only the creator or owner revokes", async () => {
@@ -509,8 +536,10 @@ describe("group and screen live updates", () => {
     const tv = reader(await w.call("GET", "/api/screen/events", { cookie }));
     expect((await tv.next())!.data.members[0].name).toBe("Alice Aalto");
 
-    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.alice, body: { hideOnScreen: true } });
+    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.alice, body: { screen: "anonymous" } });
     expect((await tv.next())!.data.members[0].name).toBe("Nimetön 1");
+    await w.call("PATCH", `/api/groups/${id}/me`, { as: w.alice, body: { screen: "absent" } });
+    expect((await tv.next())!.data.members.map((m: any) => m.name)).toEqual(["Bob Berg"]);
 
     const ref = (await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).screens[0].ref;
     await w.call("DELETE", `/api/groups/${id}/screens/${ref}`, { as: w.alice });

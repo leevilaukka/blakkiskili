@@ -85,7 +85,7 @@ describe("link previews", () => {
 
   test("a starter who is anonymous on screens isn't named; an ended or unknown pikakutsu shows nothing of the group", async () => {
     const w = world();
-    w.services.groups.setHidden(w.bob.id, w.group.id, true);
+    w.services.groups.setScreen(w.bob.id, w.group.id, "anonymous");
     expect((await w.tags(`/liity/${w.jam.code}`))["og:title"]).toStartWith("Ryhmän jäsen kutsuu");
     w.services.groups.endJam(w.group.id);
     const t = await w.tags(`/liity/${w.jam.code}`);

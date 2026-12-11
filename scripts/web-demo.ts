@@ -72,7 +72,7 @@ for (const p of [friend, ...extra]) services.groups.redeemInvite(join.code, p.id
 extra.forEach((p, i) => {
   for (const ago of [170 - i * 20, 110 - i * 15, 50 - i * 5]) services.drinks.add(p.id, findPreset(i % 2 ? "b50" : "w16")!.mg, "x", { at: now - ago * MINUTE_MS, kcal: 100 });
 });
-services.groups.setHidden(extra[2]!.id, group.id, true); // shows as "Nimetön 1" on screens
+services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
 const screen = services.screens.create({ groupId: group.id }, demo.id);
 // Products added by barcode, for the admin page
 services.customProducts.save({ ean: "4006381333931", kind: "olut", name: "Kauppakalja", sizeL: 0.33, abv: 4.6, kcal100: 42 }, friend.id, false);

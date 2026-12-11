@@ -10,7 +10,7 @@ import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
 import type { GroupInfo, Member } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
-import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenView } from "../../../shared/api.ts";
+import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
 import { buildBoard, memberRef, type Board } from "../boards.ts";
 
 export const toBody = (p: Profile): Omit<Me, "admin" | "telegram"> => ({
@@ -85,22 +85,22 @@ export function createViews(services: Services, now: () => number, hasPicture: (
   // shared; any change announced on the bus drops it.
   const boards = new Map<string, { at: number; board: Board }>();
   services.bus.subscribe(() => boards.clear());
-  function board(key: string, groupId: string, members: () => Member[], anonymize: boolean): Board {
+  function board(key: string, groupId: string, members: () => Member[], screen: boolean): Board {
     const t = now();
     const hit = boards.get(key);
     if (hit && Math.abs(t - hit.at) < 2000) return hit.board;
-    const built = buildBoard(services, groupId, members(), t, { anonymize });
+    const built = buildBoard(services, groupId, members(), t, { screen });
     boards.set(key, { at: t, board: built });
     return built;
   }
 
-  const summary = (info: GroupInfo, p: Profile, hideOnScreen: boolean): GroupSummary => ({
+  const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence): GroupSummary => ({
     id: info.id,
     name: info.name ?? (info.kind === "discord" ? "Discord-palvelin" : "Telegram-ryhmä"),
     kind: info.kind,
     memberCount: info.memberCount,
     isOwner: services.groups.ownerOf(info.id) === p.id,
-    hideOnScreen,
+    screen,
     photo: hasPicture(info.id),
   });
 
@@ -123,11 +123,11 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     const isOwner = services.groups.ownerOf(groupId) === p.id;
     return {
       now: now(),
-      group: summary(info, p, mine.hideOnScreen),
+      group: summary(info, p, mine.screen),
       chart: b.chart,
-      // Whether someone is anonymous on screens is theirs to know: telling the others would point
-      // out which line on a screen is whose.
-      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, hidden: r.ref === me && mine.hideOnScreen })),
+      // How someone appears on screens is theirs to know (only in their own group.screen): telling
+      // the others would point out which line on a screen is whose.
+      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me })),
       inviteExpiresAt: isOwner ? services.groups.hasInvite(groupId) : null,
       jam: jamInfo(groupId, p.id, isOwner),
       isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),
@@ -152,7 +152,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
 
   /** The account as a one-person group, for the personal screen. */
   function personAsMember(p: Profile): Member {
-    return { userId: p.id, name: p.name, fullName: p.fullName, chartName: p.chartName, body: p, drinks: services.drinks.since(p.id, now() - EBAC_WINDOW_MS), joinedAt: 0, hideOnScreen: false };
+    return { userId: p.id, name: p.name, fullName: p.fullName, chartName: p.chartName, body: p, drinks: services.drinks.since(p.id, now() - EBAC_WINDOW_MS), joinedAt: 0, screen: "name" };
   }
 
   function screenView(access: ScreenAccess): ScreenView | null {

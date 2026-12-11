@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Gender } from "../lib/alcomath.ts";
 import type { ModelSegment } from "../lib/bac.ts";
-import type { BacModelChoice } from "../../shared/api.ts";
+import type { BacModelChoice, ScreenPresence } from "../../shared/api.ts";
 import { legacyHash } from "../lib/ids.ts";
 import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
@@ -441,7 +441,7 @@ export class Accounts {
       this.deps.db
         .query(
           `SELECT g.id, g.name_enc, g.kind, g.created_at, g.chat_enc, g.guild_enc, g.owner_id,
-                  m.joined_at, m.hide_on_screen
+                  m.joined_at, m.on_screen
            FROM group_members m JOIN groups g ON g.id = m.group_id
            WHERE m.user_id = ? ORDER BY m.joined_at, g.id`,
         )
@@ -454,7 +454,7 @@ export class Accounts {
           guild_enc: string | null;
           owner_id: string | null;
           joined_at: number;
-          hide_on_screen: number;
+          on_screen: ScreenPresence;
         }[]
     ).map((g) => {
       let telegramChatId: number | null = null;
@@ -470,7 +470,7 @@ export class Accounts {
         name: g.name_enc === null ? null : this.deps.crypto.decrypt(g.name_enc),
         groupCreatedAt: iso(g.created_at),
         joinedAt: iso(g.joined_at),
-        hideOnScreen: g.hide_on_screen === 1,
+        onScreen: g.on_screen,
         owned: g.owner_id === userId,
         telegramChatId,
         discordServerId: g.guild_enc ? this.deps.crypto.decrypt(g.guild_enc) : null,

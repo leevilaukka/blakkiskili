@@ -9,7 +9,7 @@ import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import type { JamPreview } from "../../../shared/api.ts";
+import { isScreenPresence, type JamPreview } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 
 interface Group {
@@ -37,14 +37,14 @@ export function groupRoutes({ services, views, live, groupAdmins, pictures }: Ap
 
   return {
     "/api/groups": {
-      GET: user((c) => json({ groups: groups.listFor(c.user.id).map((g) => views.summary(g, c.user, g.hideOnScreen)) })),
+      GET: user((c) => json({ groups: groups.listFor(c.user.id).map((g) => views.summary(g, c.user, g.screen)) })),
 
       POST: user(async (c) => {
         const name = cleanGroupName((await c.body())?.name);
         if (!name) return fail(422, "invalid_name");
         const made = groups.createWeb(c.user.id, name);
         if (made === "limit") return fail(409, "too_many_groups");
-        return json(views.summary(made, c.user, false), 201);
+        return json(views.summary(made, c.user, "name"), 201);
       }),
     },
 
@@ -111,8 +111,9 @@ export function groupRoutes({ services, views, live, groupAdmins, pictures }: Ap
     "/api/groups/:group/me": {
       PATCH: member(async (c, g) => {
         const data = await c.body();
-        if (typeof data?.hideOnScreen !== "boolean") return fail(400, "bad_request");
-        groups.setHidden(c.user.id, g.id, data.hideOnScreen);
+        const screen = data?.screen;
+        if (!isScreenPresence(screen)) return fail(400, "bad_request");
+        groups.setScreen(c.user.id, g.id, screen);
         return view(c, g);
       }),
     },
@@ -211,8 +212,9 @@ export function pikakutsu(services: Services, code: string): { groupId: string; 
     groupId: jam.groupId,
     public: {
       groupName: info.name ?? "Ryhmä",
-      // Someone who appears anonymously on screens isn't named to people outside the group either.
-      startedBy: starter && !starter.hideOnScreen ? chartLabel(starter) : "Ryhmän jäsen",
+      // Someone who appears anonymously on screens, or not at all, isn't named to people outside
+      // the group either.
+      startedBy: starter?.screen === "name" ? chartLabel(starter) : "Ryhmän jäsen",
       memberCount: info.memberCount,
       expiresAt: jam.expiresAt,
     },

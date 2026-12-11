@@ -172,6 +172,30 @@ describe("migration 6: platform identities", () => {
   });
 });
 
+describe("migration 29: staying off screens", () => {
+  test("members shown as Nimetön stay so; everyone else is shown by name", () => {
+    const db = new Database(":memory:", { strict: true });
+    db.run("PRAGMA foreign_keys = ON");
+    migrate(db, 28);
+    const crypto = createCrypto(TEST_SECRET);
+    for (const id of ["u", "v"]) {
+      db.query(
+        `INSERT INTO users (id, name_enc, weight, height, gender, accepted_terms_at, created_at, last_active_at)
+         VALUES (?, ?, 80, 180, 'mies', 1, 1000, 1)`,
+      ).run(id, crypto.encrypt(id));
+    }
+    db.run("INSERT INTO groups (id, created_at, name_enc, kind, owner_id) VALUES ('g', 1, 'n', 'web', 'u')");
+    db.run("INSERT INTO group_members (user_id, group_id, joined_at, hide_on_screen) VALUES ('u', 'g', 2, 1), ('v', 'g', 3, 0)");
+
+    migrate(db);
+    expect(db.query("SELECT user_id, on_screen FROM group_members ORDER BY user_id").all()).toEqual([
+      { user_id: "u", on_screen: "anonymous" },
+      { user_id: "v", on_screen: "name" },
+    ]);
+    expect(() => db.run("UPDATE group_members SET on_screen = 'hidden'")).toThrow();
+  });
+});
+
 describe("migration 25: Discord servers as groups", () => {
   test("the groups table is rebuilt without losing what refers to it, and foreign keys still hold", () => {
     const db = new Database(":memory:", { strict: true });
