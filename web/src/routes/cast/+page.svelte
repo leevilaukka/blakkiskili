@@ -114,7 +114,7 @@
     </header>
     <section class="min-h-0 flex-1">
       {#if view.chart.lines.length}
-        <Chart data={view.chart} big legend fill {scale} mouseIdle />
+        <Chart data={view.chart} big legend fill {scale} mouseIdle animate />
       {:else}
         <p class="text-[calc(1.6rem*var(--k,1))] text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
       {/if}

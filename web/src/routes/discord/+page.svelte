@@ -178,7 +178,7 @@
     <div class={["grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4", showBoard ? "grid-cols-[minmax(0,2fr)_minmax(14rem,1fr)]" : "grid-cols-[minmax(0,1fr)]"]}>
       <section class="min-h-0">
         {#if view.chart.lines.length}
-          <Chart data={view.chart} big legend={!small} fill />
+          <Chart data={view.chart} big legend={!small} fill animate />
         {:else}
           <p class="text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
         {/if}

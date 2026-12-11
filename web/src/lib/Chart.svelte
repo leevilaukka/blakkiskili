@@ -9,6 +9,7 @@
   // /kuvaaja draws with), set as --c-light and --c-dark from script (CSSOM, which the page's
   // Content-Security-Policy allows; the app renders only in the browser, so there are no inline
   // style attributes), and the `series` class picks one by theme (app.css).
+  import { untrack } from "svelte";
   import type { ChartData } from "../../../shared/api.ts";
   import { seriesColor } from "../../../shared/colors.ts";
   import { clock, permille } from "./format.ts";
@@ -20,6 +21,7 @@
     fill = false,
     scale = 1,
     mouseIdle = false,
+    animate = false,
   }: {
     data: ChartData;
     big?: boolean;
@@ -31,6 +33,8 @@
     scale?: number;
     /** The mouse has stopped and the page hid its pointer: the moment it hovers is hidden too. */
     mouseIdle?: boolean;
+    /** New data glides in from what is shown instead of jumping (the event screens, which update live). */
+    animate?: boolean;
   } = $props();
 
   const HOUR = 3_600_000;
@@ -55,28 +59,111 @@
   const floorHour = (t: number) => t - (t % HOUR);
   const ceilHour = (t: number) => (t % HOUR === 0 ? t : floorHour(t) + HOUR);
 
-  const lines = $derived(data.lines);
-  const view = $derived.by(() => {
-    const times = lines.flatMap((l) => l.points.filter((p) => p[1] > EPS).map((p) => p[0]));
-    if (times.length === 0) return { start: data.now - 6 * HOUR, end: data.now + 2 * HOUR };
-    let start = Math.max(data.from, floorHour(Math.min(...times) - HOUR));
+  type View = { start: number; end: number };
+  function viewOf(d: ChartData): View {
+    const times = d.lines.flatMap((l) => l.points.filter((p) => p[1] > EPS).map((p) => p[0]));
+    if (times.length === 0) return { start: d.now - 6 * HOUR, end: d.now + 2 * HOUR };
+    let start = Math.max(d.from, floorHour(Math.min(...times) - HOUR));
     const tail = Math.max(...times) + 30 * 60_000;
-    let end = Math.min(data.to, ceilHour(data.history ? tail : Math.max(tail, data.now + 2 * HOUR)));
-    if (end - start < 6 * HOUR) start = Math.max(data.from, end - 6 * HOUR);
-    if (end - start < 6 * HOUR) end = Math.min(data.to, start + 6 * HOUR);
+    let end = Math.min(d.to, ceilHour(d.history ? tail : Math.max(tail, d.now + 2 * HOUR)));
+    if (end - start < 6 * HOUR) start = Math.max(d.from, end - 6 * HOUR);
+    if (end - start < 6 * HOUR) end = Math.min(d.to, start + 6 * HOUR);
     return { start, end };
-  });
+  }
 
+  // What the data asks for. The grid step follows it straight away; the rest may be a frame of the
+  // glide towards it (below).
+  const targetView = $derived(viewOf(data));
   const yStep = $derived.by(() => {
-    const raw = Math.max(0.5, ...lines.map((l) => l.peak)) * 1.08;
+    const raw = Math.max(0.5, ...data.lines.map((l) => l.peak)) * 1.08;
     return [0.1, 0.2, 0.25, 0.5, 1, 2].find((s) => raw / s <= 6) ?? 5;
   });
-  const yMax = $derived(Math.ceil((Math.max(0.5, ...lines.map((l) => l.peak)) * 1.08) / yStep) * yStep);
-  const yTicks = $derived(Array.from({ length: Math.round(yMax / yStep) + 1 }, (_, i) => +(i * yStep).toFixed(2)));
+  const targetYMax = $derived(Math.ceil((Math.max(0.5, ...data.lines.map((l) => l.peak)) * 1.08) / yStep) * yStep);
+
+  // ---------- gliding to new data (animate) ----------
+  // Each person's new line is drawn at its own times with values blended from the old line (read
+  // between its points), so the curve reshapes in place while the "now" marker, the forecast's wash,
+  // the time axis and the top of the scale slide to where they belong. Someone new rises from zero;
+  // someone gone just goes. Plain numbers on requestAnimationFrame, so the Chromecast's old Chromium
+  // manages it too. Reduced motion, and the first data, are drawn as they are.
+  type Frame = { data: ChartData; view: View; yMax: number };
+  const GLIDE_MS = 700;
+  let frame = $state<Frame | null>(null);
+  let settled: Frame | null = null; // what was on screen when no glide was running
+
+  const lerp = (a: number, b: number, e: number) => a + (b - a) * e;
+  const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
+  /** The line's value at `t`, read between its points (its end values beyond them). */
+  function valueBetween(points: [number, number][], t: number): number {
+    if (points.length === 0) return 0;
+    if (t <= points[0]![0]) return points[0]![1];
+    if (t >= points[points.length - 1]![0]) return points[points.length - 1]![1];
+    let lo = 0;
+    let hi = points.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (points[mid]![0] <= t) lo = mid;
+      else hi = mid;
+    }
+    const [t0, v0] = points[lo]!;
+    const [t1, v1] = points[hi]!;
+    return t1 === t0 ? v1 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+  }
+  function blend(a: Frame, b: Frame, e: number): Frame {
+    const old = new Map(a.data.lines.map((l) => [l.id, l]));
+    const lines = b.data.lines.map((l) => {
+      const o = old.get(l.id);
+      return {
+        ...l,
+        points: l.points.map(([t, v]): [number, number] => [t, lerp(o ? valueBetween(o.points, t) : 0, v, e)]),
+        current: lerp(o?.current ?? 0, l.current, e),
+        peak: lerp(o?.peak ?? 0, l.peak, e),
+      };
+    });
+    return {
+      data: { ...b.data, now: lerp(a.data.now, b.data.now, e), lines },
+      view: { start: lerp(a.view.start, b.view.start, e), end: lerp(a.view.end, b.view.end, e) },
+      yMax: lerp(a.yMax, b.yMax, e),
+    };
+  }
+  const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  $effect(() => {
+    const target: Frame = { data, view: targetView, yMax: targetYMax };
+    // From wherever the picture is now: mid-glide, from the frame on screen.
+    const from = untrack(() => frame) ?? settled;
+    settled = target;
+    if (!animate || !from || from.data === data || !!data.history !== !!from.data.history || reducedMotion()) {
+      frame = null;
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = (t - t0) / GLIDE_MS;
+      if (p >= 1) {
+        frame = null;
+        return;
+      }
+      frame = blend(from, target, ease(Math.max(0, p)));
+      raf = requestAnimationFrame(step);
+    };
+    frame = blend(from, target, 0);
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  });
+
+  /** What is drawn: the data itself, or a frame of the glide to it. */
+  const shown = $derived(frame?.data ?? data);
+  const lines = $derived(shown.lines);
+  const view = $derived(frame?.view ?? targetView);
+  const yMax = $derived(frame?.yMax ?? targetYMax);
+  // Mid-glide the top of the scale is between steps: no tick above it.
+  const yTicks = $derived(Array.from({ length: Math.floor(yMax / yStep + 1e-6) + 1 }, (_, i) => +(i * yStep).toFixed(2)));
 
   const x = (t: number) => M.left + ((t - view.start) / (view.end - view.start)) * (W - M.left - M.right);
   const y = (v: number) => H - M.bottom - (v / yMax) * (H - M.top - M.bottom);
-  const nowX = $derived(x(data.now));
+  const nowX = $derived(x(shown.now));
 
   const hourTicks = $derived.by(() => {
     const spanH = (view.end - view.start) / HOUR;
@@ -107,10 +194,10 @@
         line: l,
         light: seriesColor(l.slot, "light"),
         dark: seriesColor(l.slot, "dark"),
-        past: path(pts.filter((p) => p[0] <= data.now)),
-        future: path(pts.filter((p) => p[0] >= data.now)),
-        hasPast: pts.filter((p) => p[0] <= data.now).length > 1,
-        hasFuture: pts.filter((p) => p[0] >= data.now).length > 1,
+        past: path(pts.filter((p) => p[0] <= shown.now)),
+        future: path(pts.filter((p) => p[0] >= shown.now)),
+        hasPast: pts.filter((p) => p[0] <= shown.now).length > 1,
+        hasFuture: pts.filter((p) => p[0] >= shown.now).length > 1,
       };
     }),
   );
@@ -195,7 +282,7 @@
   }
   const tipLeft = $derived(cursorT === null ? 0 : Math.min(Math.max(x(cursorT), 90), W - 90));
   const valueAt = (l: (typeof lines)[number], t: number) => l.points.find((p) => p[0] === t)?.[1] ?? 0;
-  const summary = $derived(lines.map((l) => (data.history ? `${l.name} huippu ${permille(l.peak)} promillea` : `${l.name} ${permille(l.current)} promillea`)).join(", "));
+  const summary = $derived(data.lines.map((l) => (data.history ? `${l.name} huippu ${permille(l.peak)} promillea` : `${l.name} ${permille(l.current)} promillea`)).join(", "));
 </script>
 
 <svelte:window bind:innerHeight={viewportHeight} onpointerdown={onWindowDown} />

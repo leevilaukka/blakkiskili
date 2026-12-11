@@ -359,7 +359,7 @@
     >
       <section class={[fit && "min-h-0"]}>
         {#if view.chart.lines.length}
-          <Chart data={view.chart} big legend={showLegend} fill={fit} {scale} {mouseIdle} />
+          <Chart data={view.chart} big legend={showLegend} fill={fit} {scale} {mouseIdle} animate />
         {:else}
           <p class="text-[calc(1.6rem*var(--k,1))] text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
         {/if}
