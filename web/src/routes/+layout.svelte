@@ -94,8 +94,9 @@
 {#if session.me && !onScreen}
   <header class="flex items-center gap-3 border-b border-line bg-surface-1 px-4 py-2">
     {@render brand("/", "Bläkkiskili, etusivu")}
-    <!-- phones: the links are the bottom tab bar -->
-    <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
+    <!-- phones: the links are the bottom tab bar, so this keeps only Ylläpito, or sign-out for a
+         suspended account; with neither it goes, so screen readers don't list an empty menu -->
+    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && !session.me.admin && "max-[40rem]:hidden"]} aria-label="Päävalikko">
       {#each links as item (item.href)}
         <!-- Ylläpito isn't one of the phones' tabs, so it stays here as an icon. -->
         <a class={[navButton, item.href !== "/admin" && "max-[40rem]:hidden"]} href={item.href} aria-current={current(item.href) ? "page" : undefined} aria-label={item.label}>
