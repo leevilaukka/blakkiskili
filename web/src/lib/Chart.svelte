@@ -15,7 +15,7 @@
   import type { ChartData } from "../../../shared/api.ts";
   import { seriesColor } from "../../../shared/colors.ts";
   import { clock, permille } from "./format.ts";
-  import { GLIDE_MS, REORDER_MS, reducedMotion } from "./motion.ts";
+  import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "./motion.ts";
 
   let {
     data,
@@ -160,6 +160,15 @@
   // The legend's entries slide to their new places when the order (by peak) changes, and a new
   // person's fades in; their values count along with the chart, as they come from the frame.
   const reorderMs = $derived(animate && !reducedMotion() ? REORDER_MS : 0);
+  // The legend's list follows the data, not each frame of the glide: a list rebuilt every frame
+  // would restart (so cancel) the entries' slide. Only the values are read from the frame.
+  const legendItems = $derived(data.lines.map((l) => ({ id: l.id, name: l.name, light: seriesColor(l.slot, "light"), dark: seriesColor(l.slot, "dark") })));
+  const shownCurrent = $derived(new Map(lines.map((l) => [l.id, l.current])));
+  // In one row, an entry moving forward passes through the others: on a live screen it passes over
+  // them on the page's colour (none in a transparent embed). Only it gets the colour: on every entry,
+  // the others' backgrounds would clip each other's last letters as they shift.
+  const watchLegend = rankWatcher();
+  const legendRisers = $derived(watchLegend(legendItems.map((l) => l.id)));
   const view = $derived(frame?.view ?? targetView);
   const yMax = $derived(frame?.yMax ?? targetYMax);
   // Mid-glide the top of the scale is between steps: no tick above it.
@@ -302,8 +311,16 @@
         big ? "gap-x-[calc(1.6rem*var(--k,1))] gap-y-[calc(0.4rem*var(--k,1))] text-[calc(1.2rem*var(--k,1))]" : "gap-x-[1.1rem] gap-y-1 text-[0.9rem]",
       ]}
     >
-      {#each drawn as d (d.line.id)}
-        <li class={["flex items-center", big ? "gap-[calc(0.4rem*var(--k,1))]" : "gap-1.5"]} animate:flip={{ duration: reorderMs }} in:fade={{ duration: reorderMs }}>
+      {#each legendItems as d (d.id)}
+        <li
+          class={[
+            "flex items-center",
+            big ? "gap-[calc(0.4rem*var(--k,1))]" : "gap-1.5",
+            animate && legendRisers.has(d.id) && "relative z-10 bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent",
+          ]}
+          animate:flip={{ duration: reorderMs }}
+          in:fade={{ duration: reorderMs }}
+        >
           <svg
             class={["block flex-none series", big && "h-[calc(10px*var(--k,1))] w-[calc(22px*var(--k,1))]"]}
             style:--c-light={d.light} style:--c-dark={d.dark}
@@ -314,8 +331,8 @@
           >
             <line class="stroke-(--c) stroke-2 [stroke-linecap:round]" x1="1" x2="21" y1="5" y2="5" /><circle class="fill-(--c)" cx="11" cy="5" r="4" />
           </svg>
-          <span>{d.line.name}</span>
-          <span class="text-secondary">{permille(d.line.current)}‰</span>
+          <span>{d.name}</span>
+          <span class="text-secondary">{permille(shownCurrent.get(d.id) ?? 0)}‰</span>
         </li>
       {/each}
     </ul>
