@@ -10,9 +10,12 @@ import type { Services } from "../services/index.ts";
 import { HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import type { BoardRow, ChartData } from "../../shared/api.ts";
 
+/** A member's row as everyone sees it; the viewer's own `hidden` and `isMe` are added per viewer. */
+export type SharedRow = Omit<BoardRow, "hidden" | "isMe">;
+
 export interface Board {
   chart: ChartData;
-  rows: BoardRow[];
+  rows: SharedRow[];
 }
 
 /** A stable opaque handle for a member inside one group; reveals nothing about the account. */
@@ -24,7 +27,7 @@ export function buildBoard(
   groupId: string,
   members: readonly Member[],
   now: number,
-  opts: { viewerId?: string; anonymize: boolean },
+  opts: { anonymize: boolean },
 ): Board {
   // "Nimetön 1, 2, ...": numbered in the order of their handles, so the numbers stay put.
   const hidden = members
@@ -42,7 +45,7 @@ export function buildBoard(
     body: m.body,
     drinks: m.drinks,
   }));
-  const rows = members.map((m): BoardRow => {
+  const rows = members.map((m): SharedRow => {
     const ebac = estimateFor(m.body, m.drinks, now);
     const grams12h = m.drinks.filter((d) => d.createdAt > now - 12 * HOUR_MS).reduce((sum, d) => sum + d.alcoholMg, 0) / 1000;
     return {
@@ -50,8 +53,6 @@ export function buildBoard(
       name: nameOf(m),
       permille: ebac.permilles,
       standardDrinks12h: grams12h / STANDARD_DRINK_GRAMS,
-      hidden: m.hideOnScreen,
-      isMe: m.userId === opts.viewerId,
     };
   });
   rows.sort((a, b) => b.permille - a.permille || a.name.localeCompare(b.name, "fi"));

@@ -154,11 +154,17 @@ describe("groups API", () => {
   });
 
   test("hiding on screens", async () => {
-    const { call, json, party, alice } = world();
+    const { call, json, party, alice, bob } = world();
     const { id } = await party();
+    await call("PATCH", `/api/groups/${id}/me`, { as: bob, body: { hideOnScreen: true } });
     const v = await json(await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { hideOnScreen: true } }));
     expect(v.group.hideOnScreen).toBe(true);
     expect(v.members.find((m: any) => m.isMe)).toMatchObject({ name: "Alice Aalto", hidden: true }); // members still see each other
+    // Who else is anonymous on screens is not told, in the answer or in the group view.
+    expect(v.members.filter((m: any) => !m.isMe).map((m: any) => m.hidden)).toEqual([false]);
+    const seen = await json(await call("GET", `/api/groups/${id}`, { as: bob }));
+    expect(seen.members.find((m: any) => !m.isMe).hidden).toBe(false);
+    expect(seen.members.find((m: any) => m.isMe).hidden).toBe(true);
     expect((await call("PATCH", `/api/groups/${id}/me`, { as: alice, body: { hideOnScreen: "yes" } })).status).toBe(400);
   });
 });

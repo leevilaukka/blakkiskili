@@ -125,7 +125,9 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       now: now(),
       group: summary(info, p, mine.hideOnScreen),
       chart: b.chart,
-      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me })),
+      // Whether someone is anonymous on screens is theirs to know: telling the others would point
+      // out which line on a screen is whose.
+      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, hidden: r.ref === me && mine.hideOnScreen })),
       inviteExpiresAt: isOwner ? services.groups.hasInvite(groupId) : null,
       jam: jamInfo(groupId, p.id, isOwner),
       isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),

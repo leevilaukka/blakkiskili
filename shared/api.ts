@@ -347,7 +347,7 @@ export interface BoardRow {
   permille: number;
   /** Alcohol drunk in the last 12 hours, in standard drinks. */
   standardDrinks12h: number;
-  /** Chooses to be shown as "Nimetön" on screens. Only meaningful in the members' own view. */
+  /** Chooses to be shown as "Nimetön" on screens. Only ever true on the viewer's own row (isMe). */
   hidden: boolean;
   isMe: boolean;
 }
