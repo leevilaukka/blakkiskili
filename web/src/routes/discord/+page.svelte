@@ -19,7 +19,7 @@
   import { flip } from "svelte/animate";
   import { fade } from "svelte/transition";
   import CountTo from "#lib/CountTo.svelte";
-  import SeriesKey from "#lib/SeriesKey.svelte";
+  import SeriesKey, { slotsByName } from "#lib/SeriesKey.svelte";
   import Icon from "#lib/Icon.svelte";
   import { rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
 
@@ -44,9 +44,10 @@
   const watchRanks = rankWatcher();
   const risers = $derived(watchRanks(boardRows.map((m) => m.name)));
   // With rows on the board, the board is the legend: each row has the person's key, and the chart
-  // drops its own legend to give the plot the room.
-  const boardIsLegend = $derived(showBoard && boardRows.length > 0);
-  const slots = $derived(new Map(view?.chart.lines.map((l) => [l.name, l.slot]) ?? []));
+  // drops its own legend to give the plot the room. Not if two people share a name: their keys
+  // couldn't be told apart, so the chart keeps its legend.
+  const slots = $derived(slotsByName(view?.chart.lines ?? []));
+  const boardIsLegend = $derived(showBoard && boardRows.length > 0 && boardRows.every((m) => slots.has(m.name)));
 
   const PROBLEMS: Record<string, { title: string; text: string }> = {
     no_group: {
