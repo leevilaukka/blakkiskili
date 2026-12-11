@@ -165,9 +165,11 @@
 
 {#if session.me && !onScreen && tabs.length}
   <!-- Phones: the main links at the bottom, where a thumb reaches them, above the home indicator.
-       The spacer keeps the end of the page from hiding behind the bar and Juo's raised circle. -->
+       The spacer keeps the end of the page from hiding behind the bar and Juo's raised circle.
+       The bar's background and top line are its ::before at z -1, so that Juo's dimming overlay
+       (inside the bar's stacking context, at -z-10) falls between them and the page. -->
   <div class="hidden h-[calc(5.25rem+env(safe-area-inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
-  <nav class="fixed inset-x-0 bottom-0 z-20 hidden border-t border-line bg-surface-1 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] max-[40rem]:flex" aria-label="Päävalikko">
+  <nav class="fixed inset-x-0 bottom-0 z-20 hidden pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex" aria-label="Päävalikko">
     {#each tabs as item (item.href)}
       {#if item.href === "/log"}
         <!-- The main action: a bigger circle rising out of the bar; hold it for quick drinks. -->

@@ -222,8 +222,10 @@
 </a>
 
 {#if open}
-  <!-- Under the tab bar (z-20), so the bar and the turned "+" stay bright: letting go there cancels. -->
-  <div class="fixed inset-0 z-10 bg-black/60 select-none" aria-hidden="true">
+  <!-- Under the tab bar, so the bar and the turned "+" stay bright: letting go there cancels. It is
+       inside the bar's stacking context (a fixed z-20 nav), so it goes below the bar's background,
+       which is the nav's ::before at z -1 (+layout.svelte), and still above the page. -->
+  <div class="fixed inset-0 -z-10 bg-black/60 select-none" aria-hidden="true">
     <p
       class="absolute m-0 w-[17rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-raised px-3 py-2 text-center text-fg shadow-[0_3px_10px_rgb(0_0_0/30%)]"
       style:left="{centre.x}px"
