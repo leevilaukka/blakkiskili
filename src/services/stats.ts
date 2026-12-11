@@ -225,14 +225,12 @@ export class Stats {
       identityPlatforms: this.deps.db
         .query("SELECT platform, count(*) AS count FROM identities GROUP BY platform ORDER BY platform")
         .all() as { platform: string; count: number }[],
-      top: this.top(
+      // The ten largest drink counts, without names: admins don't see who drinks how much.
+      top: (
         this.deps.db
-          .query(
-            `SELECT u.name_enc, count(*) AS value FROM drinks d JOIN users u ON u.id = d.user_id
-             GROUP BY u.id ORDER BY value DESC LIMIT 10`,
-          )
-          .all() as { name_enc: string; value: number }[],
-      ),
+          .query("SELECT count(*) AS value FROM drinks GROUP BY user_id ORDER BY value DESC LIMIT 10")
+          .all() as { value: number }[]
+      ).map((r) => r.value),
     };
   }
 }

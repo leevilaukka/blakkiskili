@@ -97,7 +97,9 @@ export function webPrivacyText(config: Config) {
   if (auth.passkeys) logins += t.passkey;
   if (oidc.length || auth.discord || auth.passkeys) {
     const days = config.inactivity.deleteAfterDays;
-    logins += days > 0 ? fmt(t.account, { days }) : t.account_forever;
+    // The Discord bot DMs the warning to a Discord login; Discord sign-in alone can't.
+    const chat_logins = config.discord ? t.chat_logins.both : t.chat_logins.telegram;
+    logins += days > 0 ? fmt(t.account, { days, chat_logins }) : t.account_forever;
   }
   if (auth.local) logins += t.local;
   const cast = config.web.castAppId ? S.privacy_cast : "";

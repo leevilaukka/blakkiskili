@@ -316,6 +316,18 @@ describe("Discord Activity: logging drinks", () => {
     expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(0);
   });
 
+  test("the sign-in is in the holder's export, and deleting the account unlinks it", async () => {
+    const w = await opened();
+    const gdpr = JSON.parse(w.services.accounts.exportGdpr(w.carl.id)!.json);
+    expect(gdpr.activitySignIns).toEqual([{ groupId: w.group.id, createdAt: expect.any(String), expiresAt: expect.any(String) }]);
+    expect(w.services.screens.activityViewer(w.token)).not.toBeNull();
+
+    w.services.accounts.delete(w.carl.id);
+    expect(w.services.screens.activityViewer(w.token)).toBeNull();
+    // Anyone in the call may still watch.
+    expect((await w.screen(w.token)).status).toBe(200);
+  });
+
   test("undo takes back only the holder's own recent drinks", async () => {
     const w = await opened();
     const theirs = w.services.drinks.add(w.alice.id, 10_000, "x");

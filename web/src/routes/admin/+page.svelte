@@ -302,12 +302,13 @@
             {/if}
           </section>
           <section class="card">
-            <h2 class="flex items-center gap-2">Eniten juomia kirjanneet käyttäjätilit</h2>
+            <h2 class="flex items-center gap-2">Eniten juomia yhdellä tilillä</h2>
+            <p class="text-secondary">Kymmenen suurinta kirjausmäärää ilman nimiä.</p>
             {#if view.bot.top.length}
               <ol>
-                {#each view.bot.top as t, i (i)}
-                  <li class="grid grid-cols-[2rem_1fr_auto] gap-2 border-t border-line-soft py-1.25 first:border-t-0">
-                    <span class="text-muted tabular-nums">{i + 1}.</span><span class="wrap-anywhere">{t.name}</span><span class="tabular-nums">{n.format(t.value)}</span>
+                {#each view.bot.top as value, i (i)}
+                  <li class="grid grid-cols-[2rem_1fr] gap-2 border-t border-line-soft py-1.25 first:border-t-0">
+                    <span class="text-muted tabular-nums">{i + 1}.</span><span class="tabular-nums">{n.format(value)}</span>
                   </li>
                 {/each}
               </ol>

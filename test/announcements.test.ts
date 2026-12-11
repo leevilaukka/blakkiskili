@@ -236,3 +236,17 @@ test("reach counts, per published announcement, the accounts that existed then a
     ["<b>Ensimmäinen</b>", 2, 1],
   ]);
 });
+
+test("the personal-data export lists push subscriptions and seen announcements, not the push keys", () => {
+  const { services, clock } = setup(T0, [{ publishedAt: at(30), text: "Uutinen" }]);
+  const accountId = services.accounts.register(tg(1), profile).profile.id;
+  services.push.upsert(accountId, { endpoint: "https://fcm.googleapis.com/fcm/send/secret-path", p256dh: "pubkey", auth: "authsecret" });
+  clock.now = T0 + 40 * 60_000;
+  services.announcements.markSeen(accountId, [T0 + 30 * 60_000]);
+
+  const { json } = services.accounts.exportGdpr(accountId)!;
+  const gdpr = JSON.parse(json);
+  expect(gdpr.pushSubscriptions).toEqual([{ pushService: "fcm.googleapis.com", createdAt: expect.any(String), lastSubscribedAt: expect.any(String) }]);
+  expect(gdpr.announcementsSeen).toEqual([{ announcementPublishedAt: at(30), seenAt: at(40) }]);
+  for (const secret of ["secret-path", "pubkey", "authsecret"]) expect(json).not.toContain(secret);
+});

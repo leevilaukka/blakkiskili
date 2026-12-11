@@ -180,6 +180,7 @@ describe("stats", () => {
     expect(g.grams).toBe(36);
     expect(g.dayCount).toBe(7);
     expect(services.stats.global().drinks).toBe(3);
+    expect(services.stats.global().top).toEqual([2, 1]);
   });
 });
 

@@ -535,7 +535,7 @@ export function adminStatsText(ctx: MenuCtx): string {
   return fmt(S.commands.admin_stats, {
     users: g.users, active14: g.activeUsers14, active7: g.activeUsers7,
     groups: g.groups, groups14: g.activeGroups14, groups7: g.activeGroups7, drinks: g.drinks,
-    list: g.top.map((t) => `${t.name} - ${t.value}`).join("\n"),
+    list: g.top.map((value, i) => `${i + 1}. ${value}`).join("\n"),
   });
 }
 

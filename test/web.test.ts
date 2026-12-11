@@ -329,7 +329,8 @@ describe("API: admin", () => {
     expect(csv).not.toContain("bob");
     expect(csv).not.toContain("Bob's lager");
     expect(csv).not.toContain("4006381333931");
-    expect(view.bot.top).toEqual([{ name: "bob", value: 1 }]);
+    expect(view.bot.top).toEqual([1]);
+    expect(JSON.stringify(view.bot)).not.toContain("bob");
     expect(view.web).toMatchObject({ sessions: 1, accounts: 1, activeAccounts7: 1, sessions7: 1 });
     expect(view.customProducts.total).toBe(1);
     expect(view.customProducts.items[0]).toMatchObject({ ean: "4006381333931", name: "Bob's lager", orphan: false });

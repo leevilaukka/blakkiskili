@@ -716,8 +716,8 @@ export interface AdminView {
       drinksPerActiveUser30: { average: number; median: number; sampleSize: number };
       membersPerGroup: { average: number; median: number; sampleSize: number };
     };
-    /** Most drinks logged of all time (decrypted chart names, as in /admin_stats). */
-    top: { name: string; value: number }[];
+    /** The ten largest all-time drink counts of one account, largest first, as in /admin_stats. No names: admins don't see who drinks how much. */
+    top: number[];
   };
   web: {
     /** Live sessions, and the distinct accounts behind them. */

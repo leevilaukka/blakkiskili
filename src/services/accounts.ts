@@ -211,6 +211,11 @@ export class Accounts {
       this.deps.db
         .query("DELETE FROM pending WHERE user_id = ?1 OR user_id IN (SELECT id FROM identities WHERE account_id = ?1)")
         .run(userId);
+      // An open Discord Activity may still be watched (anyone in the call may), but it no longer
+      // points at this person's login: no foreign key would clear it.
+      this.deps.db
+        .query("UPDATE activity_screens SET identity = NULL WHERE identity IN (SELECT id FROM identities WHERE account_id = ?)")
+        .run(userId);
       this.deps.db.query("DELETE FROM users WHERE id = ?").run(userId);
     })();
     this.bus.emit({ accountId: userId });
@@ -517,6 +522,39 @@ export class Accounts {
     ).map((c) => ({ expiresAt: iso(c.expires_at) }));
 
     const passkeys = this.passkeysExport(userId);
+
+    // Web Push: which push service and when, not the endpoint's path or the keys (they are
+    // capabilities: anyone holding them could send this browser notifications).
+    const pushSubscriptions = (
+      this.deps.db
+        .query("SELECT endpoint_enc, created_at, last_seen_at FROM push_subscriptions WHERE account_id = ? ORDER BY created_at")
+        .all(userId) as { endpoint_enc: string; created_at: number; last_seen_at: number }[]
+    ).map((p) => {
+      let pushService: string | null = null;
+      try {
+        pushService = new URL(this.deps.crypto.decrypt(p.endpoint_enc)).host;
+      } catch {
+        // An undecryptable or malformed row still shows that it exists.
+      }
+      return { pushService, createdAt: iso(p.created_at), lastSubscribedAt: iso(p.last_seen_at) };
+    });
+
+    const announcementsSeen = (
+      this.deps.db
+        .query("SELECT announcement_id, seen_at FROM announcement_seen WHERE user_id = ? ORDER BY announcement_id")
+        .all(userId) as { announcement_id: number; seen_at: number }[]
+    ).map((a) => ({ announcementPublishedAt: iso(a.announcement_id), seenAt: iso(a.seen_at) }));
+
+    // Discord Activity sign-ins (an hour each), held by the account's Discord login.
+    const activitySignIns = (
+      this.deps.db
+        .query(
+          `SELECT group_id, created_at, expires_at FROM activity_screens
+           WHERE identity IN (SELECT id FROM identities WHERE account_id = ?) ORDER BY created_at`,
+        )
+        .all(userId) as { group_id: string; created_at: number; expires_at: number }[]
+    ).map((s) => ({ groupId: s.group_id, createdAt: iso(s.created_at), expiresAt: iso(s.expires_at) }));
+
     const trustedAdder = (
       this.deps.db.query("SELECT granted_at FROM trusted_product_adders WHERE user_id = ?").get(userId) as { granted_at: number } | null
     );
@@ -640,6 +678,9 @@ export class Accounts {
       unusedWebLoginLinks: loginLinks,
       activeAccountLinkCodes: linkCodes,
       passkeys,
+      pushSubscriptions,
+      announcementsSeen,
+      activitySignIns,
       trustedProductAdderSince: trustedAdder ? iso(trustedAdder.granted_at) : null,
       addedProducts,
       openProductReports: reports,

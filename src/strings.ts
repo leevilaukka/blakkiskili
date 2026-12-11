@@ -445,7 +445,9 @@ export const S = {
     discord: " Kun kirjaudut Discordilla, Discord palauttaa profiilisi perustietoja. Sivusto käyttää niistä vain tilisi tunnistetta, tallentaa siitä tiivisteen (HMAC) sekä salatun kopion yhteystiedoksi mahdollista myöhempää Discord-yhteydenottoa varten; nimeäsi, kuvaasi tai sähköpostiosoitettasi ei tallenneta. Discord näkee, että kirjauduit Bläkkiskiliin.",
     passkey: " Pääsyavaimesta tallennetaan julkinen avain, sen tunniste sekä luonti- ja käyttöaika. Yksityinen avain pysyy laitteellasi tai salasanojen hallinnassasi.",
     account:
-      " Verkkosivulla luodulle tunnukselle tallennetaan valitsemasi nimimerkki salattuna Telegram-nimen sijaan. Ilman Telegram-kirjautumista poistovaroitus voidaan lähettää selaimen ilmoituksena vain, jos olet ottanut ilmoitukset käyttöön asetuksista; muuten tällainen tunnus poistetaan ilman varoitusta, kun sitä ei ole käytetty {days} päivään.",
+      " Verkkosivulla luodulle tunnukselle tallennetaan valitsemasi nimimerkki salattuna Telegram-nimen sijaan. Ilman {chat_logins} poistovaroitus voidaan lähettää selaimen ilmoituksena vain, jos olet ottanut ilmoitukset käyttöön asetuksista; muuten tällainen tunnus poistetaan ilman varoitusta, kun sitä ei ole käytetty {days} päivään.",
+    // {chat_logins}: the logins the warning can also reach by private message.
+    chat_logins: { telegram: "Telegram-kirjautumista", both: "Telegram- tai Discord-kirjautumista" },
     account_forever: " Verkkosivulla luodulle tunnukselle tallennetaan valitsemasi nimimerkki salattuna Telegram-nimen sijaan.",
     local:
       " Sivustoa voi käyttää myös ilman tunnusta. Silloin nimimerkki, paino, pituus, sukupuoli, juomat ja suosikit tallennetaan vain selaimesi tallennustilaan tällä laitteella, eikä niistä lähetetä mitään palvelimelle. Palvelimelle menevät vain tuotehaun hakusanat ja valitun tuotteen numero, joita ei liitetä sinuun. Jos selaimen tiedot tyhjennetään, tiedot häviävät. Kun siirrät tiedot verkkotunnukseen, juomat ja suosikit lähetetään palvelimelle ja poistetaan laitteelta.",
