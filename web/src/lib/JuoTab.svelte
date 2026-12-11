@@ -37,7 +37,8 @@
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
   let start: { x: number; y: number } | null = null;
   let swallowClick = false;
-  let busy = false;
+  let slideOut = 0; // the frame that starts the circles' slide; cancelled if the menu closes first
+  let busy = $state(false); // a drink is being logged or taken back: Kumoa is off, a new hold waits
 
   // A leading emoji becomes the circle's picture and the rest its caption; other names show
   // their first letters.
@@ -86,6 +87,7 @@
       window.removeEventListener("kili:drinks", changed);
       clearTimeout(holdTimer);
       clearTimeout(noteTimer);
+      cancelAnimationFrame(slideOut);
     };
   });
 
@@ -102,10 +104,11 @@
     open = true;
     swallowClick = true;
     buzz(12);
-    requestAnimationFrame(() => (shown = true));
+    slideOut = requestAnimationFrame(() => (shown = true));
   }
 
   function closeMenu() {
+    cancelAnimationFrame(slideOut);
     open = false;
     shown = false;
     hovered = null;
@@ -181,6 +184,7 @@
   }
 
   async function undo() {
+    if (busy) return; // a second tap before the answer would take back the drink before it too
     busy = true;
     try {
       const undone = await api.undo();
@@ -257,7 +261,7 @@
   {#if note}
     <p class="notice pointer-events-auto m-0 max-w-full shadow-[0_3px_10px_rgb(0_0_0/25%)]">
       <span class="min-w-0 truncate">{note.text}</span>
-      {#if note.undo}<button class="btn btn-sm ml-auto shrink-0" onclick={undo}><Icon name="undo" /> Kumoa</button>{/if}
+      {#if note.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={busy} onclick={undo}><Icon name="undo" /> Kumoa</button>{/if}
     </p>
   {/if}
 </div>
