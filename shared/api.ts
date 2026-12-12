@@ -771,6 +771,16 @@ export interface AdminRestrictRequest {
   hours: number | null;
 }
 
+/**
+ * Use of the Alkometriikka features, counted anonymously per day (no user, query or barcode).
+ * `search` outcomes: found | none (a typed query in the Telegram menu or Discord text search) or chosen (a result picked from inline, autocomplete or the site). `barcode` outcomes: catalogue | custom | alko | unknown | gone |
+ * alcohol_free | invalid | rate_limited | unavailable.
+ */
+export interface AdminFeatureUsage {
+  rows: { feature: "search" | "barcode"; surface: "telegram" | "discord" | "web" | "inline"; outcome: string; total: number; last30: number; last7: number }[];
+  daily: { day: string; search: number; barcode: number }[];
+}
+
 /** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
 export interface AdminView {
   now: number;
@@ -824,6 +834,7 @@ export interface AdminView {
     activeJams: number;
   };
   catalogue: { ready: boolean; drinks: number };
+  alkometriikka: AdminFeatureUsage;
   /**
    * Published announcements, newest first: the first line of each, the accounts registered before
    * it (`eligible`) and how many of them have been served it on any channel (`seen`).

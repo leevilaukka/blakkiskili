@@ -477,6 +477,18 @@ const MIGRATIONS: string[] = [
   ) STRICT;
   CREATE INDEX account_restrictions_until ON account_restrictions (until);
   `,
+  /* 31: anonymous Alkometriikka feature usage */ `
+  -- Daily counters for catalogue search and barcode lookups, by where they were made (surface)
+  -- and what came of them (outcome). No user, query, barcode or event timestamp is stored.
+  CREATE TABLE feature_usage (
+    day     TEXT NOT NULL,                       -- Helsinki date, YYYY-MM-DD
+    feature TEXT NOT NULL,                       -- 'search' | 'barcode'
+    surface TEXT NOT NULL,                       -- 'telegram' | 'discord' | 'web' | 'inline'
+    outcome TEXT NOT NULL,
+    uses    INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (day, feature, surface, outcome)
+  ) STRICT;
+  `,
 ];
 
 export function openDatabase(path: string): Database {

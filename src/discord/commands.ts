@@ -183,6 +183,7 @@ function drinkCommand(ctx: DiscordCtx, p: Profile, input: CommandInput): Reply {
     if (!products.ready) return juoView(ctx, p, S.search.inline_unavailable);
     return searchResultsView(ctx, p, amount ? `${product} ${amount}` : product);
   }
+  ctx.kili.services.stats.recordFeature("search", "discord", "chosen"); // picked from the autocomplete
   const servingKey = key ?? amount;
   if (!servingKey) return productView(ctx, drink.id);
   let serving = resolveServing(drink, servingKey);

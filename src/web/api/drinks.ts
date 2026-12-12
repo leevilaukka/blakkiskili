@@ -32,6 +32,7 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
     case "product": {
       const s = typeof r.productId === "string" && typeof r.serving === "string" ? servingDrink(services, r.productId, r.serving) : null;
       if (!s) return fail(404, "unknown_product");
+      services.stats.recordFeature("search", "web", "chosen"); // a search result was picked
       return drinks.add(id, s.alcoholMg, s.description, { at, productId: s.productId, kcal: s.kcal });
     }
     case "custom": {

@@ -2,6 +2,7 @@ import { GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
+import type { AdminFeatureUsage } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -39,6 +40,10 @@ export interface TopEntry {
   value: number; // drink count, or grams of alcohol
 }
 
+export type Feature = "search" | "barcode";
+export type Surface = "telegram" | "discord" | "web" | "inline";
+export type FeatureUsage = AdminFeatureUsage;
+
 export class Stats {
   constructor(private readonly deps: Deps) {}
 
@@ -50,6 +55,47 @@ export class Stats {
          ON CONFLICT(command) DO UPDATE SET uses = uses + 1`,
       )
       .run(command);
+  }
+
+  /**
+   * Count one use of an Alkometriikka feature today (Helsinki date). Only the feature, where it
+   * was used and what came of it are kept: never who, the query or the barcode.
+   */
+  recordFeature(feature: Feature, surface: Surface, outcome: string): void {
+    this.deps.db
+      .query(
+        `INSERT INTO feature_usage (day, feature, surface, outcome, uses) VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT(day, feature, surface, outcome) DO UPDATE SET uses = uses + 1`,
+      )
+      .run(dayKey(this.deps.now()), feature, surface, outcome);
+  }
+
+  /** Feature use per feature, surface and outcome over the last 30 days and all time, and per day for 30 days. */
+  featureUsage(days = 30): FeatureUsage {
+    const today = Date.parse(`${dayKey(this.deps.now())}T00:00:00Z`);
+    const dayAt = (i: number) => new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
+    const first = dayAt(0);
+    const first7 = dayAt(days - 7);
+    const rows = this.deps.db
+      .query(
+        `SELECT feature, surface, outcome,
+                SUM(uses) AS total,
+                SUM(CASE WHEN day >= ? THEN uses ELSE 0 END) AS last30,
+                SUM(CASE WHEN day >= ? THEN uses ELSE 0 END) AS last7
+         FROM feature_usage GROUP BY feature, surface, outcome ORDER BY total DESC`,
+      )
+      .all(first, first7) as { feature: Feature; surface: Surface; outcome: string; total: number; last30: number; last7: number }[];
+    const perDay = this.deps.db
+      .query("SELECT day, feature, SUM(uses) AS uses FROM feature_usage WHERE day >= ? GROUP BY day, feature")
+      .all(first) as { day: string; feature: Feature; uses: number }[];
+    const byDay = new Map(perDay.map((r) => [`${r.day}:${r.feature}`, r.uses]));
+    return {
+      rows: rows.map((r) => ({ ...r })),
+      daily: Array.from({ length: days }, (_, i) => {
+        const day = dayAt(i);
+        return { day, search: byDay.get(`${day}:search`) ?? 0, barcode: byDay.get(`${day}:barcode`) ?? 0 };
+      }),
+    };
   }
 
   /** Lifetime command totals since command tracking was introduced. */

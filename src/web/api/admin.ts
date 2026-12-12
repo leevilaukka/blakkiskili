@@ -188,6 +188,7 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         screenLinks30: w.screenLinks30,
         activeJams: w.activeJams,
       },
+      alkometriikka: services.stats.featureUsage(),
       catalogue: { ready: services.products.ready, drinks: services.products.count },
       announcements: services.announcements.reach().map((a) => ({
         publishedAt: a.publishedAt,

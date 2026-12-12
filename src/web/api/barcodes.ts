@@ -43,20 +43,29 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
 
   async function lookup(c: Ctx, ean: string) {
     if (limits.barcode.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
+    const count = (outcome: string) => services.stats.recordFeature("barcode", "web", outcome);
     // Alkometriikka's catalogue first, then the products users have added here, and only then the
     // API Worker (which asks Alko).
     let productId = products.productIdByEan(ean) ?? null;
     if (!productId) {
       const custom = customProducts.get(ean);
-      if (custom) return json(foundCustom(custom, c));
+      if (custom) {
+        count("custom");
+        return json(foundCustom(custom, c));
+      }
       const hit = await barcodes.resolve(ean);
       if (!hit.ok) {
+        count(hit.reason === "invalid" ? "invalid" : hit.reason === "rate-limited" ? "rate_limited" : "unavailable");
         if (hit.reason === "invalid") return fail(422, "invalid_barcode");
         return fail(hit.reason === "rate-limited" ? 429 : 503, hit.reason === "rate-limited" ? "barcode_rate_limited" : "barcode_unavailable");
       }
       productId = hit.productId;
     }
-    const answer = (r: BarcodeResult) => json(r);
+    const fromCatalogue = products.productIdByEan(ean) !== undefined;
+    const answer = (r: BarcodeResult) => {
+      count(r.status === "found" ? (fromCatalogue ? "catalogue" : "alko") : r.status);
+      return json(r);
+    };
     if (!productId) return answer({ status: "unknown", ean });
     const drink = products.get(productId);
     if (drink) return answer({ status: "found", ean, product: toProduct(drink), custom: null });

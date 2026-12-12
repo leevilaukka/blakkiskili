@@ -255,6 +255,21 @@ describe("bot end-to-end", () => {
     expect(privacyHtml(config)).toContain("Komennoista tilastoidaan vain nimi ja käyttökertojen määrä");
   });
 
+  test("counts catalogue searches and barcode lookups anonymously", async () => {
+    const h = harness();
+    const stats = h.services.stats;
+    stats.recordFeature("search", "telegram", "found");
+    stats.recordFeature("search", "telegram", "found");
+    stats.recordFeature("barcode", "web", "unknown");
+    const usage = stats.featureUsage();
+    expect(usage.rows).toEqual([
+      { feature: "search", surface: "telegram", outcome: "found", total: 2, last30: 2, last7: 2 },
+      { feature: "barcode", surface: "web", outcome: "unknown", total: 1, last30: 1, last7: 1 },
+    ]);
+    expect(usage.daily).toHaveLength(30);
+    expect(usage.daily.at(-1)).toMatchObject({ search: 2, barcode: 1 });
+  });
+
   test("registration, drinking, menus, groups, export, delete", async () => {
     const h = harness();
     const A = 1001;

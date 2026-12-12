@@ -187,6 +187,7 @@ export function searchResultsView(ctx: MenuCtx, profile: Profile, text: string):
   const { products, drinks } = ctx.kili.services;
   const { query, litres } = splitAmount(text);
   const results = products.search(query, 8, drinks.recentProductIds(profile.id, 10));
+  ctx.kili.services.stats.recordFeature("search", surfaceOf(ctx), results.length ? "found" : "none");
   const rows = results.flatMap((d) => {
     if (litres === undefined) return [[btn(productButtonText(d), `p:${d.id}`)]];
     const r = customServing(d, litres);
@@ -248,6 +249,9 @@ export function productView(ctx: MenuCtx, drinkId: string, notice = ""): View {
 
 // ---------- Barcodes ----------
 
+/** Where a shared view runs, for the anonymous usage counters. */
+const surfaceOf = (ctx: MenuCtx): "telegram" | "discord" => (ctx.kili.platform.ref?.platform === "discord" ? "discord" : "telegram");
+
 /** What a scanned or typed barcode leads to: its product, or why there isn't one. */
 export async function barcodeView(ctx: MenuCtx, input: string): Promise<View> {
   const { barcodes, products, customProducts } = ctx.kili.services;
@@ -256,22 +260,44 @@ export async function barcodeView(ctx: MenuCtx, input: string): Promise<View> {
     text: header(S.barcode.title) + text,
     keyboard: [...(canAdd && ean ? [[btn(S.custom.add_button, `bn:${ean}`)]] : []), [btn(S.search.button, "jh")], back("j")],
   });
-  if (!ean) return message(S.barcode.invalid);
+  const surface = surfaceOf(ctx);
+  const count = (outcome: string) => ctx.kili.services.stats.recordFeature("barcode", surface, outcome);
+  if (!ean) {
+    count("invalid");
+    return message(S.barcode.invalid);
+  }
 
   // Alkometriikka's catalogue knows the barcodes it has seen. Next come the products users have
   // added here, and only then is the API Worker asked (it asks Alko).
   let productId = products.productIdByEan(ean) ?? null;
+  const inCatalogue = productId !== null;
   if (!productId) {
-    if (customProducts.get(ean)) return productView(ctx, customDrinkId(ean), fmt(S.barcode.found_custom, { ean }));
+    if (customProducts.get(ean)) {
+      count("custom");
+      return productView(ctx, customDrinkId(ean), fmt(S.barcode.found_custom, { ean }));
+    }
     const hit = await barcodes.resolve(ean);
-    if (!hit.ok) return message(fmt(hit.reason === "rate-limited" ? S.barcode.rate_limited : S.barcode.unavailable, { ean }));
+    if (!hit.ok) {
+      count(hit.reason === "rate-limited" ? "rate_limited" : "unavailable");
+      return message(fmt(hit.reason === "rate-limited" ? S.barcode.rate_limited : S.barcode.unavailable, { ean }));
+    }
     productId = hit.productId;
   }
-  if (!productId) return message(fmt(S.barcode.unknown, { ean }), true);
-  if (products.get(productId)) return productView(ctx, productId, fmt(S.barcode.found, { ean }));
+  if (!productId) {
+    count("unknown");
+    return message(fmt(S.barcode.unknown, { ean }), true);
+  }
+  if (products.get(productId)) {
+    count(inCatalogue ? "catalogue" : "alko");
+    return productView(ctx, productId, fmt(S.barcode.found, { ean }));
+  }
   const skipped = products.notDrinkable(productId);
-  if (skipped) return message(fmt(S.barcode.alcohol_free, { ean, name: skipped.name }));
+  if (skipped) {
+    count("alcohol_free");
+    return message(fmt(S.barcode.alcohol_free, { ean, name: skipped.name }));
+  }
   // Discontinued at Alko, but maybe still sold elsewhere.
+  count("gone");
   return message(fmt(S.barcode.gone, { ean }), true);
 }
 

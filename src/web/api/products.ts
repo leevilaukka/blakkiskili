@@ -52,6 +52,8 @@ export function productRoutes({ services, photos, auth }: Api): Routes {
         const id = c.param("id", /^[0-9A-Za-z]{1,20}$/);
         const key = c.param("key", /^[0-9A-Za-z_.-]{1,40}$/);
         const drink = id && key ? servingDrink(services, id, key) : null;
+        // A local account picking a search result (its drink is logged in the browser).
+        if (drink) services.stats.recordFeature("search", "web", "chosen");
         return drink ? json(drink) : fail(404, "unknown_product");
       }),
     },

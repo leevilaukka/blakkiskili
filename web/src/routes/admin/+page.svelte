@@ -39,6 +39,24 @@
   const productRow = "flex justify-between gap-3 border-t border-line-soft py-2.25";
   const stats = "grid grid-cols-2 gap-2.5";
 
+  const SURFACES: Record<string, string> = { telegram: "Telegram", discord: "Discord", web: "Verkkosivu", inline: "Telegramin inline-haku" };
+  const OUTCOMES: Record<string, string> = {
+    found: "Löytyi",
+    chosen: "Tulos valittu",
+    none: "Ei tuloksia",
+    catalogue: "Alkometriikan katalogista",
+    alko: "Alkon rajapinnasta",
+    custom: "Käyttäjän lisäämä",
+    unknown: "Tuntematon",
+    gone: "Poistunut valikoimasta",
+    alcohol_free: "Alkoholiton",
+    invalid: "Virheellinen koodi",
+    rate_limited: "Rajapinta rajoitti",
+    unavailable: "Rajapinta ei vastannut",
+  };
+  const featureRows = (feature: "search" | "barcode") => view?.alkometriikka.rows.filter((r) => r.feature === feature) ?? [];
+  const featureTotal = (feature: "search" | "barcode", key: "last7" | "last30" | "total") => featureRows(feature).reduce((sum, r) => sum + r[key], 0);
+
   const plural = (x: number, one: string, many: string) => `${n.format(x)} ${x === 1 ? one : many}`;
   const adderDetails = (a: AdminAdder) =>
     [
@@ -318,6 +336,38 @@
           <div class="grid gap-5 md:grid-cols-2">
             <AdminTrend label="Juomakirjauksia päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />
             <AdminTrend label="Uusia käyttäjätilejä päivässä" points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.newUsers }))} />
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="flex items-center gap-2">Tuote- ja viivakoodihaut</h2>
+          <p class="text-[0.9rem] text-secondary">
+            Tuotehaut ja viivakoodihaut päivän, paikan ja lopputuloksen mukaan. Tallennetaan vain määrät, ei käyttäjää, hakusanaa tai viivakoodia.
+            Haku lasketaan vasta kun se on valmis: Telegramin valikossa lähetetystä hakusanasta, muualla (inline, Discord, verkkosivu) kun hakutulos valitaan. Kirjoittaessa tehtyjä hakuja ei lasketa.
+          </p>
+          <div class="grid gap-5 md:grid-cols-2">
+            <AdminTrend label="Tuotehakuja päivässä" points={view.alkometriikka.daily.map((point) => ({ day: point.day, value: point.search }))} />
+            <AdminTrend label="Viivakoodihakuja päivässä" points={view.alkometriikka.daily.map((point) => ({ day: point.day, value: point.barcode }))} />
+          </div>
+          <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
+            {#each [["search", "Tuotehaut"], ["barcode", "Viivakoodit"]] as const as [feature, title] (feature)}
+              <div>
+                <h3 class="flex justify-between gap-3">
+                  <span>{title}</span>
+                  <span class="text-sm font-normal text-secondary tabular-nums">
+                    7 vrk {n.format(featureTotal(feature, "last7"))} · 30 vrk {n.format(featureTotal(feature, "last30"))} · yht. {n.format(featureTotal(feature, "total"))}
+                  </span>
+                </h3>
+                {#each featureRows(feature) as r (`${r.surface}:${r.outcome}`)}
+                  <div class={[productRow, "items-center"]}>
+                    <span>{SURFACES[r.surface] ?? r.surface} · {OUTCOMES[r.outcome] ?? r.outcome}</span>
+                    <span class="tabular-nums"><strong>{n.format(r.last30)}</strong> <span class="text-secondary">/ 30 vrk</span></span>
+                  </div>
+                {:else}
+                  <p class="text-secondary">Ei vielä käyttöä.</p>
+                {/each}
+              </div>
+            {/each}
           </div>
         </section>
 

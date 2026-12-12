@@ -99,6 +99,7 @@ export function registerInline(bot: Bot<BotContext>, opts: InlineOptions = {}) {
     if (!profile) return;
     const [drinkId, key] = ctx.chosenInlineResult.result_id.split(":");
     const drink = findDrink(ctx, drinkId ?? "");
+    if (drink) services.stats.recordFeature("search", "inline", "chosen");
     if (drink && key === undefined) {
       // Just the product: ask for the serving in the private chat.
       const view = productView(ctx, drink.id);

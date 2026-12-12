@@ -311,6 +311,7 @@ describe("API: admin", () => {
         { name: "juoma", count: 1 },
       ],
     });
+    expect(view.alkometriikka.daily).toHaveLength(30);
     expect(view.bot.dailyActivity).toHaveLength(30);
     expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2 });
     expect(view.bot.dailyActivity[0]).toMatchObject({ drinks: 0, newUsers: 0 });
