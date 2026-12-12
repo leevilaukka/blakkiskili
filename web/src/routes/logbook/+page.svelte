@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { ChartData, DrinkItem, DrinkLog } from "../../../../shared/api.ts";
@@ -264,7 +265,7 @@
       </div>
     </section>
 
-    {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+    {#if error}<ErrorToast message={error} />{/if}
     {#if notice}<p class="notice" role="status"><Icon name="check" /> <span>{notice}</span></p>{/if}
 
     {#if totals}

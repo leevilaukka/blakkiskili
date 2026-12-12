@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
@@ -55,7 +56,7 @@
   <div class="mb-5"><h1>Liity ryhmään</h1></div>
   {#if working}<p class="text-secondary">Liitytään…</p>{/if}
   {#if error}
-    <p class="text-danger" role="alert">{error}</p>
+    <ErrorToast message={error} />
     <a class="btn" href="/groups">Omat ryhmät</a>
   {/if}
 </div>

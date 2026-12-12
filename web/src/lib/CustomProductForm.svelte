@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   // Adding (or editing) a product for a barcode Alko doesn't know, as the bot's ➕ Lisää tuote:
   // kind, name, size of one can or bottle, ABV and optionally energy. Shared with everyone.
   import type { BarcodeResult, CustomKind, CustomProductItem } from "../../../shared/api.ts";
@@ -82,7 +83,7 @@
   </div>
   <label class="grid gap-1.25">Energia (kcal / 100 ml, vapaaehtoinen)<input type="text" inputmode="decimal" bind:value={kcal} placeholder="43" /></label>
 
-  {#if error}<p class="m-0 text-danger" role="alert">{error}</p>{/if}
+  {#if error}<ErrorToast message={error} />{/if}
 
   <div class="flex flex-wrap gap-2">
     <button class="btn btn-primary" type="submit" disabled={busy}>{existing ? "Tallenna muutokset" : "Lisää tuote"}</button>

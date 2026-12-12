@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -110,7 +111,7 @@
       <p class="text-secondary">Ladataan…</p>
     {/if}
     {#if error}
-      <p class="text-danger" role="alert">{error}</p>
+      <ErrorToast message={error} />
       <a class="btn" href="/">Etusivulle</a>
     {/if}
   </div>

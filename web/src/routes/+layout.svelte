@@ -14,6 +14,7 @@
   import { loadLocal } from "#lib/local/store.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
   import Suspended from "#lib/Suspended.svelte";
+  import Toasts from "#lib/Toasts.svelte";
 
   let { children } = $props();
 
@@ -141,6 +142,8 @@
     <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label="Sulje tiedotteet"><Icon name="x" /></button>
   </div>
 {/if}
+
+<Toasts />
 
 {#if !session.ready}
   <p class="page text-secondary">Ladataan…</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -128,7 +129,7 @@
       <section class="card card-panel mt-4">
         <p>Aloita kirjautumalla: tunnus luodaan sille kirjautumistavalle, jolla tulit.</p>
         <a class="btn btn-primary" href="/login">Kirjautumiseen</a>
-        {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+        {#if error}<ErrorToast message={error} />{/if}
       </section>
     {:else}
       <p class="mt-1.5 text-lg text-secondary">
@@ -182,7 +183,7 @@
           </button>
           <a href="/login">Peruuta</a>
         </div>
-        {#if error}<p class="m-0 text-danger" role="alert">{error}</p>{/if}
+        {#if error}<ErrorToast message={error} />{/if}
       </form>
     {/if}
   </div>

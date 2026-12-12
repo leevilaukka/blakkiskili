@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   // Sends a screen link to a TV with Google Cast: /cast/send#t=<token>. A page of its own, reached
   // with a full page load, so Google's SDK (and the policy allowing it) is nowhere else on the site.
   import { onMount } from "svelte";
@@ -100,7 +101,7 @@
     {:else if hasToken}
       <p class="m-0 text-secondary">Valitse tv tai näyttö. Sen katsojat näkevät näyttölinkin nimet ja promillet.</p>
       <button class="btn btn-primary" disabled={busy} onclick={send}><Icon name="cast" /> Valitse näyttö</button>
-      {#if message}<p class="m-0 text-danger" role="alert">{message}</p>{/if}
+      {#if message}<ErrorToast message={message} />{/if}
     {:else}
       <p class="m-0">Näyttölinkki puuttuu. Aloita lähetys uudelleen ryhmän sivulta.</p>
     {/if}

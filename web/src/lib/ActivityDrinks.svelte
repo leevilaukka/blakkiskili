@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   // "Lisää juoma" in the Discord Activity: a dialog on this person's own screen (everyone runs
   // their own copy of the page), showing only their own account's quick drinks. The rest of the
   // channel just sees the chart change.
@@ -103,7 +104,7 @@
         {#if added}<button type="button" class="btn btn-sm" disabled={busy} onclick={() => added && undo(added)}><Icon name="undo" /> Kumoa</button>{/if}
       </p>
     {/if}
-    {#if error}<p class="mt-3 mb-0 text-danger" role="alert">{error}</p>{/if}
+    {#if error}<ErrorToast message={error} />{/if}
   </div>
 
   {#if !drinks}

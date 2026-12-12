@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
   import type { Dashboard } from "../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
@@ -86,7 +87,7 @@
 <svelte:head><title>Etusivu · Bläkkiskili</title></svelte:head>
 
 <main class="page">
-  {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+  {#if error}<ErrorToast message={error} />{/if}
 
   {#if dash}
     <div class="grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6">

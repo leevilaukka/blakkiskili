@@ -195,7 +195,7 @@
         {#if view.chart.lines.length}
           <Chart data={view.chart} big legend={!small && !boardIsLegend} fill animate />
         {:else}
-          <p class="text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
+          <p class="flex h-full items-center justify-center text-center text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
         {/if}
       </section>
       {#if showBoard}

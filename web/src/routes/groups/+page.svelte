@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { GroupSummary } from "../../../../shared/api.ts";
@@ -86,7 +87,7 @@
       <button class="btn btn-primary" onclick={startMove}><Icon name="upload" /> Siirrä tiedot verkkoon</button>
     </section>
   {:else}
-  {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+  {#if error}<ErrorToast message={error} />{/if}
 
   {#if groups === null}
     <p class="text-secondary">Ladataan…</p>

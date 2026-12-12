@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { AdminAccount, AdminAdder, AdminProduct, AdminView, RestrictionScope } from "../../../../shared/api.ts";
@@ -259,7 +260,7 @@
       <button class="btn btn-ghost btn-sm" disabled={busy} onclick={load}><Icon name="repeat" /> Päivitä</button>
     </p>
   </div>
-  {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+  {#if error}<ErrorToast message={error} />{/if}
 
   {#if view}
     <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Ylläpidon näkymät">

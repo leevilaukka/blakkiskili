@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   // What a suspended account sees instead of the site (an admin's restriction "all",
   // src/services/restrictions.ts): the API answers it only for its data, signing out and deletion.
   import { goto } from "$app/navigation";
@@ -58,7 +59,7 @@
     <p class="text-secondary">
       <a href="/help">Ohjeet</a> · <a href="/terms">Käyttöehdot</a> · <a href="/privacy">Tietosuojaseloste</a>
     </p>
-    {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+    {#if error}<ErrorToast message={error} />{/if}
     <button class="btn btn-primary" disabled={busy} onclick={downloadData}><Icon name="download" /> Lataa kaikki tiedot</button>
   </section>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { ChartName, Gender, LoginPlatform, LoginProvider, LoginsView } from "../../../../shared/api.ts";
@@ -363,7 +364,7 @@
       <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="check" /> Tallenna</button>
       <div aria-live="polite">
         {#if message}<p class="m-0">{message}</p>{/if}
-        {#if error}<p class="m-0 text-danger" role="alert">{error}</p>{/if}
+        {#if error}<ErrorToast message={error} />{/if}
       </div>
     </div>
   </form>
@@ -396,7 +397,7 @@
         <button class="btn btn-primary" disabled={moveBusy} onclick={moveHere}><Icon name="upload" /> Siirrä tähän tunnukseen</button>
         <button class="btn btn-ghost" disabled={moveBusy} onclick={dropLocal}><Icon name="trash" /> Poista laitteelta</button>
       </div>
-      {#if moveError}<p class="text-danger" role="alert">{moveError}</p>{/if}
+      {#if moveError}<ErrorToast message={moveError} />{/if}
     </section>
   {/if}
 
@@ -448,7 +449,7 @@
     {/if}
     <div aria-live="polite">
       {#if loginMessage}<p class="mb-0">{loginMessage}</p>{/if}
-      {#if loginError}<p class="mb-0 text-danger" role="alert">{loginError}</p>{/if}
+      {#if loginError}<ErrorToast message={loginError} />{/if}
     </div>
   </section>
 
@@ -466,7 +467,7 @@
         <button class="btn" disabled={outBusy} onclick={logout}><Icon name="logout" /> Kirjaudu ulos</button>
       {/if}
       <button class="btn btn-danger" disabled={outBusy} onclick={logoutEverywhere}><Icon name="logout" /> Kirjaudu ulos kaikkialta</button>
-      {#if outError}<p class="m-0 text-danger" role="alert">{outError}</p>{/if}
+      {#if outError}<ErrorToast message={outError} />{/if}
     </div>
   </section>
 
@@ -483,7 +484,7 @@
           <button class={["btn", pushOn ? "btn-danger" : "btn-primary"]} disabled={pushBusy} onclick={togglePush}>
             <Icon name={pushOn ? "bell-off" : "bell"} /> {pushOn ? "Poista ilmoitukset käytöstä" : "Ota ilmoitukset käyttöön"}
           </button>
-          {#if pushError}<p class="m-0 text-danger" role="alert">{pushError}</p>{/if}
+          {#if pushError}<ErrorToast message={pushError} />{/if}
         </div>
       {/if}
     </section>
@@ -533,7 +534,7 @@
         {/each}
       </ul>
     {/if}
-    {#if dataError}<p class="text-danger" role="alert">{dataError}</p>{/if}
+    {#if dataError}<ErrorToast message={dataError} />{/if}
   </section>
 
   {/if}
@@ -563,7 +564,7 @@
           <Icon name="trash" /> Poista tunnus ja kaikki tietoni
         </button>
       </form>
-      {#if deleteError}<p class="text-danger" role="alert">{deleteError}</p>{/if}
+      {#if deleteError}<ErrorToast message={deleteError} />{/if}
     </details>
   </section>
 </div>

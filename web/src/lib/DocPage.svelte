@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
   import type { DocBlock, DocPage } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -46,7 +47,7 @@
   <article class="mx-auto max-w-[46rem]">
     <h1 class="tracking-normal">{title}</h1>
     {#if error}
-      <p class="text-danger" role="alert">{error}</p>
+      <ErrorToast message={error} />
     {:else if !loaded}
       <p class="text-secondary">Ladataan…</p>
     {/if}

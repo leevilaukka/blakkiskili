@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
   import type { BacModelChoice, BacUnit, CalibrationComparison, CalibrationView, ErrorStats, ObservationItem, ObservationRequest } from "../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
@@ -252,7 +253,7 @@
       </details>
     </section>
 
-    {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+    {#if error}<ErrorToast message={error} />{/if}
     {#if message}<p class="notice mb-4" role="status"><Icon name="check" /> <span>{message}</span></p>{/if}
 
     <form class="card card-panel mb-4 scroll-mt-4" bind:this={form} onsubmit={save} aria-labelledby="form-title">
@@ -290,7 +291,7 @@
       <div class="flex flex-wrap items-center gap-3">
         <button class="btn btn-primary" type="submit" disabled={busy}><Icon name="check" /> {editing ? "Tallenna muutokset" : "Tallenna mittaus"}</button>
         {#if editing}<button class="btn" type="button" onclick={resetForm} disabled={busy}>Peru muokkaus</button>{/if}
-        {#if formError}<p class="m-0 text-danger" role="alert">{formError}</p>{/if}
+        {#if formError}<ErrorToast message={formError} />{/if}
       </div>
     </form>
 
@@ -383,7 +384,7 @@
           {#if m.inUse}{m.status === "ready" ? "Käytössä" : "Kokeilussa"} {when(m.inUse.since)} alkaen. {:else if m.choice === "calibrated"}Otetaan käyttöön, kun malli on valmis. {/if}Valinta koskee
           arvioitasi kaikkialla, myös ryhmissä, mutta vain tästä eteenpäin. Kumpikaan malli ei kerro, oletko ajokunnossa.
         </p>
-        {#if modelError}<p class="text-danger" role="alert">{modelError}</p>{/if}
+        {#if modelError}<ErrorToast message={modelError} />{/if}
 
         <details class="mt-2">
           <summary class="cursor-pointer font-semibold">Miten malli toimii</summary>
@@ -485,7 +486,7 @@
           {:else}
             <button class="btn" disabled={researchBusy} onclick={() => setConsent(true)}>Olen lukenut tekstin ja ilmoittaudun</button>
           {/if}
-          {#if researchError}<p class="m-0 text-danger" role="alert">{researchError}</p>{/if}
+          {#if researchError}<ErrorToast message={researchError} />{/if}
         </div>
       </section>
 

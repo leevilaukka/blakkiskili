@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   // A barcode, and what it leads to: the same answers as the bot's barcodeView (src/bot/menu.ts).
   import type { BarcodeResult, CustomProductItem, LogDrinkRequest } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -106,7 +107,7 @@
     {#if loading}
       <p class="m-0 text-secondary">Haetaan viivakoodia <code>{ean}</code>…</p>
     {:else if error}
-      <p class="m-0 text-danger" role="alert">{error}</p>
+      <ErrorToast message={error} />
       <button class="btn btn-sm" onclick={() => ean && lookup(ean)}><Icon name="repeat" /> Yritä uudelleen</button>
     {:else if result}
       {#if notice}<p class="notice"><Icon name="check" /> {notice}</p>{/if}
@@ -138,7 +139,7 @@
               <!-- svelte-ignore a11y_autofocus -->
               <input type="text" bind:value={reportText} maxlength="300" placeholder="Esim. prosentti on 5,5 eikä 4,5" required autofocus />
             </label>
-            {#if reportError}<p class="m-0 text-danger" role="alert">{reportError}</p>{/if}
+            {#if reportError}<ErrorToast message={reportError} />{/if}
             <div class="flex flex-wrap gap-1.5">
               <button class="btn btn-sm btn-primary" type="submit" disabled={sending || !reportText.trim()}><Icon name="send" /> Lähetä</button>
               <button class="btn btn-sm btn-ghost" type="button" disabled={sending} onclick={closeReport}>Peruuta</button>

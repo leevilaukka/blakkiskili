@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -203,7 +204,7 @@
     <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-fg hover:underline" href="/groups"><Icon name="users" /> Ryhmät</a>
     {#if view}<Icon name="chevron-right" /><span class="text-fg" aria-current="page">{view.group.name}</span>{/if}
   </nav>
-  {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+  {#if error}<ErrorToast message={error} />{/if}
 
   {#if offer}
     <section class="card card-panel mx-auto mt-6 max-w-[30rem] text-center">

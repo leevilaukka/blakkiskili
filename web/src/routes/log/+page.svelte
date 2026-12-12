@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -227,7 +228,7 @@
   <!-- Takes room only while it has a message; the cards follow at the usual distance. -->
   <div aria-live="polite">
     {#if message}<p class="notice mt-3"><Icon name="check" /> <span>{message} · <a href="/">Näytä etusivu</a></span></p>{/if}
-    {#if error}<p class="mt-3 mb-0 text-danger" role="alert">{error}</p>{/if}
+    {#if error}<ErrorToast message={error} />{/if}
   </div>
 
   <section class="card card-panel mt-4">

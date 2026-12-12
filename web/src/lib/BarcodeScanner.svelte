@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   // Three ways to give a barcode: the camera (read live), a photo, or the digits typed. Images
   // are read in the browser (#lib/barcode.ts); only the number is handed on.
   import { onDestroy, tick } from "svelte";
@@ -163,5 +164,5 @@
   <button class="btn" type="submit" disabled={disabled || !typed.trim()}><Icon name="search" /> Hae</button>
 </form>
 
-{#if error}<p class="mt-3 mb-0 text-danger" role="alert">{error}</p>{/if}
+{#if error}<ErrorToast message={error} />{/if}
 

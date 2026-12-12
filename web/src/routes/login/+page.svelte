@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { LoginProvider } from "../../../../shared/api.ts";
@@ -246,7 +247,7 @@
             {/if}
           </div>
         {/if}
-        {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
+        {#if error}<ErrorToast message={error} />{/if}
       </section>
     </div>
 
