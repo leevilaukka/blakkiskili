@@ -1,9 +1,15 @@
+<script module lang="ts">
+  /** The camera last used, so the next scan opens it straight away (a session's memory only). */
+  let preferred: string | null = null;
+</script>
+
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
   // Three ways to give a barcode: the camera (read live), a photo, or the digits typed. Images
   // are read in the browser (#lib/barcode.ts); only the number is handed on.
   import { onDestroy, tick } from "svelte";
   import { plausibleBarcode, readFrame, readPhoto, warmUpDecoder } from "#lib/barcode.ts";
+  import { mainBackCamera, nextCamera } from "#lib/camera.ts";
   import Icon from "#lib/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
 
@@ -20,6 +26,8 @@
   let error = $state("");
   let typed = $state("");
   let stream: MediaStream | null = null;
+  /** Every camera's deviceId, once permission has made them known; more than one shows "Vaihda". */
+  let cameras = $state<string[]>([]);
   /** Bumped whenever the camera stops, so a scan loop of an earlier start ends. */
   let generation = 0;
 
@@ -32,21 +40,65 @@
     return "Kameraa ei saatu auki. Valitse kuva tai kirjoita numerot.";
   }
 
-  async function start() {
+  const SIZE = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  function open(deviceId: string | null): Promise<MediaStream> {
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: deviceId ? { deviceId: { exact: deviceId }, ...SIZE } : { facingMode: { ideal: "environment" }, ...SIZE },
+    });
+  }
+  const release = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
+  const deviceOf = (s: MediaStream) => s.getVideoTracks()[0]?.getSettings().deviceId ?? null;
+
+  async function videoInputs(): Promise<MediaDeviceInfo[]> {
+    try {
+      return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+    } catch {
+      return [];
+    }
+  }
+
+  /** Opens `deviceId`, or a back camera: Android's main one rather than whichever the browser picks. */
+  async function openCamera(deviceId: string | null, gen: number): Promise<MediaStream | null> {
+    let s: MediaStream;
+    try {
+      s = await open(deviceId);
+    } catch (e) {
+      if (!deviceId) throw e;
+      s = await open(null); // that camera is gone
+    }
+    const devices = await videoInputs();
+    cameras = devices.map((d) => d.deviceId).filter(Boolean);
+    if (gen !== generation) {
+      release(s); // closed while the permission prompt was open
+      return null;
+    }
+    const main = deviceId ? null : mainBackCamera(devices);
+    if (main && main !== deviceOf(s)) {
+      release(s);
+      try {
+        s = await open(main);
+      } catch {
+        s = await open(null);
+      }
+      if (gen !== generation) {
+        release(s);
+        return null;
+      }
+    }
+    return s;
+  }
+
+  async function start(deviceId: string | null = preferred) {
     error = "";
     starting = true;
     warmUpDecoder();
     const gen = ++generation;
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      });
-      if (gen !== generation) {
-        s.getTracks().forEach((t) => t.stop()); // closed while the permission prompt was open
-        return;
-      }
+      const s = await openCamera(deviceId, gen);
+      if (!s) return;
       stream = s;
+      preferred = deviceOf(s);
       active = true;
       await tick();
       if (!video) throw new Error("no video element");
@@ -59,6 +111,13 @@
     } finally {
       starting = false;
     }
+  }
+
+  function switchCamera() {
+    const next = nextCamera(cameras, stream ? deviceOf(stream) : preferred);
+    if (!next) return;
+    stop();
+    void start(next);
   }
 
   function stop() {
@@ -150,8 +209,9 @@
 <div class="flex flex-wrap gap-2">
   {#if active}
     <button class="btn" onclick={stop}><Icon name="x" /> Sulje kamera</button>
+    {#if cameras.length > 1}<button class="btn" onclick={switchCamera}><Icon name="repeat" /> Vaihda kameraa</button>{/if}
   {:else if hasCamera}
-    <button class="btn btn-primary" disabled={disabled || starting} onclick={start}><Icon name="camera" /> {starting ? "Avataan kameraa…" : "Avaa kamera"}</button>
+    <button class="btn btn-primary" disabled={disabled || starting} onclick={() => start()}><Icon name="camera" /> {starting ? "Avataan kameraa…" : "Avaa kamera"}</button>
   {/if}
   <button class="btn" disabled={disabled || reading} onclick={() => fileInput?.click()}>
     <Icon name="image" /> {reading ? "Luetaan kuvaa…" : "Valitse kuva"}
