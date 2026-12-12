@@ -290,7 +290,7 @@
 {/if}
 
 <!-- Always there (empty), so screen readers hear what was logged. -->
-<div class="pointer-events-none fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" role="status">
+<div class="pointer-events-none fixed inset-x-3 bottom-[calc(5rem+var(--inset-bottom))] z-30 flex justify-center" role="status">
   {#if note}
     <p class="notice pointer-events-auto m-0 max-w-full shadow-[0_3px_10px_rgb(0_0_0/25%)]">
       <span class="min-w-0 truncate">{note.text}</span>

@@ -1,10 +1,10 @@
 <script lang="ts">
   import "#lib/polyfills.ts";
   import "../app.css";
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import { api, ApiError } from "#lib/api.ts";
+  import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
   import JuoTab from "#lib/JuoTab.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
@@ -12,6 +12,7 @@
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal } from "#lib/local/store.ts";
+  import { framed, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
@@ -22,7 +23,8 @@
   const onLogin = $derived(["/login", "/signup", "/liity", "/jam"].includes(page.url.pathname) || page.url.pathname.startsWith("/liity/"));
   // Event screens are opened by a link and need no account; so is the Discord Activity's screen,
   // matched by route: inside Discord the address is / with launch parameters (src/hooks.ts).
-  const onScreen = $derived(["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord");
+  // Telegram Web's frame of the Mini App only offers a browser (routes/tg): no session reaches it.
+  const onScreen = $derived(["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord" || (page.route.id === "/tg" && framed));
   // The help, terms and privacy texts can be read before signing in.
   const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
 
@@ -41,11 +43,42 @@
   const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
 
+  // Telegram's back button in the Mini App: back through the pages opened here, or home.
+  let miniApp: ReturnType<typeof startMiniApp> | null = null;
+  let depth = 0;
+  afterNavigate((nav) => {
+    // Links push a page; goto() mostly redirects with replaceState, so it isn't counted (going
+    // home early beats a back button that does nothing at the start of the history).
+    if (nav.type === "link") depth++;
+    else if (nav.type === "popstate") depth = Math.max(0, depth + (nav.delta ?? -1));
+  });
+  function back() {
+    if (depth > 0) history.back();
+    else goto("/", { replaceState: true });
+  }
+  $effect(() => {
+    const visible = session.ready && page.url.pathname !== "/" && !onLogin; // read first: these are what the effect follows
+    miniApp?.backButton(visible);
+  });
+
   onMount(async () => {
     registerServiceWorker();
+    const launch = takeLaunch();
     if (onScreen) {
       session.ready = true;
       return;
+    }
+    if (launch) {
+      // The bot's Mini App: Telegram has said who opened it, so sign in as them (see miniapp.ts).
+      session.miniApp = true;
+      miniApp = startMiniApp(launch, back);
+      if (launch.initData) {
+        try {
+          await api.signInWithMiniApp(launch.initData);
+        } catch (e) {
+          session.notice = e instanceof ApiError && e.code === "not_registered" ? errorText(e) : `Automaattinen kirjautuminen ei onnistunut: ${errorText(e)}`;
+        }
+      }
     }
     try {
       session.me = await api.me();
@@ -104,9 +137,10 @@
           <span class="max-[40rem]:hidden">{item.label}</span><Icon name={item.icon} />
         </a>
       {/each}
-      <!-- A local account has nothing to sign out of (Settings can delete it or move it online).
+      <!-- A local account has nothing to sign out of (Settings can delete it or move it online), and
+           the Mini App would sign in again on its next launch.
            Phones sign out in Settings, except a suspended account, which has no tab bar or Settings. -->
-      {#if !session.local}
+      {#if !session.local && !session.miniApp}
         <button class={[navButton, links.length > 0 && "max-[40rem]:hidden"]} onclick={logout} aria-label="Kirjaudu ulos" title="Kirjaudu ulos">
           <Icon name="logout" />
         </button>
@@ -172,8 +206,8 @@
        The spacer keeps the end of the page from hiding behind the bar and Juo's raised circle.
        The bar's background and top line are its ::before at z -1, so that Juo's dimming overlay
        (inside the bar's stacking context, at -z-10) falls between them and the page. -->
-  <div class="hidden h-[calc(5.25rem+env(safe-area-inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
-  <nav class="fixed inset-x-0 bottom-0 z-20 hidden pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex" aria-label="Päävalikko">
+  <div class="hidden h-[calc(5.25rem+var(--inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
+  <nav class="fixed inset-x-0 bottom-0 z-20 hidden pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex" aria-label="Päävalikko">
     {#each tabs as item (item.href)}
       {#if item.href === "/log"}
         <!-- The main action: a bigger circle rising out of the bar; hold it for quick drinks. -->

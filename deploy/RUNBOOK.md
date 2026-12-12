@@ -279,3 +279,17 @@ Casting sends an event screen to a Chromecast, Google TV or Nest smart display. 
 
 **Roll back**: remove `CAST_APP_ID` and restart. The buttons and Google's scripts are gone.
 
+
+## 12. Telegram Mini App
+
+The website opens inside Telegram from the bot, already signed in. Telegram opens `/tg` (`web/src/routes/tg`) with signed launch data in the address fragment; the page posts it to `/api/auth/telegram/miniapp`, which checks the signature with the bot token and signs in that Telegram login's account, as the login button does. Nothing to configure on the server: it needs only the website.
+
+1. BotFather → the bot → *Bot Settings* → *Configure Mini App* → *Enable Mini App*, URL `https://blakkiskili.party/tg`. This is the app on the bot's profile and in its chat header, and it can be opened with `https://t.me/<bot>?startapp`.
+2. Optionally the chat's menu button as well: BotFather → `/setmenubutton` → the bot → URL `https://blakkiskili.party/tg`, title e.g. `Avaa`. (The menu button replaces the commands list button in private chats.)
+3. Check on a phone: open the bot, tap *Open* (or the menu button). The home page appears signed in, in Telegram's light or dark theme; Telegram's back button appears on other pages; a `t.me` link opens in Telegram and an outside link in the browser. Settings has no *Kirjaudu ulos*.
+
+**Telegram Web** (web.telegram.org) shows the app in a frame, where our session cookie can't reach (it is `SameSite=Lax`). `/tg` is the only page that frame may load (`MINI_APP_FRAME_ANCESTORS`); it shows *Avaa selaimessa* there and nothing else. `curl -sI https://blakkiskili.party/tg` shows `frame-ancestors https://web.telegram.org`; every other page says `'none'`.
+
+**Someone without an account** sees the sign-in page with a note to create one in the bot first. If the webview was signed in as someone else (a Telegram app with several accounts shares it), that session is ended.
+
+**Roll back**: in BotFather turn the Mini App off (and the menu button back to commands, `/setmenubutton` → *Default*). The route stays, harmlessly: it only accepts launch data signed with our bot token.

@@ -1,10 +1,10 @@
-// The site's config, signing in (Telegram's login page or a /web link) and signing out.
+// The site's config, signing in (Telegram's login page, the bot's Mini App or a /web link) and signing out.
 
 import { CATALOG } from "../../lib/catalog.ts";
 import { toStandardDrinks } from "../../lib/units.ts";
 import type { Config } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import { verifyTelegramLogin } from "../telegram.ts";
+import { verifyMiniAppInitData, verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Routes } from "./context.ts";
 import { limitByIp, user, whileSuspended } from "./guards.ts";
 
@@ -53,6 +53,33 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
         const identityId = services.identities.key({ platform: "telegram", platformUserId: check.telegramId });
         const accountId = services.identities.accountOf(identityId);
         if (!accountId) return fail(404, "not_registered");
+        const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
+        return signedIn(sessionToken, expiresAt);
+      }),
+    },
+
+    // The bot's Mini App (web/src/lib/miniapp.ts): the page opened inside Telegram posts its launch
+    // data, signed by Telegram for whoever opened it. Every launch does this, so a browser already
+    // signed in with that same Telegram login keeps its session instead of piling up new ones; one
+    // signed in as anyone else is signed out (its live pages too), then signed in as this person if
+    // they have an account. (A Telegram app with several accounts shares one webview's cookies.)
+    "/api/auth/telegram/miniapp": {
+      POST: signInLimit(async (c) => {
+        const data = await c.body();
+        if (!data) return fail(400, "bad_request");
+        const check = verifyMiniAppInitData(data.initData, opts.botToken, now());
+        if (!check.ok) return fail(check.reason === "expired" ? 401 : 400, check.reason);
+        const identityId = services.identities.key({ platform: "telegram", platformUserId: check.telegramId });
+        const accountId = services.identities.accountOf(identityId);
+        const current = c.req.cookies.get(cookies.session);
+        const existing = current ? services.webSessions.authenticate(current) : null;
+        if (accountId && existing?.accountId === accountId && existing.identityId === identityId) return json({ ok: true });
+        if (current) {
+          services.webSessions.revoke(current);
+          live.endSession(current);
+        }
+        // Someone without an account sees nobody's data, not the last person's in this webview.
+        if (!accountId) return json({ error: "not_registered" }, 404, current ? { "set-cookie": cookies.clear(cookies.session) } : {});
         const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
         return signedIn(sessionToken, expiresAt);
       }),

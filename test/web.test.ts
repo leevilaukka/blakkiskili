@@ -8,7 +8,7 @@ import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { contentSecurityPolicy, inlineScriptHashes, StaticSite } from "../src/web/static.ts";
-import { LOGIN_MAX_AGE_S, verifyTelegramLogin } from "../src/web/telegram.ts";
+import { LOGIN_MAX_AGE_S, MINI_APP_MAX_AGE_S, verifyMiniAppInitData, verifyTelegramLogin } from "../src/web/telegram.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { LOGIN_LINK_TTL_MS, SESSION_TTL_MS } from "../src/services/websessions.ts";
 import { Products } from "../src/services/products.ts";
@@ -31,6 +31,17 @@ function signed(fields: Record<string, string | number>, token = BOT_TOKEN) {
   const secret = createHash("sha256").update(token).digest();
   return { ...fields, hash: createHmac("sha256", secret).update(check).digest("hex") };
 }
+
+/** Mini App launch data as Telegram signs it (fields URL-encoded, `hash` over the rest). */
+function initData(fields: Record<string, string | number>, token = BOT_TOKEN) {
+  const check = Object.keys(fields)
+    .sort()
+    .map((k) => `${k}=${fields[k]}`)
+    .join("\n");
+  const secret = createHmac("sha256", "WebAppData").update(token).digest();
+  return new URLSearchParams({ ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, String(v)])), hash: createHmac("sha256", secret).update(check).digest("hex") }).toString();
+}
+const miniAppUser = (id: number) => JSON.stringify({ id, first_name: "Alice", language_code: "fi", allows_write_to_pm: true });
 
 const apps: ReturnType<typeof serveTestApp>[] = [];
 afterEach(() => {
@@ -101,6 +112,29 @@ describe("Telegram login widget", () => {
 
   test("non-scalar values are malformed", () => {
     expect(verifyTelegramLogin({ ...signed(fields()), username: { a: 1 } }, BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
+  });
+});
+
+describe("Mini App launch data", () => {
+  const now = 1_800_000_000_000;
+  const at = Math.floor(now / 1000);
+
+  test("accepts Telegram's signature, with or without the Ed25519 field under the hash", () => {
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at }), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at, signature: "sig" }), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
+    // signed without `signature`, which is then added next to the hash
+    const outside = `${initData({ user: miniAppUser(7), auth_date: at })}&signature=sig`;
+    expect(verifyMiniAppInitData(outside, BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
+  });
+
+  test("an added field, a repeated key or a missing user fails", () => {
+    expect(verifyMiniAppInitData(`${initData({ user: miniAppUser(7), auth_date: at })}&start_param=x`, BOT_TOKEN, now)).toEqual({ ok: false, reason: "bad_signature" });
+    const repeated = `user=${encodeURIComponent(miniAppUser(8))}&${initData({ user: miniAppUser(7), auth_date: at })}`;
+    expect(verifyMiniAppInitData(repeated, BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
+    expect(verifyMiniAppInitData(initData({ auth_date: at }), BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
+    expect(verifyMiniAppInitData(initData({ user: JSON.stringify({ id: "7" }), auth_date: at }), BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at + 120 }), BOT_TOKEN, now)).toEqual({ ok: false, reason: "expired" });
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at - MINI_APP_MAX_AGE_S }), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
   });
 });
 
@@ -193,6 +227,51 @@ describe("API: sign-in", () => {
     expect(forged.status).toBe(400);
     const old = await call("POST", "/api/auth/telegram", { body: signed({ id: 1, auth_date: Math.floor(clock.now / 1000) - 3600 }) });
     expect(old.status).toBe(401);
+  });
+
+  test("Mini App launch data signs in, and a launch already signed in keeps its session", async () => {
+    const { call, clock, services, alice, bob, telegramCookie } = world();
+    const now = Math.floor(clock.now / 1000);
+    const res = await call("POST", "/api/auth/telegram/miniapp", { body: { initData: initData({ user: miniAppUser(1), auth_date: now, query_id: "AAE" }) } });
+    expect(res.status).toBe(200);
+    const cookie = res.headers.get("set-cookie")!;
+    expect(cookie).toMatch(/^__Host-kili=[\w-]{40,};/);
+    expect(services.webSessions.count(alice.id)).toBe(1);
+
+    // Opened again in the same webview: the same login's session stays, nothing new is made.
+    const again = await call("POST", "/api/auth/telegram/miniapp", { cookie: cookie.split(";")[0], body: { initData: initData({ user: miniAppUser(1), auth_date: now }) } });
+    expect(again.status).toBe(200);
+    expect(again.headers.get("set-cookie")).toBeNull();
+    expect(services.webSessions.count(alice.id)).toBe(1);
+
+    // Signed in as Bob in that webview, Alice's launch signs Bob out and Alice in.
+    const bobs = telegramCookie(bob.id, 2);
+    const switched = await call("POST", "/api/auth/telegram/miniapp", { cookie: bobs, body: { initData: initData({ user: miniAppUser(1), auth_date: now }) } });
+    expect(switched.status).toBe(200);
+    expect(switched.headers.get("set-cookie")).toMatch(/^__Host-kili=/);
+    expect(services.webSessions.authenticate(bobs.split("=")[1]!)).toBeNull();
+
+    // Someone without an account opening it there signs Alice out rather than seeing her data.
+    const alices = telegramCookie(alice.id, 1);
+    const stranger = await call("POST", "/api/auth/telegram/miniapp", { cookie: alices, body: { initData: initData({ user: miniAppUser(999), auth_date: now }) } });
+    expect(stranger.status).toBe(404);
+    expect(stranger.headers.get("set-cookie")).toMatch(/^__Host-kili=;/);
+    expect(services.webSessions.authenticate(alices.split("=")[1]!)).toBeNull();
+  });
+
+  test("Mini App launch data: unregistered, forged, other bot's, expired and malformed", async () => {
+    const { call, clock } = world();
+    const now = Math.floor(clock.now / 1000);
+    const post = (data: unknown) => call("POST", "/api/auth/telegram/miniapp", { body: { initData: data } });
+    const unknown = await post(initData({ user: miniAppUser(999), auth_date: now }));
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toEqual({ error: "not_registered" });
+    const forged = initData({ user: miniAppUser(2), auth_date: now }).replace(encodeURIComponent(miniAppUser(2)), encodeURIComponent(miniAppUser(1)));
+    expect((await post(forged)).status).toBe(400);
+    expect((await post(initData({ user: miniAppUser(1), auth_date: now }, "456:OTHER"))).status).toBe(400);
+    expect((await post(initData({ user: miniAppUser(1), auth_date: now - MINI_APP_MAX_AGE_S - 1 }))).status).toBe(401);
+    expect((await post(42)).status).toBe(400);
+    expect((await post("x".repeat(5000))).status).toBe(400);
   });
 
   test("login links from /web redeem once", async () => {
@@ -990,6 +1069,13 @@ describe("static site", () => {
     // PWA: a new service worker is noticed on the next visit; the manifest has its own type.
     expect((await s.serve("/service-worker.js")).headers.get("cache-control")).toBe("no-cache");
     expect((await s.serve("/manifest.webmanifest")).headers.get("content-type")).toContain("application/manifest+json");
+  });
+
+  test("only the Mini App's entry page may be framed, and only by Telegram Web", async () => {
+    const { site: s } = site();
+    const ancestors = async (path: string) => /frame-ancestors ([^;]+)/.exec((await s.serve(path)).headers.get("content-security-policy") ?? "")?.[1];
+    expect(await ancestors("/tg")).toBe("https://web.telegram.org");
+    for (const path of ["/", "/tg/x", "/tgx", "/settings", "/login"]) expect(await ancestors(path)).toBe("'none'");
   });
 
   test("no page may load Telegram's widget (sign-in is a redirect)", async () => {

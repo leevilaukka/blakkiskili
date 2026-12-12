@@ -461,9 +461,10 @@
       {/if}
       Jos olet kirjautunut esimerkiksi kaverin puhelimella tai kadotit laitteen, voit kirjautua ulos kaikkialta. Ryhmien näyttölinkit eivät ole kirjautumisia, joten ne pysyvät voimassa: ne perutaan ryhmän sivulla.
     </p>
-    <!-- On phones this is the only sign-out: the header has no button for it there. -->
+    <!-- On phones this is the only sign-out: the header has no button for it there. The Mini App
+         has none: it signs in again whenever Telegram opens it. -->
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {#if !session.local}
+      {#if !session.local && !session.miniApp}
         <button class="btn" disabled={outBusy} onclick={logout}><Icon name="logout" /> Kirjaudu ulos</button>
       {/if}
       <button class="btn btn-danger" disabled={outBusy} onclick={logoutEverywhere}><Icon name="logout" /> Kirjaudu ulos kaikkialta</button>

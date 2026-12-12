@@ -60,6 +60,15 @@ export function activityFrameAncestors(applicationId: string): string {
 }
 
 /**
+ * The bot's Telegram Mini App opens here (RUNBOOK §12, web/src/routes/tg). Telegram's apps open it
+ * in their own webview, unframed; Telegram Web (web.telegram.org) frames it, and there the page
+ * only offers to open the site in a browser (cookies don't reach a cross-site frame), so this one
+ * page may be framed by it. Every other page stays 'none', and /tg links nowhere in the frame.
+ */
+export const MINI_APP_PATH = "/tg";
+export const MINI_APP_FRAME_ANCESTORS = "https://web.telegram.org";
+
+/**
  * Google Cast (CAST_APP_ID): the only two pages that may run Google's scripts, which can't be
  * self-hosted. The receiver's SDK talks to the Cast device it runs on over a local WebSocket. The
  * sender's loader takes its script from Chrome's built-in Cast component (the two extension ids in
@@ -187,6 +196,7 @@ export class StaticSite {
     // Only the app's shell gets the page's preview; the meta tags don't change the script hashes.
     const html = this.meta && shell ? withMeta(cached.html, this.meta(pathname)) : cached.html;
     let csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;
+    if (shell && pathname === MINI_APP_PATH) csp = contentSecurityPolicy(cached.hashes, MINI_APP_FRAME_ANCESTORS);
     if (shell && this.cast && Object.hasOwn(CAST_POLICIES, pathname)) csp = contentSecurityPolicy(cached.hashes, "'none'", CAST_POLICIES[pathname]);
     return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }), csp);
   }

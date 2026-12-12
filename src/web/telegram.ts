@@ -1,4 +1,5 @@
-// Verifies the data the Telegram Login Widget hands to the page.
+// Verifies what Telegram hands to the page: the Login Widget's data (signing in on the site) and
+// the Mini App's launch data (the site opened inside Telegram). The widget:
 // https://core.telegram.org/widgets/login#checking-authorization
 //
 // The widget signs the user's fields with HMAC-SHA256 under SHA256(bot token). We recompute the
@@ -36,5 +37,56 @@ export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: numb
   if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(authDate)) return { ok: false, reason: "malformed" };
   const age = nowMs / 1000 - authDate;
   if (age > LOGIN_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
+  return { ok: true, telegramId: id };
+}
+
+// The bot's Mini App: Telegram opens the site with signed launch data (`initData`, the
+// `tgWebAppData` fragment parameter) for the person who opened it.
+// https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+//
+// The data-check-string is every field but `hash`, sorted, as key=value lines; the key is
+// HMAC-SHA256 of the bot token keyed with "WebAppData". Clients since Bot API 8.0 also send a
+// `signature` (Ed25519, for third parties). Telegram's text leaves it unclear whether the bot's
+// hash covers it, so both forms are accepted: either one was computed with our bot token.
+//
+// Only `user.id` is used. Each launch signs in afresh, so the age limit only has to cover loading
+// the page; an hour also allows for a slow network, and nothing is replayable after that.
+
+export const MINI_APP_MAX_AGE_S = 60 * 60;
+const INIT_DATA_MAX_LENGTH = 4096;
+
+export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs: number): LoginCheck {
+  if (typeof initData !== "string" || initData.length === 0 || initData.length > INIT_DATA_MAX_LENGTH) return { ok: false, reason: "malformed" };
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+  if (hash === null || !/^[0-9a-f]{64}$/.test(hash)) return { ok: false, reason: "malformed" };
+  const fields = new Map<string, string>();
+  for (const [key, value] of params) {
+    if (key === "hash") continue;
+    if (fields.has(key)) return { ok: false, reason: "malformed" }; // a repeated key could hide one from the check
+    fields.set(key, value);
+  }
+
+  const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
+  const given = Buffer.from(hash, "hex");
+  const matches = (keys: string[]) => {
+    const check = keys.sort().map((k) => `${k}=${fields.get(k)}`).join("\n");
+    const expected = createHmac("sha256", secret).update(check).digest();
+    return timingSafeEqual(given, expected);
+  };
+  const keys = [...fields.keys()];
+  if (!matches(keys) && !(fields.has("signature") && matches(keys.filter((k) => k !== "signature")))) return { ok: false, reason: "bad_signature" };
+
+  let user: unknown;
+  try {
+    user = JSON.parse(fields.get("user") ?? "");
+  } catch {
+    return { ok: false, reason: "malformed" };
+  }
+  const id = typeof user === "object" && user !== null ? (user as { id?: unknown }).id : undefined;
+  const authDate = Number(fields.get("auth_date"));
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(authDate)) return { ok: false, reason: "malformed" };
+  const age = nowMs / 1000 - authDate;
+  if (age > MINI_APP_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
   return { ok: true, telegramId: id };
 }

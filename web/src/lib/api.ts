@@ -122,6 +122,8 @@ const server = {
   undo: () => request<DrinkItem>("POST", "/api/drinks/undo", {}),
   remove: (id: number) => request<{ ok: true }>("DELETE", `/api/drinks/${id}`),
   signInWithTelegram: (widgetData: unknown) => request<{ ok: true }>("POST", "/api/auth/telegram", widgetData),
+  /** The Mini App's launch data (#lib/miniapp.ts). */
+  signInWithMiniApp: (initData: string) => request<{ ok: true }>("POST", "/api/auth/telegram/miniapp", { initData }),
   signInWithLink: (token: string) => request<{ ok: true }>("POST", "/api/auth/link", { token }),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout", {}),
   logoutEverywhere: () => request<{ ok: true; sessions: number }>("POST", "/api/auth/logout-all", {}),
@@ -206,7 +208,7 @@ const local = localApi((id, key) => request<ServingDrink>("GET", `/api/products/
 /** Calls that go to the server for a local account too: nothing personal in them. */
 const ALWAYS_SERVER = new Set<string>([
   "config", "docs", "products", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
-  "passkeySignupOptions", "signInWithTelegram", "signInWithLink", "openScreen", "screen", "jamPreview",
+  "passkeySignupOptions", "signInWithTelegram", "signInWithMiniApp", "signInWithLink", "openScreen", "screen", "jamPreview",
 ]);
 
 type Fn = (...args: never[]) => Promise<unknown>;
