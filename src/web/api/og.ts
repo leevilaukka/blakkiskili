@@ -18,7 +18,7 @@ import { limitByIp } from "./guards.ts";
 import { isJamCode, pikakutsu } from "./groups.ts";
 
 const SITE_TITLE = "Bläkkiskili";
-const SITE_DESCRIPTION = "Promillearvio, juomapäiväkirja ja ryhmät. Telegram-botti ja nettisivu.";
+const SITE_DESCRIPTION = "Promillearvio, juomapäiväkirja ja ryhmät. Telegramissa, Discordissa ja verkossa.";
 const PAGE_TITLES: Record<string, string> = { "/help": "Ohje", "/terms": "Käyttöehdot", "/privacy": "Tietosuoja" };
 /** A card is drawn once and reused this long (crawlers ask again when the link is shared again). */
 const CARD_TTL_MS = 5 * MINUTE_MS;

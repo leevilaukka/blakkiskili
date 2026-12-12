@@ -1,7 +1,7 @@
 {
   "name": "blakkiskili",
   "version": "2.0.0",
-  "description": "Telegram bot that estimates blood alcohol concentration. Bun + TypeScript, based on the original Bläkkisvuohi.",
+  "description": "Blood alcohol estimates, a drink log and groups on Telegram, Discord and the web. Bun + TypeScript, based on the original Bläkkisvuohi.",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,

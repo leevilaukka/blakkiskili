@@ -67,7 +67,7 @@ export function siteCardSvg(f: CardFrame): string {
   <text x="${X}" y="320" font-size="44" fill="#fff">Porukan promillet</text>
   <text font-size="28" fill="${INK_SOFT}">
     <tspan x="${X}" y="420">Promillearvio, juomapäiväkirja ja ryhmät.</tspan>
-    <tspan x="${X}" y="460">Telegram-botti ja nettisivu.</tspan>
+    <tspan x="${X}" y="460">Telegramissa, Discordissa ja verkossa.</tspan>
   </text>`,
     f,
   );
