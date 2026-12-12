@@ -91,7 +91,7 @@
   {#if groups === null}
     <p class="text-secondary">Ladataan…</p>
   {:else if groups.length === 0}
-    <p class="card text-secondary">Et ole vielä missään ryhmässä. Luo ryhmä tai liity kutsulinkillä. Telegram-ryhmät ilmestyvät tänne, kun sanot ryhmässä /moro.</p>
+    <p class="card text-secondary">Et ole vielä missään ryhmässä. Luo ryhmä tai liity kutsulinkillä. Telegram-ryhmät ilmestyvät tänne, kun sanot ryhmässä /moro tai avaat ryhmän sivun, esimerkiksi näytön QR-koodilla.</p>
   {:else}
     <ul class="mb-6 grid gap-2">
       {#each groups as g (g.id)}

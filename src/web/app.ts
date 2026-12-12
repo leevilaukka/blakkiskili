@@ -38,6 +38,7 @@ import { screenRoutes } from "./api/screens.ts";
 import { createViews } from "./api/views.ts";
 import { cookieJar, fail } from "./http.ts";
 import { GroupAdmins } from "./groupadmins.ts";
+import { GroupJoin } from "./groupjoin.ts";
 import { GroupPhotos, GroupPictures, ProductPhotos } from "./photos.ts";
 import { withSecurityHeaders } from "./static.ts";
 
@@ -51,6 +52,7 @@ export function createWebApp(opts: WebAppOptions) {
   const { services } = opts;
   const now = () => services.deps.now();
   const groupAdmins = opts.groupAdmins ?? new GroupAdmins(services, { botToken: opts.botToken });
+  const groupJoin = opts.groupJoin ?? new GroupJoin(services, { botToken: opts.botToken, discordMember: opts.discordMember });
   const pictures = new GroupPictures(services, opts.groupPhotos ?? new GroupPhotos({ botToken: opts.botToken }), opts.guildIcons);
   const views = createViews(services, now, (groupId) => pictures.has(groupId), (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
   const auth = opts.auth ?? { passkeys: false, local: false };
@@ -75,6 +77,7 @@ export function createWebApp(opts: WebAppOptions) {
     photos: opts.photos ?? new ProductPhotos(),
     pictures,
     groupAdmins,
+    groupJoin,
     auth: {
       providers,
       oauth,
@@ -97,6 +100,7 @@ export function createWebApp(opts: WebAppOptions) {
       api: new RateLimiter(120, 60_000, now),
       photo: new RateLimiter(600, 60_000, now),
       barcode: new RateLimiter(30, 60_000, now),
+      join: new RateLimiter(20, 60_000, now),
     },
   };
 

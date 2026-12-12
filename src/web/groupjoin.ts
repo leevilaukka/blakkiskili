@@ -1,0 +1,125 @@
+// Joining a Telegram chat's or Discord server's group from the website, for someone who is in the
+// chat or server but hasn't said /moro there. Telegram or Discord is asked whether the person is
+// really in it (the group's page and QR code are public enough to be seen on a screen), and only
+// then are they added, as /moro would. Only ids of the chat or server and of the person's own
+// login on that platform go out; the answer is not kept.
+//
+// Groups can only be joined once they exist and their chat or server is known (rememberChat for
+// Telegram, the server id for Discord); nothing is created here.
+
+import type { Services } from "../services/index.ts";
+import { fetchInit } from "./photos.ts";
+
+export type Membership = "in" | "out" | "unknown";
+
+export interface GroupJoinOptions {
+  botToken: string;
+  /** Bot API base, for tests. */
+  apiUrl?: string;
+  fetch?: typeof fetch;
+  /** Whether a Discord user is in a server (DiscordApi.guildMember); without the Discord bot, Discord groups can't be joined here. */
+  discordMember?: (guildId: string, userId: string) => Promise<Membership>;
+}
+
+/** What a person could join: its name is all the page shows before they have. */
+export interface Joinable {
+  kind: "telegram" | "discord";
+  name: string | null;
+}
+
+const TIMEOUT_MS = 4000;
+/** How long a confirmed "in" lets the person see the group's picture on the join card. */
+const CONFIRMED_MS = 5 * 60_000;
+const MAX_CONFIRMED = 2000;
+const IN = new Set(["creator", "administrator", "member"]);
+
+/** URLs carry the bot token: never log them. */
+export class GroupJoin {
+  private readonly fetchFn: typeof fetch;
+  private readonly api: string;
+
+  /** "account:group" → when the platform last said the account is in it; in memory only, oldest first. */
+  private readonly confirmed = new Map<string, number>();
+
+  constructor(
+    private readonly services: Services,
+    private readonly opts: GroupJoinOptions,
+  ) {
+    this.fetchFn = opts.fetch ?? fetch;
+    this.api = (opts.apiUrl ?? "https://api.telegram.org").replace(/\/+$/, "");
+  }
+
+  /** The group, if it is a Telegram or Discord one that can be joined from here; null otherwise. */
+  joinable(groupId: string): Joinable | null {
+    const { groups } = this.services;
+    const info = groups.get(groupId);
+    if (!info) return null;
+    if (info.kind === "telegram") return groups.telegramChatId(groupId) === null ? null : { kind: "telegram", name: info.name };
+    if (info.kind === "discord") return this.opts.discordMember && groups.discordGuildId(groupId) ? { kind: "discord", name: info.name } : null;
+    return null;
+  }
+
+  /**
+   * Whether Telegram or Discord says the account's login on the group's platform is in the chat or
+   * server. Adds nobody. "out" also covers having no login on that platform.
+   */
+  async check(groupId: string, accountId: string): Promise<{ result: "in" | "out" | "unknown" | "already_member" | "not_found"; what?: Joinable }> {
+    const { groups, identities } = this.services;
+    const what = this.joinable(groupId);
+    if (!what) return { result: "not_found" };
+    if (groups.isMemberOf(accountId, groupId)) return { result: "already_member", what };
+    const addresses = identities.contacts(accountId).filter((c) => c.platform === what.kind).map((c) => c.address);
+    let where: Membership = "out";
+    for (const address of addresses) {
+      const answer = what.kind === "telegram" ? await this.telegram(groups.telegramChatId(groupId)!, address) : await this.opts.discordMember!(groups.discordGuildId(groupId)!, address);
+      if (answer === "in") {
+        this.remember(groupId, accountId);
+        return { result: "in", what };
+      }
+      if (answer === "unknown") where = "unknown";
+    }
+    return { result: where, what };
+  }
+
+  private remember(groupId: string, accountId: string) {
+    const key = `${accountId}:${groupId}`;
+    this.confirmed.delete(key);
+    this.confirmed.set(key, this.services.deps.now());
+    if (this.confirmed.size > MAX_CONFIRMED) this.confirmed.delete(this.confirmed.keys().next().value!);
+  }
+
+  /** Whether the platform said a moment ago (check()) that the account is in the chat or server: enough to show the group's picture on the join card. */
+  confirmedIn(groupId: string, accountId: string): boolean {
+    const at = this.confirmed.get(`${accountId}:${groupId}`);
+    return at !== undefined && this.services.deps.now() - at < CONFIRMED_MS;
+  }
+
+  /** Adds the account to the group if its login on the group's platform is in the chat or server (as check() says). */
+  async join(groupId: string, accountId: string): Promise<"joined" | "already_member" | "not_found" | "out" | "unknown"> {
+    const { result, what } = await this.check(groupId, accountId);
+    if (result !== "in") return result;
+    const { groups } = this.services;
+    if (what!.kind === "telegram") groups.join(accountId, groups.telegramChatId(groupId)!);
+    else groups.joinDiscord(accountId, groups.discordGuildId(groupId)!, null);
+    return "joined";
+  }
+
+  private async telegram(chatId: number, address: string): Promise<Membership> {
+    const userId = Number(address);
+    if (!Number.isSafeInteger(userId)) return "out";
+    try {
+      const res = await this.fetchFn(`${this.api}/bot${this.opts.botToken}/getChatMember?chat_id=${chatId}&user_id=${userId}`, fetchInit("application/json", TIMEOUT_MS));
+      // 400: not a participant of this chat (or the chat is gone). 403: the bot was removed, so it can't tell.
+      if (res.status === 400) {
+        await res.body?.cancel().catch(() => {});
+        return "out";
+      }
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; result?: { status?: unknown; is_member?: unknown } } | null;
+      if (!res.ok || !body?.ok || !body.result) return "unknown";
+      const { status, is_member } = body.result;
+      return typeof status === "string" && (IN.has(status) || (status === "restricted" && is_member === true)) ? "in" : "out";
+    } catch {
+      return "unknown";
+    }
+  }
+}

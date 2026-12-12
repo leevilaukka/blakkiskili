@@ -22,6 +22,8 @@ export interface WebServerOptions {
   messageAccount?: WebAppOptions["messageAccount"];
   /** Discord server icons (see WebAppOptions.guildIcons). */
   guildIcons?: WebAppOptions["guildIcons"];
+  /** Discord server membership (see WebAppOptions.discordMember). */
+  discordMember?: WebAppOptions["discordMember"];
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
   /** The Discord bot, when configured (see WebAppOptions.discordBot). */
@@ -67,7 +69,7 @@ function readLogo(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -78,6 +80,7 @@ export function startWebServer({ config, services, botUsername, notifyAdmins, me
     discordBot,
     discordActivity,
     guildIcons,
+    discordMember,
     notifyAdmins,
     messageAccount,
     docs: docsHtml(config),

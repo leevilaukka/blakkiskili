@@ -9,7 +9,7 @@ import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import { isScreenPresence, type JamPreview } from "../../../shared/api.ts";
+import { isScreenPresence, type GroupJoinPreview, type JamPreview } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 
 interface Group {
@@ -19,7 +19,7 @@ interface Group {
 }
 type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
 
-export function groupRoutes({ services, views, live, groupAdmins, pictures }: Api): Routes {
+export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pictures }: Api): Routes {
   const { groups, screens } = services;
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
@@ -80,6 +80,34 @@ export function groupRoutes({ services, views, live, groupAdmins, pictures }: Ap
       }),
     },
 
+    // Opening the page of a Telegram chat's or Discord server's group by someone who isn't in it
+    // yet (a screen's QR code). GET asks Telegram or Discord whether they are in the chat or
+    // server (it adds nobody) and only then shows the group's name; POST, from the button, joins
+    // them as /moro would. Every answer but "in" is the same 404 as for a group that doesn't exist,
+    // can't be joined from here (web groups, a chat the bot hasn't seen) or isn't theirs, and so is
+    // "couldn't ask" (Telegram or Discord down): only a confirmed "in" is ever different.
+    "/api/groups/:group/join": {
+      GET: user(
+        limitByAccount("join")(async (c) => {
+          const id = c.param("group", /^[0-9a-f]{32,64}$/);
+          if (!id) return fail(404, "not_found");
+          const { result, what } = await groupJoin.check(id, c.user.id);
+          if (!what || (result !== "in" && result !== "already_member")) return fail(404, "not_found");
+          return json({ id, kind: what.kind, name: what.name, photo: pictures.has(id) } satisfies GroupJoinPreview);
+        }),
+      ),
+
+      POST: user(
+        limitByAccount("join")(async (c) => {
+          const id = c.param("group", /^[0-9a-f]{32,64}$/);
+          if (!id) return fail(404, "not_found");
+          const r = await groupJoin.join(id, c.user.id);
+          if (r === "joined" || r === "already_member") return json({ id });
+          return fail(404, "not_found");
+        }),
+      ),
+    },
+
     "/api/groups/:group": {
       // A Telegram group's admins are asked first (cached), so the page knows whether to offer stopping any screen link.
       GET: member(async (c, g) => {
@@ -102,7 +130,8 @@ export function groupRoutes({ services, views, live, groupAdmins, pictures }: Ap
       GET: signedIn(
         limitByAccount("photo")(async (c) => {
           const id = c.param("group", /^[0-9a-f]{32,64}$/);
-          if (!id || !groups.isMemberOf(c.session.accountId, id)) return fail(404, "not_found");
+          // A member, or someone the join check has just confirmed is in the chat (the join card shows the picture).
+          if (!id || !(groups.isMemberOf(c.session.accountId, id) || groupJoin.confirmedIn(id, c.session.accountId))) return fail(404, "not_found");
           return photoResponse(await pictures.get(id), 3600);
         }),
       ),

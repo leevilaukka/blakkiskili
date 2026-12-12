@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import type { GroupView, ScreenPresence } from "../../../../../shared/api.ts";
+  import type { GroupJoinPreview, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
@@ -50,34 +50,65 @@
   }
 
   let castOffered = $state(false);
-  onMount(() => {
-    canCast().then((can) => (castOffered = can));
-    const source = new EventSource(`/api/groups/${id}/events`);
-    source.addEventListener("update", (e) => {
+  /** In the chat or server (Telegram or Discord says so) but not in the group yet: the group, with a button to join. */
+  let offer = $state<GroupJoinPreview | null>(null);
+  /** Not in the group, and Telegram or Discord doesn't put them in it either (or couldn't be asked): nothing is shown of the group. */
+  let notFound = $state(false);
+  let source: EventSource | null = null;
+
+  function connect() {
+    source?.close();
+    const s = (source = new EventSource(`/api/groups/${id}/events`));
+    s.addEventListener("update", (e) => {
       view = JSON.parse((e as MessageEvent).data);
       rename ||= view!.group.name;
       error = "";
     });
     // Deleted, or you were removed: back to the list.
-    source.addEventListener("end", () => {
-      source.close();
+    s.addEventListener("end", () => {
+      s.close();
       goto("/groups", { replaceState: true });
     });
-    source.onerror = async () => {
+    s.onerror = async () => {
       try {
         await api.group(id);
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) {
-          source.close();
-          goto("/groups", { replaceState: true });
+          s.close();
+          // Never in it (a QR code or link from a screen): Telegram or Discord says first whether they are in the chat or server, and only then is anything shown.
+          if (view) return goto("/groups", { replaceState: true });
+          try {
+            offer = await api.groupJoinPreview(id);
+          } catch {
+            notFound = true; // not in it, or it couldn't be found out: the same
+          }
         } else if (e instanceof ApiError && e.status === 401) {
-          source.close();
+          s.close();
           session.me = null;
         }
       }
     };
-    return () => source.close();
+  }
+
+  onMount(() => {
+    canCast().then((can) => (castOffered = can));
+    connect();
+    return () => source?.close();
   });
+
+  const joinHere = async () => {
+    busy = true;
+    error = "";
+    try {
+      await api.joinGroupHere(id);
+      offer = null;
+      connect();
+    } catch {
+      error = "Liittyminen ei onnistunut. Kokeile hetken päästä uudelleen.";
+    } finally {
+      busy = false;
+    }
+  };
 
   const origin = () => location.origin;
 
@@ -174,7 +205,25 @@
   </nav>
   {#if error}<p class="text-danger" role="alert">{error}</p>{/if}
 
-  {#if view}
+  {#if offer}
+    <section class="card card-panel mx-auto mt-6 max-w-[30rem] text-center">
+      <div class="mx-auto mb-3 w-fit"><GroupAvatar group={offer} large /></div>
+      <p class="m-0 text-secondary">{KIND_LABEL[offer.kind]}</p>
+      <h1 class="my-1.5 wrap-anywhere">{offer.name ?? KIND_LABEL[offer.kind]}</h1>
+      <p class="mt-3 mb-4 text-sm text-secondary">
+        {offer.kind === "telegram" ? "Telegram" : "Discord"} kertoo, että olet tässä ryhmässä, mutta et ole vielä liittynyt siihen Bläkkiskilissä. Liittyneenä näette toistenne promillearviot ja juotujen annosten määrät.
+      </p>
+      <button class="btn btn-primary w-full justify-center" disabled={busy} onclick={joinHere}><Icon name="plus" /> Liity ryhmään</button>
+    </section>
+  {:else if notFound}
+    <section class="card mx-auto mt-6 max-w-[30rem]">
+      <h1>Ryhmää ei löytynyt</h1>
+      <p class="text-secondary">
+        Ryhmää ei ole, et ole kirjautunut tilille, jolla pääsisit siihen, tai siihen ei voi liittyä tältä sivulta. Telegram-ryhmään ja Discord-palvelimelle liitytään sanomalla ryhmässä <code>/moro</code>.
+      </p>
+      <a class="btn" href="/groups">Omiin ryhmiin</a>
+    </section>
+  {:else if view}
     <div class="mb-5 flex items-center gap-3.5">
       {#if view.group.photo}<GroupAvatar group={view.group} large />{/if}
       <div class="min-w-0">

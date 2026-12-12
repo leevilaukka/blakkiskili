@@ -425,6 +425,18 @@ export interface JamPreview {
 }
 
 
+/**
+ * GET /api/groups/:group/join: what someone sees of a Telegram or Discord group they aren't in
+ * yet, but only once Telegram or Discord has confirmed they are in the chat or server.
+ */
+export interface GroupJoinPreview {
+  id: string;
+  kind: "telegram" | "discord";
+  name: string | null;
+  /** As in GroupSummary: the picture can be asked for at /api/groups/<id>/photo. */
+  photo: boolean;
+}
+
 /** What an event screen shows: no controls; members who chose so are anonymised or left out. */
 /**
  * POST /api/discord/activity: the Discord Activity's screen token (sent as `Authorization: Bearer`

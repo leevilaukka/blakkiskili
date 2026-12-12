@@ -14,6 +14,7 @@ import type { Services } from "../../services/index.ts";
 import type { WebSession } from "../../services/websessions.ts";
 import { readJsonBody, type Cookies } from "../http.ts";
 import type { GroupAdmins } from "../groupadmins.ts";
+import type { GroupJoin } from "../groupjoin.ts";
 import type { GroupPhotos, GroupPictures, GuildIcons, ProductPhotos } from "../photos.ts";
 import type { Live } from "./live.ts";
 import type { Views } from "./views.ts";
@@ -34,6 +35,10 @@ export interface WebAppOptions {
   guildIcons?: GuildIcons;
   /** Telegram group admins (they may stop any of the group's screen links); tests pass a fake fetch. */
   groupAdmins?: GroupAdmins;
+  /** Joining a Telegram or Discord group from the website after Telegram or Discord confirms the person is in it; tests pass a fake fetch. */
+  groupJoin?: GroupJoin;
+  /** Whether a Discord user is in a server (DiscordApi.guildMember); Discord groups can't be joined from the website without it. */
+  discordMember?: (guildId: string, userId: string) => Promise<"in" | "out" | "unknown">;
   /** Telegram user ids of the admins (ADMIN_IDS); they get /api/admin. */
   adminIds?: readonly number[];
   /** Sends a Telegram HTML message to the admins (new "Ilmoita virheestä" reports). Never throws. */
@@ -105,6 +110,7 @@ export interface Api {
   /** A group's Telegram photo or Discord server icon. */
   pictures: GroupPictures;
   groupAdmins: GroupAdmins;
+  groupJoin: GroupJoin;
   auth: {
     /** Configured sign-in methods, Telegram first (Config.loginProviders). */
     providers: LoginProvider[];
@@ -130,6 +136,8 @@ export interface Api {
     photo: RateLimiter;
     /** Barcode lookups may go on to the API Worker, whose per-IP limit every user of ours shares. */
     barcode: RateLimiter;
+    /** Joining a group from the website asks Telegram or Discord, so it has a small budget of its own. */
+    join: RateLimiter;
   };
 }
 

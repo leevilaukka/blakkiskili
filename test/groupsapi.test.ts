@@ -3,6 +3,7 @@ import { assignColors } from "../src/lib/chart.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { ADMINS_FRESH_MS, GroupAdmins } from "../src/web/groupadmins.ts";
+import { GroupJoin, type Membership } from "../src/web/groupjoin.ts";
 import { GroupPhotos, GuildIcons } from "../src/web/photos.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
@@ -13,7 +14,7 @@ afterEach(() => {
   for (const a of apps.splice(0)) a.close();
 });
 
-function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; adminsFetch?: typeof fetch } = {}) {
+function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; adminsFetch?: typeof fetch; joinFetch?: typeof fetch; discordMember?: (guildId: string, userId: string) => Promise<Membership> } = {}) {
   const w = setup();
   const user = (id: number, name: string, full?: string) =>
     w.services.accounts.register(tg(id), { name, fullName: full, weight: 75, height: 178, gender: "mies" }).profile;
@@ -30,6 +31,7 @@ function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; admi
     groupPhotos: extra.groupPhotos,
     guildIcons: extra.guildIcons,
     groupAdmins: new GroupAdmins(w.services, { botToken: "1:x", fetch: extra.adminsFetch ?? offline }),
+    groupJoin: new GroupJoin(w.services, { botToken: "1:x", fetch: extra.joinFetch ?? offline, discordMember: extra.discordMember }),
   });
   apps.push(app);
   const cookies = new Map<string, string>();
@@ -586,5 +588,151 @@ describe("group and screen live updates", () => {
     for (let i = 0; i < 5; i += 1) open.push(reader(await w.call("GET", "/api/screen/events", { cookie })));
     expect((await w.call("GET", "/api/screen/events", { cookie })).status).toBe(429);
     for (const o of open) await o.cancel();
+  });
+});
+
+describe("joining a Telegram or Discord group from the website", () => {
+  const CHAT = -1001234567890;
+  const GUILD = "700000000000000001";
+  /** Telegram's getChatMember: the status per user id; 400 for ids not listed. */
+  const telegram = (statuses: Record<number, string | 500>, asked: string[] = []) =>
+    (async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      asked.push(url.pathname.split("/").pop()! + url.search);
+      const status = statuses[Number(url.searchParams.get("user_id"))];
+      if (status === undefined) return Response.json({ ok: false, error_code: 400, description: "Bad Request: user not found" }, { status: 400 });
+      if (status === 500) return new Response("", { status: 500 });
+      return Response.json({ ok: true, result: { status, is_member: status === "restricted" ? true : undefined } });
+    }) as typeof fetch;
+  /** Alice is in the chat's group (so it exists, with its chat id); bob and carol are not yet. */
+  const chat = (w: ReturnType<typeof world>) => {
+    w.services.groups.join(w.alice.id, CHAT, "Kaverit");
+    w.services.groups.rememberChat(CHAT);
+    return w.services.groups.listFor(w.alice.id)[0]!.id;
+  };
+
+  test("someone Telegram says is in the chat joins, as /moro would", async () => {
+    const asked: string[] = [];
+    const w = world({ joinFetch: telegram({ 2: "member" }, asked) });
+    const id = chat(w);
+    expect((await w.call("GET", `/api/groups/${id}`, { as: w.bob })).status).toBe(404);
+    // Telegram is asked first, and the name shows only after "in"; asking adds nobody
+    expect(await w.json(await w.call("GET", `/api/groups/${id}/join`, { as: w.bob }))).toEqual({ id, kind: "telegram", name: "Kaverit", photo: true });
+    expect(w.services.groups.isMemberOf(w.bob.id, id)).toBe(false);
+    asked.length = 0;
+
+    expect(await w.json(await w.call("POST", `/api/groups/${id}/join`, { as: w.bob }))).toEqual({ id });
+    expect(asked).toEqual([`getChatMember?chat_id=${CHAT}&user_id=2`]);
+    expect((await w.call("GET", `/api/groups/${id}`, { as: w.bob })).status).toBe(200);
+    expect(w.services.groups.isMemberOf(w.bob.id, id)).toBe(true);
+    // Already in: the same answer, nothing asked again
+    expect(await w.json(await w.call("POST", `/api/groups/${id}/join`, { as: w.bob }))).toEqual({ id });
+    expect(asked).toHaveLength(1);
+  });
+
+  test("restricted members count, people who left or never were don't", async () => {
+    const w = world({ joinFetch: telegram({ 2: "restricted", 3: "left" }) });
+    const id = chat(w);
+    expect((await w.call("POST", `/api/groups/${id}/join`, { as: w.bob })).status).toBe(200);
+    const carol = await w.call("POST", `/api/groups/${id}/join`, { as: w.carol });
+    expect(carol.status).toBe(404); // the same as for a group that doesn't exist
+    expect((await w.json(carol)).error).toBe("not_found");
+    expect(w.services.groups.isMemberOf(w.carol.id, id)).toBe(false);
+    const stranger = w.services.accounts.register(tg(9), { name: "dave", weight: 75, height: 178, gender: "mies" }).profile; // 400 from Telegram
+    expect((await w.call("POST", `/api/groups/${id}/join`, { as: stranger })).status).toBe(404);
+    for (const who of [w.carol, stranger]) {
+      const res = await w.call("GET", `/api/groups/${id}/join`, { as: who }); // no name, nothing
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(await w.json(res))).not.toContain("Kaverit");
+    }
+  });
+
+  test("when Telegram can't say, nobody is added and it looks like not being in the chat", async () => {
+    const w = world({ joinFetch: telegram({ 2: 500 }) });
+    const id = chat(w);
+    const res = await w.call("POST", `/api/groups/${id}/join`, { as: w.bob });
+    expect(res.status).toBe(404); // the same as "not in it": nothing tells the two apart
+    expect((await w.json(res)).error).toBe("not_found");
+    expect(w.services.groups.isMemberOf(w.bob.id, id)).toBe(false);
+    expect((await w.call("GET", `/api/groups/${id}/join`, { as: w.bob })).status).toBe(404);
+    const offline = world(); // the fetch rejects
+    const id2 = chat(offline);
+    expect((await offline.call("POST", `/api/groups/${id2}/join`, { as: offline.bob })).status).toBe(404);
+  });
+
+  test("an account with no login on the group's platform has nothing to check", async () => {
+    const w = world({ joinFetch: telegram({ 2: "member" }) });
+    const id = chat(w);
+    const web = w.services.accounts.register({ platform: "google", platformUserId: "sub-1" } as any, { name: "eve", weight: 60, height: 165, gender: "nainen" }).profile;
+    const res = await w.call("POST", `/api/groups/${id}/join`, { as: web });
+    expect(res.status).toBe(404);
+    expect((await w.json(res)).error).toBe("not_found");
+  });
+
+  test("web groups and chats the bot hasn't seen can't be joined this way, and look like nothing", async () => {
+    const w = world({ joinFetch: telegram({ 2: "member" }) });
+    const { id: web } = await w.party();
+    w.services.groups.join(w.alice.id, -42, "Ei tunnettu"); // no rememberChat
+    const unknown = w.services.groups.listFor(w.alice.id).find((g) => g.kind === "telegram")!.id;
+    for (const id of [web, unknown, "0".repeat(32)]) {
+      expect((await w.call("GET", `/api/groups/${id}/join`, { as: w.carol })).status).toBe(404);
+      expect((await w.call("POST", `/api/groups/${id}/join`, { as: w.carol })).status).toBe(404);
+    }
+  });
+
+  test("a Discord server: checked with Discord by the person's Discord login", async () => {
+    const asked: string[] = [];
+    const w = world({
+      discordMember: async (guild, user) => {
+        asked.push(`${guild}:${user}`);
+        return user === "5001" ? "in" : user === "5002" ? "unknown" : "out";
+      },
+    });
+    const discord = (id: string, name: string) =>
+      w.services.accounts.register({ platform: "discord", platformUserId: id } as any, { name, weight: 70, height: 170, gender: "mies" }).profile;
+    const frank = discord("5001", "frank");
+    const gina = discord("5002", "gina");
+    const hank = discord("5003", "hank");
+    w.services.groups.joinDiscord(w.alice.id, GUILD, "Palvelin");
+    const id = w.services.groups.discordGroupId(GUILD);
+
+    expect(await w.json(await w.call("GET", `/api/groups/${id}/join`, { as: frank }))).toEqual({ id, kind: "discord", name: "Palvelin", photo: false });
+    expect((await w.call("GET", `/api/groups/${id}/join`, { as: hank })).status).toBe(404);
+    expect((await w.call("POST", `/api/groups/${id}/join`, { as: hank })).status).toBe(404);
+    expect((await w.call("POST", `/api/groups/${id}/join`, { as: gina })).status).toBe(404);
+    expect(w.services.groups.isMemberOf(gina.id, id)).toBe(false);
+    expect((await w.call("POST", `/api/groups/${id}/join`, { as: w.bob })).status).toBe(404); // only a Telegram login
+    expect((await w.call("POST", `/api/groups/${id}/join`, { as: frank })).status).toBe(200);
+    expect(w.services.groups.isMemberOf(frank.id, id)).toBe(true);
+    expect(asked).toEqual([`${GUILD}:5001`, `${GUILD}:5003`, `${GUILD}:5003`, `${GUILD}:5002`, `${GUILD}:5001`]);
+  });
+
+  test("without the Discord bot a server's group can't be joined from here", async () => {
+    const w = world();
+    w.services.groups.joinDiscord(w.alice.id, GUILD, "Palvelin");
+    expect((await w.call("POST", `/api/groups/${w.services.groups.discordGroupId(GUILD)}/join`, { as: w.bob })).status).toBe(404);
+  });
+
+  test("the picture is shown on the join card only to someone the platform has just confirmed is in the chat", async () => {
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]);
+    const fakePhotos = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("/getChat?")) return Response.json({ ok: true, result: { photo: { small_file_id: "SMALL" } } });
+      if (url.includes("/getFile?")) return Response.json({ ok: true, result: { file_path: "photos/file_1.jpg" } });
+      return new Response(JPEG);
+    }) as typeof fetch;
+    const w = world({ joinFetch: telegram({ 2: "member", 3: "left" }), groupPhotos: new GroupPhotos({ botToken: "1:x", fetch: fakePhotos }) });
+    const id = chat(w);
+    // Nobody who hasn't been checked sees it
+    for (const who of [w.bob, w.carol]) expect((await w.call("GET", `/api/groups/${id}/photo`, { as: who })).status).toBe(404);
+    // Not in the chat: still nothing
+    expect((await w.call("GET", `/api/groups/${id}/join`, { as: w.carol })).status).toBe(404);
+    expect((await w.call("GET", `/api/groups/${id}/photo`, { as: w.carol })).status).toBe(404);
+    // In the chat: the card's picture works, for them only
+    expect((await w.json(await w.call("GET", `/api/groups/${id}/join`, { as: w.bob }))).photo).toBe(true);
+    const res = await w.call("GET", `/api/groups/${id}/photo`, { as: w.bob });
+    expect(res.status).toBe(200);
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(JPEG);
+    expect((await w.call("GET", `/api/groups/${id}/photo`, { as: w.carol })).status).toBe(404);
   });
 });

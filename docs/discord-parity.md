@@ -131,7 +131,7 @@ Discord (marked *modal*).
 | User-added products, edit/delete/report | same nodes | ported | Admin reports go to admins on both platforms (`notifyAdmins`). |
 | Favourites | same nodes | ported | |
 | Backdated drinks | `jk` modal | ported | (The website's `at` field is web-only on both bots.) |
-| Groups: `/moro` in a chat creates/joins the chat's group | `/moro` in a server creates/joins the server's group | ported | Id `Crypto.guildKey(server id)`, the server id kept encrypted (`guild_enc`) for the membership checks. On the website it is view-and-leave like a Telegram group: no owner, invites or jams. |
+| Groups: `/moro` in a chat creates/joins the chat's group | `/moro` in a server creates/joins the server's group | ported | Id `Crypto.guildKey(server id)`, the server id kept encrypted (`guild_enc`) for the membership checks. On the website it is view-and-leave like a Telegram group: no owner, invites or jams. Someone who is in the server but hasn't said `/moro` can join its group from the group's page (`GroupJoin`, `GET`/`POST /api/groups/:group/join`): `DiscordApi.guildMember` is asked first. |
 | `adoptLegacyMembers` (imported `groups.csv`) | — | not applicable | Imported memberships are Telegram chat ids (sha256); no Discord server can match them. |
 | `left_chat_member`, `chat_member` updates | on-demand check | adapted | No gateway: `GET /guilds/{id}/members/{user}` when the group is shown or counted; people who left are taken out (cached 5 min). |
 | `rememberChat` (group photo on the website and screens) | the server icon (`GuildIcons`) | ported | The stored server id is asked for the icon (`DiscordApi.guildIcon`); shown on the group list, group page and screen links. The Activity doesn't show it (its `<img>` can't send the token). |
