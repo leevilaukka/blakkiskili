@@ -5,6 +5,7 @@
   bar then says what was logged, with Kumoa.
 -->
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -164,11 +165,13 @@
     if (open) closeMenu();
   }
 
-  // After a hold the release must not also open the page.
-  function onClick(e: MouseEvent) {
-    if (!swallowClick) return;
-    e.preventDefault();
-    swallowClick = false;
+  // A tap opens the page; after a hold the release must not also open it.
+  function onClick() {
+    if (swallowClick) {
+      swallowClick = false;
+      return;
+    }
+    void goto("/log");
   }
 
   function showNote(text: string, undo: boolean) {
@@ -207,11 +210,13 @@
   }
 </script>
 
-<!-- touch-action and the callout off: the browser mustn't scroll, select or show a link menu while
-     the finger holds. The circle's ring is the bar's colour, so it cuts through the bar's top line. -->
-<a
-  class={["flex min-h-[3.5rem] min-w-0 flex-1 touch-none flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline select-none [-webkit-touch-callout:none]", current ? "font-bold text-link" : "text-secondary"]}
-  href="/log"
+<!-- A button, not a link: a webview may show its own menu for a long-pressed link, which the page
+     can't cancel (Telegram's Mini App does). touch-action and the callout off: the browser mustn't
+     scroll, select or show a menu while the finger holds. The circle's ring is the bar's colour, so
+     it cuts through the bar's top line. -->
+<button
+  type="button"
+  class={["flex min-h-[3.5rem] min-w-0 flex-1 cursor-pointer touch-none flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline select-none [-webkit-touch-callout:none]", current ? "font-bold text-link" : "text-secondary"]}
   aria-current={current ? "page" : undefined}
   draggable="false"
   onpointerdown={onPointerDown}
@@ -227,7 +232,7 @@
     ><Icon name="plus" /></span
   >
   <span class="max-w-full truncate">Juo</span>
-</a>
+</button>
 
 {#if open}
   <!-- Under the tab bar, so the bar and the turned "+" stay bright: letting go there cancels. It is
