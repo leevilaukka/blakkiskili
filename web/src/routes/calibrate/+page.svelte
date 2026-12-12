@@ -365,8 +365,30 @@
         {:else if m.status === "no_better"}
           <p class="my-3">Oma malli ei vielä ole selvästi oletusta parempi. Lisää mittauksia eri juomakerroilta, tai kokeile mallia silti.</p>
         {/if}
-        {#if m.atBound}
-          <p class="my-3">Mittaukset poikkeavat arviosta poikkeuksellisen paljon: tarkista, että juomat on merkitty ja alkometri toimii.</p>
+        {#if m.bound === "low_dose"}
+          <div class="my-3">
+            <p class="m-0">
+              <strong>Mittauksesi poikkeavat arvioista tavallista enemmän.</strong> Ne ovat toistuvasti pienempiä kuin arviot, eikä malli pysty korjaamaan eroa kokonaan. Oma malli
+              oppii alkometrin lukemat sellaisinaan: jos alkometri näyttää liian pieniä lukemia, myös arviosi jäävät liian pieniksi.
+            </p>
+            <p class="mt-2 mb-0">Tarkista ennen mallin käyttöä:</p>
+            <ul class="mt-1.5 list-disc space-y-1 pl-5">
+              <li>että kaikki juomat on merkitty, myös ennen mittausta juodut</li>
+              <li>että yksikkö (‰, % tai mg/l) on oikein</li>
+              <li>että alkometri on kalibroitu eikä sen kenno ole kulunut. Jos mahdollista, vertaa toiseen alkometriin</li>
+            </ul>
+            <p class="mt-2 mb-0">Jos olet epävarma, pysy oletusmallissa. Kumpikaan malli ei kerro, oletko ajokunnossa.</p>
+          </div>
+        {:else if m.bound === "high_dose"}
+          <p class="my-3">
+            <strong>Mittauksesi poikkeavat arvioista tavallista enemmän.</strong> Ne ovat toistuvasti suurempia kuin arviot, eikä malli pysty korjaamaan eroa kokonaan. Yleisin syy on
+            merkitsemättä jääneet juomat. Tarkista juomapäiväkirja ja alkometrin yksikkö. Malli nostaa arviotasi lukemien mukaan, joten virheelliset lukemat näkyvät myös ryhmissä.
+          </p>
+        {:else if m.bound === "burn"}
+          <p class="my-3">
+            <strong>Promillesi laskevat mittauksissa eri tahtia kuin arvio.</strong> Malli ei pysty korjaamaan eroa kokonaan. Illat voivat poiketa toisistaan (ruoka, juomatahti), joten
+            lisää mittauksia eri illoilta ennen kuin luotat malliin.
+          </p>
         {/if}
 
         <fieldset class="mt-3" disabled={modelBusy}>

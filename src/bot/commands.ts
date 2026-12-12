@@ -128,14 +128,7 @@ const paramsText = (p: PersonalParamsView) => ({ dose: num(p.doseFactor, 3), rat
 /** The personal model's line: in use, ready to be taken into use, not better than the default, or how far from ready. */
 function modelText(m: PersonalModelView): string {
   const t = S.commands.mittaus;
-  const bound = m.atBound
-    ? fmt(t.model_bound, {
-        dose_min: num(m.ranges.doseFactor[0]),
-        dose_max: num(m.ranges.doseFactor[1]),
-        rate_min: num(m.ranges.eliminationRate[0]),
-        rate_max: num(m.ranges.eliminationRate[1]),
-      })
-    : "";
+  const bound = m.bound ? { low_dose: t.model_bound_low_dose, high_dose: t.model_bound_high_dose, burn: t.model_bound_burn }[m.bound] : "";
   const cv = m.cv ? { cv_default: num(m.cv.default), cv_calibrated: num(m.cv.calibrated) } : { cv_default: "", cv_calibrated: "" };
   const defaultRate = num(m.defaults.eliminationRate);
   if (m.inUse) {

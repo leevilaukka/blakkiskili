@@ -633,7 +633,13 @@ export const S = {
         "<b>Oma malli kokeilussa</b> {since} alkaen: alkoholi ×{dose}, palaminen {rate}‰/h. Sitä ei ole vielä varmistettu. Oletusmalliin: /mittaus oletus",
       model_on_trial:
         "Oma malli on kokeilussa tästä eteenpäin (alkoholi ×{dose}, palaminen {rate}‰/h), myös ryhmissä. Sitä ei ole vielä varmistettu, ja luvut muuttuvat mittausten myötä. Aiemmat arviot eivät muutu. Oletusmalliin: /mittaus oletus",
-      model_bound: " Mittaukset poikkeavat arviosta paljon: tarkista juomat ja alkometri.",
+      // When the fit is at a limit of its range (PersonalModelView.bound); keep in step with the website's Kalibrointi page.
+      model_bound_low_dose:
+        " <b>Mittaukset ovat arvioita selvästi pienempiä</b>, eikä malli pysty korjaamaan eroa kokonaan. Malli toistaa alkometrin virheet, joten tarkista juomat, yksikkö ja alkometri. Jos olet epävarma, pysy oletusmallissa.",
+      model_bound_high_dose:
+        " <b>Mittaukset ovat arvioita selvästi suurempia</b>, eikä malli pysty korjaamaan eroa kokonaan. Tarkista, että kaikki juomat on merkitty.",
+      model_bound_burn:
+        " <b>Palaminen poikkeaa arviosta paljon</b>, eikä malli pysty korjaamaan eroa kokonaan. Lisää mittauksia eri illoilta.",
       model_on:
         "Oma malli on käytössä tästä eteenpäin (alkoholi ×{dose}, palaminen {rate}‰/h), myös ryhmissä. Aiemmat arviot eivät muutu. Malli toistaa alkometrisi virheet. Oletusmalliin: /mittaus oletus",
       model_off: "Oletusmalli ({algorithm} v{version}) on käytössä tästä eteenpäin. Aiemmat arviot eivät muutu.",

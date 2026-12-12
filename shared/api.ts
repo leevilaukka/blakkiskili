@@ -606,6 +606,9 @@ export interface PersonalParamsView {
  * The account's own model: the default calculation with two numbers fitted to its readings. In
  * use (`inUse`) only while chosen and `ready`, and only for estimates from `inUse.since` on.
  */
+/** Which limit of the personal model a fit is at; see `PersonalModelView.bound`. */
+export type PersonalBound = "low_dose" | "high_dose" | "burn";
+
 export interface PersonalModelView {
   /** The model it corrects. */
   base: AlgorithmRef;
@@ -624,8 +627,12 @@ export interface PersonalModelView {
   canTry: boolean;
   /** What the readings give now; null with too few. */
   fitted: PersonalParamsView | null;
-  /** A parameter is at the edge of its range. */
-  atBound: boolean;
+  /**
+   * A parameter is at the edge of its range (the readings would have pushed it further), and which:
+   * the dose factor at its lower limit (readings below the estimates), at its upper limit, or the
+   * burn rate at either. Null: none. The dose factor comes first when several are.
+   */
+  bound: PersonalBound | null;
   /** In force now, and since when (epoch ms); null: the default model. */
   inUse: (PersonalParamsView & { since: number }) | null;
   defaults: PersonalParamsView;

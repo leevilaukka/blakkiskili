@@ -9,7 +9,7 @@
 import { estimateAbsorbedAlcoholConcentration, type BodyProfile, type DrinkSample } from "./alcomath.ts";
 import { algorithmKey, BLAKKISVUOHI_V1, drinksBefore, type BacAlgorithm, type PersonalParams } from "./bac.ts";
 import { HOUR_MS, METABOLISM_RATE, MINUTE_MS } from "./units.ts";
-import type { AlgorithmRef, BacUnit, CalibrationComparison, CalibrationSession, ErrorStats } from "../../shared/api.ts";
+import type { AlgorithmRef, BacUnit, CalibrationComparison, CalibrationSession, ErrorStats, PersonalBound } from "../../shared/api.ts";
 
 export type { BacUnit };
 
@@ -266,10 +266,22 @@ export function isFittable(c: CalibrationComparison, drinks: readonly DrinkSampl
   return at - last >= MIN_FIT_MINUTES_AFTER_DRINK * MINUTE_MS;
 }
 
+/**
+ * Which limit `params` is at, if any: the dose factor at its floor (the readings are below the
+ * estimates, which is the direction a device that reads low pushes), at its ceiling, or the burn
+ * rate at either end. The dose factor is named first when both it and the burn rate are at a limit.
+ */
+export function boundOf(params: PersonalParams): PersonalBound | null {
+  if (params.doseFactor <= DOSE_RANGE.min) return "low_dose";
+  if (params.doseFactor >= DOSE_RANGE.max) return "high_dose";
+  if (params.eliminationRate <= BURN_RANGE.min || params.eliminationRate >= BURN_RANGE.max) return "burn";
+  return null;
+}
+
 export interface PersonalFit {
   params: PersonalParams;
-  /** A parameter is at the edge of its range: the readings would have pushed it further. */
-  atBound: boolean;
+  /** A parameter is at the edge of its range: the readings would have pushed it further. See `boundOf`. */
+  bound: PersonalBound | null;
   /**
    * Leave-evenings-out: the mean, over evenings, of the mean absolute error (‰) of that evening's
    * readings, with the default model and with the model fitted without that evening.
@@ -410,14 +422,10 @@ export function fitPersonalModel(samples: readonly FitSample[], tuning: Partial<
   const prepared = samples.map(prepare);
   const params = optimise(prepared, t);
 
-  const atBound =
-    params.doseFactor <= DOSE_RANGE.min ||
-    params.doseFactor >= DOSE_RANGE.max ||
-    params.eliminationRate <= BURN_RANGE.min ||
-    params.eliminationRate >= BURN_RANGE.max;
+  const bound = boundOf(params);
 
   const sessions = [...new Set(prepared.map((s) => s.session))].sort((a, b) => a - b);
-  if (sessions.length < 2) return { params, atBound, cv: null, better: false };
+  if (sessions.length < 2) return { params, bound, cv: null, better: false };
   const folds = Math.min(CV_FOLDS, sessions.length);
   const fold = new Map(sessions.map((s, i) => [s, i % folds]));
   const heldOut = new Map<number, number>();
@@ -431,7 +439,7 @@ export function fitPersonalModel(samples: readonly FitSample[], tuning: Partial<
   const cvCalibrated = mean(heldOut.values());
   return {
     params,
-    atBound,
+    bound,
     cv: { default: round3(cvDefault), calibrated: round3(cvCalibrated), sessions: sessions.length },
     better: cvCalibrated <= (1 - t.minImprovement) * cvDefault && cvDefault - cvCalibrated >= t.minImprovementAbs,
   };

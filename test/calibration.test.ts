@@ -462,6 +462,7 @@ describe("API: calibration", () => {
 
 import { DEFAULT_PARAMS, estimateFor, estimateWith, paramsAt, PERSONAL_MODEL, scaleDrinks, type PersonalParams } from "../src/lib/bac.ts";
 import {
+  boundOf,
   BURN_RANGE,
   DOSE_RANGE,
   fitPersonalModel,
@@ -541,7 +542,7 @@ describe("the personal model", () => {
     const fit = fitPersonalModel(samplesFor(TRUTH));
     expect(fit.params.doseFactor).toBeGreaterThan(1.15);
     expect(fit.params.eliminationRate).toBeLessThan(METABOLISM_RATE);
-    expect(fit.atBound).toBe(false);
+    expect(fit.bound).toBeNull();
     // Tested on evenings it wasn't fitted to, it beats the default.
     expect(fit.better).toBe(true);
     expect(fit.cv!.calibrated).toBeLessThan(fit.cv!.default / 2);
@@ -580,13 +581,23 @@ describe("the personal model", () => {
   test("held to its ranges, tighter on the side that lowers estimates", () => {
     const high = fitPersonalModel(samplesFor(TRUTH).map((s) => ({ ...s, measured: 4.5 })));
     expect(high.params.doseFactor).toBe(DOSE_RANGE.max);
-    expect(high.atBound).toBe(true);
+    expect(high.bound).toBe("high_dose");
     const zero = fitPersonalModel(samplesFor(TRUTH).map((s) => ({ ...s, measured: 0 })));
     expect(zero.params.doseFactor).toBeGreaterThanOrEqual(DOSE_RANGE.min);
     expect(zero.params.eliminationRate).toBeLessThanOrEqual(BURN_RANGE.max);
-    expect(zero.atBound).toBe(true);
+    expect(zero.bound).toBe("low_dose");
     expect(DOSE_RANGE.min).toBe(0.75);
     expect(BURN_RANGE.max).toBe(0.2);
+  });
+
+  test("which limit a fit is at: the dose factor first, then the burn rate", () => {
+    const mid = { doseFactor: 1, eliminationRate: METABOLISM_RATE };
+    expect(boundOf(mid)).toBeNull();
+    expect(boundOf({ ...mid, doseFactor: DOSE_RANGE.min })).toBe("low_dose");
+    expect(boundOf({ ...mid, doseFactor: DOSE_RANGE.max })).toBe("high_dose");
+    expect(boundOf({ ...mid, eliminationRate: BURN_RANGE.min })).toBe("burn");
+    expect(boundOf({ ...mid, eliminationRate: BURN_RANGE.max })).toBe("burn");
+    expect(boundOf({ doseFactor: DOSE_RANGE.min, eliminationRate: BURN_RANGE.max })).toBe("low_dose");
   });
 
   test("not offered when the default already does as well", () => {

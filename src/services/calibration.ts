@@ -313,7 +313,7 @@ export class Calibration {
       status: ready ? "ready" : enough && fit?.cv ? "no_better" : "need_more",
       canTry: fit !== null,
       fitted: fit ? { ...fit.params } : null,
-      atBound: fit?.atBound ?? false,
+      bound: fit?.bound ?? null,
       inUse: current?.params ? { ...current.params, since: current.from } : null,
       defaults: { ...DEFAULT_PARAMS },
       ranges: { doseFactor: [DOSE_RANGE.min, DOSE_RANGE.max], eliminationRate: [BURN_RANGE.min, BURN_RANGE.max] },
