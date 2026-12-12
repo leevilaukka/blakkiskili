@@ -120,11 +120,11 @@ describe("Mini App launch data", () => {
   const at = Math.floor(now / 1000);
 
   test("accepts Telegram's signature, with or without the Ed25519 field under the hash", () => {
-    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at }), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
-    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at, signature: "sig" }), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at }), BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 7 });
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at, signature: "sig" }), BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 7 });
     // signed without `signature`, which is then added next to the hash
     const outside = `${initData({ user: miniAppUser(7), auth_date: at })}&signature=sig`;
-    expect(verifyMiniAppInitData(outside, BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
+    expect(verifyMiniAppInitData(outside, BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 7 });
   });
 
   test("an added field, a repeated key or a missing user fails", () => {
@@ -134,7 +134,7 @@ describe("Mini App launch data", () => {
     expect(verifyMiniAppInitData(initData({ auth_date: at }), BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
     expect(verifyMiniAppInitData(initData({ user: JSON.stringify({ id: "7" }), auth_date: at }), BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
     expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at + 120 }), BOT_TOKEN, now)).toEqual({ ok: false, reason: "expired" });
-    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at - MINI_APP_MAX_AGE_S }), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 7 });
+    expect(verifyMiniAppInitData(initData({ user: miniAppUser(7), auth_date: at - MINI_APP_MAX_AGE_S }), BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 7 });
   });
 });
 
@@ -257,6 +257,28 @@ describe("API: sign-in", () => {
     expect(stranger.status).toBe(404);
     expect(stranger.headers.get("set-cookie")).toMatch(/^__Host-kili=;/);
     expect(services.webSessions.authenticate(alices.split("=")[1]!)).toBeNull();
+  });
+
+  test("someone without an account creates one in the Mini App, named by Telegram", async () => {
+    const { call, clock, services } = world();
+    const now = Math.floor(clock.now / 1000);
+    const user = JSON.stringify({ id: 555, first_name: "Matti", last_name: "M", username: "mattim", allows_write_to_pm: false });
+    const launch = await call("POST", "/api/auth/telegram/miniapp", { body: { initData: initData({ user, auth_date: now }) } });
+    expect(launch.status).toBe(404);
+    const ticket = launch.headers.getSetCookie().find((c) => c.startsWith("__Host-kili-signup="))!.split(";")[0]!;
+    expect((await call("GET", "/api/auth/signup", { cookie: ticket })).status).toBe(200);
+    expect(await (await call("GET", "/api/auth/signup", { cookie: ticket })).json()).toEqual({ method: "telegram", name: "mattim" });
+
+    // No name field: the account takes Telegram's, as the bot does.
+    const res = await call("POST", "/api/auth/signup", { cookie: ticket, body: { weight: 80, height: 180, gender: "mies", acceptTerms: true } });
+    expect(res.status).toBe(200);
+    const accountId = services.identities.accountOf(services.identities.key(tg(555)))!;
+    expect(services.accounts.get(accountId)).toMatchObject({ name: "mattim", fullName: "Matti M", weight: 80 });
+    expect(services.identities.contacts(accountId)).toEqual([{ platform: "telegram", address: "555" }]);
+    // The next launch signs straight in.
+    const cookie = res.headers.getSetCookie().find((c) => c.startsWith("__Host-kili="))!.split(";")[0]!;
+    const again = await call("POST", "/api/auth/telegram/miniapp", { cookie, body: { initData: initData({ user, auth_date: now }) } });
+    expect(again.status).toBe(200);
   });
 
   test("Mini App launch data: unregistered, forged, other bot's, expired and malformed", async () => {

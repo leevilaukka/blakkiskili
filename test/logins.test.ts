@@ -332,7 +332,7 @@ describe("Discord", () => {
     expect(tokenRequest.get("client_id")).toBe(DISCORD.clientId);
     expect(tokenRequest.get("client_secret")).toBe(DISCORD.clientSecret);
     expect(createHash("sha256").update(tokenRequest.get("code_verifier")!).digest("base64url")).toBe(signed.query.get("code_challenge")!);
-    expect(await (await fresh.call("GET", "/api/auth/signup")).json()).toEqual({ method: "discord" });
+    expect(await (await fresh.call("GET", "/api/auth/signup")).json()).toEqual({ method: "discord", name: null });
     expect((await fresh.call("POST", "/api/auth/signup", PROFILE)).status).toBe(200);
 
     const row = w.db.query("SELECT id, platform, contact_enc FROM identities WHERE platform = 'discord'").get() as { id: string; platform: string; contact_enc: string | null };
@@ -390,7 +390,7 @@ describe("Google and Microsoft", () => {
     const verifier = w.provider.tokenRequests[0]!.get("code_verifier")!;
     expect(createHash("sha256").update(verifier).digest("base64url")).toBe(first.authorize.query.get("code_challenge")!);
 
-    expect(await (await b.call("GET", "/api/auth/signup")).json()).toEqual({ method: "google" });
+    expect(await (await b.call("GET", "/api/auth/signup")).json()).toEqual({ method: "google", name: null });
     expect((await b.call("POST", "/api/auth/signup", { ...PROFILE, acceptTerms: false })).status).toBe(422);
     expect((await b.call("POST", "/api/auth/signup", { ...PROFILE, name: "@alice" })).status).toBe(422);
     expect((await b.call("POST", "/api/auth/signup", { ...PROFILE, weight: 5 })).status).toBe(422);

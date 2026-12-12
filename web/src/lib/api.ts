@@ -131,7 +131,8 @@ const server = {
 
   // Sign-in methods besides Telegram (#lib/logins.ts drives them) and the account's logins.
   oauthStart: (platform: "discord" | "google" | "microsoft", link: boolean) => request<{ url: string }>("POST", `/api/auth/${platform}/${link ? "link" : "start"}`, {}),
-  signupInfo: () => request<{ method: LoginPlatform }>("GET", "/api/auth/signup"),
+  /** The sign-up waiting for this browser; `name` is the platform's, which the account takes (the Telegram Mini App). */
+  signupInfo: () => request<{ method: LoginPlatform; name: string | null }>("GET", "/api/auth/signup"),
   signup: (req: SignupRequest) => request<{ ok: true }>("POST", "/api/auth/signup", req),
   logins: () => request<LoginsView>("GET", "/api/auth/logins"),
   removeLogin: (platform: LoginPlatform) => request<LoginsView>("DELETE", `/api/auth/logins/${platform}`),

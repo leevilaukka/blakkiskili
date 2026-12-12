@@ -12,6 +12,7 @@
   import QrCode from "#lib/QrCode.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { session } from "#lib/session.svelte.ts";
+  import { miniAppLink } from "../../../../../shared/startapp.ts";
 
   const KIND_LABEL = { telegram: "Telegram-ryhmä", discord: "Discord-palvelin", web: "Verkkoryhmä" } as const;
 
@@ -141,6 +142,16 @@
   const jamUrl = $derived(view?.jam ? `${origin()}/liity/${view.jam.code}` : "");
   const jamText = $derived(view ? `Liity ryhmään ${view.group.name} Bläkkiskilissä: ${jamUrl}` : "");
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
+  // With the bot's Main Mini App the invite can go to Telegram as a link that opens it there,
+  // signed in or creating an account (shared/startapp.ts).
+  let telegramBot = $state<string | null>(null);
+  onMount(() => {
+    api.config().then((c) => (telegramBot = c.miniApp && c.botUsername ? c.botUsername : null), () => {});
+  });
+  const jamTelegram = $derived.by(() => {
+    const link = view?.jam && telegramBot ? miniAppLink(telegramBot, `/liity/${view.jam.code}`) : null;
+    return link && view ? `https://t.me/share/url?${new URLSearchParams({ url: link, text: `Liity ryhmään ${view.group.name} Bläkkiskilissä` })}` : null;
+  });
 
   const startJam = () => run(async () => (view = await api.startJam(id, JAM_LENGTHS[jamLength]!.hours())));
   const endJam = () => {
@@ -288,6 +299,7 @@
               </div>
               <div class="mt-3 flex flex-wrap gap-2">
                 {#if canShare}<button class="btn btn-primary" onclick={shareJam}><Icon name="send" /> Jaa</button>{/if}
+                {#if jamTelegram}<a class="btn" href={jamTelegram} target="_blank" rel="noopener">Jaa Telegramiin</a>{/if}
                 <a class="btn" href="https://wa.me/?text={encodeURIComponent(jamText)}" target="_blank" rel="noopener">Jaa WhatsAppiin</a>
                 {#if view.jam.canEnd}<button class="btn btn-ghost ml-auto" disabled={busy} onclick={endJam}><Icon name="x" /> Peru kutsu</button>{/if}
               </div>

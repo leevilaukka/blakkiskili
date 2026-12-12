@@ -561,9 +561,12 @@ const sendGroupPage = (ctx: BotContext, p: Profile) =>
 
 export function groupPageText(ctx: MenuCtx, p: Profile, groupId: string, title: string): string {
   const { services, config } = ctx.kili;
-  const link = webLink(`${config.web.origin}/groups/${groupId}`, "Avaa ryhmän sivu");
+  // In Telegram it opens in the Mini App, signed in (a group chat can't have a web_app button).
+  const path = `/groups/${groupId}`;
+  const app = ctx.kili.platform.appLink(path);
+  const link = webLink(app ?? `${config.web.origin}${path}`, "Avaa ryhmän sivu");
   const t = S.commands.web_group;
-  return fmt(t.text, { chat_title: title, link, join: services.groups.isMemberOf(p.id, groupId) ? "" : t.join });
+  return fmt(app ? t.text_app : t.text, { chat_title: title, link, join: services.groups.isMemberOf(p.id, groupId) ? "" : t.join });
 }
 
 /** /whoami */

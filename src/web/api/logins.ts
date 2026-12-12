@@ -6,8 +6,9 @@
 //     GET  /api/auth/<p>/callback   ← the provider sends the browser back here; we redirect to
 //                                     /login#signedin, /signup (a new person), /settings#linked=<p>,
 //                                     or #error=<code> on the page it came from
-//   Sign-up (a login that worked but has no account yet, or a new passkey):
-//     GET  /api/auth/signup         → { method } while a sign-up is waiting
+//   Sign-up (a login that worked but has no account yet, a Mini App launch without one, or a new passkey):
+//     GET  /api/auth/signup         → { method, name } while a sign-up is waiting (name: the
+//                                     platform's, which the account takes; the Telegram Mini App)
 //     POST /api/auth/signup         ← SignupRequest
 //   The account's logins (Settings):
 //     GET    /api/auth/logins       → LoginsView
@@ -38,16 +39,20 @@ function redirect(path: string, cookies: string[] = []): Response {
 }
 
 /** The body of a sign-up, checked; or the error code to answer with. */
-export function readSignup(data: Record<string, unknown> | null): { profile: NewProfile } | { error: string } {
+export function readSignup(
+  data: Record<string, unknown> | null,
+  names?: { name: string; fullName: string },
+): { profile: NewProfile } | { error: string } {
   if (!data) return { error: "bad_request" };
   if (data.acceptTerms !== true) return { error: "terms_not_accepted" };
-  const name = webName(data.name);
+  // A login whose platform names the person (the Telegram Mini App) needs no typed name.
+  const name = names ? names.name : webName(data.name);
   if (!name) return { error: "invalid_user_name" };
   const { weight, height, gender } = data;
   if (!(typeof weight === "number" && isValidWeight(weight))) return { error: "invalid_weight" };
   if (!(typeof height === "number" && isValidHeight(height))) return { error: "invalid_height" };
   if (!(typeof gender === "string" && isGender(gender))) return { error: "invalid_gender" };
-  return { profile: { name, weight, height, gender } };
+  return { profile: { name, ...(names?.fullName ? { fullName: names.fullName } : {}), weight, height, gender } };
 }
 
 export function loginRoutes(api: Api): Routes {
@@ -123,7 +128,8 @@ export function loginRoutes(api: Api): Routes {
 
   const signup = async (c: Ctx): Promise<Response> => {
     const data = await c.body(PASSKEY_BODY_MAX);
-    const checked = readSignup(data);
+    const waiting = data?.passkey === undefined ? flows.signup.peek(c.req.cookies.get(cookies.signup)) : null;
+    const checked = readSignup(data, waiting?.names);
     if ("error" in checked) return fail(checked.error === "bad_request" ? 400 : 422, checked.error);
 
     if (data!.passkey !== undefined) {
@@ -163,7 +169,7 @@ export function loginRoutes(api: Api): Routes {
     "/api/auth/signup": {
       GET: signInLimit((c) => {
         const ticket = flows.signup.peek(c.req.cookies.get(cookies.signup));
-        return ticket ? json({ method: ticket.ref.platform }) : fail(404, "no_signup");
+        return ticket ? json({ method: ticket.ref.platform, name: ticket.names?.name ?? null }) : fail(404, "no_signup");
       }),
       POST: signUpLimit(signup),
     },

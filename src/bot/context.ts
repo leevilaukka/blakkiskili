@@ -39,6 +39,12 @@ export interface PlatformHooks {
    * linking to it. Telegram allows such buttons only in private chats.
    */
   miniApp: boolean;
+  /**
+   * A link that opens a page of the site (`path`) in the platform's app, signed in: Telegram's
+   * t.me/<bot>?startapp=… once the bot has a Main Mini App (shared/startapp.ts). Null where there
+   * is none, or for a page that can't be linked; the caller links to the site instead.
+   */
+  appLink(path: string): string | null;
   /** Sends a message to every admin. Never throws. */
   notifyAdmins(html: string): Promise<void>;
   /** Registration finished: joins groups that were waiting for it; returns what to say (HTML), or "". */

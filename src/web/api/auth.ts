@@ -7,6 +7,7 @@ import { fail, json } from "../http.ts";
 import { verifyMiniAppInitData, verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Routes } from "./context.ts";
 import { limitByIp, user, whileSuspended } from "./guards.ts";
+import { withHeaders } from "./logins.ts";
 
 export function authRoutes({ services, opts, cookies, live, now, auth }: Api): Routes {
   const signInLimit = limitByIp("signIn");
@@ -20,6 +21,7 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
         json({
           botUsername: typeof opts.botUsername === "function" ? opts.botUsername() : opts.botUsername,
           botId: Number(opts.botToken.split(":")[0]), // public: the part of the token before the colon
+          miniApp: opts.botMiniApp?.() ?? false,
           catalogue: services.products.ready,
           barcodes: services.barcodes.enabled || services.products.enabled,
           loginProviders: auth.providers,
@@ -78,8 +80,16 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
           services.webSessions.revoke(current);
           live.endSession(current);
         }
-        // Someone without an account sees nobody's data, not the last person's in this webview.
-        if (!accountId) return json({ error: "not_registered" }, 404, current ? { "set-cookie": cookies.clear(cookies.session) } : {});
+        // Someone without an account sees nobody's data, not the last person's in this webview, and
+        // may create one: Telegram has said who they are, so the sign-up form (POST /api/auth/signup)
+        // makes it for this Telegram login, named as the bot would name them.
+        if (!accountId) {
+          const headers = new Headers();
+          if (current) headers.append("set-cookie", cookies.clear(cookies.session));
+          const ticket = auth.flows.signup.put({ ref: { platform: "telegram", platformUserId: check.telegramId }, names: check.names });
+          headers.append("set-cookie", cookies.set(cookies.signup, ticket, now() + auth.flows.signup.ttlMs));
+          return withHeaders(fail(404, "not_registered"), headers);
+        }
         const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
         return signedIn(sessionToken, expiresAt);
       }),

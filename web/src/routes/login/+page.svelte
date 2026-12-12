@@ -160,6 +160,8 @@
   onMount(async () => {
     if (session.me && !session.local && !location.hash.includes("signedin")) return goto("/", { replaceState: true });
     // (a signed-in visitor never sees this page)
+    // The Mini App's Telegram user has no account: the sign-up for that login is waiting.
+    if (session.miniAppSignup) return goto("/signup", { replaceState: true });
 
     if (handleFragment()) return;
 

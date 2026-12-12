@@ -18,6 +18,7 @@ import { S } from "../strings.ts";
 import { splitAmount } from "../lib/servings.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import { describeError } from "../lib/redact.ts";
+import { miniAppLink } from "../../shared/startapp.ts";
 
 /**
  * Update types the bot asks Telegram for. Telegram only delivers these, so every type that
@@ -79,6 +80,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
           return !!ctx.me?.supports_inline_queries;
         },
         miniApp: ctx.chat?.type === "private",
+        appLink: (path) => (ctx.me?.has_main_web_app ? miniAppLink(ctx.me.username, path) : null),
         notifyAdmins,
         joinWaitingGroups: (accountId) => joinWaitingGroups(ctx, accountId),
         sendLegacyExport: () => (ctx.from ? sendExport(ctx, ctx.from.id) : Promise.resolve(false)),

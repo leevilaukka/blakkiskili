@@ -49,13 +49,20 @@ export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: numb
 // `signature` (Ed25519, for third parties). Telegram's text leaves it unclear whether the bot's
 // hash covers it, so both forms are accepted: either one was computed with our bot token.
 //
-// Only `user.id` is used. Each launch signs in afresh, so the age limit only has to cover loading
+// Signing in uses only `user.id`. The names (as the bot takes them from a message: the @username,
+// else the full name) are for creating an account in the Mini App. Each launch signs in afresh, so the age limit only has to cover loading
 // the page; an hour also allows for a slow network, and nothing is replayable after that.
 
 export const MINI_APP_MAX_AGE_S = 60 * 60;
 const INIT_DATA_MAX_LENGTH = 4096;
 
-export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs: number): LoginCheck {
+export type MiniAppCheck =
+  | { ok: true; telegramId: number; names: { name: string; fullName: string } }
+  | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
+
+const NAME_MAX = 128;
+
+export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs: number): MiniAppCheck {
   if (typeof initData !== "string" || initData.length === 0 || initData.length > INIT_DATA_MAX_LENGTH) return { ok: false, reason: "malformed" };
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
@@ -83,10 +90,15 @@ export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs
   } catch {
     return { ok: false, reason: "malformed" };
   }
-  const id = typeof user === "object" && user !== null ? (user as { id?: unknown }).id : undefined;
+  const u = (typeof user === "object" && user !== null ? user : {}) as Record<string, unknown>;
+  const id = u.id;
   const authDate = Number(fields.get("auth_date"));
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(authDate)) return { ok: false, reason: "malformed" };
   const age = nowMs / 1000 - authDate;
   if (age > MINI_APP_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
-  return { ok: true, telegramId: id };
+  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, NAME_MAX) : "");
+  const fullName = [text(u.first_name), text(u.last_name)].filter(Boolean).join(" ");
+  // displayName() in src/bot/context.ts: the @username, else the full name
+  const name = text(u.username) || fullName || String(id);
+  return { ok: true, telegramId: id, names: { name, fullName } };
 }

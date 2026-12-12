@@ -1,7 +1,9 @@
 // The site as the bot's Telegram Mini App (RUNBOOK §12). Telegram opens /tg with its launch
-// parameters in the fragment (#tgWebAppData=…&tgWebAppPlatform=…&tgWebAppThemeParams=…); the root
-// layout takes them out of the address, posts the signed tgWebAppData to
-// /api/auth/telegram/miniapp and carries on as a signed-in site.
+// parameters in the fragment (#tgWebAppData=…&tgWebAppPlatform=…&tgWebAppThemeParams=…), and a
+// t.me/<bot>?startapp=<param> link's parameter in the query (tgWebAppStartParam). The root layout
+// takes them out of the address and posts the signed tgWebAppData to /api/auth/telegram/miniapp,
+// which signs in, or holds a sign-up for someone without an account; routes/tg then goes to the
+// page the parameter names (shared/startapp.ts), or to the sign-up.
 //
 // Telegram's telegram-web-app.js isn't loaded (the CSP allows only our own scripts): this is the
 // part of its protocol the site uses. Events go to the client through TelegramWebviewProxy (the
@@ -10,6 +12,8 @@
 //
 // Only Telegram's apps (phones, desktop) run the site. Telegram Web frames /tg, where cookies
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
+
+import { startPath } from "../../../shared/startapp.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";
 const STORE = "kili-miniapp";
@@ -41,8 +45,15 @@ export interface Launch {
 export function takeLaunch(): Launch | null {
   const params = new URLSearchParams(location.hash.slice(1));
   if (params.has("tgWebAppData") || params.has("tgWebAppVersion")) {
-    history.replaceState(history.state, "", location.pathname + location.search);
-    const launch = { initData: params.get("tgWebAppData"), theme: parseTheme(params.get("tgWebAppThemeParams")) };
+    const initData = params.get("tgWebAppData");
+    const data = new URLSearchParams(initData ?? "");
+    const param = new URLSearchParams(location.search).get("tgWebAppStartParam") ?? data.get("start_param");
+    start = param ? startPath(param) : null;
+    try {
+      writeAllowed = JSON.parse(data.get("user") ?? "{}").allows_write_to_pm === true;
+    } catch {}
+    history.replaceState(history.state, "", location.pathname);
+    const launch = { initData, theme: parseTheme(params.get("tgWebAppThemeParams")) };
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ theme: launch.theme }));
     } catch {}
@@ -53,6 +64,24 @@ export function takeLaunch(): Launch | null {
     if (kept && typeof kept === "object") return { initData: null, theme: kept.theme ?? null };
   } catch {}
   return null;
+}
+
+let start: string | null = null;
+let writeAllowed = true;
+
+/** The page the launch's start parameter names (t.me/<bot>?startapp=…), once; null for none. */
+export function takeStartPath(): string | null {
+  const path = start;
+  start = null;
+  return path;
+}
+
+/**
+ * After creating an account in the Mini App: someone who never started the bot can't get its
+ * messages (the inactivity warning, announcements), so Telegram asks them whether the bot may write.
+ */
+export function askWriteAccess() {
+  if (!writeAllowed) postEvent("web_app_request_write_access");
 }
 
 function parseTheme(json: string | null): ThemeParams | null {

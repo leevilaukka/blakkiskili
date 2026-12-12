@@ -286,12 +286,12 @@ The website opens inside Telegram from the bot, already signed in. Telegram open
 
 The /start menu's *Web* button opens it already (a `web_app` button, which needs no BotFather setup). BotFather adds it to more places:
 
-1. BotFather → the bot → *Bot Settings* → *Configure Mini App* → *Enable Mini App*, URL `https://blakkiskili.party/tg`. This is the app on the bot's profile and in its chat header, and it can be opened with `https://t.me/<bot>?startapp`.
+1. BotFather → the bot → *Bot Settings* → *Configure Mini App* → *Enable Mini App*, URL `https://blakkiskili.party/tg`. Display mode **Fullsize**. This is the app on the bot's profile and in its chat header, and `https://t.me/<bot>?startapp=<page>` links open it at a page (`shared/startapp.ts`). Then **restart the bot** (`docker compose restart kili`): it reads whether it has a Main Mini App (`has_main_web_app`) from Telegram at start, and only then does `/web` in a group link to the group's page in the app, and the site offer *Jaa Telegramiin* for a pikakutsu.
 2. Optionally the chat's menu button as well: BotFather → `/setmenubutton` → the bot → URL `https://blakkiskili.party/tg`, title e.g. `Avaa`. (The menu button replaces the commands list button in private chats.)
 3. Check on a phone: open the bot, tap *Open* (or the menu button). The home page appears signed in, in Telegram's light or dark theme; Telegram's back button appears on other pages; a `t.me` link opens in Telegram and an outside link in the browser. Settings has no *Kirjaudu ulos*.
 
 **Telegram Web** (web.telegram.org) shows the app in a frame, where our session cookie can't reach (it is `SameSite=Lax`). `/tg` is the only page that frame may load (`MINI_APP_FRAME_ANCESTORS`); it shows *Avaa selaimessa* there and nothing else. `curl -sI https://blakkiskili.party/tg` shows `frame-ancestors https://web.telegram.org`; every other page says `'none'`.
 
-**Someone without an account** sees the sign-in page with a note to create one in the bot first. If the webview was signed in as someone else (a Telegram app with several accounts shares it), that session is ended.
+**Someone without an account** gets the sign-up form (weight, height, gender, terms), named from Telegram as the bot would, and lands on the page the link was for. If they never started the bot, Telegram then asks whether the bot may message them. If the webview was signed in as someone else (a Telegram app with several accounts shares it), that session is ended.
 
 **Roll back**: in BotFather turn the Mini App off (and the menu button back to commands, `/setmenubutton` → *Default*). The route stays, harmlessly: it only accepts launch data signed with our bot token.

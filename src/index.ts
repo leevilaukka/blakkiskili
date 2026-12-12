@@ -160,6 +160,7 @@ if (config.web.enabled) {
       config,
       services,
       botUsername: () => (bot.isInited() ? bot.botInfo.username : ""), // "" until Telegram answers getMe
+      botMiniApp: () => bot.isInited() && bot.botInfo.has_main_web_app,
       notifyAdmins: toAdmins,
       // Telegram first, then a Discord DM.
       messageAccount: async (accountId, html) =>

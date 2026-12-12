@@ -76,7 +76,10 @@
         try {
           await api.signInWithMiniApp(launch.initData);
         } catch (e) {
-          session.notice = e instanceof ApiError && e.code === "not_registered" ? errorText(e) : `Automaattinen kirjautuminen ei onnistunut: ${errorText(e)}`;
+          // No account yet: the server holds a sign-up for this Telegram login (routes/tg sends
+          // them to /signup).
+          if (e instanceof ApiError && e.code === "not_registered") session.miniAppSignup = true;
+          else session.notice = `Automaattinen kirjautuminen ei onnistunut: ${errorText(e)}`;
         }
       }
     }
@@ -100,9 +103,10 @@
     session.ready = true;
   });
 
-  // Signed out (first load, expired session or logout): the only page is the sign-in.
+  // Signed out (first load, expired session or logout): the only page is the sign-in. The Mini
+  // App's entry page (routes/tg) decides that itself: the sign-up, or a pikakutsu's own page.
   $effect(() => {
-    if (session.ready && !session.me && !onLogin && !onScreen && !onDocs && !session.offline) {
+    if (session.ready && !session.me && !onLogin && !onScreen && !onDocs && !session.offline && page.route.id !== "/tg") {
       rememberReturn(page.url.pathname);
       goto("/login", { replaceState: true });
     }

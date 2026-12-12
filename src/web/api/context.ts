@@ -25,6 +25,8 @@ export interface WebAppOptions {
   botToken: string;
   /** A function when the username isn't known yet at startup (the bot asks Telegram after the site is up). */
   botUsername: string | (() => string);
+  /** The bot has a Main Mini App (getMe's has_main_web_app, RUNBOOK §12): t.me startapp links work. */
+  botMiniApp?: () => boolean;
   /** Public origin, e.g. "https://kili.example.com" (no trailing slash). */
   origin: string;
   /** Alko's product photos, fetched by the server (see photos.ts); tests pass a fake fetch. */
@@ -96,6 +98,8 @@ export type PasskeyFlow =
 /** May create an account for this login: it signed in fine but has no account yet. */
 export interface SignupTicket {
   ref: IdentityRef;
+  /** The names the login's platform gave (the Telegram Mini App): the account takes these, as the bot does, rather than a typed one. */
+  names?: { name: string; fullName: string };
 }
 
 /** Shared by all handlers. */

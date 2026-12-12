@@ -1137,6 +1137,18 @@ describe("/web", () => {
     expect(h.services.groups.get(groupId)).toBeDefined(); // the link leads to a group that exists
   });
 
+  test("in a group, with a Main Mini App the link opens the group's page in it", async () => {
+    const h = harness(undefined, [], undefined, { web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } });
+    h.bot.botInfo = { ...h.bot.botInfo, has_main_web_app: true };
+    const G = { id: -100889, title: "Mökki" };
+    await registerUser(h, 7005);
+    const groupId = h.services.deps.crypto.groupKey(G.id);
+    const reply = textOf(await h.send(7005, "/web", G));
+    expect(reply).toContain(`href="https://t.me/kili_test_bot?startapp=g_${groupId}"`);
+    expect(reply).toContain("aukeaa Telegramissa");
+    expect(reply).not.toContain("privaviestinä /web");
+  });
+
   test("/start in a group, as sent when the bot is added with ?startgroup, points to /moro", async () => {
     const h = harness();
     const reply = textOf(await h.send(7006, "/start@kili_test_bot true", { id: -100889, title: "Mökki" }));
