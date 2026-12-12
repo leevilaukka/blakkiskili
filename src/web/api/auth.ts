@@ -21,7 +21,6 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
         json({
           botUsername: typeof opts.botUsername === "function" ? opts.botUsername() : opts.botUsername,
           botId: Number(opts.botToken.split(":")[0]), // public: the part of the token before the colon
-          miniApp: opts.botMiniApp?.() ?? false,
           catalogue: services.products.ready,
           barcodes: services.barcodes.enabled || services.products.enabled,
           loginProviders: auth.providers,

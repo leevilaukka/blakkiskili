@@ -53,17 +53,41 @@ export function takeLaunch(): Launch | null {
       writeAllowed = JSON.parse(data.get("user") ?? "{}").allows_write_to_pm === true;
     } catch {}
     history.replaceState(history.state, "", location.pathname);
+    version = params.get("tgWebAppVersion") ?? "";
     const launch = { initData, theme: parseTheme(params.get("tgWebAppThemeParams")) };
     try {
-      sessionStorage.setItem(STORE, JSON.stringify({ theme: launch.theme }));
+      sessionStorage.setItem(STORE, JSON.stringify({ theme: launch.theme, version }));
     } catch {}
     return launch;
   }
   try {
     const kept = JSON.parse(sessionStorage.getItem(STORE) ?? "null");
-    if (kept && typeof kept === "object") return { initData: null, theme: kept.theme ?? null };
+    if (kept && typeof kept === "object") {
+      version = typeof kept.version === "string" ? kept.version : "";
+      return { initData: null, theme: kept.theme ?? null };
+    }
   } catch {}
   return null;
+}
+
+let version = "";
+
+/** The Telegram client speaks Bot API `min` (e.g. "8.0") or newer. */
+export function supports(min: string): boolean {
+  const have = version.split(".").map(Number);
+  const want = min.split(".").map(Number);
+  for (let i = 0; i < want.length; i++) {
+    const a = have[i] ?? 0;
+    const b = want[i]!;
+    if (!Number.isFinite(a)) return false;
+    if (a !== b) return a > b;
+  }
+  return true;
+}
+
+/** Opens Telegram's dialog for sending a message the bot prepared (POST …/jam/share) to a chat the person picks. */
+export function sendPreparedMessage(id: string) {
+  postEvent("web_app_send_prepared_message", { id });
 }
 
 let start: string | null = null;
@@ -191,7 +215,7 @@ export function startMiniApp(launch: Launch, back: () => void): { backButton(vis
     const theme = (data as { theme_params?: ThemeParams } | null)?.theme_params ?? null;
     applyTheme(theme);
     try {
-      sessionStorage.setItem(STORE, JSON.stringify({ theme }));
+      sessionStorage.setItem(STORE, JSON.stringify({ theme, version }));
     } catch {}
   });
   handlers.set("back_button_pressed", back);

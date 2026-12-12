@@ -12,7 +12,7 @@
   import QrCode from "#lib/QrCode.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { miniAppLink } from "../../../../../shared/startapp.ts";
+  import { postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
 
   const KIND_LABEL = { telegram: "Telegram-ryhmä", discord: "Discord-palvelin", web: "Verkkoryhmä" } as const;
 
@@ -142,16 +142,25 @@
   const jamUrl = $derived(view?.jam ? `${origin()}/liity/${view.jam.code}` : "");
   const jamText = $derived(view ? `Liity ryhmään ${view.group.name} Bläkkiskilissä: ${jamUrl}` : "");
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
-  // With the bot's Main Mini App the invite can go to Telegram as a link that opens it there,
-  // signed in or creating an account (shared/startapp.ts).
-  let telegramBot = $state<string | null>(null);
-  onMount(() => {
-    api.config().then((c) => (telegramBot = c.miniApp && c.botUsername ? c.botUsername : null), () => {});
-  });
-  const jamTelegram = $derived.by(() => {
-    const link = view?.jam && telegramBot ? miniAppLink(telegramBot, `/liity/${view.jam.code}`) : null;
-    return link && view ? `https://t.me/share/url?${new URLSearchParams({ url: link, text: `Liity ryhmään ${view.group.name} Bläkkiskilissä` })}` : null;
-  });
+  // Without the device's share sheet (desktop browsers, Android's webview), "Jaa" offers these.
+  const shareTargets = $derived([
+    { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(jamText)}` },
+    { label: "Sähköposti", href: `mailto:?${new URLSearchParams({ subject: `Liity ryhmään ${view?.group.name ?? ""}`, body: jamText }).toString().replaceAll("+", "%20")}` },
+    { label: "Tekstiviesti", href: `sms:?&body=${encodeURIComponent(jamText)}` },
+  ]);
+
+  // Only in Telegram's Mini App: the bot prepares the invite as a message (the site's invite card
+  // as its preview, a button into the app) and Telegram's dialog sends it to a chat the person
+  // picks. Clients older than Bot API 8.0, or a failure, get Telegram's share link to the site.
+  async function shareToTelegram() {
+    if (supports("8.0")) {
+      try {
+        sendPreparedMessage((await api.prepareJamShare(id)).id);
+        return;
+      } catch {}
+    }
+    postEvent("web_app_open_tg_link", { path_full: `/share/url?${new URLSearchParams({ url: jamUrl, text: `Liity ryhmään ${view?.group.name ?? ""} Bläkkiskilissä` })}` });
+  }
 
   const startJam = () => run(async () => (view = await api.startJam(id, JAM_LENGTHS[jamLength]!.hours())));
   const endJam = () => {
@@ -298,9 +307,19 @@
                 <button class="btn" onclick={() => copy(jamUrl)}><Icon name={copied ? "check" : "copy"} /> {copied ? "Kopioitu" : "Kopioi"}</button>
               </div>
               <div class="mt-3 flex flex-wrap gap-2">
-                {#if canShare}<button class="btn btn-primary" onclick={shareJam}><Icon name="send" /> Jaa</button>{/if}
-                {#if jamTelegram}<a class="btn" href={jamTelegram} target="_blank" rel="noopener">Jaa Telegramiin</a>{/if}
-                <a class="btn" href="https://wa.me/?text={encodeURIComponent(jamText)}" target="_blank" rel="noopener">Jaa WhatsAppiin</a>
+                {#if session.miniApp}<button class="btn btn-primary" onclick={shareToTelegram}><Icon name="send" /> Jaa Telegramiin</button>{/if}
+                {#if canShare}
+                  <button class={["btn", !session.miniApp && "btn-primary"]} onclick={shareJam}><Icon name="send" /> Jaa</button>
+                {:else}
+                  <details class="relative">
+                    <summary class={["btn list-none [&::-webkit-details-marker]:hidden", !session.miniApp && "btn-primary"]}><Icon name="send" /> Jaa</summary>
+                    <div class="card absolute left-0 z-10 mt-1 grid min-w-[11rem] gap-1 p-1.5">
+                      {#each shareTargets as t (t.label)}
+                        <a class="btn btn-ghost justify-start" href={t.href} target="_blank" rel="noopener">{t.label}</a>
+                      {/each}
+                    </div>
+                  </details>
+                {/if}
                 {#if view.jam.canEnd}<button class="btn btn-ghost ml-auto" disabled={busy} onclick={endJam}><Icon name="x" /> Peru kutsu</button>{/if}
               </div>
             {:else}

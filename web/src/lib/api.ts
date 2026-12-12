@@ -179,6 +179,8 @@ const server = {
   jamJoin: (code: string) => request<{ id: string }>("POST", "/api/jam/join", { code }),
   createInvite: (id: string) => request<{ code: string; expiresAt: number }>("POST", `/api/groups/${id}/invite`, {}),
   revokeInvite: (id: string) => request<{ ok: true }>("DELETE", `/api/groups/${id}/invite`),
+  /** The bot prepares the jam's invite as a Telegram message (the Mini App's "Jaa Telegramiin"). */
+  prepareJamShare: (id: string) => request<{ id: string }>("POST", `/api/groups/${id}/jam/share`),
   createGroupScreen: (id: string, hours: number) => request<{ token: string; expiresAt: number }>("POST", `/api/groups/${id}/screens`, { hours }),
   revokeGroupScreen: (id: string, ref: string) => request<{ ok: true }>("DELETE", `/api/groups/${id}/screens/${ref}`),
 

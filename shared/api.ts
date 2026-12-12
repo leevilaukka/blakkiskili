@@ -226,8 +226,6 @@ export interface PresetItem {
 export interface Config {
   botUsername: string;
   botId: number; // for Telegram's login page (oauth.telegram.org/auth?bot_id=…)
-  /** The bot has a Main Mini App (BotFather), so t.me/<bot>?startapp links open the site in Telegram (shared/startapp.ts). */
-  miniApp: boolean;
   catalogue: boolean; // product search is available
   barcodes: boolean; // barcode lookups are available (the catalogue or the API Worker)
   /** Sign-in methods this site has configured, in the order to show them. Telegram is always first. */

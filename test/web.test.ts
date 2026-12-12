@@ -19,6 +19,7 @@ import { ProductPhotos } from "../src/web/photos.ts";
 import { adminCsv, adminExportSheets } from "../web/src/lib/admin-export.ts";
 import { catalogJson } from "./fixtures.ts";
 import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
+import type { WebAppOptions } from "../src/web/app.ts";
 
 const BOT_TOKEN = "123:TEST";
 const ORIGIN = "https://kili.test";
@@ -56,12 +57,14 @@ function world(
     adminIds?: number[];
     notifyAdmins?: (html: string) => Promise<void>;
     messageAccount?: (accountId: string, html: string) => Promise<boolean>;
+    prepareMessage?: WebAppOptions["prepareMessage"];
+    botMiniApp?: () => boolean;
   } = {},
 ) {
   const w = setup(undefined, [], extra.products, extra.barcodes);
   const alice = w.services.accounts.register(tg(1), { name: "alice", fullName: "Alice A", weight: 70, height: 170, gender: "nainen" }).profile;
   const bob = w.services.accounts.register(tg(2), { name: "bob", weight: 90, height: 185, gender: "mies" }).profile;
-  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, photos: extra.photos, adminIds: extra.adminIds, notifyAdmins: extra.notifyAdmins, messageAccount: extra.messageAccount, docs: docsHtml(testConfig()) });
+  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, photos: extra.photos, adminIds: extra.adminIds, notifyAdmins: extra.notifyAdmins, messageAccount: extra.messageAccount, prepareMessage: extra.prepareMessage, botMiniApp: extra.botMiniApp, docs: docsHtml(testConfig()) });
   apps.push(app);
   apps.push(app);
   const cookieOf = (accountId: string, identityId: string | null = null) =>
@@ -199,6 +202,44 @@ describe("web sessions", () => {
     const { services } = world();
     expect(services.webSessions.authenticate("nope")).toBeNull();
     expect(services.webSessions.authenticate("")).toBeNull();
+  });
+});
+
+describe("API: sharing a pikakutsu from the Mini App", () => {
+  test("the bot prepares a card for the member's Telegram login: the invite's preview and a button into the Mini App", async () => {
+    const prepared: { user: number; result: any }[] = [];
+    const { call, alice, bob, telegramCookie } = world({
+      botMiniApp: () => true,
+      prepareMessage: async (user, result) => (prepared.push({ user, result }), "prep-1"),
+    });
+    const cookie = telegramCookie(alice.id, 1);
+    const group = (await (await call("POST", "/api/groups", { cookie, body: { name: "Sauna & co" } })).json()) as { id: string };
+    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie })).status).toBe(404); // no jam yet
+    const started = (await (await call("POST", `/api/groups/${group.id}/jam`, { cookie, body: { hours: 3 } })).json()) as { jam: { code: string } };
+    const code = started.jam.code;
+
+    const res = await call("POST", `/api/groups/${group.id}/jam/share`, { cookie });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: "prep-1" });
+    const { user, result } = prepared[0]!;
+    expect(user).toBe(1);
+    expect(result.title).toBe("Pikakutsu ryhmään Sauna & co");
+    expect(result.input_message_content.message_text).toContain("<b>Sauna &amp; co</b>");
+    expect(result.input_message_content.link_preview_options).toEqual({ url: `${ORIGIN}/liity/${code}`, prefer_large_media: true });
+    expect(result.reply_markup.inline_keyboard).toEqual([[{ text: "Liity ryhmään", url: `https://t.me/kili_bot?startapp=j_${code}` }]]);
+
+    // Not a member: as for a group that doesn't exist.
+    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(404);
+  });
+
+  test("without a Main Mini App the button opens the invite on the site", async () => {
+    const prepared: any[] = [];
+    const { call, alice, telegramCookie } = world({ prepareMessage: async (_u, result) => (prepared.push(result), "prep-2") });
+    const cookie = telegramCookie(alice.id, 1);
+    const group = (await (await call("POST", "/api/groups", { cookie, body: { name: "Mökki" } })).json()) as { id: string };
+    const code = ((await (await call("POST", `/api/groups/${group.id}/jam`, { cookie, body: { hours: 3 } })).json()) as { jam: { code: string } }).jam.code;
+    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie })).status).toBe(200);
+    expect(prepared[0].reply_markup.inline_keyboard[0][0].url).toBe(`${ORIGIN}/liity/${code}`);
   });
 });
 

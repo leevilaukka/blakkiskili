@@ -17,6 +17,7 @@ export interface WebServerOptions {
   services: Services;
   botUsername: WebAppOptions["botUsername"];
   botMiniApp?: WebAppOptions["botMiniApp"];
+  prepareMessage?: WebAppOptions["prepareMessage"];
   /** Telegram messages to the admins (see WebAppOptions.notifyAdmins). */
   notifyAdmins?: (html: string) => Promise<void>;
   /** Telegram messages to one account (see WebAppOptions.messageAccount). */
@@ -70,12 +71,13 @@ function readLogo(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, botMiniApp, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
     botUsername,
     botMiniApp,
+    prepareMessage,
     origin: config.web.origin,
     adminIds: config.adminIds,
     adminDiscordIds: config.adminDiscordIds,

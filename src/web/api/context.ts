@@ -9,6 +9,7 @@ import type { FlowStore } from "../authflows.ts";
 import type { OidcClient, OidcPlatform } from "../oidc.ts";
 import type { DiscordClient } from "../discord.ts";
 import type { RateLimiter } from "../../bot/ratelimit.ts";
+import type { InlineQueryResult } from "grammy/types";
 import type { Profile } from "../../services/accounts.ts";
 import type { Services } from "../../services/index.ts";
 import type { WebSession } from "../../services/websessions.ts";
@@ -27,6 +28,11 @@ export interface WebAppOptions {
   botUsername: string | (() => string);
   /** The bot has a Main Mini App (getMe's has_main_web_app, RUNBOOK §12): t.me startapp links work. */
   botMiniApp?: () => boolean;
+  /**
+   * The bot's savePreparedInlineMessage for one Telegram user: the id the Mini App hands to
+   * Telegram's share dialog, or null when Telegram refused. Absent without the bot (tests pass a fake).
+   */
+  prepareMessage?: (telegramUserId: number, result: InlineQueryResult) => Promise<string | null>;
   /** Public origin, e.g. "https://kili.example.com" (no trailing slash). */
   origin: string;
   /** Alko's product photos, fetched by the server (see photos.ts); tests pass a fake fetch. */

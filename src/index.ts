@@ -161,6 +161,14 @@ if (config.web.enabled) {
       services,
       botUsername: () => (bot.isInited() ? bot.botInfo.username : ""), // "" until Telegram answers getMe
       botMiniApp: () => bot.isInited() && bot.botInfo.has_main_web_app,
+      prepareMessage: (userId, result) =>
+        bot.api
+          .savePreparedInlineMessage(userId, result, { allow_user_chats: true, allow_group_chats: true })
+          .then((m) => m.id)
+          .catch((e) => {
+            console.error("Could not prepare a message to share:", describeError(e));
+            return null;
+          }),
       notifyAdmins: toAdmins,
       // Telegram first, then a Discord DM.
       messageAccount: async (accountId, html) =>

@@ -11,6 +11,10 @@ import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import { isScreenPresence, type GroupJoinPreview, type JamPreview } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
+import { randomBytes } from "node:crypto";
+import { S } from "../../strings.ts";
+import { dateTime, fmt } from "../../lib/format.ts";
+import { miniAppLink } from "../../../shared/startapp.ts";
 
 interface Group {
   id: string;
@@ -19,7 +23,7 @@ interface Group {
 }
 type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
 
-export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pictures }: Api): Routes {
+export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pictures, opts, limits }: Api): Routes {
   const { groups, screens } = services;
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
@@ -182,6 +186,40 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
         groups.endJam(g.id);
         services.bus.emit({ groupId: g.id });
         return view(c, g);
+      }),
+    },
+
+    // Sharing the jam from Telegram's Mini App: the bot prepares a message for this person (their
+    // account's Telegram login) and Telegram's share dialog sends it to a chat they pick. Its link
+    // preview is the site's invite card (/liity/<code>, the browser's way in) and its button opens
+    // the invite in the Mini App (the site's page without a Main Mini App). Only what the card
+    // already shows goes to Telegram: the group's name, the link and when it ends.
+    "/api/groups/:group/jam/share": {
+      POST: member(async (c, g) => {
+        const jam = groups.jam(g.id);
+        if (!opts.prepareMessage || !jam) return fail(404, "not_found");
+        const contact = services.identities.contacts(c.user.id).find((x) => x.platform === "telegram");
+        const telegramUserId = Number(contact?.address);
+        if (!Number.isSafeInteger(telegramUserId)) return fail(409, "no_telegram");
+        // It asks Telegram, so it shares the small budget of the other calls that do.
+        if (limits.join.hit(`share:${c.user.id}`) !== "ok") return fail(429, "rate_limited");
+        const path = `/liity/${jam.code}`;
+        const site = `${opts.origin}${path}`;
+        const username = typeof opts.botUsername === "function" ? opts.botUsername() : opts.botUsername;
+        const button = (opts.botMiniApp?.() && miniAppLink(username, path)) || site;
+        const group = g.info.name ?? "Bläkkiskili";
+        const id = await opts.prepareMessage(telegramUserId, {
+          type: "article",
+          id: randomBytes(8).toString("hex"),
+          title: S.jam_share.title.replace("{group}", group), // plain text, not HTML
+          input_message_content: {
+            message_text: fmt(S.jam_share.text, { group, until: dateTime(jam.expiresAt) }),
+            parse_mode: "HTML",
+            link_preview_options: { url: site, prefer_large_media: true },
+          },
+          reply_markup: { inline_keyboard: [[{ text: S.jam_share.button, url: button }]] },
+        });
+        return id ? json({ id }) : fail(502, "telegram_failed");
       }),
     },
 
