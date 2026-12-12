@@ -564,9 +564,12 @@ export function groupPageText(ctx: MenuCtx, p: Profile, groupId: string, title: 
   // In Telegram it opens in the Mini App, signed in (a group chat can't have a web_app button).
   const path = `/groups/${groupId}`;
   const app = ctx.kili.platform.appLink(path);
-  const link = webLink(app ?? `${config.web.origin}${path}`, "Avaa ryhmän sivu");
+  const site = `${config.web.origin}${path}`;
+  const link = webLink(app ?? site, "Avaa ryhmän sivu");
   const t = S.commands.web_group;
-  return fmt(app ? t.text_app : t.text, { chat_title: title, link, join: services.groups.isMemberOf(p.id, groupId) ? "" : t.join });
+  const join = services.groups.isMemberOf(p.id, groupId) ? "" : t.join;
+  // The browser's link stays beside the app's: nobody has to use the Mini App.
+  return app ? fmt(t.text_app, { chat_title: title, link, join, web_link: webLink(site, "täällä") }) : fmt(t.text, { chat_title: title, link, join });
 }
 
 /** /whoami */

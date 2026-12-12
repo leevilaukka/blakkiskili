@@ -591,8 +591,9 @@ export const S = {
     web_group: {
       text: "Ryhmän {chat_title} sivu verkossa: {link}\n\nSivu näkyy vain ryhmän jäsenille.{join} Jos et ole vielä kirjautunut verkkosivulle, lähetä minulle privaviestinä /web, niin saat kirjautumislinkin. Avaa sen jälkeen tämä linkki uudelleen.",
       join: " Liity ensin ryhmään komennolla /moro.",
-      // The link opens the Mini App, signed in (or creating an account there).
-      text_app: "Ryhmän {chat_title} sivu: {link}\n\nSivu aukeaa Telegramissa, ja se näkyy vain ryhmän jäsenille.{join}",
+      // The link opens the Mini App, signed in (or creating an account there); the browser's way stays.
+      text_app:
+        "Ryhmän {chat_title} sivu: {link}\n\nSivu aukeaa Telegramissa, ja se näkyy vain ryhmän jäsenille.{join} Selaimessa sivu on {web_link}: kirjaudu ensin lähettämällä minulle privaviestinä /web.",
     },
     admin_stats:
       "Tilastoja:\nKäyttäjiä on yhteensä {users}kpl, joista 14pv sisällä aktiivisia {active14}, ja 7pv sisällä aktiivisia {active7}.\nRyhmiä on yhteensä {groups}kpl, joista 14pv sisällä aktiivisia {groups14}, ja 7pv sisällä aktiivisia {groups7}. Lisäksi kaikki käyttäjät ovat yhteensä tilastoineet {drinks} juomaa.\nTop10 tilastot:\n\n{list}",

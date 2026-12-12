@@ -1146,7 +1146,9 @@ describe("/web", () => {
     const reply = textOf(await h.send(7005, "/web", G));
     expect(reply).toContain(`href="https://t.me/kili_test_bot?startapp=g_${groupId}"`);
     expect(reply).toContain("aukeaa Telegramissa");
-    expect(reply).not.toContain("privaviestinä /web");
+    // The browser's way is still offered beside it.
+    expect(reply).toContain(`href="https://kili.test/groups/${groupId}"`);
+    expect(reply).toContain("privaviestinä /web");
   });
 
   test("/start in a group, as sent when the bot is added with ?startgroup, points to /moro", async () => {
