@@ -12,7 +12,7 @@
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal } from "#lib/local/store.ts";
-  import { framed, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
+  import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
@@ -44,7 +44,7 @@
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
 
   // Telegram's back button in the Mini App: back through the pages opened here, or home.
-  let miniApp: ReturnType<typeof startMiniApp> | null = null;
+  let miniApp: MiniAppControls | null = null;
   let depth = 0;
   afterNavigate((nav) => {
     // Links push a page; goto() mostly redirects with replaceState, so it isn't counted (going
@@ -60,6 +60,11 @@
     const visible = session.ready && page.url.pathname !== "/" && !onLogin; // read first: these are what the effect follows
     miniApp?.backButton(visible);
   });
+  // The Settings entry in Telegram's ⋯ menu, wherever the tab bar would offer Asetukset.
+  $effect(() => {
+    const visible = session.ready && !!session.me && !session.local && !suspension;
+    miniApp?.settingsButton(visible);
+  });
 
   onMount(async () => {
     registerServiceWorker();
@@ -71,7 +76,7 @@
     if (launch) {
       // The bot's Mini App: Telegram has said who opened it, so sign in as them (see miniapp.ts).
       session.miniApp = true;
-      miniApp = startMiniApp(launch, back);
+      miniApp = startMiniApp(launch, back, () => void goto("/settings"));
       if (launch.initData) {
         try {
           await api.signInWithMiniApp(launch.initData);

@@ -11,6 +11,7 @@
   import { api, errorText } from "#lib/api.ts";
   import { decimal1 } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
+  import { haptic } from "#lib/miniapp.ts";
 
   let { current }: { current: boolean } = $props();
 
@@ -98,19 +99,13 @@
     };
   });
 
-  function buzz(ms: number) {
-    try {
-      navigator.vibrate?.(ms); // Android; iPhones ignore it
-    } catch {}
-  }
-
   function openMenu() {
     const r = circle.getBoundingClientRect();
     centre = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     hovered = null;
     open = true;
     swallowClick = true;
-    buzz(12);
+    haptic("light");
     slideOut = requestAnimationFrame(() => (shown = true));
   }
 
@@ -146,7 +141,7 @@
       const d = Math.hypot(e.clientX - (centre.x + s.dx), e.clientY - (centre.y + s.dy));
       if (d < bestDistance) [best, bestDistance] = [i, d];
     });
-    if (best !== hovered && best !== null) buzz(6);
+    if (best !== hovered && best !== null) haptic("selection");
     hovered = best;
   }
 
@@ -184,10 +179,12 @@
     busy = true;
     try {
       const added = await api.log(c.drink);
+      haptic("success");
       showNote(`Lisätty: ${added.description}`, true);
       last = added;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
     } catch (e) {
+      haptic("error");
       showNote(errorText(e), false);
     } finally {
       busy = false;

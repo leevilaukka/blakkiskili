@@ -5,6 +5,7 @@
   import { onDestroy, tick } from "svelte";
   import { plausibleBarcode, readFrame, readPhoto, warmUpDecoder } from "#lib/barcode.ts";
   import Icon from "#lib/Icon.svelte";
+  import { haptic } from "#lib/miniapp.ts";
 
   let { onCode, disabled = false }: { onCode: (ean: string) => void; disabled?: boolean } = $props();
 
@@ -86,7 +87,7 @@
       if (gen !== generation) return;
       if (code && code === previous) {
         stop();
-        navigator.vibrate?.(40);
+        haptic("success");
         onCode(code);
         return;
       }

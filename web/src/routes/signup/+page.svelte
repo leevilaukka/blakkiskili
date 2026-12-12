@@ -7,7 +7,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon from "#lib/Icon.svelte";
   import { createSignupPasskey, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
-  import { askWriteAccess } from "#lib/miniapp.ts";
+  import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
   import { checkProfile, LocalError, me as localMe, newLocalData } from "#lib/local/core.ts";
   import { finishMove, isMoving, localProfile } from "#lib/local/migrate.ts";
@@ -34,6 +34,11 @@
   let accept = $state(false);
   let busy = $state(false);
   let error = $state("");
+  // Typed into: the Mini App asks before it is closed, until the account is made (the page goes).
+  let touched = $state(false);
+  $effect(() => {
+    if (touched && !missing) return holdClose();
+  });
 
   onMount(async () => {
     if (session.me && !(session.local && !onlyHere)) return goto("/", { replaceState: true });
@@ -175,7 +180,7 @@
       </div>
       {/if}
 
-      <form class="card card-panel mt-4 grid gap-4" onsubmit={submit}>
+      <form class="card card-panel mt-4 grid gap-4" onsubmit={submit} oninput={() => (touched = true)}>
         {#if givenName}
           <p class="m-0">Nimimerkki: <strong>{givenName}</strong><br /><span class="text-sm text-secondary">Telegramista, kuten botissa. Näkyy ryhmissä ja kuvaajissa muille.</span></p>
         {:else}

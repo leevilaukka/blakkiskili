@@ -117,6 +117,9 @@ function parseTheme(json: string | null): ThemeParams | null {
   }
 }
 
+/** Running inside a Telegram app (startMiniApp was called). */
+let active = false;
+
 /** Sends an event to the Telegram client, as telegram-web-app.js does; a no-op elsewhere. */
 export function postEvent(type: string, data?: unknown) {
   const proxy = (window as { TelegramWebviewProxy?: { postEvent(type: string, data: string | undefined): void } }).TelegramWebviewProxy;
@@ -128,7 +131,7 @@ export function postEvent(type: string, data?: unknown) {
 
 const handlers = new Map<string, (data: unknown) => void>();
 
-/** Where the Telegram apps deliver their events (theme, insets, the back button). */
+/** Where the Telegram apps deliver their events (theme, insets, the back and settings buttons, the home screen). */
 function listen() {
   const receiveEvent = (type: string, data: unknown) => handlers.get(type)?.(data);
   const w = window as unknown as Record<string, unknown> & { Telegram?: { WebView?: object } };
@@ -205,11 +208,85 @@ function routeLinks() {
   );
 }
 
+export type Haptic = "selection" | "light" | "success" | "error";
+
+const VIBRATION: Record<Haptic, number | number[]> = { selection: 6, light: 12, success: 40, error: [40, 60, 40] };
+const TELEGRAM_HAPTIC: Record<Haptic, object> = {
+  selection: { type: "selection_change" },
+  light: { type: "impact", impact_style: "light" },
+  success: { type: "notification", notification_type: "success" },
+  error: { type: "notification", notification_type: "error" },
+};
+
 /**
- * Sets the page up inside a Telegram app: theme, insets, full height, links, and Telegram's back
- * button calling `back`. Returns how to show or hide that button.
+ * A tap felt in the hand: Telegram's haptics in the Mini App (they work on iPhones too), the
+ * browser's vibration elsewhere (Android; iPhones' browsers ignore it).
  */
-export function startMiniApp(launch: Launch, back: () => void): { backButton(visible: boolean): void } {
+export function haptic(kind: Haptic) {
+  if (active) return postEvent("web_app_trigger_haptic_feedback", TELEGRAM_HAPTIC[kind]);
+  try {
+    navigator.vibrate?.(VIBRATION[kind]);
+  } catch {}
+}
+
+let closeHolds = 0;
+
+/**
+ * While a form holds unsaved input: Telegram asks before the Mini App is closed. Returns the
+ * release; call it when the input is saved or gone (an $effect's cleanup). A no-op outside it.
+ */
+export function holdClose(): () => void {
+  if (!active) return () => {};
+  if (closeHolds++ === 0) postEvent("web_app_setup_closing_behavior", { need_confirmation: true });
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--closeHolds === 0) postEvent("web_app_setup_closing_behavior", { need_confirmation: false });
+  };
+}
+
+/** Whether the Mini App is on the phone's home screen; unknown and unsupported when the client can't tell or add it. */
+export type HomeScreen = "added" | "missed" | "unknown" | "unsupported";
+
+const homeScreenWatchers = new Set<(status: HomeScreen) => void>();
+let homeScreen: HomeScreen | null = null;
+
+function setHomeScreen(status: HomeScreen) {
+  homeScreen = status;
+  for (const watch of homeScreenWatchers) watch(status);
+}
+
+/**
+ * Follows the Mini App's home screen shortcut (Telegram's own "add to home screen", which fits
+ * the app better than a browser's install). Clients before Bot API 8.0 never answer. Returns the
+ * unsubscribe.
+ */
+export function watchHomeScreen(watch: (status: HomeScreen) => void): () => void {
+  if (!active) return () => {};
+  homeScreenWatchers.add(watch);
+  if (homeScreen) watch(homeScreen);
+  postEvent("web_app_check_home_screen");
+  return () => homeScreenWatchers.delete(watch);
+}
+
+/** Telegram's dialog for adding the shortcut; watchHomeScreen hears whether it was added. */
+export function addToHomeScreen() {
+  postEvent("web_app_add_to_home_screen");
+}
+
+export interface MiniAppControls {
+  backButton(visible: boolean): void;
+  settingsButton(visible: boolean): void;
+}
+
+/**
+ * Sets the page up inside a Telegram app: theme, insets, full height, links, Telegram's back
+ * button calling `back` and the Settings entry of its ⋯ menu calling `settings`. Returns how to
+ * show or hide those two.
+ */
+export function startMiniApp(launch: Launch, back: () => void, settings: () => void): MiniAppControls {
+  active = true;
   listen();
   handlers.set("theme_changed", (data) => {
     const theme = (data as { theme_params?: ThemeParams } | null)?.theme_params ?? null;
@@ -219,6 +296,12 @@ export function startMiniApp(launch: Launch, back: () => void): { backButton(vis
     } catch {}
   });
   handlers.set("back_button_pressed", back);
+  handlers.set("settings_button_pressed", settings);
+  handlers.set("home_screen_checked", (data) => {
+    const status = (data as { status?: unknown } | null)?.status;
+    setHomeScreen(status === "added" || status === "missed" || status === "unsupported" ? status : "unknown");
+  });
+  handlers.set("home_screen_added", () => setHomeScreen("added"));
   applyTheme(launch.theme);
   trackInsets();
   routeLinks();
@@ -227,12 +310,18 @@ export function startMiniApp(launch: Launch, back: () => void): { backButton(vis
   // Swiping down closes the app on phones; the board, the chart and Juo's hold have gestures of their own.
   postEvent("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
   postEvent("web_app_request_theme");
-  let shown: boolean | null = null;
+  let backShown: boolean | null = null;
+  let settingsShown: boolean | null = null;
   return {
     backButton(visible) {
-      if (visible === shown) return;
-      shown = visible;
+      if (visible === backShown) return;
+      backShown = visible;
       postEvent("web_app_setup_back_button", { is_visible: visible });
+    },
+    settingsButton(visible) {
+      if (visible === settingsShown) return;
+      settingsShown = visible;
+      postEvent("web_app_setup_settings_button", { is_visible: visible });
     },
   };
 }

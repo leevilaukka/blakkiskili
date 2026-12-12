@@ -7,6 +7,7 @@
   import { date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { logout } from "#lib/logout.ts";
+  import { addToHomeScreen, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
   import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import { moveToAccount, setMoving } from "#lib/local/migrate.ts";
@@ -45,6 +46,9 @@
   // Web Push: warn this browser before an inactive account is deleted, so a login without
   // Telegram is still warned. Only on when the server is configured and the browser can.
   let pushConfigured = $state(false);
+  // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
+  let homeScreen = $state<HomeScreen | null>(null);
+  onMount(() => watchHomeScreen((status) => (homeScreen = status)));
   let pushOn = $state(false);
   let pushBlocked = $state(false);
   let pushBusy = $state(false);
@@ -488,6 +492,14 @@
           {#if pushError}<ErrorToast message={pushError} />{/if}
         </div>
       {/if}
+    </section>
+  {/if}
+
+  {#if homeScreen === "missed" || homeScreen === "unknown"}
+    <section class="card card-panel mt-4">
+      <h2>Aloitusnäyttö</h2>
+      <p class="text-secondary">Lisää Bläkkiskili puhelimen aloitusnäytölle, niin se aukeaa sieltä suoraan Telegramissa kirjautuneena.</p>
+      <button class="btn btn-primary" onclick={addToHomeScreen}><Icon name="home" /> Lisää aloitusnäytölle</button>
     </section>
   {/if}
 

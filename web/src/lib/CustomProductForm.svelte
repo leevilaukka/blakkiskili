@@ -4,6 +4,7 @@
   // kind, name, size of one can or bottle, ABV and optionally energy. Shared with everyone.
   import type { BarcodeResult, CustomKind, CustomProductItem } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { holdClose } from "#lib/miniapp.ts";
 
   let {
     ean,
@@ -34,6 +35,11 @@
   let kcal = $state(text(existing?.kcal100));
   let error = $state("");
   let busy = $state(false);
+  // Typed into: the Mini App asks before it is closed, until the form is saved or cancelled.
+  let touched = $state(false);
+  $effect(() => {
+    if (touched) return holdClose();
+  });
 
   const num = (s: string) => Number(s.trim().replace(",", ".").replace(/\s*(cl|%|kcal)$/i, ""));
 
@@ -58,7 +64,7 @@
   }
 </script>
 
-<form class="grid gap-3.5" onsubmit={save}>
+<form class="grid gap-3.5" onsubmit={save} oninput={() => (touched = true)}>
   <p class="m-0">
     {#if existing}
       Muokkaat viivakoodin <code>{ean}</code> tuotetta.
