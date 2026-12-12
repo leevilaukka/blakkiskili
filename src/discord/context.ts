@@ -100,6 +100,7 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
         names,
         admin,
         inlineSearch: false,
+        miniApp: false,
         notifyAdmins: deps.notifyAdmins,
         // Telegram's /moro only (bot/moro.ts): nothing waits for registration here.
         joinWaitingGroups: async () => "",

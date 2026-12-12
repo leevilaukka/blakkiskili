@@ -9,6 +9,7 @@ import { back, btn, editView, type View } from "./ui.ts";
 import { PLATFORM_NAMES, S, randomDrinkResponse } from "../strings.ts";
 import { formatLinkCode, LINK_CODE_TTL_MS } from "../services/identities.ts";
 import { isPlatform } from "../lib/ids.ts";
+import { MINI_APP_PATH } from "../web/static.ts";
 import { normalizeEan } from "../lib/ean.ts";
 import { CATALOG, findPreset, type DrinkCategory } from "../lib/catalog.ts";
 import { dateTime, drinkList, fmt, hoursMinutes, num, raw } from "../lib/format.ts";
@@ -92,9 +93,11 @@ export function shortPermilles(ctx: MenuCtx, profile: Profile): string {
 export function startView(ctx: MenuCtx, notice = ""): View {
   const p = ctx.kili.profile;
   const prefix = notice ? notice + "\n\n" : "";
+  // Telegram (private chats) opens the site as the Mini App, signed in; elsewhere it is a link.
+  const { origin } = ctx.kili.config.web;
   const webButton =
-    ctx.kili.config.web.enabled && ctx.kili.config.web.origin.startsWith("https://")
-      ? [{ text: S.start.web_button, url: ctx.kili.config.web.origin }]
+    ctx.kili.config.web.enabled && origin.startsWith("https://")
+      ? [ctx.kili.platform.miniApp ? { text: S.start.web_button, web_app: { url: `${origin}${MINI_APP_PATH}` } } : { text: S.start.web_button, url: origin }]
       : [];
   if (!p) {
     return {

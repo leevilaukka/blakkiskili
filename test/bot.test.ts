@@ -287,7 +287,10 @@ describe("bot end-to-end", () => {
     expect(buttonsOf(genderStep).map((b) => b.callback_data)).toContain("m:r:g:m");
     expect(textOf(await h.press(A, "m:r:g:m"))).toContain("Käyttöehdot");
     expect(textOf(await h.press(A, "m:r:t:y"))).toContain("Moikka user1001");
-    expect(urlButtonsOf(await h.send(A, "/start"))).toContainEqual({ text: E.web + " Web", url: "https://kili.test" });
+    // In a private chat "Web" opens the site as the Mini App, signed in, not as a link.
+    const menu = await h.send(A, "/start");
+    expect(buttonsOf(menu)).toContainEqual({ text: E.web + " Web", web_app: { url: "https://kili.test/tg" } } as never);
+    expect(urlButtonsOf(menu)).toEqual([]);
     const uid = h.account(A);
     expect(h.services.accounts.get(uid)).toMatchObject({ weight: 80, height: 180, gender: "mies" });
     // Registration stores the Telegram id (encrypted) for inactivity warnings

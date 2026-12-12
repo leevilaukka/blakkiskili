@@ -34,6 +34,11 @@ export interface PlatformHooks {
   admin: boolean;
   /** "Hae tuotteita" opens the platform's own as-you-type search (Telegram's inline mode). */
   inlineSearch: boolean;
+  /**
+   * "Web" opens the site inside the app, signed in (Telegram's Mini App, RUNBOOK §12), instead of
+   * linking to it. Telegram allows such buttons only in private chats.
+   */
+  miniApp: boolean;
   /** Sends a message to every admin. Never throws. */
   notifyAdmins(html: string): Promise<void>;
   /** Registration finished: joins groups that were waiting for it; returns what to say (HTML), or "". */

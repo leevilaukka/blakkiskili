@@ -78,6 +78,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
         get inlineSearch() {
           return !!ctx.me?.supports_inline_queries;
         },
+        miniApp: ctx.chat?.type === "private",
         notifyAdmins,
         joinWaitingGroups: (accountId) => joinWaitingGroups(ctx, accountId),
         sendLegacyExport: () => (ctx.from ? sendExport(ctx, ctx.from.id) : Promise.resolve(false)),
