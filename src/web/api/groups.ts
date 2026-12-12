@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { S } from "../../strings.ts";
 import { dateTime, fmt } from "../../lib/format.ts";
 import { miniAppLink } from "../../../shared/startapp.ts";
+import { SHARED_RESULT_PREFIX } from "../../lib/ids.ts";
 
 interface Group {
   id: string;
@@ -210,7 +211,7 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
         const group = g.info.name ?? "Bläkkiskili";
         const id = await opts.prepareMessage(telegramUserId, {
           type: "article",
-          id: randomBytes(8).toString("hex"),
+          id: SHARED_RESULT_PREFIX + randomBytes(8).toString("hex"), // not a drink to log (bot/inline.ts)
           title: S.jam_share.title.replace("{group}", group), // plain text, not HTML
           input_message_content: {
             message_text: fmt(S.jam_share.text, { group, until: dateTime(jam.expiresAt) }),

@@ -12,6 +12,7 @@ import { drankText, findDrink, logServing, productView, shortPermilles } from ".
 import { btn, clip } from "./ui.ts";
 import { S } from "../strings.ts";
 import { escapeHtml } from "../lib/format.ts";
+import { SHARED_RESULT_PREFIX } from "../lib/ids.ts";
 import {
   customServing,
   emojiFor,
@@ -96,6 +97,8 @@ export function registerInline(bot: Bot<BotContext>, opts: InlineOptions = {}) {
     const { services, profile } = ctx.kili;
     const from = ctx.chosenInlineResult.from;
     lastChosenAt.set(from.id, Date.now());
+    // A card shared from the Mini App, not a drink picked in search.
+    if (ctx.chosenInlineResult.result_id.startsWith(SHARED_RESULT_PREFIX)) return;
     if (!profile) return;
     const [drinkId, key] = ctx.chosenInlineResult.result_id.split(":");
     const drink = findDrink(ctx, drinkId ?? "");

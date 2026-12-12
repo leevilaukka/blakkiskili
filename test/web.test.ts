@@ -223,6 +223,7 @@ describe("API: sharing a pikakutsu from the Mini App", () => {
     expect(await res.json()).toEqual({ id: "prep-1" });
     const { user, result } = prepared[0]!;
     expect(user).toBe(1);
+    expect(result.id).toMatch(/^share-[0-9a-f]{16}$/); // the bot's inline handler skips these
     expect(result.title).toBe("Pikakutsu ryhmään Sauna & co");
     expect(result.input_message_content.message_text).toContain("<b>Sauna &amp; co</b>");
     expect(result.input_message_content.link_preview_options).toEqual({ url: `${ORIGIN}/liity/${code}`, prefer_large_media: true });

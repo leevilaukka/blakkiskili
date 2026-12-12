@@ -13,6 +13,13 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
  * Where a kili account can be signed in from: chat platforms (the bots) and the website's own
  * sign-in methods (Google, Microsoft, passkeys). Each is one kind of identity.
  */
+/**
+ * Inline result ids of the messages the bot prepares for sharing (savePreparedInlineMessage, the
+ * Mini App's "Jaa Telegramiin"). Sending one reaches the bot as a chosen_inline_result like a
+ * drink picked in inline search, so src/bot/inline.ts skips these: they log nothing.
+ */
+export const SHARED_RESULT_PREFIX = "share-";
+
 export const PLATFORMS = ["telegram", "discord", "google", "microsoft", "passkey"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const isPlatform = (s: string): s is Platform => (PLATFORMS as readonly string[]).includes(s);

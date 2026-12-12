@@ -662,6 +662,9 @@ describe("bot end-to-end", () => {
     const recentAnswer = (await h.inlineQuery(A, "")).find((c) => c.method === "answerInlineQuery")!;
     expect(recentAnswer.payload.results[0].id).toBe("700010");
 
+    // A pikakutsu card shared from the Mini App also arrives as a chosen result: the bot says nothing.
+    expect(await h.chooseInline(A, "share-0123456789abcdef")).toEqual([]);
+
     // Picking a product opens it in the private chat to choose the serving; nothing is logged yet
     h.clock.now += 60_000;
     const opened = await h.chooseInline(A, "700022");
