@@ -62,10 +62,10 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
   });
 }
 
-/** The logo for link preview cards, from the built site (it is web/static/kili-256.jpg). */
-function readLogo(distDir: string): Uint8Array | undefined {
+/** The background of link preview cards, from the built site (web/static/og-background.jpg). */
+function readOgBackground(distDir: string): Uint8Array | undefined {
   try {
-    return new Uint8Array(readFileSync(join(distDir, "kili-256.jpg")));
+    return new Uint8Array(readFileSync(join(distDir, "og-background.jpg")));
   } catch {
     return undefined;
   }
@@ -89,7 +89,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     messageAccount,
     docs: docsHtml(config),
     auth: config.auth,
-    ogLogo: readLogo(config.web.distDir),
+    ogBackground: readOgBackground(config.web.distDir),
     pushPublicKey,
     castAppId: config.web.castAppId,
     live,

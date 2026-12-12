@@ -61,8 +61,8 @@ export interface WebAppOptions {
   oidcFetch?: typeof fetch;
   /** Discord OAuth and API endpoints; tests pass a fake. */
   discordFetch?: typeof fetch;
-  /** The site's logo (kili-256.jpg) for link preview cards (api/og.ts); cards without it otherwise. */
-  ogLogo?: Uint8Array;
+  /** The background of link preview cards (og-background.jpg, api/og.ts); plain red without it. */
+  ogBackground?: Uint8Array;
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
   /** The Google Cast receiver's application id (Config.web.castAppId); undefined when casting is off. */

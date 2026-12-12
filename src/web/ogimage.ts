@@ -35,32 +35,39 @@ export function wrap(text: string, width: number, lines: number): string[] {
   return kept;
 }
 
-/** What every card has: the logo, the background and the site's host name at the bottom. */
+/** What every card has: the background and the site's host name at the bottom. */
 export interface CardFrame {
-  logo: Uint8Array | null;
+  /** og-background.jpg (the goat in flames on the right, dark on the left); plain red without it. */
+  background: Uint8Array | null;
   host: string;
 }
 
-function frame(body: string, { logo, host }: CardFrame): string {
-  const image = logo
-    ? `<clipPath id="r"><rect x="80" y="80" width="200" height="200" rx="28"/></clipPath>
-       <image href="data:image/jpeg;base64,${Buffer.from(logo).toString("base64")}" x="80" y="80" width="200" height="200" clip-path="url(#r)" preserveAspectRatio="xMidYMid slice"/>`
+/** Text starts here and stays left of the goat (about 700 px; wrap widths below assume it). */
+const X = 72;
+
+function frame(body: string, { background, host }: CardFrame): string {
+  const image = background
+    ? `<image href="data:image/jpeg;base64,${Buffer.from(background).toString("base64")}" width="${OG_WIDTH}" height="${OG_HEIGHT}"/>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">
+  <filter id="s" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#000" flood-opacity="0.7"/></filter>
   <rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${RED}"/>
   ${image}
+  <g filter="url(#s)" font-family="${FONT}">
   ${body}
-  <text x="320" y="570" font-family="${FONT}" font-size="26" fill="${INK_SOFT}">${xml(host)}</text>
+  <text x="${X}" y="574" font-size="26" fill="${INK_SOFT}">${xml(host)}</text>
+  </g>
 </svg>`;
 }
 
 /** The site's own card (every link without a card of its own). */
 export function siteCardSvg(f: CardFrame): string {
   return frame(
-    `<text x="320" y="200" font-family="${FONT}" font-size="96" font-weight="bold" fill="#fff">Bläkkiskili</text>
-  <text font-family="${FONT}" font-size="34" fill="${INK_SOFT}">
-    <tspan x="320" y="350">Promillearvio, juomapäiväkirja</tspan>
-    <tspan x="320" y="395">ja ryhmät. Telegram-botti ja nettisivu.</tspan>
+    `<text x="${X}" y="250" font-size="100" font-weight="bold" fill="#fff">Bläkkiskili</text>
+  <text x="${X}" y="320" font-size="44" fill="#fff">Porukan promillet</text>
+  <text font-size="28" fill="${INK_SOFT}">
+    <tspan x="${X}" y="420">Promillearvio, juomapäiväkirja ja ryhmät.</tspan>
+    <tspan x="${X}" y="460">Telegram-botti ja nettisivu.</tspan>
   </text>`,
     f,
   );
@@ -76,18 +83,20 @@ export interface InviteCard {
 const until = new Intl.DateTimeFormat("fi-FI", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
 
 export function inviteCardSvg(c: InviteCard, f: CardFrame): string {
-  const long = [...c.groupName].length > 18;
-  const size = long ? 54 : 72;
-  const name = wrap(c.groupName, long ? 24 : 18, 2);
-  const nameY = 400 - (name.length - 1) * size * 0.55;
-  const inviter = wrap(`${c.inviter} kutsuu sinut ryhmään`, 40, 1)[0]!;
+  const long = [...c.groupName].length > 14;
+  const size = long ? 52 : 72;
+  const name = wrap(c.groupName, long ? 20 : 14, 2);
+  const inviter = wrap(`${c.inviter} kutsuu sinut ryhmään`, 30, 2);
+  const nameY = 340 + (inviter.length - 1) * 44 - (name.length - 1) * size * 0.55;
   return frame(
-    `<text x="320" y="150" font-family="${FONT}" font-size="30" font-weight="bold" fill="${INK_SOFT}">PIKAKUTSU</text>
-  <text x="320" y="220" font-family="${FONT}" font-size="40" fill="#fff">${xml(inviter)}</text>
-  <text font-family="${FONT}" font-size="${size}" font-weight="bold" fill="#fff">
-    ${name.map((l, i) => `<tspan x="320" y="${Math.round(nameY + i * size * 1.1)}">${xml(l)}</tspan>`).join("")}
+    `<text x="${X}" y="140" font-size="28" font-weight="bold" fill="${INK_SOFT}" letter-spacing="2">PIKAKUTSU</text>
+  <text font-size="36" fill="#fff">
+    ${inviter.map((l, i) => `<tspan x="${X}" y="${200 + i * 44}">${xml(l)}</tspan>`).join("")}
   </text>
-  <text x="320" y="${Math.round(nameY + (name.length - 1) * size * 1.1 + 70)}" font-family="${FONT}" font-size="30" fill="${INK_SOFT}">${xml(
+  <text font-size="${size}" font-weight="bold" fill="#fff">
+    ${name.map((l, i) => `<tspan x="${X}" y="${Math.round(nameY + i * size * 1.1)}">${xml(l)}</tspan>`).join("")}
+  </text>
+  <text x="${X}" y="${Math.round(nameY + (name.length - 1) * size * 1.1 + 64)}" font-size="28" fill="${INK_SOFT}">${xml(
     `${c.memberCount} ${c.memberCount === 1 ? "jäsen" : "jäsentä"} · voimassa ${until.format(c.expiresAt)} asti`,
   )}</text>`,
     f,

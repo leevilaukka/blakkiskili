@@ -27,7 +27,7 @@ const CARDS_KEPT = 200;
 const until = new Intl.DateTimeFormat("fi-FI", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
 
 export function createOg({ services, opts, now }: Api) {
-  const frame: CardFrame = { logo: opts.ogLogo ?? null, host: new URL(opts.origin).host };
+  const frame: CardFrame = { background: opts.ogBackground ?? null, host: new URL(opts.origin).host };
   let siteCard: Uint8Array | null = null;
   const site = () => (siteCard ??= ogPng(siteCardSvg(frame)));
   const cards = new Map<string, { png: Uint8Array; at: number; key: string }>();

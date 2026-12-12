@@ -16,8 +16,9 @@ const SHELL = "/";
 const OWN_POLICY = ["/discord", "/cast", "/cast/send"];
 // The barcode decoder (~1 MB) is cached when first used, not on install.
 // The manifest's paths are relative to the base path, which is the site root here.
+// og-background.jpg is only for the server's link preview cards: no page shows it.
 const IMMUTABLE = new Set(immutable.map((f) => `/${f.path}`));
-const ASSETS = new Set(assets.map((f) => `/${f.path}`));
+const ASSETS = new Set(assets.map((f) => `/${f.path}`).filter((p) => p !== "/og-background.jpg"));
 const PRECACHE = [...[...IMMUTABLE].filter((p) => !p.endsWith(".wasm")), ...ASSETS, SHELL];
 
 self.addEventListener("install", (event) => {
