@@ -10,8 +10,8 @@ import type { Services } from "../services/index.ts";
 import { HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import type { BoardRow, ChartData } from "../../shared/api.ts";
 
-/** A member's row as everyone sees it; `isMe` is added per viewer. */
-export type SharedRow = Omit<BoardRow, "isMe">;
+/** A member's row as everyone sees it; `isMe` is added per viewer, `role` by the group page. */
+export type SharedRow = Omit<BoardRow, "isMe" | "role">;
 
 export interface Board {
   chart: ChartData;

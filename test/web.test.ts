@@ -231,6 +231,10 @@ describe("API: sharing a pikakutsu from the Mini App", () => {
 
     // Not a member: as for a group that doesn't exist.
     expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(404);
+    // A member who may not invite: they aren't shown the link, so they can't share it either.
+    expect((await call("POST", "/api/jam/join", { cookie: telegramCookie(bob.id, 2), body: { code } })).status).toBe(200);
+    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(403);
+    expect(prepared).toHaveLength(1);
   });
 
   test("without a Main Mini App the button opens the invite on the site", async () => {

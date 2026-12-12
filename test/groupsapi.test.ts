@@ -73,7 +73,7 @@ describe("groups API", () => {
     expect((await call("POST", "/api/groups/join", { as: carol, body: { code: "nope" } })).status).toBe(404);
 
     const list = await json(await call("GET", "/api/groups", { as: bob }));
-    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, screen: "name", photo: false }]);
+    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, role: "member", screen: "name", photo: false }]);
     expect((await json(await call("GET", "/api/groups", { as: carol }))).groups).toEqual([]);
   });
 
@@ -111,6 +111,78 @@ describe("groups API", () => {
     const ownerView = await json(await call("GET", `/api/groups/${id}`, { as: alice }));
     expect(ownerView.group.name).toBe("Uusi nimi");
     expect(ownerView.inviteExpiresAt).toBeGreaterThan(0);
+  });
+
+  test("roles: the owner appoints admins, admins make inviters and remove members, not the owner or each other", async () => {
+    const { call, json, party, services, alice, bob, carol } = world();
+    const { id, code } = await party();
+    await call("POST", "/api/groups/join", { as: carol, body: { code } });
+    const dave = services.accounts.register(tg(4), { name: "dave", weight: 75, height: 178, gender: "mies" }).profile;
+    await call("POST", "/api/groups/join", { as: dave, body: { code } });
+    const refs = Object.fromEntries((await json(await call("GET", `/api/groups/${id}`, { as: alice }))).members.map((m: any) => [m.name, m.ref]));
+    const [aliceRef, bobRef, carolRef, daveRef] = [refs["Alice Aalto"], refs["Bob Berg"], refs["Carol Cederberg"], refs["dave"]];
+    const setRole = (as: { id: string }, ref: string, role: unknown) => call("PATCH", `/api/groups/${id}/members/${ref}`, { as, body: { role } });
+
+    // A member can't give roles or remove anyone.
+    expect((await setRole(bob, carolRef, "inviter")).status).toBe(403);
+    expect((await call("DELETE", `/api/groups/${id}/members/${carolRef}`, { as: bob })).status).toBe(403);
+    // The owner makes bob an admin; everyone sees it.
+    for (const bad of ["owner", "boss", null]) expect((await setRole(alice, bobRef, bad)).status).toBe(400);
+    const v = await json(await setRole(alice, bobRef, "admin"));
+    expect(v.members.find((m: any) => m.ref === bobRef).role).toBe("admin");
+    const seen = await json(await call("GET", `/api/groups/${id}`, { as: carol }));
+    expect(seen.members.map((m: any) => [m.name, m.role]).sort()).toEqual([["Alice Aalto", "owner"], ["Bob Berg", "admin"], ["Carol Cederberg", "member"], ["dave", "member"]]);
+    expect(seen.group).toMatchObject({ role: "member", isOwner: false });
+    expect(seen.canInvite).toBe(false);
+
+    // The admin renames, makes carol an inviter, but can't appoint admins or touch the owner.
+    expect((await call("PATCH", `/api/groups/${id}`, { as: bob, body: { name: "Bobin bileet" } })).status).toBe(200);
+    expect((await setRole(bob, carolRef, "inviter")).status).toBe(200);
+    expect(services.groups.roleOf(id, carol.id)).toBe("inviter");
+    expect((await setRole(bob, daveRef, "admin")).status).toBe(403);
+    expect((await setRole(bob, aliceRef, "member")).status).toBe(403);
+    expect((await call("DELETE", `/api/groups/${id}/members/${aliceRef}`, { as: bob })).status).toBe(403);
+    expect((await call("DELETE", `/api/groups/${id}`, { as: bob })).status).toBe(403);
+    // …nor demote or remove another admin.
+    await setRole(alice, daveRef, "admin");
+    expect((await setRole(bob, daveRef, "member")).status).toBe(403);
+    expect((await call("DELETE", `/api/groups/${id}/members/${daveRef}`, { as: bob })).status).toBe(403);
+    // The admin removes an inviter; the owner removes an admin.
+    expect((await call("DELETE", `/api/groups/${id}/members/${carolRef}`, { as: bob })).status).toBe(200);
+    expect(services.groups.isMemberOf(carol.id, id)).toBe(false);
+    expect((await call("DELETE", `/api/groups/${id}/members/${daveRef}`, { as: alice })).status).toBe(200);
+    // The owner's own role can't be changed, and a role goes with the membership.
+    expect((await setRole(alice, aliceRef, "member")).status).toBe(400);
+    await call("POST", "/api/groups/join", { as: carol, body: { code } });
+    expect(services.groups.roleOf(id, carol.id)).toBe("member");
+  });
+
+  test("the owner leaving: the earliest admin takes over, and rejoining doesn't make them the owner again", async () => {
+    const { call, json, party, services, clock, alice, bob, carol } = world();
+    const { id, code } = await party();
+    clock.now += 1000;
+    await call("POST", "/api/groups/join", { as: carol, body: { code } });
+    services.groups.setRole(id, carol.id, "admin");
+    await call("POST", `/api/groups/${id}/leave`, { as: alice });
+    expect(services.groups.ownerOf(id)).toBe(carol.id); // the admin, though bob joined earlier
+    expect((await json(await call("GET", `/api/groups/${id}`, { as: carol }))).group.role).toBe("owner");
+    expect(services.groups.joinJam(services.groups.startJam(id, carol.id, HOUR_MS).code, alice.id).ok).toBe(true);
+    expect(services.groups.roleOf(id, alice.id)).toBe("member");
+    expect(services.groups.roleOf(id, bob.id)).toBe("member");
+  });
+
+  test("roles are for web groups only", async () => {
+    const { call, json, services, alice, bob } = world();
+    services.groups.join(alice.id, -100123, "Chat");
+    services.groups.join(bob.id, -100123, "Chat");
+    const id = services.deps.crypto.groupKey(-100123);
+    expect(services.groups.setRole(id, bob.id, "admin")).toBe(false);
+    const v = await json(await call("GET", `/api/groups/${id}`, { as: alice }));
+    expect(v.group.role).toBe("member");
+    expect(v.canInvite).toBe(false);
+    const bobRef = v.members.find((m: any) => !m.isMe).ref;
+    expect((await call("PATCH", `/api/groups/${id}/members/${bobRef}`, { as: alice, body: { role: "inviter" } })).status).toBe(403);
+    expect((await call("DELETE", `/api/groups/${id}/members/${bobRef}`, { as: alice })).status).toBe(403);
   });
 
   test("the owner can remove others, not themself; anyone can leave; the last one out deletes", async () => {
@@ -164,7 +236,7 @@ describe("groups API", () => {
     expect(v.group.screen).toBe("anonymous");
     // Members still see each other by name, absent or not; how others appear on screens is not told.
     expect(v.members.map((m: any) => m.name).sort()).toEqual(["Alice Aalto", "Bob Berg"]);
-    for (const m of v.members) expect(Object.keys(m).sort()).toEqual(["isMe", "name", "permille", "ref", "standardDrinks12h"]);
+    for (const m of v.members) expect(Object.keys(m).sort()).toEqual(["isMe", "name", "permille", "ref", "role", "standardDrinks12h"]);
     const seen = await json(await call("GET", `/api/groups/${id}`, { as: bob }));
     expect(seen.group.screen).toBe("absent");
     expect(seen.members.map((m: any) => m.name).sort()).toEqual(["Alice Aalto", "Bob Berg"]);
@@ -318,6 +390,7 @@ describe("event screens", () => {
   test("a member's links stop working when they leave or are removed; others' links stay", async () => {
     const w = world();
     const { id } = await w.party();
+    w.services.groups.setRole(id, w.bob.id, "inviter");
     const open = async (as: { id: string }) => {
       const link = await w.json(await w.call("POST", `/api/groups/${id}/screens`, { as, body: {} }));
       return (await w.call("POST", "/api/screen/open", { body: { token: link.token } })).headers.get("set-cookie")!.split(";")[0]!;
@@ -407,9 +480,10 @@ describe("event screens", () => {
     expect(page.members.map((m: any) => m.name).sort()).toEqual(["Alice Aalto", "Bob Berg"]);
   });
 
-  test("lifetime and number of links are limited; any member can make one, only the creator or owner revokes", async () => {
+  test("lifetime and number of links are limited; only the creator, owner or an admin revokes", async () => {
     const w = world();
     const { id } = await w.party();
+    w.services.groups.setRole(id, w.bob.id, "inviter");
     const long = await w.json(await w.call("POST", `/api/groups/${id}/screens`, { as: w.bob, body: { hours: 100000 } }));
     expect(long.expiresAt - w.clock.now).toBe(7 * 24 * HOUR_MS);
     const short = await w.json(await w.call("POST", `/api/groups/${id}/screens`, { as: w.bob, body: { hours: 0 } }));
@@ -425,6 +499,38 @@ describe("event screens", () => {
     expect((await w.call("DELETE", `/api/groups/${id}/screens/${aliceLink.ref}`, { as: w.bob })).status).toBe(403);
     expect((await w.call("DELETE", `/api/groups/${id}/screens/${view.screens.find((s: any) => s.mine).ref}`, { as: w.bob })).status).toBe(200);
     expect((await w.call("DELETE", `/api/groups/${id}/screens/${aliceLink.ref}`, { as: w.alice })).status).toBe(200); // the owner can
+  });
+
+  test("in a web group the owner, admins and inviters make links; losing the role revokes them; in a Telegram group anyone", async () => {
+    const w = world();
+    const { id, code } = await w.party();
+    await w.call("POST", "/api/groups/join", { as: w.carol, body: { code } });
+    const make = (as: { id: string }, group = id) => w.call("POST", `/api/groups/${group}/screens`, { as, body: {} });
+    // A plain member can't, and the page knows it.
+    expect((await make(w.bob)).status).toBe(403);
+    expect((await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.bob }))).canMakeScreens).toBe(false);
+    expect((await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).canMakeScreens).toBe(true);
+    // An inviter can; an admin can too and stops others' links.
+    w.services.groups.setRole(id, w.bob.id, "inviter");
+    w.services.groups.setRole(id, w.carol.id, "admin");
+    const bobs = await w.json(await make(w.bob));
+    expect((await make(w.carol)).status).toBe(201);
+    expect(w.services.screens.authenticate(bobs.token)).not.toBeNull();
+    // Back to a plain member: their links stop working, others' stay.
+    w.services.groups.setRole(id, w.bob.id, "member");
+    expect(w.services.screens.authenticate(bobs.token)).toBeNull();
+    const view = await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.carol }));
+    expect(view.screens).toHaveLength(1);
+    w.services.groups.setRole(id, w.bob.id, "inviter");
+    await make(w.bob);
+    const bobsRef = (await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.bob }))).screens.find((s: any) => s.mine).ref;
+    expect((await w.call("DELETE", `/api/groups/${id}/screens/${bobsRef}`, { as: w.carol })).status).toBe(200);
+
+    // Telegram groups have no roles: any member makes them.
+    w.services.groups.join(w.bob.id, -100555);
+    const tgId = w.services.groups.listFor(w.bob.id).find((g) => g.kind === "telegram")!.id;
+    expect((await w.json(await w.call("GET", `/api/groups/${tgId}`, { as: w.bob }))).canMakeScreens).toBe(true);
+    expect((await make(w.bob, tgId)).status).toBe(201);
   });
 
   test("a Telegram group's admins may stop any of its links", async () => {

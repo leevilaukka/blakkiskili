@@ -489,6 +489,14 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (day, feature, surface, outcome)
   ) STRICT;
   `,
+
+  /* 32: web group roles */ `
+  -- Roles in a web group besides its owner (groups.owner_id, not a role): 'admin' (appointed by the
+  -- owner) renames the group, removes members who aren't admins, gives and takes 'inviter', ends
+  -- any jam and stops any screen link; 'inviter' may start jams and make screen links; a 'member'
+  -- may do neither. Unused for Telegram and Discord groups.
+  ALTER TABLE group_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'inviter', 'admin'));
+  `,
 ];
 
 export function openDatabase(path: string): Database {

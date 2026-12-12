@@ -1,7 +1,7 @@
 // Groups: listing, creating and joining them, and everything under /api/groups/<id>, which only
 // members reach.
 
-import { cleanGroupName, type GroupInfo } from "../../services/groups.ts";
+import { ASSIGNABLE_ROLES, canInvite, canMakeScreens, canManage, cleanGroupName, type AssignableRole, type GroupInfo, type GroupRole } from "../../services/groups.ts";
 import { fail, json, photoResponse } from "../http.ts";
 import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
@@ -20,7 +20,8 @@ import { SHARED_RESULT_PREFIX } from "../../lib/ids.ts";
 interface Group {
   id: string;
   info: GroupInfo;
-  isOwner: boolean;
+  /** The viewer's. */
+  role: GroupRole;
 }
 type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
 
@@ -33,11 +34,21 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
       const id = c.param("group", /^[0-9a-f]{32,64}$/);
       const info = id ? groups.get(id) : undefined;
       if (!id || !info || !groups.isMemberOf(c.user.id, id)) return fail(404, "not_found");
-      return h(c, { id, info, isOwner: groups.ownerOf(id) === c.user.id });
+      return h(c, { id, info, role: groups.roleOf(id, c.user.id) ?? "member" });
     });
-  const owner = (h: GroupHandler): Handler => member((c, g) => (g.isOwner ? h(c, g) : fail(403, "not_owner")));
+  const owner = (h: GroupHandler): Handler => member((c, g) => (g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
+  // The owner or an admin. Only web groups have them.
+  const manager = (h: GroupHandler): Handler => member((c, g) => (canManage(g.role) ? h(c, g) : fail(403, "not_admin")));
   // Telegram groups are joined by saying /moro in the chat, so they have no invites.
-  const webOwner = (h: GroupHandler): Handler => member((c, g) => (g.info.kind !== "web" ? fail(409, "telegram_group") : g.isOwner ? h(c, g) : fail(403, "not_owner")));
+  const webOwner = (h: GroupHandler): Handler => member((c, g) => (g.info.kind !== "web" ? fail(409, "telegram_group") : g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
+  /** A member of the group other than the viewer, by the ref the group page shows. */
+  const otherMember = (c: Ctx, g: Group): { userId: string; role: GroupRole } | Response => {
+    const ref = c.param("member", /^[0-9a-f]{1,64}$/);
+    const target = ref ? groups.memberIds(g.id).find((accountId) => memberRef(services, g.id, accountId) === ref) : undefined;
+    if (!target) return fail(404, "not_found");
+    if (target === c.user.id) return fail(400, "use_leave");
+    return { userId: target, role: groups.roleOf(g.id, target) ?? "member" };
+  };
   const view = (c: Ctx, g: Group) => json(views.groupView(c.user, g.id));
 
   return {
@@ -120,7 +131,7 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
         return view(c, g);
       }),
 
-      PATCH: owner(async (c, g) => {
+      PATCH: manager(async (c, g) => {
         const name = (await c.body())?.name;
         if (!cleanGroupName(name)) return fail(422, "invalid_name");
         groups.rename(g.id, name as string);
@@ -159,21 +170,35 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
       }),
     },
 
+    // The owner removes anyone; an admin removes members and inviters.
     "/api/groups/:group/members/:member": {
-      DELETE: owner((c, g) => {
-        const ref = c.param("member", /^[0-9a-f]{1,64}$/);
-        const target = groups.members(g.id).find((m) => memberRef(services, g.id, m.userId) === ref);
-        if (!target) return fail(404, "not_found");
-        if (target.userId === c.user.id) return fail(400, "use_leave");
+      DELETE: manager((c, g) => {
+        const target = otherMember(c, g);
+        if (target instanceof Response) return target;
+        if (g.role !== "owner" && canManage(target.role)) return fail(403, "not_owner");
         groups.leaveGroup(target.userId, g.id);
         return json({ ok: true });
+      }),
+
+      // { role }: the owner gives any role but its own; an admin makes members inviters and back.
+      PATCH: manager(async (c, g) => {
+        if (g.info.kind !== "web") return fail(409, "telegram_group");
+        const role = (await c.body())?.role;
+        if (!ASSIGNABLE_ROLES.includes(role as AssignableRole)) return fail(400, "bad_request");
+        const target = otherMember(c, g);
+        if (target instanceof Response) return target;
+        if (target.role === "owner") return fail(403, "not_owner");
+        if (g.role !== "owner" && (canManage(target.role) || role === "admin")) return fail(403, "not_owner");
+        groups.setRole(g.id, target.userId, role as AssignableRole);
+        return view(c, g);
       }),
     },
 
     "/api/groups/:group/jam": {
-      // Any member starts it; while one is going, starting again gives the same link.
+      // The owner, an admin or an inviter starts it; while one is going, starting again gives the same link.
       POST: member(async (c, g) => {
         if (g.info.kind !== "web") return fail(409, "telegram_group");
+        if (!canInvite(g.role)) return fail(403, "not_inviter");
         const hours = (await c.body())?.hours;
         if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0) return fail(400, "bad_request");
         groups.startJam(g.id, c.user.id, hours * HOUR_MS);
@@ -183,7 +208,7 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
       DELETE: member((c, g) => {
         const jam = groups.jam(g.id);
         if (!jam) return fail(404, "not_found");
-        if (!g.isOwner && jam.startedBy !== c.user.id) return fail(403, "not_owner");
+        if (!canManage(g.role) && jam.startedBy !== c.user.id) return fail(403, "not_admin");
         groups.endJam(g.id);
         services.bus.emit({ groupId: g.id });
         return view(c, g);
@@ -194,9 +219,11 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
     // account's Telegram login) and Telegram's share dialog sends it to a chat they pick. Its link
     // preview is the site's invite card (/liity/<code>, the browser's way in) and its button opens
     // the invite in the Mini App (the site's page without a Main Mini App). Only what the card
-    // already shows goes to Telegram: the group's name, the link and when it ends.
+    // already shows goes to Telegram: the group's name, the link and when it ends. Only those who
+    // may invite.
     "/api/groups/:group/jam/share": {
       POST: member(async (c, g) => {
+        if (!canInvite(g.role)) return fail(403, "not_inviter"); // they aren't shown the link either
         const jam = groups.jam(g.id);
         if (!opts.prepareMessage || !jam) return fail(404, "not_found");
         const contact = services.identities.contacts(c.user.id).find((x) => x.platform === "telegram");
@@ -233,21 +260,23 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
       }),
     },
 
+    // In a web group the owner, admins and inviters make them; in a Telegram or Discord group any member.
     "/api/groups/:group/screens": {
       POST: member(async (c, g) => {
+        if (!canMakeScreens(g.info.kind, g.role)) return fail(403, "not_inviter");
         const made = screens.create({ groupId: g.id }, c.user.id, lifetime((await c.body())?.hours));
         return made === "limit" ? fail(409, "too_many_screens") : json(made, 201);
       }),
     },
 
-    // Any member may stop a screen they made; a web group's owner or a Telegram group's admin may stop any.
+    // Any member may stop a screen they made; a web group's owner or admin, or a Telegram group's admin, may stop any.
     "/api/groups/:group/screens/:ref": {
       DELETE: member(async (c, g) => {
         const ref = c.param("ref", /^[0-9a-f]{1,64}$/);
         const link = screens.list({ groupId: g.id }).find((l) => l.ref === ref);
         if (!ref || !link) return fail(404, "not_found");
-        const allowed = g.isOwner || link.createdBy === c.user.id || (g.info.kind === "telegram" && (await groupAdmins.isAdmin(g.id, c.user.id)));
-        if (!allowed) return fail(403, "not_owner");
+        const allowed = canManage(g.role) || link.createdBy === c.user.id || (g.info.kind === "telegram" && (await groupAdmins.isAdmin(g.id, c.user.id)));
+        if (!allowed) return fail(403, "not_admin");
         screens.revoke({ groupId: g.id }, ref);
         return json({ ok: true });
       }),

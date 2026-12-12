@@ -354,13 +354,25 @@ export type ScreenPresence = "name" | "anonymous" | "absent";
 export const SCREEN_PRESENCES: readonly ScreenPresence[] = ["name", "anonymous", "absent"];
 export const isScreenPresence = (x: unknown): x is ScreenPresence => (SCREEN_PRESENCES as readonly unknown[]).includes(x);
 
+/**
+ * A member's role in a web group: the owner may do everything (and alone appoints admins and
+ * deletes the group); an admin renames, removes members who aren't admins, makes members inviters
+ * and back, ends any pikakutsu and stops any screen link; an inviter may make pikakutsus and screen
+ * links. Members of Telegram and Discord groups are all "member".
+ */
+export type GroupRole = "owner" | "admin" | "inviter" | "member";
+/** What PATCH /api/groups/<id>/members/<ref> can give. */
+export type AssignableRole = Exclude<GroupRole, "owner">;
+
 export interface GroupSummary {
   id: string;
   name: string;
   kind: GroupKind;
   memberCount: number;
-  /** May rename, remove members, delete and rotate the invite (web groups only). */
+  /** May do everything (web groups only); see GroupRole. */
   isOwner: boolean;
+  /** The viewer's role. */
+  role: GroupRole;
   /** How this member appears on the group's screens. */
   screen: ScreenPresence;
   /** A Telegram photo or Discord server icon can be asked for at /api/groups/<id>/photo (there may turn out to be none). */
@@ -375,6 +387,8 @@ export interface BoardRow {
   /** Alcohol drunk in the last 12 hours, in standard drinks. */
   standardDrinks12h: number;
   isMe: boolean;
+  /** In a web group; every member sees everyone's. */
+  role: GroupRole;
 }
 
 export interface ScreenLinkItem {
@@ -395,8 +409,12 @@ export interface GroupView {
   members: BoardRow[];
   /** When the live invite link expires; null when there is none. Only the owner sees this. */
   inviteExpiresAt: number | null;
-  /** The group's jam (join link of the evening) while it lasts; web groups only. */
+  /** The group's jam (join link of the evening) while it lasts; web groups only, and only to those who may invite. */
   jam: JamInfo | null;
+  /** May start a jam: the owner, admins and inviters of a web group. */
+  canInvite: boolean;
+  /** May make screen links: in a web group as canInvite, in a Telegram or Discord group every member. */
+  canMakeScreens: boolean;
   /** An admin of the Telegram group: may stop any of its screen links, as a web group's owner may. */
   isTelegramAdmin: boolean;
   screens: ScreenLinkItem[];
@@ -407,7 +425,7 @@ export interface JamInfo {
   code: string;
   expiresAt: number;
   startedBy: string;
-  /** The one who started it, or the group's owner. */
+  /** The one who started it, or the group's owner or an admin. */
   canEnd: boolean;
 }
 

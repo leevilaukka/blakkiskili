@@ -441,7 +441,7 @@ export class Accounts {
       this.deps.db
         .query(
           `SELECT g.id, g.name_enc, g.kind, g.created_at, g.chat_enc, g.guild_enc, g.owner_id,
-                  m.joined_at, m.on_screen
+                  m.joined_at, m.on_screen, m.role
            FROM group_members m JOIN groups g ON g.id = m.group_id
            WHERE m.user_id = ? ORDER BY m.joined_at, g.id`,
         )
@@ -455,6 +455,7 @@ export class Accounts {
           owner_id: string | null;
           joined_at: number;
           on_screen: ScreenPresence;
+          role: string;
         }[]
     ).map((g) => {
       let telegramChatId: number | null = null;
@@ -472,6 +473,7 @@ export class Accounts {
         joinedAt: iso(g.joined_at),
         onScreen: g.on_screen,
         owned: g.owner_id === userId,
+        ...(g.kind === "web" ? { role: g.role } : {}),
         telegramChatId,
         discordServerId: g.guild_enc ? this.deps.crypto.decrypt(g.guild_enc) : null,
       };

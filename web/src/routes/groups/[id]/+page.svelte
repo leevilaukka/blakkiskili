@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import type { GroupJoinPreview, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
+  import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
@@ -204,9 +204,28 @@
     if (!confirm(`Poistetaanko ${name} ryhmästä?`)) return;
     return run(async () => {
       await api.removeMember(id, ref);
+      editing = null;
       view = await api.group(id);
     });
   };
+
+  // ---------- Roles (web groups) ----------
+  const ROLE_TAGS: Record<GroupRole, string | null> = { owner: "perustaja", admin: "ylläpitäjä", inviter: "kutsuja", member: null };
+  const ROLE_CHOICES: { value: AssignableRole; label: string; hint: string }[] = [
+    { value: "member", label: "Jäsen", hint: "näkee ryhmän" },
+    { value: "inviter", label: "Kutsuja", hint: "voi luoda pikakutsuja ja näyttölinkkejä" },
+    { value: "admin", label: "Ylläpitäjä", hint: "voi myös nimetä ryhmän, poistaa jäseniä ja antaa kutsujan roolin" },
+  ];
+  /** The owner or an admin of a web group. */
+  const manages = $derived(view?.group.kind === "web" && (view.group.role === "owner" || view.group.role === "admin"));
+  /** The owner manages everyone else; an admin manages members and inviters. */
+  const canEdit = (m: BoardRow) =>
+    !m.isMe && view?.group.kind === "web" && (view.group.role === "owner" || (view.group.role === "admin" && (m.role === "member" || m.role === "inviter")));
+  /** An admin can't appoint admins. */
+  const roleChoices = $derived(view?.group.role === "owner" ? ROLE_CHOICES : ROLE_CHOICES.filter((c) => c.value !== "admin"));
+  /** The member whose role and removal are open. */
+  let editing = $state<string | null>(null);
+  const setRole = (ref: string, role: AssignableRole) => run(async () => (view = await api.setMemberRole(id, ref, role)));
   const leave = async () => {
     if (!confirm("Poistutaanko ryhmästä?")) return;
     if (await run(() => api.leaveGroup(id))) goto("/groups");
@@ -271,13 +290,33 @@
           <ul>
             {#each shownMembers as m (m.ref)}
               <li class="grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0">
-                <span class="wrap-anywhere">{m.name}{#if m.isMe} <span class={tag}>sinä</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]} <span class={tag}>{SCREEN_TAGS[view.group.screen]}</span>{/if}</span>
+                <span class="wrap-anywhere"
+                  >{m.name}{#if m.isMe} <span class={tag}>sinä</span>{/if}{#if ROLE_TAGS[m.role]} <span class={tag}>{ROLE_TAGS[m.role]}</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]}
+                    <span class={tag}>{SCREEN_TAGS[view.group.screen]}</span>{/if}</span
+                >
                 <span class="text-right font-bold whitespace-nowrap tabular-nums">{permille(m.permille)}‰</span>
                 <span class="text-right whitespace-nowrap text-secondary tabular-nums">{decimal1(m.standardDrinks12h)} ann. / 12 h</span>
-                {#if view.group.isOwner && !m.isMe}
-                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(m.ref, m.name)} aria-label="Poista {m.name} ryhmästä" title="Poista ryhmästä"><Icon name="trash" /></button>
+                {#if canEdit(m)}
+                  <button
+                    class="btn btn-ghost btn-sm btn-icon"
+                    disabled={busy}
+                    onclick={() => (editing = editing === m.ref ? null : m.ref)}
+                    aria-expanded={editing === m.ref}
+                    aria-label="Muokkaa jäsentä {m.name}"
+                    title="Rooli ja poistaminen"><Icon name="edit" /></button
+                  >
                 {:else}
                   <span></span>
+                {/if}
+                {#if editing === m.ref && canEdit(m)}
+                  <div class="col-span-full flex flex-wrap items-end gap-3 rounded-sm bg-surface-1 p-3">
+                    <label class="grid min-w-[12rem] flex-1 gap-1.25">Rooli
+                      <select value={m.role} disabled={busy} onchange={(e) => setRole(m.ref, e.currentTarget.value as AssignableRole)}>
+                        {#each roleChoices as c (c.value)}<option value={c.value}>{c.label} – {c.hint}</option>{/each}
+                      </select>
+                    </label>
+                    <button class="btn btn-danger btn-sm" disabled={busy} onclick={() => remove(m.ref, m.name)}><Icon name="trash" /> Poista ryhmästä</button>
+                  </div>
                 {/if}
               </li>
             {/each}
@@ -297,7 +336,9 @@
         {#if view.group.kind === "web"}
           <section class="card card-panel">
             <h2 class="flex items-center gap-2"><Icon name="link" /> Pikakutsu</h2>
-            {#if view.jam}
+            {#if !view.canInvite}
+              <p class="text-secondary">Pikakutsuja voivat luoda ryhmän perustaja, ylläpitäjät ja kutsujat. Pyydä heiltä linkki, jos haluat kutsua jonkun.</p>
+            {:else if view.jam}
               <p class="text-secondary">
                 Linkillä tai QR-koodilla pääsee ryhmään (tunnuksen voi luoda samalla). {view.jam.startedBy} loi kutsun, ja se on voimassa {dayClock(view.jam.expiresAt, view.now)} asti.
               </p>
@@ -340,30 +381,36 @@
 
         <section class="card card-panel">
           <h2 class="flex items-center gap-2"><Icon name="monitor" /> Näytä ruudulla</h2>
-          <p class="text-secondary">
-            Luo linkki, jonka voi avata ilman kirjautumista esimerkiksi tv:ssä tai muulla yhteisellä näytöllä. Linkin haltija näkee ryhmän jäsenten nimet ja promillet, joten jaa se vain näytölle.
-          </p>
-          <div class="mt-3 flex flex-wrap items-end gap-3">
-            <label class="grid min-w-[9rem] gap-1.25 max-[480px]:flex-[1_1_100%]">Voimassa
-              <select bind:value={hours}>
-                <option value="6">6 tuntia</option>
-                <option value="24">24 tuntia</option>
-                <option value="72">3 päivää</option>
-                <option value="168">7 päivää</option>
-              </select>
-            </label>
-            <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
-              <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> Luo näyttölinkki</button>
-              {#if castOffered}
-              <button class="btn" disabled={busy} onclick={castNow} title="Luo linkin ja lähettää sen suoraan tv:hen tai muulle näytölle.">
-                <Icon name="cast" /> Lähetä näytölle
-              </button>
-              {/if}
+          {#if !view.canMakeScreens}
+            <p class="text-secondary">
+              Ryhmän voi näyttää tv:ssä tai muulla yhteisellä näytöllä näyttölinkillä. Niitä voivat luoda ryhmän perustaja, ylläpitäjät ja kutsujat.
+            </p>
+          {:else}
+            <p class="text-secondary">
+              Luo linkki, jonka voi avata ilman kirjautumista esimerkiksi tv:ssä tai muulla yhteisellä näytöllä. Linkin haltija näkee ryhmän jäsenten nimet ja promillet, joten jaa se vain näytölle.
+            </p>
+            <div class="mt-3 flex flex-wrap items-end gap-3">
+              <label class="grid min-w-[9rem] gap-1.25 max-[480px]:flex-[1_1_100%]">Voimassa
+                <select bind:value={hours}>
+                  <option value="6">6 tuntia</option>
+                  <option value="24">24 tuntia</option>
+                  <option value="72">3 päivää</option>
+                  <option value="168">7 päivää</option>
+                </select>
+              </label>
+              <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
+                <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> Luo näyttölinkki</button>
+                {#if castOffered}
+                <button class="btn" disabled={busy} onclick={castNow} title="Luo linkin ja lähettää sen suoraan tv:hen tai muulle näytölle.">
+                  <Icon name="cast" /> Lähetä näytölle
+                </button>
+                {/if}
+              </div>
             </div>
-          </div>
 
-          {#if fresh?.kind === "screen"}
-            {@render freshLink("Linkki näkyy vain nyt. Kopioi se ja avaa näytöllä:", "Näyttölinkki", fresh.url)}
+            {#if fresh?.kind === "screen"}
+              {@render freshLink("Linkki näkyy vain nyt. Kopioi se ja avaa näytöllä:", "Näyttölinkki", fresh.url)}
+            {/if}
           {/if}
 
           {#if view.screens.length}
@@ -371,7 +418,7 @@
               {#each view.screens as s (s.ref)}
                 <li class="flex items-center justify-between gap-2 border-t border-line py-1.5">
                   <span class="min-w-0 wrap-anywhere">Näyttölinkki · {s.mine ? "oma" : (s.createdBy ?? "entinen jäsen")} · voimassa {dayClock(s.expiresAt, view.now)}</span>
-                  {#if s.mine || view.group.isOwner || view.isTelegramAdmin}
+                  {#if s.mine || manages || view.isTelegramAdmin}
                     <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>Peru</button>
                   {/if}
                 </li>
@@ -392,7 +439,7 @@
         </section>
 
 
-        {#if view.group.kind === "web" && view.group.isOwner}
+        {#if manages}
           <section class="card card-panel">
             <form class="grid gap-1.25" onsubmit={saveName}>
               <label for="rn">Ryhmän nimi</label>

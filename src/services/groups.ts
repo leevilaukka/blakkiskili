@@ -9,7 +9,8 @@ import { modelHistories } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 import type { ChartName } from "./accounts.ts";
-import type { ScreenPresence } from "../../shared/api.ts";
+import type { AssignableRole, GroupRole, ScreenPresence } from "../../shared/api.ts";
+export type { AssignableRole, GroupRole };
 
 export interface GroupMemberStatus {
   userId: string;
@@ -39,6 +40,20 @@ export interface Jam {
 export type JoinResult = { ok: true; groupId: string } | { ok: false; reason: "invalid" | "already_member" | "full" };
 
 export type GroupKind = "telegram" | "web" | "discord";
+
+/**
+ * In a web group: the owner (everything, and the only one who appoints admins), an admin (renames,
+ * removes members who aren't admins, makes members inviters and back, ends any jam, stops any
+ * screen link), an inviter (may start jams and make screen links) or a member. Telegram and
+ * Discord groups have only members.
+ */
+export const ASSIGNABLE_ROLES: readonly AssignableRole[] = ["admin", "inviter", "member"];
+/** Owners and admins manage the group. */
+export const canManage = (role: GroupRole | null) => role === "owner" || role === "admin";
+/** Who may start a jam (pikakutsu) and see its link, and make screen links of a web group. */
+export const canInvite = (role: GroupRole | null) => role === "owner" || role === "admin" || role === "inviter";
+/** Screen links: in a web group those who may invite, in a Telegram or Discord group every member. */
+export const canMakeScreens = (kind: GroupKind, role: GroupRole | null) => role !== null && (kind !== "web" || canInvite(role));
 
 export interface GroupInfo {
   id: string;
@@ -206,19 +221,57 @@ export class Groups {
   }
 
   /**
-   * Who may rename, remove members, delete and rotate the invite: the creator of a web group, or
-   * the earliest member when the creator's account is gone. Telegram groups have no owner.
+   * Who may do everything in a web group (see GroupRole): its creator while they are in it, else
+   * the earliest admin, else the earliest member. Telegram and Discord groups have no owner.
    */
   ownerOf(groupId: string): string | null {
     const row = this.deps.db
       .query(
-        `SELECT g.kind, g.owner_id,
-                (SELECT user_id FROM group_members WHERE group_id = g.id ORDER BY joined_at, rowid LIMIT 1) AS earliest
+        `SELECT g.kind,
+                (SELECT user_id FROM group_members WHERE group_id = g.id AND user_id = g.owner_id) AS owner,
+                (SELECT user_id FROM group_members WHERE group_id = g.id ORDER BY role = 'admin' DESC, joined_at, rowid LIMIT 1) AS successor
          FROM groups g WHERE g.id = ?`,
       )
-      .get(groupId) as { kind: GroupKind; owner_id: string | null; earliest: string | null } | null;
+      .get(groupId) as { kind: GroupKind; owner: string | null; successor: string | null } | null;
     if (!row || row.kind !== "web") return null;
-    return row.owner_id ?? row.earliest;
+    return row.owner ?? row.successor;
+  }
+
+  /** The member's role in the group; null when they aren't in it. */
+  roleOf(groupId: string, accountId: string): GroupRole | null {
+    const row = this.deps.db.query("SELECT role FROM group_members WHERE group_id = ? AND user_id = ?").get(groupId, accountId) as { role: AssignableRole } | null;
+    if (!row) return null;
+    return this.ownerOf(groupId) === accountId ? "owner" : row.role;
+  }
+
+  /** Every member's role, by account. */
+  rolesOf(groupId: string): Map<string, GroupRole> {
+    const rows = this.deps.db.query("SELECT user_id, role FROM group_members WHERE group_id = ?").all(groupId) as { user_id: string; role: AssignableRole }[];
+    const owner = this.ownerOf(groupId);
+    return new Map(rows.map((r) => [r.user_id, r.user_id === owner ? "owner" : r.role]));
+  }
+
+  /**
+   * Gives a member of a web group a role. False when nothing changed. Someone who may no longer
+   * invite loses the jam they started and their screen links: the links are credentials they hold.
+   */
+  setRole(groupId: string, accountId: string, role: AssignableRole): boolean {
+    const changed = this.deps.db.transaction(() => {
+      const ok =
+        this.deps.db
+          .query(
+            `UPDATE group_members SET role = ?1 WHERE group_id = ?2 AND user_id = ?3 AND role != ?1
+               AND EXISTS (SELECT 1 FROM groups WHERE id = ?2 AND kind = 'web')`,
+          )
+          .run(role, groupId, accountId).changes > 0;
+      if (ok && !canInvite(role)) {
+        this.endJamsOf(accountId, groupId);
+        this.revokeScreensOf(accountId, groupId);
+      }
+      return ok;
+    })();
+    if (changed) this.bus.emit({ accountId, groupId });
+    return changed;
   }
 
   /** Makes a web group with `ownerId` as its first member, or "limit" when they own too many. */
@@ -247,12 +300,14 @@ export class Groups {
     return changed;
   }
 
-  /** Takes the account out of the group. An emptied web group is deleted with its links. */
+  /** Takes the account out of the group (leaving or removed). An emptied web group is deleted with its links. */
   leaveGroup(accountId: string, groupId: string): boolean {
     const left = this.deps.db.query("DELETE FROM group_members WHERE user_id = ? AND group_id = ?").run(accountId, groupId).changes > 0;
     if (!left) return false;
     this.revokeScreensOf(accountId, groupId);
     this.endJamsOf(accountId, groupId);
+    // An owner who leaves (or is removed) is no longer the owner, not even after joining again.
+    this.deps.db.query("UPDATE groups SET owner_id = NULL WHERE id = ? AND owner_id = ?").run(groupId, accountId);
     this.deps.db.query("DELETE FROM groups WHERE id = ? AND kind = 'web' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = ?1)").run(groupId);
     this.bus.emit({ accountId, groupId });
     return true;

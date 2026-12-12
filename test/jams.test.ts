@@ -1,5 +1,5 @@
-// Jams: a web group's join link of the evening, shareable by any member, with a preview. Joining
-// always needs an account.
+// Jams: a web group's join link of the evening, made and shown by its owner, admins and inviters,
+// with a preview. Joining always needs an account.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { DAY_MS, HOUR_MS } from "../src/lib/units.ts";
@@ -24,6 +24,7 @@ function world() {
   const group = w.services.groups.createWeb(alice.id, "Saunailta");
   if (group === "limit") throw new Error("limit");
   w.services.groups.redeemInvite(w.services.groups.createInvite(group.id, alice.id).code, bob.id);
+  w.services.groups.setRole(group.id, bob.id, "inviter");
   const cookieOf = (p: { id: string }) => `__Host-kili=${w.services.webSessions.createSession(p.id, null).sessionToken}`;
   const call = async (method: string, path: string, opts: { cookie?: string; body?: unknown; ip?: string } = {}) => {
     const headers: Record<string, string> = {};
@@ -36,7 +37,7 @@ function world() {
 }
 
 describe("jams", () => {
-  test("any member starts one; every member sees the same link; starting again keeps it", async () => {
+  test("an inviter starts one; those who may invite see the same link; starting again keeps it", async () => {
     const w = world();
     const byBob = await w.start(w.bob);
     expect(byBob.jam).toMatchObject({ startedBy: "bob", canEnd: true, expiresAt: w.clock.now + 8 * HOUR_MS });
@@ -45,6 +46,13 @@ describe("jams", () => {
     expect(forAlice.jam?.canEnd).toBe(true); // the owner
     const again = await w.start(w.alice, 2);
     expect(again.jam?.code).toBe(byBob.jam!.code);
+    // A plain member can't start one, and isn't shown the link to pass on.
+    const dave = w.services.accounts.register(tg(4), { name: "dave", weight: 80, height: 180, gender: "mies" }).profile;
+    w.services.groups.joinJam(byBob.jam!.code, dave.id);
+    expect((await w.call("POST", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(dave), body: { hours: 1 } })).status).toBe(403);
+    const forDave = (await (await w.call("GET", `/api/groups/${w.group.id}`, { cookie: w.cookieOf(dave) })).json()) as GroupView;
+    expect(forDave).toMatchObject({ jam: null, canInvite: false });
+    expect(JSON.stringify(forDave)).not.toContain(byBob.jam!.code);
     // Outsiders can't start or see it.
     expect((await w.call("POST", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.carol), body: { hours: 1 } })).status).toBe(404);
     // The code is stored hashed and encrypted, not as is.
@@ -83,7 +91,7 @@ describe("jams", () => {
     const w = world();
     const code = (await w.start(w.bob)).jam!.code;
     await w.call("POST", "/api/jam/join", { body: { code }, cookie: w.cookieOf(w.carol) });
-    // Only the starter or the owner ends it.
+    // Only the starter, the owner or an admin ends it.
     expect((await w.call("DELETE", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.carol) })).status).toBe(403);
     expect((await w.call("DELETE", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.alice) })).status).toBe(200);
     expect(w.services.groups.isMemberOf(w.carol.id, w.group.id)).toBe(true);
@@ -105,8 +113,14 @@ describe("jams", () => {
     expect((await w.call("POST", "/api/jam/guest", { body: { code: code3, name: "x", weight: 70, height: 170, gender: "mies", acceptTerms: true } })).status).toBe(404);
   });
 
-  test("the starter leaving ends their jam; prune clears expired ones", async () => {
+  test("the starter leaving, or losing the right to invite, ends their jam; prune clears expired ones", async () => {
     const w = world();
+    await w.start(w.bob);
+    w.services.groups.setRole(w.group.id, w.bob.id, "admin"); // still may invite
+    expect(w.services.groups.jam(w.group.id)).not.toBeNull();
+    w.services.groups.setRole(w.group.id, w.bob.id, "member");
+    expect(w.services.groups.jam(w.group.id)).toBeNull();
+    w.services.groups.setRole(w.group.id, w.bob.id, "inviter");
     await w.start(w.bob);
     w.services.groups.leaveGroup(w.bob.id, w.group.id);
     expect(w.services.groups.jam(w.group.id)).toBeNull();

@@ -7,7 +7,7 @@ import { emojiFor, isAlkoProductId, type CatalogDrink } from "../../lib/servings
 import { HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
 import { chartLabel, type Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
-import type { GroupInfo, Member } from "../../services/groups.ts";
+import { canInvite, canMakeScreens, canManage, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
@@ -101,12 +101,13 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     return built;
   }
 
-  const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence): GroupSummary => ({
+  const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence, role = services.groups.roleOf(info.id, p.id) ?? "member"): GroupSummary => ({
     id: info.id,
     name: info.name ?? (info.kind === "discord" ? "Discord-palvelin" : "Telegram-ryhmä"),
     kind: info.kind,
     memberCount: info.memberCount,
-    isOwner: services.groups.ownerOf(info.id) === p.id,
+    isOwner: role === "owner",
+    role,
     screen,
     photo: hasPicture(info.id),
   });
@@ -127,16 +128,21 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     if (!info || !mine) return null;
     const b = board(`g:${groupId}`, groupId, () => services.groups.members(groupId), false);
     const me = memberRef(services, groupId, p.id);
-    const isOwner = services.groups.ownerOf(groupId) === p.id;
+    const roles = new Map<string, GroupRole>();
+    for (const [accountId, role] of services.groups.rolesOf(groupId)) roles.set(memberRef(services, groupId, accountId), role);
+    const role = roles.get(me) ?? "member";
     return {
       now: now(),
-      group: summary(info, p, mine.screen),
+      group: summary(info, p, mine.screen, role),
       chart: b.chart,
       // How someone appears on screens is theirs to know (only in their own group.screen): telling
       // the others would point out which line on a screen is whose.
-      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me })),
-      inviteExpiresAt: isOwner ? services.groups.hasInvite(groupId) : null,
-      jam: jamInfo(groupId, p.id, isOwner),
+      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: roles.get(r.ref) ?? "member" })),
+      inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
+      // A member who may not invite doesn't see the link either: they could pass it on.
+      jam: info.kind === "web" && canInvite(role) ? jamInfo(groupId, p.id, role) : null,
+      canInvite: info.kind === "web" && canInvite(role),
+      canMakeScreens: canMakeScreens(info.kind, role),
       isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),
       screens: screenItems(services.screens.list({ groupId }), p, (accountId) => {
         const ref = memberRef(services, groupId, accountId);
@@ -145,7 +151,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     };
   }
 
-  function jamInfo(groupId: string, accountId: string, isOwner: boolean): JamInfo | null {
+  function jamInfo(groupId: string, accountId: string, role: GroupRole): JamInfo | null {
     const jam = services.groups.jam(groupId);
     if (!jam) return null;
     const starter = jam.startedBy ? services.accounts.get(jam.startedBy) : null;
@@ -153,7 +159,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       code: jam.code,
       expiresAt: jam.expiresAt,
       startedBy: starter ? chartLabel(starter) : "Entinen jäsen",
-      canEnd: isOwner || jam.startedBy === accountId,
+      canEnd: canManage(role) || jam.startedBy === accountId,
     };
   }
 
