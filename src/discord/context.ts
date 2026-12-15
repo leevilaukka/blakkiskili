@@ -39,7 +39,10 @@ export interface DiscordDeps {
 
 export interface DiscordCtx extends MenuCtx {
   user: DiscordUser;
-  /** The server the interaction came from; null in DMs. */
+  /**
+   * The server the interaction came from, if the app is on it; null in DMs, group DMs and on
+   * servers where only the person has the app (installed to their account).
+   */
   guildId: string | null;
   /** Messages to send after the answer (e.g. the CSV files of "Lataa tiedot"). */
   followUps: { message: DiscordMessage; files?: RawFile[] }[];
@@ -71,8 +74,9 @@ export function legacyExport(ctx: DiscordCtx): { html: string; files: RawFile[] 
  * Resolves the sender's account and builds the context. The login's Discord names are kept up to
  * date for the server's group (Identities.setNames); the account's own names are left alone, as
  * they may come from Telegram or the website. /tunnus and "Päivitä nimi" take Discord's for it.
+ * `privateFlags`: the flags of an answer only for the person here (EPHEMERAL except in the bot's DM).
  */
-export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: string | null): DiscordCtx {
+export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: string | null, privateFlags = 0): DiscordCtx {
   const { services, config } = deps;
   const ref = { platform: "discord", platformUserId: user.id } as const;
   const identityId = services.identities.key(ref);
@@ -107,7 +111,8 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
         joinWaitingGroups: async () => "",
         sendLegacyExport: async () => {
           const out = legacyExport(ctx);
-          ctx.followUps.push({ message: { ...htmlMessage(out.html), flags: guildId ? 64 : 0 }, files: out.files.length ? out.files : undefined });
+          const files = out.files.length ? out.files : undefined;
+          ctx.followUps.push({ message: htmlMessage(out.html, [], { flags: privateFlags, files: files?.map((f) => f.name) }), files });
           return out.files.length > 0;
         },
       },

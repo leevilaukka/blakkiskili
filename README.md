@@ -26,9 +26,9 @@ Every command of the original is here. Its runtime `/loglevel` admin command and
 
 ### Discord bot
 
-The same features as slash commands (Finnish names) and buttons, in DMs and on servers (`src/discord/`, on with `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY`). It shares the Telegram bot's menus and logic: views become embeds, typed input becomes modals, and inline search becomes autocomplete on `/juoma`. A server is a group of its own, made by the first `/moro` there. On a server only group listings, charts and the recap are public; everything else is visible to you alone. Feature by feature: [docs/discord-parity.md](docs/discord-parity.md).
+The same features as slash commands (Finnish names) and buttons, in DMs and on servers (`src/discord/`, on with `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY`). It shares the Telegram bot's menus and logic: views become Components V2 messages, typed input becomes modals, and inline search becomes autocomplete on `/juoma`. A server is a group of its own, made by the first `/moro` there. On a server only group listings, charts and the recap are public; everything else is visible to you alone. A member's apps menu has *Promillet* (their line of the listing), and with `DISCORD_USER_INSTALL` people can add the app to their own account and use their personal commands anywhere. Feature by feature: [docs/discord-parity.md](docs/discord-parity.md).
 
-**Discord Activity** (`DISCORD_ACTIVITY`): the server's group's live screen inside a voice channel, where each person can also log drinks.
+**Discord Activity** (`DISCORD_ACTIVITY`): the server's group's live screen inside a voice channel, where each person can also log drinks. The server's listings have a button that opens it.
 
 ### Website
 

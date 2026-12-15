@@ -69,6 +69,13 @@ export interface DiscordBotConfig {
    * and once they are on Discord refuses a command list without it.
    */
   activity: boolean;
+  /**
+   * DISCORD_USER_INSTALL: the commands that don't need the server's group can also be installed to
+   * a person's own Discord account and used on any server and in group DMs (answers there only for
+   * them). Turn on only after enabling User Install in the developer portal (Installation):
+   * Discord refuses commands for an install type the application doesn't have.
+   */
+  userInstall: boolean;
 }
 
 export interface OAuthClient {
@@ -148,6 +155,7 @@ function discordBot(auth: Config["auth"], webEnabled: boolean): DiscordBotConfig
   const publicKey = (process.env.DISCORD_PUBLIC_KEY ?? "").trim().toLowerCase();
   if (!botToken && !publicKey) {
     if (isOn("DISCORD_ACTIVITY")) throw new Error("DISCORD_ACTIVITY needs the Discord bot (DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY)");
+    if (isOn("DISCORD_USER_INSTALL")) throw new Error("DISCORD_USER_INSTALL needs the Discord bot (DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY)");
     return undefined;
   }
   if (!botToken || !publicKey) throw new Error("DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY must be set together (or neither)");
@@ -155,7 +163,7 @@ function discordBot(auth: Config["auth"], webEnabled: boolean): DiscordBotConfig
   if (!auth.discord) throw new Error("The Discord bot needs DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET (the same application)");
   if (!/^\d{1,20}$/.test(auth.discord.clientId)) throw new Error("DISCORD_CLIENT_ID must be the application's id");
   if (!webEnabled) throw new Error("The Discord bot needs the website (WEB_ENABLED): Discord sends interactions to WEB_ORIGIN/api/discord/interactions");
-  return { applicationId: auth.discord.clientId, clientSecret: auth.discord.clientSecret, botToken, publicKey, activity: isOn("DISCORD_ACTIVITY") };
+  return { applicationId: auth.discord.clientId, clientSecret: auth.discord.clientSecret, botToken, publicKey, activity: isOn("DISCORD_ACTIVITY"), userInstall: isOn("DISCORD_USER_INSTALL") };
 }
 
 /** "1, discord:2" → Telegram ids and Discord ids. */

@@ -4,10 +4,15 @@
 //   GET /api/og/site           the site's card, for every page without one of its own
 //   GET /api/og/liity/:code    a pikakutsu's card: group, who invites, members, until when
 //
+// Discord also gets a pikakutsu's preview as a Components V2 container (PageMeta.discordEmbed):
+// the same text and card with a button to the page.
+//
 // Only pikakutsu links (/liity/<code>) and the public texts (/help, /terms, /privacy) get their
 // own previews. Group pages, screen links and personal pages keep the site's card on purpose:
 // they are private, and a preview would show their contents to whoever the link reaches.
 
+import { COLOR } from "../../discord/components.ts";
+import { escapeMarkdown } from "../../discord/markdown.ts";
 import { TIME_ZONE } from "../../lib/format.ts";
 import { HOUR_MS, MINUTE_MS } from "../../lib/units.ts";
 import { fail } from "../http.ts";
@@ -70,14 +75,28 @@ export function createOg({ services, opts, now }: Api) {
       const p = pikakutsu(services, code);
       if (!p) return siteMeta(url, `Pikakutsu · ${SITE_TITLE}`);
       const { groupName, startedBy, memberCount, expiresAt } = p.public;
+      const title = `${startedBy} kutsuu sinut ryhmään ${groupName}`;
+      const members = `${memberCount} ${memberCount === 1 ? "jäsen" : "jäsentä"}`;
+      const image = `${opts.origin}/api/og/liity/${code}`;
+      const imageAlt = `Pikakutsu ryhmään ${groupName}`;
       return {
-        title: `${startedBy} kutsuu sinut ryhmään ${groupName}`,
-        description: `Pikakutsu Bläkkiskiliin: ${memberCount} ${memberCount === 1 ? "jäsen" : "jäsentä"}, voimassa ${until.format(expiresAt)} asti. Liity linkistä.`,
+        title,
+        description: `Pikakutsu Bläkkiskiliin: ${members}, voimassa ${until.format(expiresAt)} asti. Liity linkistä.`,
         url,
-        image: `${opts.origin}/api/og/liity/${code}`,
+        image,
         imageWidth: OG_WIDTH,
         imageHeight: OG_HEIGHT,
-        imageAlt: `Pikakutsu ryhmään ${groupName}`,
+        imageAlt,
+        // Discord draws the same card, with a button to the page: nothing the card doesn't show.
+        discordEmbed: {
+          type: 17,
+          accent_color: COLOR,
+          components: [
+            { type: 10, content: `### ${escapeMarkdown(title)}\nPikakutsu Bläkkiskiliin · ${members} · voimassa ${escapeMarkdown(until.format(expiresAt))} asti` },
+            { type: 12, items: [{ media: { url: image }, description: imageAlt.slice(0, 1024) }] },
+            { type: 1, components: [{ type: 2, style: 5, label: "Liity ryhmään", url }] },
+          ],
+        },
       };
     }
     return siteMeta(url);

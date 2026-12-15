@@ -240,6 +240,8 @@ export interface Config {
   discordActivity: string | null;
   /** Discord's page for adding the bot to a server; null when the Discord bot is off. */
   discordInvite: string | null;
+  /** Discord's page for adding the app to one's own account (DISCORD_USER_INSTALL); null when off. */
+  discordUserInstall: string | null;
   presets: PresetItem[];
 }
 

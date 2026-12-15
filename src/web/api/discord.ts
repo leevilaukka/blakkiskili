@@ -1,8 +1,9 @@
 // Discord: the bot's interactions endpoint (src/discord/bot.ts), and the Activity's sign-in
 // (web/src/routes/discord).
 //
-// Interactions: Discord signs every request with the application's key and the bot checks it, so
-// that route skips the same-origin check.
+// Interactions and webhook events (an app added or removed, POST /api/discord/events): Discord
+// signs every request with the application's key and the bot checks it, so those routes skip the
+// same-origin check.
 //
 // Activity: the event screen of the web group linked to the server, inside a voice channel. The
 // page sends the code from the Embedded App SDK's authorize command and the instance id; we
@@ -32,6 +33,12 @@ export function discordRoutes(api: Api): Routes {
         // Discord's payloads are small; a big body is not from Discord.
         if (Number(c.req.headers.get("content-length") ?? 0) > 256 * 1024) return fail(413, "too_big");
         return bot.handle(c.req);
+      }),
+    },
+    "/api/discord/events": {
+      POST: external(async (c) => {
+        if (Number(c.req.headers.get("content-length") ?? 0) > 64 * 1024) return fail(413, "too_big");
+        return bot.handleEvent(c.req);
       }),
     },
   };

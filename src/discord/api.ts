@@ -1,6 +1,6 @@
 // The Discord REST calls the bot makes, on top of @discordjs/rest (rate limits, uploads) and
 // discord-api-types (routes and payload types): answering interactions, DMs, guild membership
-// checks, command registration and Activity instances.
+// checks, command registration, Activity instances and the application's emojis.
 //
 // Secrets: the bot token is in a header, and an interaction's token is in its webhook URL. The
 // library's errors keep that URL in `url`, so never log an error from here as is: log
@@ -136,6 +136,26 @@ export class DiscordApi {
     return this.rest.put(route, { body });
   }
 
+  /**
+   * The application's emojis (src/discord/emojis.ts), uploading those it doesn't have yet. Returns
+   * every emoji the application has. Throws when Discord couldn't be asked.
+   */
+  async syncEmojis(wanted: readonly { name: string; data: Uint8Array; contentType: string }[]): Promise<{ id: string; name: string }[]> {
+    const route = `/applications/${this.opts.applicationId}/emojis` as const;
+    const listed = (await this.rest.get(route)) as { items?: unknown };
+    const have = (Array.isArray(listed.items) ? listed.items : [])
+      .map((e: { id?: unknown; name?: unknown }) => ({ id: snowflake(e.id), name: typeof e.name === "string" ? e.name : "" }))
+      .filter((e): e is { id: string; name: string } => e.id !== null && e.name !== "");
+    for (const w of wanted) {
+      if (have.some((e) => e.name === w.name)) continue;
+      const image = `data:${w.contentType};base64,${Buffer.from(w.data).toString("base64")}`;
+      const made = (await this.rest.post(route, { body: { name: w.name, image } })) as { id?: unknown; name?: unknown };
+      const id = snowflake(made.id);
+      if (id) have.push({ id, name: w.name });
+    }
+    return have;
+  }
+
   /** Sends a DM. Never throws. */
   async dm(userId: string, message: DiscordMessage): Promise<DmResult> {
     if (!snowflake(userId)) return "closed";
@@ -153,6 +173,11 @@ export class DiscordApi {
       if (e instanceof DiscordAPIError && (e.code === 50007 || e.code === 10013 || e.status === 403)) return "closed";
       return "failed";
     }
+  }
+
+  /** Forgets the user's DM channel (they removed the app); the next DM asks Discord again. */
+  forgetDm(userId: string) {
+    this.dmChannels.delete(userId);
   }
 
   /** Whether the user is in the guild; "unknown" when Discord couldn't be asked. Never throws. */

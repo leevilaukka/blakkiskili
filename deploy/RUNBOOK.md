@@ -210,12 +210,19 @@ The Discord bot (`src/discord/`) is part of the same process and uses the websit
 **Set up** (once):
 1. Discord Developer Portal → the application used for Discord sign-in (§7) → *Bot*: *Reset Token*, put it in `.env` as `DISCORD_BOT_TOKEN` (type it yourself, as with every secret). Turn **off** *Public Bot* if only the maintainers should add it to servers; leave every *Privileged Gateway Intent* off (none is used).
 2. *General Information*: copy *Public Key* into `.env` as `DISCORD_PUBLIC_KEY`.
-3. *Installation*: *Guild Install* only (not *User Install*), scopes `applications.commands` and `bot`, no bot permissions needed beyond the default (it only answers interactions and sends DMs).
+3. *Installation*: *Guild Install* with scopes `applications.commands` and `bot`, no bot permissions needed beyond the default (it only answers interactions and sends DMs). *User Install* only with `DISCORD_USER_INSTALL` (below).
 4. `docker compose up -d`. The log shows `Discord: commands registered` once the commands are in (they are re-registered on every start, a bulk overwrite; `bun run scripts/discord-commands.ts --print` shows the payload without sending it).
 5. *General Information* → *Interactions Endpoint URL*: `https://blakkiskili.party/api/discord/interactions`, *Save*. Discord sends a signed PING and a badly signed one first; saving succeeds only if the bot answers the first and refuses the second, so the bot must already be running with the new key.
-6. Check: invite the bot to a test server with the portal's install link, run `/help` there (the answer is visible only to you) and in a DM with the bot.
+6. Check: invite the bot to a test server with the portal's install link, run `/help` there (the answer is visible only to you) and in a DM with the bot. Right-click (long-press) a member → *Apps* → *Promillet* shows that member's line of the server's listing, only to you.
+7. *Webhooks* (Webhook Events): *Endpoint URL* `https://blakkiskili.party/api/discord/events`, *Save* (Discord sends a signed PING first, so the bot must be running), then turn on *Events* and pick `APPLICATION_AUTHORIZED` and `APPLICATION_DEAUTHORIZED`. Installs are only counted (`discord_asennus_palvelin`, `discord_asennus_kayttaja` and `discord_poisto` among the command counts on `/admin`). When someone removes the app from *Authorized Apps*, the website sessions they signed in with that Discord login end. Optional: without it nothing else changes.
 
-**Cloudflare**: the endpoint must not get a challenge page. Bot Fight Mode, Super Bot Fight Mode or a WAF rule that challenges non-browsers breaks the bot (Discord's requests come from Discord's servers): exclude `/api/discord/interactions` from such rules.
+**Installed to people's own accounts** (optional, `DISCORD_USER_INSTALL=1`): the commands that don't need the server's group (all but `/moro`, `/poistu`, `/yhteenveto` and *Promillet*) can then be added to one's own Discord account and used on any server and in group DMs, answered only to the person. A server without the app is like a DM there: personal answers, no group. Set up: *Installation* → turn on *User Install* with scope `applications.commands`, then set `DISCORD_USER_INSTALL=1` and `docker compose up -d` (in this order: Discord refuses commands for an install type the application doesn't have, and the log shows `Discord: could not register commands`). The groups page of the website then links to adding it ("Lisää omaan Discord-tiliin"). Roll back: unset it and restart, then turn off *User Install*.
+
+**Messages** are Components V2 (one container per message). A message sent before that keeps its embed when one of its buttons updates it.
+
+**Emojis**: on start the bot uploads its own application emoji (`kili`, from the site's `kili-head-96.jpg`) if the application doesn't have it yet, and uses it for the 🐐 in texts and buttons. The log shows `Discord: emojis ready`. If it fails, the texts keep 🐐. To change the picture, delete the emoji in the portal (*Emojis*) and restart.
+
+**Cloudflare**: the endpoints must not get a challenge page. Bot Fight Mode, Super Bot Fight Mode or a WAF rule that challenges non-browsers breaks the bot (Discord's requests come from Discord's servers): exclude `/api/discord/interactions` and `/api/discord/events` from such rules. Discord also fetches `/liity/<code>` pages for their previews (a Components V2 card, `discord:component-embed`), as other link previews do.
 
 **Admins**: `ADMIN_IDS` takes Discord user ids as `discord:<id>` next to the Telegram ids (`ADMIN_IDS=12345,discord:80351110224678912`). Admin alerts, product reports and limit notices go to those admins by DM too. An account with an admin Telegram login is admin on Discord as well.
 
@@ -245,6 +252,7 @@ The Activity shows the server's group's event screen inside a Discord voice chan
    - Check that it updates within a few seconds after someone logs a drink. If it takes about 10 s, the live stream doesn't get through Discord's proxy and the page has fallen back to polling. That works, but note it.
    - Try the Activity in picture-in-picture (leave the voice channel view) and on a phone.
    - On a server where nobody has said `/moro`, it says "Palvelimella ei ole vielä ryhmää".
+   - The server's `/promillet` (also `/annokset`, `/kuvaaja`, `/yhteenveto` and *Promillet*) has an "Avaa näyttö" button that opens the Activity, and the Activity's "Kutsu" opens Discord's invite dialog.
 
 **Local development**: use a second application in the Developer Portal for development, so the real one's URL mapping and commands are never pointed at a laptop.
 1. Run `bun run web:build`, then run the bot with `WEB_ENABLED=1`, the development application's `DISCORD_*` variables and `DISCORD_ACTIVITY=1`.

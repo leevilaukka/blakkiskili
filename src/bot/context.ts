@@ -120,7 +120,12 @@ export function webPrivacyText(config: Config) {
 /** The privacy text's Discord paragraph, or nothing when the Discord bot is off. */
 export function discordPrivacyText(config: Config) {
   if (!config.discord) return raw("");
-  return raw(fmt(S.privacy_discord, { activity: raw(config.discord.activity ? S.privacy_discord_activity : "") }));
+  return raw(
+    fmt(S.privacy_discord, {
+      user_install: raw(config.discord.userInstall ? S.privacy_discord_user_install : ""),
+      activity: raw(config.discord.activity ? S.privacy_discord_activity : ""),
+    }),
+  );
 }
 
 /** Who the controller is (MAINTAINER, required in production), and the email and Telegram contacts when set. */

@@ -107,6 +107,11 @@ export class WebSessions {
     return this.deps.db.query("DELETE FROM web_sessions WHERE account_id = ?").run(accountId).changes;
   }
 
+  /** Ends the sessions signed in with this login (e.g. its Discord app authorisation was removed). Returns how many ended. */
+  revokeIdentity(identityId: string): number {
+    return this.deps.db.query("DELETE FROM web_sessions WHERE identity_id = ?").run(identityId).changes;
+  }
+
   /** How many live sessions (browsers) the account has. */
   count(accountId: string): number {
     return (

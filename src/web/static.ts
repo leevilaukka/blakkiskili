@@ -105,6 +105,23 @@ export interface PageMeta {
   imageWidth: number;
   imageHeight: number;
   imageAlt: string;
+  /**
+   * Discord's link preview drawn as a Components V2 container (Discord's "component embeds"):
+   * one Container of text, media and link buttons. Discord falls back to the Open Graph tags.
+   */
+  discordEmbed?: Record<string, unknown>;
+}
+
+/** Discord reads at most this much of a component embed's JSON. */
+const DISCORD_EMBED_MAX_BYTES = 3000;
+
+/** The component embed's script element, or "" when there is none or it is too big for Discord. */
+function discordEmbedTag(component: Record<string, unknown> | undefined): string {
+  if (!component) return "";
+  // A data block: never run, so the CSP's script hashes don't concern it. "<" can't end it early.
+  const json = JSON.stringify({ component }).replace(/</g, "\\u003c");
+  if (new TextEncoder().encode(json).length > DISCORD_EMBED_MAX_BYTES) return "";
+  return `<script id="discord:component-embed" type="application/json">${json}</script>`;
 }
 
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -124,7 +141,8 @@ export function withMeta(html: string, meta: PageMeta): string {
     `<meta name="description" content="${attr(meta.description)}" />`,
   ];
   const title = `<title>${attr(meta.title)}</title>`;
-  return stripped.replace("</head>", `    ${[...tags, title].join("\n    ")}\n  </head>`);
+  const discord = discordEmbedTag(meta.discordEmbed);
+  return stripped.replace("</head>", `    ${[...tags, title, ...(discord ? [discord] : [])].join("\n    ")}\n  </head>`);
 }
 
 export class StaticSite {

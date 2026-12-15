@@ -4,6 +4,11 @@
 //
 // On a server, answers are ephemeral (only the person sees them), except the group listings
 // and a joining /moro, which are public as they are in Telegram groups. In a DM they are ordinary messages.
+//
+// With DISCORD_USER_INSTALL, a person can also add the app to their own account: then the commands
+// that don't need the server's group work on any server and in group DMs, always only for them.
+// `ctx.guildId` is set only where the app itself is on the server (bot.ts guildOf), so there a
+// server without the bot is like a DM: personal answers, no group.
 
 import type { RawFile } from "@discordjs/rest";
 import {
@@ -39,7 +44,7 @@ import type { View } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { KALJA033, KALJA05 } from "../lib/catalog.ts";
 import { normalizeEan } from "../lib/ean.ts";
-import { escapeHtml, fmt } from "../lib/format.ts";
+import { escapeHtml, fmt, num, raw } from "../lib/format.ts";
 import { customServing, parseAmount, resolveServing } from "../lib/servings.ts";
 import { zip } from "../lib/zip.ts";
 import { describeError } from "../lib/redact.ts";
@@ -47,6 +52,9 @@ import type { Profile } from "../services/accounts.ts";
 import { D, S } from "../strings.ts";
 import { MAX_DOWNLOAD_BYTES } from "./api.ts";
 import { legacyExport, telegramIdOf, type DiscordCtx } from "./context.ts";
+
+/** custom_id of the button that launches the Activity (LAUNCH_ACTIVITY), on a server's listings. */
+export const ACTIVITY_BUTTON = "act";
 
 /** Callback prefixes of the /kuvaaja page buttons (the Telegram bot's). */
 export const CHART_PREFIX = "kg:";
@@ -98,7 +106,7 @@ export interface DiscordCommand {
   enabled?: (config: Config) => boolean;
   /** Answer publicly (group listings and a joining /moro on a server); otherwise only for the person (bot.ts `privately`). */
   isPublic?: (ctx: DiscordCtx) => boolean;
-  /** A button's data whose form opens instead of an answer (/tunnus, /jalkikellotus). */
+  /** A button's data whose form opens instead of an answer when no options are given (/tunnus, /jalkikellotus, /viivakoodi). */
   form?: string;
   run: (ctx: DiscordCtx, input: CommandInput) => Promise<Reply> | Reply;
 }
@@ -110,7 +118,7 @@ const onServer = (ctx: DiscordCtx) => ctx.guildId !== null;
  * The server's group (src/discord/groups.ts), after taking out those who have left the server. Like
  * a Telegram chat's, it may not exist yet: then nobody has said /moro there and the lists are empty.
  */
-export async function serverGroup(ctx: DiscordCtx, guildId: string): Promise<{ id: string; name: string }> {
+export async function serverGroup(ctx: DiscordCtx, guildId: string): Promise<{ id: string; name: string; exists: boolean }> {
   const { groups } = ctx.kili.services;
   const id = groups.discordGroupId(guildId);
   const info = groups.get(id);
@@ -118,8 +126,21 @@ export async function serverGroup(ctx: DiscordCtx, guildId: string): Promise<{ i
     ctx.deps.members.markPresent(guildId, ctx.user.id);
     await ctx.deps.members.sync(id, guildId);
   }
-  return { id, name: info?.name ?? (await ctx.deps.api.guildName(guildId)) ?? D.groups.server };
+  return { id, name: info?.name ?? (await ctx.deps.api.guildName(guildId)) ?? D.groups.server, exists: !!info };
 }
+
+/**
+ * The "Avaa näyttö" row under a server's listings: launches the Activity (the group's screen) for
+ * whoever presses it. Only with DISCORD_ACTIVITY and once the server has a group, which the
+ * Activity shows.
+ */
+export function activityRow(ctx: DiscordCtx, group: { exists: boolean }): Reply["keyboard"] {
+  if (!ctx.kili.config.discord?.activity || !ctx.guildId || !group.exists) return [];
+  return [[{ text: D.activity.open, callback_data: ACTIVITY_BUTTON }]];
+}
+
+/** The server's listings with the Activity's button under them. */
+const withActivity = (ctx: DiscordCtx, group: { exists: boolean }, reply: Reply): Reply => ({ ...reply, keyboard: [...reply.keyboard, ...activityRow(ctx, group)] });
 
 /** A chart page as a reply: the PNG in the embed and ‹ › buttons when there are more pages. */
 export function chartReply(source: ChartSource | null, now: number, page: number, prefix = CHART_PREFIX): Reply | null {
@@ -140,9 +161,10 @@ export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
   if (ctx.guildId) {
     const group = await serverGroup(ctx, ctx.guildId);
     source = groupChartSource(ctx, group.id, group.name);
-  } else if (ctx.kili.profile) {
-    source = personalChartSource(ctx, ctx.kili.profile);
-  } else return text(D.user404);
+    return withActivity(ctx, group, chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty));
+  }
+  if (!ctx.kili.profile) return text(D.user404);
+  source = personalChartSource(ctx, ctx.kili.profile);
   return chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty);
 }
 
@@ -150,14 +172,31 @@ export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
 async function recapFor(ctx: DiscordCtx): Promise<Reply> {
   const group = await serverGroup(ctx, ctx.guildId!);
   const r = nightRecap(ctx, group.id, group.name);
-  if (!r.png) return text(r.text);
-  return { text: r.text, keyboard: [], files: [{ name: "yhteenveto.png", data: r.png, contentType: "image/png" }], image: "yhteenveto.png" };
+  if (!r.png) return withActivity(ctx, group, text(r.text));
+  return withActivity(ctx, group, { text: r.text, keyboard: [], files: [{ name: "yhteenveto.png", data: r.png, contentType: "image/png" }], image: "yhteenveto.png" });
+}
+
+/**
+ * "Promillet" in a member's apps menu on a server: that member's line of the server's /promillet,
+ * only for the person asking. It shows nothing the public listing doesn't: the same name (the
+ * server's: their Discord names) and numbers, and nothing for someone not in the group.
+ */
+export async function memberPermillesText(ctx: DiscordCtx, target: { id: string; name: string }): Promise<Reply> {
+  if (!ctx.guildId) return text(D.guild_only);
+  const { groups, identities, accounts } = ctx.kili.services;
+  const group = await serverGroup(ctx, ctx.guildId);
+  if (!group.exists) return text(D.member.no_group);
+  const account = /^\d{1,20}$/.test(target.id) ? accounts.byIdentity(identities.key({ platform: "discord", platformUserId: target.id })) : null;
+  const status = account ? groups.statusesOf(group.id).find((s) => s.userId === account.id) : undefined;
+  if (!status) return text(fmt(D.member.not_member, { name: target.name, chat_title: group.name }));
+  const line = fmt(S.commands.promillet_item, { name: status.name, permilles: num(status.permilles), std12h: num(status.std12h), std24h: num(status.std24h) });
+  return withActivity(ctx, group, text(fmt(D.member.permilles, { chat_title: group.name, line: raw(line) })));
 }
 
 const listing = (kind: "permilles" | "standardDrinks") => async (ctx: DiscordCtx) => {
   if (ctx.guildId) {
     const group = await serverGroup(ctx, ctx.guildId);
-    return text(groupListingText(ctx, group.id, group.name, kind));
+    return withActivity(ctx, group, text(groupListingText(ctx, group.id, group.name, kind)));
   }
   return text(ctx.kili.profile ? personalSummaryText(ctx, ctx.kili.profile) : D.user404);
 };
@@ -197,12 +236,14 @@ function drinkCommand(ctx: DiscordCtx, p: Profile, input: CommandInput): Reply {
 }
 
 /** /viivakoodi numero: kuva: */
-async function barcodeCommand(ctx: DiscordCtx, input: CommandInput): Promise<Reply> {
+const barcodeCommand = (ctx: DiscordCtx, input: CommandInput) =>
+  barcodeLookup(ctx, typeof input.options.numero === "string" ? input.options.numero : "", input.attachments.kuva);
+
+/** A typed barcode, or else a photo of one (/viivakoodi's options or its form), looked up like Telegram's. */
+export async function barcodeLookup(ctx: DiscordCtx, typed: string, photo: Attachment | undefined): Promise<Reply> {
   const { barcodes, products } = ctx.kili.services;
   if (!barcodes.enabled && !products.enabled) return text(S.barcode.off);
-  const typed = typeof input.options.numero === "string" ? input.options.numero : "";
-  if (typed) return barcodeView(ctx, typed);
-  const photo = input.attachments.kuva;
+  if (typed.trim()) return barcodeView(ctx, typed.trim());
   if (!photo) return text(D.barcode.usage);
   if (!photo.content_type?.startsWith("image/")) return text(D.barcode.not_image);
   if (photo.size > MAX_DOWNLOAD_BYTES) return text(S.import.too_big);
@@ -313,6 +354,8 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
       { name: "kuva", description: "kuva viivakoodista", type: O.Attachment },
     ],
     needsUser: true,
+    // Without options, a form with both: the number or a photo.
+    form: "vk",
     run: barcodeCommand,
   },
   { name: "tunnus", description: "luo tai päivitä tunnus", needsUser: false, form: "r", run: (ctx) => startView(ctx) },
@@ -409,7 +452,6 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
 ];
 
-/** The commands as Discord registers them (PUT /applications/{app}/commands). */
 /**
  * The Activity's Entry Point command (with DISCORD_ACTIVITY): Discord itself launches the Activity
  * (handler 2, DISCORD_LAUNCH_ACTIVITY), so no interaction reaches the bot. Servers only, since only
@@ -424,15 +466,37 @@ export const ENTRY_POINT_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] 
   contexts: [InteractionContextType.Guild],
 };
 
+/**
+ * "Promillet" in a member's apps menu (a user command): that member's line of the server's
+ * listing. Servers with the app only, as the group is the server's.
+ */
+export const MEMBER_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] = {
+  name: D.member.command,
+  type: ApplicationCommandType.User,
+  integration_types: [ApplicationIntegrationType.GuildInstall],
+  contexts: [InteractionContextType.Guild],
+};
+
+/** The commands as Discord registers them (PUT /applications/{app}/commands). */
 export function commandPayload(config: Config): RESTPutAPIApplicationCommandsJSONBody {
-  const commands: RESTPutAPIApplicationCommandsJSONBody = DISCORD_COMMANDS.filter((c) => c.enabled?.(config) ?? true).map((c) => ({
-    name: c.name,
-    description: c.description.slice(0, 100),
-    type: ApplicationCommandType.ChatInput,
-    integration_types: [ApplicationIntegrationType.GuildInstall],
-    contexts: c.guildOnly ? [InteractionContextType.Guild] : [InteractionContextType.Guild, InteractionContextType.BotDM],
-    ...(c.options ? { options: c.options as never } : {}),
-  }));
+  const userInstall = config.discord?.userInstall ?? false;
+  const commands: RESTPutAPIApplicationCommandsJSONBody = DISCORD_COMMANDS.filter((c) => c.enabled?.(config) ?? true).map((c) => {
+    // Installed to a person's account, the commands that need the server's group aren't offered.
+    const personal = userInstall && !c.guildOnly;
+    return {
+      name: c.name,
+      description: c.description.slice(0, 100),
+      type: ApplicationCommandType.ChatInput,
+      integration_types: personal ? [ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall] : [ApplicationIntegrationType.GuildInstall],
+      contexts: c.guildOnly
+        ? [InteractionContextType.Guild]
+        : personal
+          ? [InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel]
+          : [InteractionContextType.Guild, InteractionContextType.BotDM],
+      ...(c.options ? { options: c.options as never } : {}),
+    };
+  });
+  commands.push(MEMBER_COMMAND);
   // A bulk overwrite without the Entry Point is refused once the application has Activities on.
   return config.discord?.activity ? [...commands, ENTRY_POINT_COMMAND] : commands;
 }

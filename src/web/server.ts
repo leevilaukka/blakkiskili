@@ -82,6 +82,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     adminIds: config.adminIds,
     adminDiscordIds: config.adminDiscordIds,
     discordBot,
+    discordUserInstall: config.discord?.userInstall,
     discordActivity,
     guildIcons,
     discordMember,

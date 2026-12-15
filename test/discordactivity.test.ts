@@ -71,7 +71,7 @@ function world(opts: { activity?: boolean } = {}) {
     origin: ORIGIN,
     auth: { discord: { clientId: APP_ID, clientSecret: "client-secret" }, passkeys: false, local: false },
     discordFetch: oauth.fetchFn,
-    discordBot: { handle: async () => Response.json({ type: 1 }) },
+    discordBot: { handle: async () => Response.json({ type: 1 }), handleEvent: async () => new Response(null, { status: 204 }) },
     ...(opts.activity === false
       ? {}
       : {

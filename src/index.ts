@@ -22,6 +22,7 @@ import { describeError, installLogRedaction } from "./lib/redact.ts";
 import { DiscordApi } from "./discord/api.ts";
 import { createDiscordBot } from "./discord/bot.ts";
 import { commandPayload } from "./discord/commands.ts";
+import { APP_EMOJIS, useAppEmojis } from "./discord/emojis.ts";
 import { dmAccount, notifyDiscordAdmins } from "./discord/notify.ts";
 
 // Everything this process creates (database, WAL, snapshots) is readable by its owner only.
@@ -191,6 +192,18 @@ if (discordApi) {
   void discordApi.putCommands(commandPayload(config)).then(
     () => console.log("Discord: commands registered"),
     (e) => console.warn("Discord: could not register commands:", describeError(e)),
+  );
+  // The application's own emojis (src/discord/emojis.ts): uploaded once, then used in messages.
+  void (async () => {
+    const wanted = [];
+    for (const def of APP_EMOJIS) {
+      const file = Bun.file(`${config.web.distDir}/${def.file}`);
+      if (await file.exists()) wanted.push({ name: def.name, data: new Uint8Array(await file.arrayBuffer()), contentType: file.type.split(";")[0]! });
+    }
+    useAppEmojis(await discordApi.syncEmojis(wanted));
+  })().then(
+    () => console.log("Discord: emojis ready"),
+    (e) => console.warn("Discord: could not set up the emojis:", describeError(e)),
   );
 }
 

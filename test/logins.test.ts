@@ -297,7 +297,7 @@ describe("switches (Config.auth)", () => {
     expect(on).toContain(`ei ole käytetty ${base.inactivity.deleteAfterDays} päivään`);
     // Discord DMs the deletion warning only with the Discord bot on, not with sign-in alone.
     expect(discord).toContain("Ilman Telegram-kirjautumista poistovaroitus");
-    const bot = { applicationId: "1", clientSecret: "s", botToken: "t", publicKey: "ab".repeat(32), activity: false };
+    const bot = { applicationId: "1", clientSecret: "s", botToken: "t", publicKey: "ab".repeat(32), activity: false, userInstall: false };
     const withBot = docsHtml({ ...web, discord: bot, auth: { discord: DISCORD, passkeys: false, local: false } }).privacy;
     expect(withBot).toContain("Ilman Telegram- tai Discord-kirjautumista poistovaroitus");
     const both = docsHtml({ ...web, auth: { google: GOOGLE, microsoft: MICROSOFT, passkeys: false, local: false } }).privacy;

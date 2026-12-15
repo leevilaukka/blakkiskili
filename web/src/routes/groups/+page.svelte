@@ -20,6 +20,7 @@
   let invite = $state("");
   let busy = $state(false);
   let discordInvite = $state<string | null>(null);
+  let discordUserInstall = $state<string | null>(null);
   let telegramInvite = $state<string | null>(null);
 
   async function load() {
@@ -33,6 +34,7 @@
     // Only the "add the bot" links depend on this, so a failure just leaves them out.
     void api.config().then((c) => {
       discordInvite = c.discordInvite;
+      discordUserInstall = c.discordUserInstall;
       // startgroup opens Telegram's group picker; the username is "" until the bot knows it.
       telegramInvite = c.botUsername ? `https://t.me/${c.botUsername}?startgroup=true` : null;
     }, () => {});
@@ -146,6 +148,12 @@
           <a class="btn" href={discordInvite} target="_blank" rel="noopener"><Icon name="discord" /> Lisää Discordiin</a>
         {/if}
       </div>
+      {#if discordUserInstall}
+        <p class="mt-3 text-secondary">
+          Discordissa voit lisätä Bläkkiskilin myös omaan tiliisi. Silloin omat komentosi, kuten <code>/juoma</code> ja <code>/promillet</code>, toimivat kaikilla palvelimilla ja ryhmäkeskusteluissa, ja vastaukset näkyvät vain sinulle.
+        </p>
+        <a class="btn" href={discordUserInstall} target="_blank" rel="noopener"><Icon name="discord" /> Lisää omaan Discord-tiliin</a>
+      {/if}
     </section>
   {/if}
 </div>

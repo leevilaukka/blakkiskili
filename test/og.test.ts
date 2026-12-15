@@ -77,6 +77,24 @@ describe("link previews", () => {
     expect(isPng(await png.arrayBuffer())).toBe(true);
   });
 
+  test("Discord gets the pikakutsu as a component embed: the card's text and picture and a link to the page", async () => {
+    const w = world();
+    const html = await (await w.get(`/liity/${w.jam.code}`)).text();
+    const m = /<script id="discord:component-embed" type="application\/json">(.*?)<\/script>/.exec(html);
+    expect(m).not.toBeNull();
+    expect(m![1]).not.toContain("<"); // the name's "<3" can't end the element early
+    expect(new TextEncoder().encode(m![1]).length).toBeLessThanOrEqual(3000);
+    const { component } = JSON.parse(m![1]!);
+    expect(component.type).toBe(17);
+    expect(component.components[0].content).toContain("Sauna \"ilta\" <3");
+    expect(component.components[1].items[0].media.url).toBe(`${ORIGIN}/api/og/liity/${w.jam.code}`);
+    expect(component.components[2].components[0]).toEqual({ type: 2, style: 5, label: "Liity ryhmään", url: `${ORIGIN}/liity/${w.jam.code}` });
+    // Nothing of an ended pikakutsu, and no embed for other pages.
+    w.services.groups.endJam(w.group.id);
+    expect(await (await w.get(`/liity/${w.jam.code}`)).text()).not.toContain("discord:component-embed");
+    expect(await (await w.get("/help")).text()).not.toContain("discord:component-embed");
+  });
+
   test("the script hash in the CSP still matches: meta tags don't touch scripts", async () => {
     const w = world();
     const res = await w.get(`/liity/${w.jam.code}`);

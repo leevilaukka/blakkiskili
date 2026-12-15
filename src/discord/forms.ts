@@ -2,27 +2,41 @@
 // press of the same button opens a modal instead. Its submit runs the button's node first (which
 // checks what it checks on Telegram and starts the flow), then feeds the fields one by one to the
 // same flowStep the Telegram bot uses, so validation and saving are shared. Flows that go on with
-// buttons (registration's gender and terms, the backdated drinks' "Tallenna") keep their state in
-// Pending, exactly as on Telegram; the others end with the modal.
+// buttons (the backdated drinks' "Tallenna") keep their state in Pending, exactly as on Telegram;
+// the others end with the modal. A question Telegram asks with buttons can be a field of its own
+// (registration's gender as a choice, the terms as a checkbox under their text): its value presses
+// the same button's node (`presses`), so that step too is Telegram's.
 
+import { termsHtml } from "../bot/context.ts";
 import { flowStep } from "../bot/flows.ts";
 import { findDrink, pressNode, routeNode } from "../bot/menu.ts";
 import { btn, type View } from "../bot/ui.ts";
 import type { PendingState } from "../services/pending.ts";
 import { cl } from "../lib/servings.ts";
 import { num } from "../lib/format.ts";
-import { D } from "../strings.ts";
+import { D, S } from "../strings.ts";
+import { barcodeLookup, type Attachment } from "./commands.ts";
 import { modal, type Field } from "./components.ts";
 import type { DiscordCtx } from "./context.ts";
 
 /** custom_id prefix of the modals: "f:" + the data of the button that opened it. */
 export const FORM_PREFIX = "f:";
 
+/** What a modal submitted: each field's value by id, and the files of file fields. */
+export interface Submitted {
+  values: Record<string, string>;
+  files: Record<string, Attachment[]>;
+}
+
 interface Form {
   title: string;
   fields: Field[];
   /** The Pending kind the node starts; the submit goes on only if the node started it. */
-  kind: PendingState["kind"];
+  kind?: PendingState["kind"];
+  /** Fields answered by pressing a node with their value, as Telegram's buttons do. */
+  presses?: Record<string, (value: string) => string>;
+  /** A form of the Discord bot's own (no node behind it): what its submit answers. */
+  submit?: (ctx: DiscordCtx, submitted: Submitted) => Promise<View> | View;
 }
 
 const F = D.forms;
@@ -64,7 +78,29 @@ export function formFor(ctx: DiscordCtx, data: string): Form | null {
         fields: [
           { id: "weight", label: F.register.weight, value: p ? String(p.weight) : undefined, max: 3 },
           { id: "height", label: F.register.height, value: p ? String(p.height) : undefined, max: 3 },
+          {
+            kind: "radio",
+            id: "gender",
+            label: F.register.gender,
+            options: [
+              { value: "m", label: S.male, default: p?.gender === "mies" },
+              { value: "f", label: S.female, default: p?.gender === "nainen" },
+            ],
+          },
+          { kind: "note", id: "terms_text", html: termsHtml(ctx.kili.config) },
+          { kind: "checkbox", id: "terms", label: F.register.terms, description: F.register.terms_description, checked: !!p?.acceptedTerms },
         ],
+        presses: { gender: (v) => `r:g:${v}`, terms: (v) => `r:t:${v === "y" ? "y" : "n"}` },
+      };
+    // /viivakoodi without options: the number or a photo (Telegram takes either as a message).
+    case "vk":
+      return {
+        title: F.barcode.title,
+        fields: [
+          { id: "numero", label: F.barcode.number, placeholder: "6408430000258", required: false, max: 20 },
+          { kind: "file", id: "kuva", label: F.barcode.photo, description: F.barcode.photo_description, required: false },
+        ],
+        submit: (c, { values, files }) => barcodeLookup(c, values.numero ?? "", files.kuva?.[0]),
       };
     case "bk": {
       const ean = (arg ?? "").split(":")[0] ?? "";
@@ -92,19 +128,36 @@ export const formModal = (data: string, form: Form) => modal(FORM_PREFIX + data,
 /** Flows that continue with buttons keep their state; the rest end with the modal. */
 const CONTINUES = new Set<PendingState["kind"]>(["register", "late"]);
 
-/** A submitted modal: the button's node, then each field through flowStep. Returns the view to show. */
-export async function submitForm(ctx: DiscordCtx, data: string, values: Record<string, string>): Promise<View> {
+/**
+ * A submitted modal: the button's node, then each field through flowStep (or the node it presses).
+ * Returns the view to show.
+ */
+export async function submitForm(ctx: DiscordCtx, data: string, submitted: Submitted): Promise<View> {
   const form = formFor(ctx, data);
+  if (form?.submit) return form.submit(ctx, submitted);
   const { identityId } = ctx.kili;
   const { pending } = ctx.kili.services;
   // The node itself: starts the flow, or refuses (gone, not allowed, Alko knows the barcode…).
   let view = await pressNode(ctx, data);
   if (!form || !identityId) return view;
   let state = pending.get(identityId);
-  if (state?.kind !== form.kind) return view;
+  if (!state || state.kind !== form.kind) return view;
 
   for (const field of form.fields) {
-    const value = (values[field.id] ?? "").trim();
+    if (field.kind === "note") continue;
+    const value = (submitted.values[field.id] ?? "").trim();
+    const press = form.presses?.[field.id];
+    if (press) {
+      // The node reads and moves the flow's state itself; one that didn't move it refused.
+      const before = JSON.stringify(state);
+      pending.set(identityId, state!);
+      view = await pressNode(ctx, press(value));
+      state = pending.get(identityId);
+      // Terms not accepted: no account; the form can be opened again.
+      if (field.kind === "checkbox" && value !== "y") view = { ...view, keyboard: [[btn(D.retry, data)], ...view.keyboard] };
+      if (!state || JSON.stringify(state) === before) break;
+      continue;
+    }
     // An empty energy field is the "Ohita" button: the old value stays (or none).
     if (form.kind === "customProduct" && field.id === "kcal" && !value) {
       view = await pressNode(ctx, "bs");

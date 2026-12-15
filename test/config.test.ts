@@ -104,7 +104,7 @@ describe("Discord bot settings", () => {
 
   test("on with the token, the key, the web sign-in's application and the website", () => {
     expect(load({}).discord).toBeUndefined();
-    expect(load(full).discord).toEqual({ applicationId: "123", clientSecret: "s", botToken: "t", publicKey: KEY, activity: false });
+    expect(load(full).discord).toEqual({ applicationId: "123", clientSecret: "s", botToken: "t", publicKey: KEY, activity: false, userInstall: false });
   });
 
   test("the Activity is a separate switch, and needs the bot", () => {
@@ -152,7 +152,7 @@ describe("legal texts", () => {
     const { privacyHtml } = await import("../src/bot/context.ts");
     const { testConfig } = await import("./helpers.ts");
     const c = { ...testConfig(), web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } };
-    const bot = { applicationId: "1", clientSecret: "s", botToken: "t", publicKey: "ab".repeat(32), activity: false };
+    const bot = { applicationId: "1", clientSecret: "s", botToken: "t", publicKey: "ab".repeat(32), activity: false, userInstall: false };
     expect(privacyHtml(c)).not.toContain("<b>Discord</b>");
     const withBot = privacyHtml({ ...c, discord: bot });
     expect(withBot).toContain("<b>Discord</b>");

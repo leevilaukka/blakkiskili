@@ -7,7 +7,8 @@
   // with Discord that the person is in this Activity instance and which server it is on (never the
   // SDK's guildId), and answers with an hour's screen token for that server's group. Names are as
   // on every screen: members who hide are "Nimetön", those who stay off screens aren't there. The token is asked for again before it ends.
-  // It also lets its holder log drinks to their own account ("Lisää juoma", ActivityDrinks).
+  // It also lets its holder log drinks to their own account ("Lisää juoma", ActivityDrinks), and
+  // invite others to it with Discord's own invite dialog ("Kutsu").
   import { DiscordSDK } from "@discord/embedded-app-sdk";
   import { onMount } from "svelte";
   import type { PresetItem, ScreenView } from "../../../../shared/api.ts";
@@ -31,6 +32,8 @@
   let token = $state("");
   let presets = $state<PresetItem[]>([]);
   let adding = $state(false);
+  /** Opens Discord's dialog for inviting others to this Activity; set once signed in. */
+  let invite = $state<(() => void) | null>(null);
 
   // Picture-in-picture and phones are small: the chart alone; the heading and the board when there's room.
   const small = $derived(innerWidth < 520 || innerHeight < 300);
@@ -140,6 +143,7 @@
           return void (problem = PROBLEMS.denied!); // the authorize prompt was closed
         }
         await sdk.commands.authenticate({ access_token: session.accessToken });
+        invite = () => void sdk.commands.openInviteDialog().catch(() => {});
         view = await screenWith(session.token);
         status = "live";
         if (!stopped) follow(session.token, session.expiresAt);
@@ -187,7 +191,10 @@
             Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}
           </p>
         </div>
-        {#if canAdd}{@render addButton("flex-none")}{/if}
+        <div class="flex flex-none gap-2">
+          {#if invite}<button type="button" class="btn" onclick={invite}><Icon name="users" /> Kutsu</button>{/if}
+          {#if canAdd}{@render addButton("flex-none")}{/if}
+        </div>
       </header>
     {/if}
     <div class={["grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4", showBoard ? "grid-cols-[minmax(0,2fr)_minmax(14rem,1fr)]" : "grid-cols-[minmax(0,1fr)]"]}>

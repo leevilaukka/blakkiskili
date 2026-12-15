@@ -71,7 +71,9 @@ export interface WebAppOptions {
    * The Discord bot (src/discord/bot.ts), when configured: Discord sends its interactions to
    * POST /api/discord/interactions. Also turns on the Discord Activity's endpoint.
    */
-  discordBot?: { handle(req: Request): Promise<Response> };
+  discordBot?: { handle(req: Request): Promise<Response>; handleEvent(req: Request): Promise<Response> };
+  /** DISCORD_USER_INSTALL: the site links to adding the app to one's own Discord account. */
+  discordUserInstall?: boolean;
   /**
    * The Discord Activity (web/src/routes/discord), with DISCORD_ACTIVITY: the application's
    * id (its page is served from https://<id>.discordsays.com through Discord's proxy) and a way to
