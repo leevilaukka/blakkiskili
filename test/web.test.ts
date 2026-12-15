@@ -437,6 +437,9 @@ describe("API: admin", () => {
     services.stats.recordCommand("juoma");
     const saved = services.customProducts.save({ ean: "4006381333931", kind: "olut", name: "Bob's lager", sizeL: 0.33, abv: 4.7, kcal100: null }, bob.id, false);
     expect(saved.ok).toBe(true);
+    for (const value of [0.4, 0.3]) {
+      services.calibration.add(bob.id, bob, { measuredAt: services.deps.now(), value, unit: "permille", deviceMaker: null, deviceModel: null, notes: null });
+    }
 
     const view = (await (await call("GET", "/api/admin", { cookie })).json()) as any;
     expect(view.bot).toMatchObject({
@@ -448,6 +451,8 @@ describe("API: admin", () => {
       drinks7: 1,
       drinks30: 1,
       favorites: 0,
+      calibrationReadings: 2,
+      calibrationAccounts: 1,
       identityPlatforms: [{ platform: "telegram", count: 2 }],
       distributions: {
         drinksPerActiveUser30: { average: 1, median: 1, sampleSize: 1 },

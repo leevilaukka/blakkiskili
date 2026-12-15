@@ -165,6 +165,8 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         drinks30: g.drinks30,
         drinks24h: w.drinks24h,
         favorites: g.favorites,
+        calibrationReadings: g.calibrationReadings,
+        calibrationAccounts: g.calibrationAccounts,
         alcoholGrams: g.alcoholGrams,
         identityPlatforms: g.identityPlatforms,
         dailyActivity: services.stats.dailyActivity(),

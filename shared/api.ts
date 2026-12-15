@@ -821,6 +821,9 @@ export interface AdminView {
     drinks30: number;
     drinks24h: number;
     favorites: number;
+    /** Calibrate's breathalyzer readings, and the accounts that have any: counts only, never the readings. */
+    calibrationReadings: number;
+    calibrationAccounts: number;
     alcoholGrams: number;
     identityPlatforms: { platform: string; count: number }[];
     dailyActivity: { day: string; drinks: number; newUsers: number }[];

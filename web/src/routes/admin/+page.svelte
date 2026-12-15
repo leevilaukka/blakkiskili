@@ -304,6 +304,7 @@
               <Stat label="Juomakirjauksia" value={n.format(view.bot.drinks)} />
               <Stat label="Kirjauksia · 24 h" value={n.format(view.bot.drinks24h)} sub="7 vrk: {n.format(view.bot.drinks7)} · 30 vrk: {n.format(view.bot.drinks30)}" />
               <Stat label="Suosikkijuomia" value={n.format(view.bot.favorites)} sub="Kaikilla käyttäjillä yhteensä" />
+              <Stat label="Kalibrointimittauksia" value={n.format(view.bot.calibrationReadings)} sub="{n.format(view.bot.calibrationAccounts)} käyttäjätilillä" />
               <Stat label="Alkoholia yhteensä" value={`${n.format(Math.round(view.bot.alcoholGrams))} g`} sub="Kaikista juomakirjauksista" />
             </div>
           </section>
