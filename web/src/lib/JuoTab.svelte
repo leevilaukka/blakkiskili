@@ -1,14 +1,15 @@
 <!--
   The phones' tab bar's Juo button. A tap opens Lisää juoma. Holding it opens an arc of quick
   drinks above it (the favourites and "Toista"), like a phone's fingerprint quick launch: slide the
-  finger onto one and let go to log it now, or let go anywhere else to cancel. A note above the
-  bar then says what was logged, with Kumoa.
+  finger onto one and let go to log it now, or let go anywhere else to cancel. The note above the
+  bar (#lib/DrinkNote.svelte) then says what was logged, with Kumoa.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { drinkNote, hideNote, showNote } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
@@ -32,15 +33,13 @@
   let shown = $state(false); // one frame after `open`, so the circles slide out
   let hovered = $state<number | null>(null);
   let centre = $state({ x: 0, y: 0 });
-  let note = $state<{ text: string; undo: boolean } | null>(null);
 
   let circle: HTMLSpanElement;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
-  let noteTimer: ReturnType<typeof setTimeout> | undefined;
   let start: { x: number; y: number } | null = null;
   let swallowClick = false;
   let slideOut = 0; // the frame that starts the circles' slide; cancelled if the menu closes first
-  let busy = $state(false); // a drink is being logged or taken back: Kumoa is off, a new hold waits
+  let busy = $state(false); // a drink is being logged: a new hold waits
 
   // An Alko product's photo, through our server (src/web/photos.ts); user-added products have none.
   const photoUrl = (productId: string | null) => (productId ? `/api/products/${encodeURIComponent(productId)}/photo` : null);
@@ -88,13 +87,12 @@
 
   onMount(() => {
     void refresh();
-    // The drink page tells when it logs or takes one back, so "Toista" stays right.
+    // The drink page and the note's Kumoa tell when they log or take one back, so "Toista" stays right.
     const changed = (e: Event) => (e as CustomEvent).detail !== "tab" && void refresh();
     window.addEventListener("kili:drinks", changed);
     return () => {
       window.removeEventListener("kili:drinks", changed);
       clearTimeout(holdTimer);
-      clearTimeout(noteTimer);
       cancelAnimationFrame(slideOut);
     };
   });
@@ -117,7 +115,7 @@
   }
 
   function onPointerDown(e: PointerEvent) {
-    if (e.button !== 0 || busy) return;
+    if (e.button !== 0 || busy || drinkNote.busy) return;
     start = { x: e.clientX, y: e.clientY };
     swallowClick = false;
     // Keep getting the finger's moves after it leaves the button.
@@ -169,38 +167,18 @@
     void goto("/log");
   }
 
-  function showNote(text: string, undo: boolean) {
-    note = { text, undo };
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => (note = null), 6000);
-  }
-
   async function logChoice(c: Choice) {
     busy = true;
+    hideNote();
     try {
       const added = await api.log(c.drink);
       haptic("success");
-      showNote(`Lisätty: ${added.description}`, true);
+      showNote(`Lisätty: ${added.description}`, { undo: true });
       last = added;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
     } catch (e) {
       haptic("error");
-      showNote(errorText(e), false);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function undo() {
-    if (busy) return; // a second tap before the answer would take back the drink before it too
-    busy = true;
-    try {
-      const undone = await api.undo();
-      showNote(`Peruttu: ${undone.description}`, false);
-      window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
-      void refresh();
-    } catch (e) {
-      showNote(errorText(e), false);
+      showNote(errorText(e), { error: true });
     } finally {
       busy = false;
     }
@@ -291,12 +269,3 @@
   </div>
 {/if}
 
-<!-- Always there (empty), so screen readers hear what was logged. -->
-<div class="pointer-events-none fixed inset-x-3 bottom-[calc(5rem+var(--inset-bottom))] z-30 flex justify-center" role="status">
-  {#if note}
-    <p class="notice pointer-events-auto m-0 max-w-full shadow-[0_3px_10px_rgb(0_0_0/25%)]">
-      <span class="min-w-0 truncate">{note.text}</span>
-      {#if note.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={busy} onclick={undo}><Icon name="undo" /> Kumoa</button>{/if}
-    </p>
-  {/if}
-</div>

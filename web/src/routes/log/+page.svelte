@@ -3,10 +3,12 @@
   import { onMount } from "svelte";
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { drinkNote, hideNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import BarcodePanel from "#lib/BarcodePanel.svelte";
   import { dayAndTime } from "#lib/fidate.ts";
   import Icon from "#lib/Icon.svelte";
+  import { haptic } from "#lib/miniapp.ts";
   import ProductCard from "#lib/ProductCard.svelte";
   import TextField from "#lib/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
@@ -14,7 +16,6 @@
   let config = $state<Config | null>(null);
   let products = $state<ProductItem[]>([]);
   let query = $state("");
-  let message = $state("");
   let error = $state("");
   let busy = $state(false);
   /** What "Toista" logs again; null when there is nothing, undefined until known. */
@@ -86,9 +87,10 @@
     }
   }
 
-  // A drink logged or taken back from the tab bar's quick drinks changes what "Toista" repeats.
+  // A drink logged or taken back elsewhere (the tab bar's quick drinks, the note's Kumoa) changes
+  // what "Toista" repeats.
   onMount(() => {
-    const changed = (e: Event) => (e as CustomEvent).detail === "tab" && void loadLast();
+    const changed = (e: Event) => (e as CustomEvent).detail !== "log" && void loadLast();
     window.addEventListener("kili:drinks", changed);
     return () => window.removeEventListener("kili:drinks", changed);
   });
@@ -113,36 +115,33 @@
     const at = chosenTime();
     if (at === null) {
       error = "Valitse aika, joka on enintään viikon takaa eikä tulevaisuudessa.";
-      message = "";
       return;
     }
     busy = true;
     error = "";
+    hideNote();
     try {
       const added = await api.log(at === undefined ? drink : { ...drink, at });
-      message = `Lisätty: ${added.description}${at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`}`;
+      // In the note above the tab bar, not at the top of the page: the drink was likely tapped
+      // further down, and without a sign people tapped it again.
+      haptic("success");
+      showNote(`Lisätty: ${added.description}${at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`}`, { undo: true });
       last = added;
-      window.dispatchEvent(new CustomEvent("kili:drinks")); // the tab bar's quick drinks
+      window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "log" })); // the tab bar's quick drinks
       if (config?.catalogue && drink.kind === "product") await search(); // recents move to the top
     } catch (e) {
+      haptic("error");
       error = errorText(e);
-      message = "";
     } finally {
       busy = false;
     }
   }
 
+  // The same as the note's Kumoa; "Toista" catches up through its kili:drinks event.
   async function undo() {
     busy = true;
-    error = "";
     try {
-      const undone = await api.undo();
-      message = `Peruttu: ${undone.description}`;
-      window.dispatchEvent(new CustomEvent("kili:drinks"));
-      await loadLast();
-    } catch (e) {
-      error = errorText(e);
-      message = "";
+      await undoLast();
     } finally {
       busy = false;
     }
@@ -155,11 +154,11 @@
     try {
       const r = await api.pinFavorite(last.id);
       takeFavorites(r);
-      message =
-        r.result === "added" ? `Lisätty suosikkeihin: ${last.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku.`;
+      showNote(r.result === "added" ? `Lisätty suosikkeihin: ${last.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku.`, {
+        error: r.result === "full",
+      });
     } catch (e) {
       error = errorText(e);
-      message = "";
     } finally {
       busy = false;
     }
@@ -170,10 +169,9 @@
     error = "";
     try {
       takeFavorites(await api.unpinFavorite(f.id));
-      message = `Poistettu suosikeista: ${f.description}`;
+      showNote(`Poistettu suosikeista: ${f.description}`);
     } catch (e) {
       error = errorText(e);
-      message = "";
     } finally {
       busy = false;
     }
@@ -222,14 +220,11 @@
     <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[9rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" })} title={last ? `Toista: ${last.description}` : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? `Toista: ${last.description}` : "Toista viimeisin"}</span>
     </button>
-    <button class="btn shrink-0" disabled={busy} onclick={undo} aria-label="Kumoa viimeisin" title="Kumoa viimeisin"><Icon name="undo" /> <span class="max-[40rem]:hidden">Kumoa viimeisin</span></button>
+    <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label="Kumoa viimeisin" title="Kumoa viimeisin"><Icon name="undo" /> <span class="max-[40rem]:hidden">Kumoa viimeisin</span></button>
   </div>
 
-  <!-- Takes room only while it has a message; the cards follow at the usual distance. -->
-  <div aria-live="polite">
-    {#if message}<p class="notice mt-3"><Icon name="check" /> <span>{message} · <a href="/">Näytä etusivu</a></span></p>{/if}
-    {#if error}<ErrorToast message={error} />{/if}
-  </div>
+  <!-- What was logged shows in the note above the tab bar (#lib/DrinkNote.svelte, in the layout). -->
+  {#if error}<ErrorToast message={error} />{/if}
 
   <section class="card card-panel mt-4">
     <h2>Suosikit</h2>

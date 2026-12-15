@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
+  import DrinkNote from "#lib/DrinkNote.svelte";
   import JuoTab from "#lib/JuoTab.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
   import { logout } from "#lib/logout.ts";
@@ -187,6 +188,7 @@
 {/if}
 
 <Toasts />
+<DrinkNote />
 
 {#if !session.ready}
   <p class="page text-secondary">Ladataan…</p>
