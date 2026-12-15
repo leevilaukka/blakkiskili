@@ -10,7 +10,7 @@
 //   scroll=1          the leaderboard scrolls by itself when it has more rows than fit (scroll=0 turns it off)
   //   qr=1              a QR code to the group's page (always shown outside embed)
   //   bg=transparent    transparent background, for an overlay
-  //   theme=dark|light  fixed colours (otherwise the system's)
+  //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
   import { onMount } from "svelte";
   import type { ScreenView } from "../../../../shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
@@ -24,6 +24,7 @@
   import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import QrCode from "#lib/QrCode.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
+  import { applyTheme as applySiteTheme } from "#lib/theme.ts";
 
   type Theme = "auto" | "dark" | "light";
 
@@ -191,7 +192,7 @@
 
   function applyTheme(t: Theme, save = true) {
     theme = t;
-    if (t === "auto") document.documentElement.removeAttribute("data-theme");
+    if (t === "auto") applySiteTheme();
     else document.documentElement.setAttribute("data-theme", t);
     if (!save) return;
     try {
@@ -333,6 +334,7 @@
       clearTimeout(mouseTimer);
       letSleep();
       document.documentElement.removeAttribute("data-bg");
+      applySiteTheme();
     };
   });
 </script>

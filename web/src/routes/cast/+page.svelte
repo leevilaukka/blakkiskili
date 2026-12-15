@@ -9,6 +9,7 @@
   import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
   import { clock } from "#lib/format.ts";
+  import { applyTheme } from "#lib/theme.ts";
 
   const SDK = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
   /** Nothing to show for this long (no screen was sent, or it ended): give the TV back. */
@@ -86,7 +87,7 @@
       stopWatching?.();
       clearTimeout(closing);
       clearInterval(everyMinute);
-      document.documentElement.removeAttribute("data-theme");
+      applyTheme();
     };
   });
 </script>

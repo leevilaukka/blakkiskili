@@ -15,10 +15,14 @@
   import { loadLocal } from "#lib/local/store.ts";
   import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
+  import { applyTheme } from "#lib/theme.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
 
   let { children } = $props();
+
+  // Light or dark as chosen in Asetukset (app.html already set it; this also matches the browser bar).
+  applyTheme();
 
   // Signing in and signing up happen signed out.
   const onLogin = $derived(["/login", "/signup", "/liity", "/jam"].includes(page.url.pathname) || page.url.pathname.startsWith("/liity/"));

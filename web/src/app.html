@@ -9,6 +9,14 @@
     <!-- the browser bar matches the header -->
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)" />
+    <!-- light or dark as chosen in Asetukset (#lib/theme.ts), before the first paint so a dark
+         choice doesn't flash white; the server's CSP lists the hash of each inline script it serves -->
+    <script>
+      try {
+        var t = localStorage.getItem("kili-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
     <!-- link previews: crawlers don't run JS. The server replaces these per page (src/web/api/og.ts);
          these are what a page without its own preview gets. -->
     <meta property="og:type" content="website" />

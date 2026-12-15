@@ -14,6 +14,7 @@
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
 
 import { startPath } from "../../../shared/startapp.ts";
+import { onThemeChange, setPlatformTheme } from "./theme.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";
 const STORE = "kili-miniapp";
@@ -148,10 +149,15 @@ function isDark(color: string | undefined): boolean | null {
   return Math.sqrt(0.299 * r * r + 0.587 * g * g + 0.114 * b * b) < 120;
 }
 
-/** Follows Telegram's theme rather than the system's, and paints Telegram's header and background to match the page. */
+/** Follows Telegram's theme rather than the system's (unless one is chosen in Asetukset, see #lib/theme.ts). */
 function applyTheme(theme: ThemeParams | null) {
   const dark = isDark(theme?.bg_color);
-  if (dark !== null) document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  if (dark !== null) setPlatformTheme(dark ? "dark" : "light");
+  paintTelegram();
+}
+
+/** Paints Telegram's header and background to match the page. */
+function paintTelegram() {
   const surface = getComputedStyle(document.documentElement).getPropertyValue("--color-surface-1").trim();
   if (/^#[0-9a-f]{6}$/i.test(surface)) {
     postEvent("web_app_set_header_color", { color: surface });
@@ -302,6 +308,7 @@ export function startMiniApp(launch: Launch, back: () => void, settings: () => v
     setHomeScreen(status === "added" || status === "missed" || status === "unsupported" ? status : "unknown");
   });
   handlers.set("home_screen_added", () => setHomeScreen("added"));
+  onThemeChange(paintTelegram);
   applyTheme(launch.theme);
   trackInsets();
   routeLinks();

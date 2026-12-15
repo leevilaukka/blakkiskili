@@ -14,8 +14,17 @@
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
+  import { chooseTheme, type ThemeChoice, themeChoice } from "#lib/theme.ts";
 
   const me = session.me!;
+
+  // Light or dark, or the device's (in the Mini App, Telegram's): this browser only, applied at once.
+  let theme = $state<ThemeChoice>(themeChoice());
+  const themes: { id: ThemeChoice; label: string }[] = [
+    { id: "auto", label: session.miniApp ? "Telegramin mukaan" : "Laitteen mukaan" },
+    { id: "light", label: "Vaalea" },
+    { id: "dark", label: "Tumma" },
+  ];
   let name = $state(me.name);
   let chartName = $state<ChartName>(me.chartName);
   let weight = $state(String(me.weight));
@@ -372,6 +381,20 @@
       </div>
     </div>
   </form>
+
+  <section class="card card-panel mt-4">
+    <h2 id="theme-heading">Ulkoasu</h2>
+    <p class="text-secondary">Vaalea tai tumma teema. Valinta koskee vain tätä selainta.</p>
+    <fieldset aria-labelledby="theme-heading">
+      <div class="flex flex-wrap gap-2">
+        {#each themes as t (t.id)}
+          <label class="flex cursor-pointer items-center gap-2 rounded-sm border border-line bg-raised px-2.75 py-1.75 has-checked:border-accent">
+            <input type="radio" name="theme" value={t.id} bind:group={theme} onchange={() => chooseTheme(t.id)} /> {t.label}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+  </section>
 
   {#if session.local}
     <section class="card card-panel mt-4">
