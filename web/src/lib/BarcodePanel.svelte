@@ -8,7 +8,10 @@
   import Icon from "#lib/Icon.svelte";
   import ProductCard from "#lib/ProductCard.svelte";
 
-  let { busy, log }: { busy: boolean; log: (drink: LogDrinkRequest) => Promise<void> } = $props();
+  import { onMount } from "svelte";
+
+  /** `code`: a barcode to look up at once (one shared to the app, routes/share). */
+  let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest) => Promise<void>; code?: string | null } = $props();
 
   const KIND_NAMES: Record<CustomProductItem["kind"], string> = {
     olut: "Olut, siideri tai lonkero",
@@ -79,6 +82,10 @@
       sending = false;
     }
   }
+
+  onMount(() => {
+    if (code) void lookup(code);
+  });
 
   function saved(r: BarcodeResult) {
     const created = result?.status !== "found";

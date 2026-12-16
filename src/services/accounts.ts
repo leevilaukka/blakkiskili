@@ -501,12 +501,19 @@ export class Accounts {
     const webSessions = (
       this.deps.db
         .query(
-          `SELECT w.created_at, w.last_seen_at, w.expires_at, i.platform
+          `SELECT w.created_at, w.last_seen_at, w.expires_at, w.app_seen_at, i.platform
            FROM web_sessions w LEFT JOIN identities i ON i.id = w.identity_id
            WHERE w.account_id = ? ORDER BY w.created_at`,
         )
-        .all(userId) as { created_at: number; last_seen_at: number; expires_at: number; platform: string | null }[]
-    ).map((s) => ({ loginPlatform: s.platform, createdAt: iso(s.created_at), lastSeenAt: iso(s.last_seen_at), expiresAt: iso(s.expires_at) }));
+        .all(userId) as { created_at: number; last_seen_at: number; expires_at: number; app_seen_at: number | null; platform: string | null }[]
+    ).map((s) => ({
+      loginPlatform: s.platform,
+      createdAt: iso(s.created_at),
+      lastSeenAt: iso(s.last_seen_at),
+      expiresAt: iso(s.expires_at),
+      // when the session was last opened in the installed app (api/app.ts); null: never
+      lastOpenedAsAppAt: s.app_seen_at === null ? null : iso(s.app_seen_at),
+    }));
 
     const loginLinks = (
       this.deps.db

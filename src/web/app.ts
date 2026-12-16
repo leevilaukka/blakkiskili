@@ -10,6 +10,7 @@ import { RateLimiter } from "../bot/ratelimit.ts";
 import type { WebSession } from "../services/websessions.ts";
 import { accountRoutes } from "./api/account.ts";
 import { adminRoutes } from "./api/admin.ts";
+import { appRoutes } from "./api/app.ts";
 import { announcementRoutes } from "./api/announcements.ts";
 import { authRoutes } from "./api/auth.ts";
 import { barcodeRoutes } from "./api/barcodes.ts";
@@ -46,7 +47,7 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
-const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes];
+const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 

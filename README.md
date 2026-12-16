@@ -42,6 +42,8 @@ A SvelteKit single-page app (`web/`) served by the bot's own process (`src/web/`
 - Sign-in with Telegram, Discord, Google, Microsoft or a passkey, each on only when configured. Optionally **local accounts** (`LOCAL_ACCOUNTS`): no server account, data only in the browser, movable online later.
 - **Telegram Mini App** at `/tg`: the website inside Telegram, signed in with the Telegram login, with Telegram's theme, back button and haptics. `t.me/<bot>?startapp=…` links open a page, and a pikakutsu can be shared to a Telegram chat.
 - Link previews: a pikakutsu link shows the group, who invites and until when; other pages show the site's card.
+- **Installing as an app**: after a few days of use the home page offers it once (Chromium's own install dialog, or the steps for Safari on iPhone, iPad and Mac and Firefox on Android); *Asetukset* offers it any time. Chromium's dialog shows the manifest's screenshots (`scripts/pwa-screenshots.ts`). An open app offers to reload when a deploy arrives. The admin page counts the accounts that use the installed app and the prompt's outcomes per day, without who.
+- **Share to Bläkkiskili** (the installed app on Android): sharing an invite (a pikakutsu, a group page or the bot's Mini App link to one) opens it, and an Alko or Alkometriikka product link, a barcode number or a product's name opens *Lisää juoma* with that product, barcode or search.
 
 ### On every platform
 

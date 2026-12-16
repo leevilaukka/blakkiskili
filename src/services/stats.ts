@@ -2,7 +2,7 @@ import { GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
-import type { AdminFeatureUsage } from "../../shared/api.ts";
+import type { AdminAppUsage, AdminFeatureUsage, AppInstallEvent, AppInstallMethod, AppInstallSource } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -94,6 +94,59 @@ export class Stats {
       daily: Array.from({ length: days }, (_, i) => {
         const day = dayAt(i);
         return { day, search: byDay.get(`${day}:search`) ?? 0, barcode: byDay.get(`${day}:barcode`) ?? 0 };
+      }),
+    };
+  }
+
+  /**
+   * Count one event of the site's install prompt today (Helsinki date): only what happened, where
+   * and how, never who.
+   */
+  recordAppInstall(event: AppInstallEvent, source: AppInstallSource, method: AppInstallMethod): void {
+    this.deps.db
+      .query(
+        `INSERT INTO app_install_usage (day, event, source, method, uses) VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT(day, event, source, method) DO UPDATE SET uses = uses + 1`,
+      )
+      .run(dayKey(this.deps.now()), event, source, method);
+  }
+
+  /**
+   * The installed app: distinct accounts whose sessions were opened as the app (now, and within
+   * 1, 7 and 30 days; a session's mark goes with it), and the install prompt's counts.
+   */
+  appUsage(days = 30): AdminAppUsage {
+    const now = this.deps.now();
+    const accounts = (since: number) =>
+      (
+        this.deps.db
+          .query("SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE app_seen_at > ? AND expires_at > ?")
+          .get(since, now) as { n: number }
+      ).n;
+    const today = Date.parse(`${dayKey(now)}T00:00:00Z`);
+    const dayAt = (i: number) => new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
+    const rows = this.deps.db
+      .query(
+        `SELECT event, source, method,
+                SUM(uses) AS total,
+                SUM(CASE WHEN day >= ? THEN uses ELSE 0 END) AS last30,
+                SUM(CASE WHEN day >= ? THEN uses ELSE 0 END) AS last7
+         FROM app_install_usage GROUP BY event, source, method ORDER BY total DESC`,
+      )
+      .all(dayAt(0), dayAt(days - 7)) as AdminAppUsage["rows"];
+    const perDay = this.deps.db
+      .query("SELECT day, event, SUM(uses) AS uses FROM app_install_usage WHERE day >= ? AND event IN ('shown', 'installed') GROUP BY day, event")
+      .all(dayAt(0)) as { day: string; event: string; uses: number }[];
+    const byDay = new Map(perDay.map((r) => [`${r.day}:${r.event}`, r.uses]));
+    return {
+      accounts: accounts(0),
+      active1: accounts(now - DAY_MS),
+      active7: accounts(now - 7 * DAY_MS),
+      active30: accounts(now - 30 * DAY_MS),
+      rows: rows.map((r) => ({ ...r })),
+      daily: Array.from({ length: days }, (_, i) => {
+        const day = dayAt(i);
+        return { day, shown: byDay.get(`${day}:shown`) ?? 0, installed: byDay.get(`${day}:installed`) ?? 0 };
       }),
     };
   }

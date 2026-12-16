@@ -570,6 +570,24 @@ const MIGRATIONS: Migration[] = [
       setState.run(crypto.encrypt(p.state), p.user_id);
     }
   },
+
+  /* 34: the website installed as an app */ `
+  -- When the session was last used from the site installed as an app (a PWA in its own window),
+  -- so admins can count the accounts that use the installed app. NULL: never. It goes with the
+  -- session (expiry, sign-out).
+  ALTER TABLE web_sessions ADD COLUMN app_seen_at INTEGER;  -- epoch ms
+
+  -- Daily counters for the site's install prompt and for installs, by where the install was
+  -- offered (source) and how (method). No user, session or event timestamp is stored.
+  CREATE TABLE app_install_usage (
+    day    TEXT NOT NULL,                        -- Helsinki date, YYYY-MM-DD
+    event  TEXT NOT NULL,                        -- AppInstallEvent in shared/api.ts
+    source TEXT NOT NULL,                        -- 'popup' | 'settings' | 'browser'
+    method TEXT NOT NULL,                        -- 'prompt' | 'ios' | 'menu' | 'mac' | 'unknown'
+    uses   INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (day, event, source, method)
+  ) STRICT;
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

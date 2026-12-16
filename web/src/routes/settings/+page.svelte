@@ -8,6 +8,7 @@
   import Icon from "#lib/Icon.svelte";
   import { logout } from "#lib/logout.ts";
   import { addToHomeScreen, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
+  import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
   import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import { moveToAccount, setMoving } from "#lib/local/migrate.ts";
@@ -55,6 +56,9 @@
   // Web Push: warn this browser before an inactive account is deleted, so a login without
   // Telegram is still warned. Only on when the server is configured and the browser can.
   let pushConfigured = $state(false);
+  // Installing the site as an app (#lib/install.svelte.ts); null once installed or where it can't be.
+  // Not in the Mini App, whose home screen shortcut is Telegram's (Aloitusnäyttö below).
+  const installable = $derived(session.miniApp ? null : installMethod());
   // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
   let homeScreen = $state<HomeScreen | null>(null);
   onMount(() => watchHomeScreen((status) => (homeScreen = status)));
@@ -408,7 +412,7 @@
       <p class="text-secondary">
         Käytät Bläkkiskiliä ilman tunnusta: {localData?.drinks.length ?? 0} juomaa ja {localData?.favorites.length ?? 0} suosikkia on tallennettu vain tähän selaimeen.
         Jos selaimen tiedot tyhjennetään tai laite vaihtuu, ne häviävät.
-        {#if persisted === false}Selain voi myös poistaa ne itse, jos tila käy vähiin: sovelluksena asennettuna (Lisää aloitusnäyttöön) ne säilyvät varmemmin.{/if}
+        {#if persisted === false}Selain voi myös poistaa ne itse, jos tila käy vähiin{#if separateStorage()}.{:else}: sovelluksena asennettuna ne säilyvät varmemmin.{/if}{/if}
       </p>
       <p class="text-secondary">
         Siirrä tiedot verkkoon, niin voit käyttää ryhmiä, Telegram-bottia ja muita laitteita. Kirjaudu tai luo tunnus, ja juomasi ja suosikkisi siirretään siihen.
@@ -521,6 +525,20 @@
           {#if pushError}<ErrorToast message={pushError} />{/if}
         </div>
       {/if}
+    </section>
+  {/if}
+
+  {#if installable}
+    <section class="card card-panel mt-4">
+      <h2>Sovellus</h2>
+      <p class="text-secondary">
+        Asenna Bläkkiskili {installable === "mac" ? "Dockiin" : installable === "prompt" ? "sovellukseksi" : "aloitusnäytölle"}, niin se aukeaa omaan ikkunaansa ilman selaimen palkkeja.
+        {#if installable === "ios" && pushConfigured}iPhonessa ja iPadissa ilmoitukset toimivat vain asennetussa sovelluksessa.{/if}
+      </p>
+      {#if installable === "ios" && session.local}
+        <p class="notice">Asennettu sovellus ei näe tämän Safarin tietoja: siirrä juomasi ensin verkkoon, niin ne ovat sovelluksessakin.</p>
+      {/if}
+      <button class="btn btn-primary" onclick={() => openPopup("settings")}><Icon name="download" /> {installable === "prompt" ? "Asenna sovellus" : "Näytä, miten asennetaan"}</button>
     </section>
   {/if}
 

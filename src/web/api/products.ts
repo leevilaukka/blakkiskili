@@ -47,6 +47,15 @@ export function productRoutes({ services, photos, auth }: Api): Routes {
       }),
     },
 
+    // One drink by its number: a link shared to the installed app (web/src/routes/share).
+    "/api/products/:id": {
+      GET: visitors((c) => {
+        const id = c.param("id", /^[0-9A-Za-z]{1,20}$/);
+        const drink = id ? findDrink(services, id) : undefined;
+        return drink ? json(toProduct(drink)) : fail(404, "unknown_product");
+      }),
+    },
+
     "/api/products/:id/servings/:key": {
       GET: visitors((c) => {
         const id = c.param("id", /^[0-9A-Za-z]{1,20}$/);

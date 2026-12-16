@@ -12,6 +12,14 @@
   import ProductCard from "#lib/ProductCard.svelte";
   import TextField from "#lib/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
+  import { page } from "$app/state";
+  import { replaceState } from "$app/navigation";
+
+  // Shared to the app (routes/share): a product to show first, a barcode to look up, or a search.
+  const sharedId = page.url.searchParams.get("tuote");
+  const sharedEan = page.url.searchParams.get("ean");
+  const sharedQuery = page.url.searchParams.get("q");
+  let shared = $state<ProductItem | null>(null);
 
   let config = $state<Config | null>(null);
   let products = $state<ProductItem[]>([]);
@@ -96,10 +104,21 @@
   });
 
   onMount(async () => {
+    // Read once: a reload or a later visit opens the page as usual.
+    if (sharedId || sharedEan || sharedQuery) replaceState("/log", page.state);
+    if (sharedQuery) query = sharedQuery.slice(0, 80);
+    if (sharedId && /^[0-9A-Za-z]{1,20}$/.test(sharedId)) {
+      api.product(sharedId).then(
+        (p) => (shared = p),
+        (e) => (error = errorText(e)),
+      );
+    }
     void loadLast();
     void api.favorites().then(takeFavorites, () => {});
     try {
       config = await api.config();
+      if (sharedEan && (session.local || !config.barcodes)) error = "Viivakoodilla haku toimii vain tunnuksella, kun Alkon tuotteet ovat käytössä.";
+      else if (sharedEan) requestAnimationFrame(() => document.getElementById("viivakoodi")?.scrollIntoView({ block: "start" }));
       if (config.catalogue) await search();
     } catch (e) {
       error = errorText(e);
@@ -226,6 +245,17 @@
   <!-- What was logged shows in the note above the tab bar (#lib/DrinkNote.svelte, in the layout). -->
   {#if error}<ErrorToast message={error} />{/if}
 
+  {#if shared}
+    <!-- a product shared to the app: first, ready to log -->
+    <section class="card card-panel mt-4" aria-labelledby="shared-heading">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="shared-heading" class="m-0">Jaettu tuote</h2>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick={() => (shared = null)} aria-label="Sulje" title="Sulje"><Icon name="x" /></button>
+      </div>
+      <div class="mt-3"><ProductCard product={shared} {busy} onLog={(serving) => log({ kind: "product", productId: shared!.id, serving })} /></div>
+    </section>
+  {/if}
+
   <section class="card card-panel mt-4">
     <h2>Suosikit</h2>
     {#if favorites.length}
@@ -300,7 +330,7 @@
   {#if config?.barcodes && !session.local}
     <section class="card card-panel mt-4 scroll-mt-4" id="viivakoodi">
       <h2>Viivakoodi</h2>
-      <BarcodePanel {busy} {log} />
+      <BarcodePanel {busy} {log} code={sharedEan && /^\d{8,13}$/.test(sharedEan) ? sharedEan : null} />
     </section>
   {/if}
 

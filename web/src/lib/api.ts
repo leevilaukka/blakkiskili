@@ -8,6 +8,7 @@ import type {
   AdminRestrictRequest,
   AdminView,
   AnnouncementsView,
+  AppInstallEventRequest,
   BarcodeResult,
   BacModelChoice,
   CalibrationView,
@@ -103,6 +104,8 @@ const server = {
   patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender">>) => request<Me>("PATCH", "/api/me", changes),
   dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
   products: (q: string) => request<{ products: ProductItem[] }>("GET", `/api/products?q=${encodeURIComponent(q)}`),
+  /** One drink by its number (a shared link, routes/share). */
+  product: (id: string) => request<ProductItem>("GET", `/api/products/${encodeURIComponent(id)}`),
   barcode: (ean: string) => request<BarcodeResult>("GET", `/api/barcodes/${encodeURIComponent(ean)}`),
   saveCustomProduct: (ean: string, product: CustomProductRequest) =>
     request<BarcodeResult>("PUT", `/api/barcodes/${encodeURIComponent(ean)}/product`, product),
@@ -153,6 +156,11 @@ const server = {
   // Announcements (the banner): unseen ones, and dismissing them so the bot doesn't repeat them.
   announcements: () => request<AnnouncementsView>("GET", "/api/announcements"),
   markAnnouncementsSeen: () => request<{ ok: true }>("POST", "/api/announcements/seen", {}),
+
+  // The site installed as an app (#lib/install.svelte.ts): this session runs in the app's window,
+  // and what came of the install prompt (counted per day, without who).
+  appOpened: () => request<{ ok: true }>("POST", "/api/app/opened", {}),
+  appInstallEvent: (e: AppInstallEventRequest) => request<{ ok: true }>("POST", "/api/app/install-event", e),
 
   admin: () => request<AdminView>("GET", "/api/admin"),
   adminDeleteProduct: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}`),
@@ -212,8 +220,8 @@ const local = localApi((id, key) => request<ServingDrink>("GET", `/api/products/
 
 /** Calls that go to the server for a local account too: nothing personal in them. */
 const ALWAYS_SERVER = new Set<string>([
-  "config", "docs", "products", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
-  "passkeySignupOptions", "signInWithTelegram", "signInWithMiniApp", "signInWithLink", "openScreen", "screen", "jamPreview",
+  "config", "docs", "products", "product", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
+  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "signInWithMiniApp", "signInWithLink", "openScreen", "screen", "jamPreview",
 ]);
 
 type Fn = (...args: never[]) => Promise<unknown>;

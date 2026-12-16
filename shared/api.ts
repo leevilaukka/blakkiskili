@@ -803,6 +803,45 @@ export interface AdminFeatureUsage {
   daily: { day: string; search: number; barcode: number }[];
 }
 
+/**
+ * The website installed as an app (PWA). What happened to the install prompt (#lib/install.svelte.ts):
+ * `shown` (our popup appeared), `later` (closed with "Ei nyt"), `done` (closed with "Selvä" after
+ * the steps of a browser that installs from its own menu: whether it was installed can't be seen),
+ * `accepted` / `declined` (the browser's own install dialog after our button), `installed` (the
+ * browser said the app was installed, however it was done; Chromium only).
+ */
+export const APP_INSTALL_EVENTS = ["shown", "later", "done", "accepted", "declined", "installed"] as const;
+export type AppInstallEvent = (typeof APP_INSTALL_EVENTS)[number];
+/** Where the install was offered: the popup, Asetukset, or the browser's own menu or banner. */
+export const APP_INSTALL_SOURCES = ["popup", "settings", "browser"] as const;
+export type AppInstallSource = (typeof APP_INSTALL_SOURCES)[number];
+/**
+ * How this browser installs: `prompt` (its own dialog, Chromium), `ios` (Share → Lisää
+ * Koti-valikkoon), `menu` (the browser's menu, Firefox on Android), `mac` (Safari: Arkisto → Lisää
+ * Dockiin), `unknown`.
+ */
+export const APP_INSTALL_METHODS = ["prompt", "ios", "menu", "mac", "unknown"] as const;
+export type AppInstallMethod = (typeof APP_INSTALL_METHODS)[number];
+
+/** POST /api/app/install-event: counted per day, without who. */
+export interface AppInstallEventRequest {
+  event: AppInstallEvent;
+  source: AppInstallSource;
+  method: AppInstallMethod;
+}
+
+/** The installed app in the admin page: accounts using it (sessions opened as the app) and the prompt's daily counts. */
+export interface AdminAppUsage {
+  /** Distinct accounts with a live session that has been opened as the installed app. */
+  accounts: number;
+  /** Distinct accounts that opened the installed app in the last 24 h, 7 and 30 days. */
+  active1: number;
+  active7: number;
+  active30: number;
+  rows: { event: AppInstallEvent; source: AppInstallSource; method: AppInstallMethod; total: number; last30: number; last7: number }[];
+  daily: { day: string; shown: number; installed: number }[];
+}
+
 /** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
 export interface AdminView {
   now: number;
@@ -860,6 +899,7 @@ export interface AdminView {
   };
   catalogue: { ready: boolean; drinks: number };
   alkometriikka: AdminFeatureUsage;
+  app: AdminAppUsage;
   /**
    * Published announcements, newest first: the first line of each, the accounts registered before
    * it (`eligible`) and how many of them have been served it on any channel (`seen`).

@@ -13,6 +13,11 @@ export default defineConfig({
       adapter: adapter({ pages: "build", assets: "build", fallback: "index.html", strict: false }),
       // Registered by the root layout instead, which skips it inside a Discord Activity (#lib/serviceworker.ts).
       serviceWorker: { register: false },
+      // A deploy is noticed by asking for _app/version.json now and then (and when the page comes
+      // back into view, UpdateBanner.svelte): the page offers Päivitä, and the next link it follows
+      // loads the new build. This works without the service worker too (its own update is the other
+      // sign, #lib/serviceworker.ts).
+      version: { pollInterval: 5 * 60_000 },
     }),
   ],
   // Chromecast and TV browsers run old Chromium (the cast receiver page crashed on `??=`): compile down.

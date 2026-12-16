@@ -24,7 +24,8 @@ const loaded = loadConfig();
 const config: Config = {
   ...loaded,
   botToken: "0:demo",
-  adminIds: [1], // the demo user, so /admin can be tried
+  // the demo user, so /admin can be tried; DEMO_ADMIN=0 for an ordinary user (scripts/pwa-screenshots.ts)
+  adminIds: process.env.DEMO_ADMIN === "0" ? [] : [1],
   web: { enabled: true, origin, port, distDir: process.env.WEB_DIST ?? "./web/build", castAppId: loaded.web.castAppId },
 };
 

@@ -16,6 +16,9 @@
   import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
   import { installErrorReporting } from "#lib/errorreport.ts";
+  import InstallPrompt from "#lib/InstallPrompt.svelte";
+  import UpdateBanner from "#lib/UpdateBanner.svelte";
+  import { install, noteUse, openPopup, popupDue, watchInstall } from "#lib/install.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
@@ -26,9 +29,13 @@
   applyTheme();
   // Errors nothing caught go to the admins, from every page (screens, Cast and the Activity too).
   installErrorReporting(() => page.route.id);
+  // Before the browser offers to install (beforeinstallprompt): our popup offers it instead, later.
+  watchInstall();
 
   // Signing in and signing up happen signed out.
-  const onLogin = $derived(["/login", "/signup", "/liity", "/jam"].includes(page.url.pathname) || page.url.pathname.startsWith("/liity/"));
+  // Something shared to the app (/share) may be an invite, which opens signed out too; the page
+  // sends anything else to the sign-in itself.
+  const onLogin = $derived(["/login", "/signup", "/liity", "/jam", "/share"].includes(page.url.pathname) || page.url.pathname.startsWith("/liity/"));
   // Event screens are opened by a link and need no account; so is the Discord Activity's screen,
   // matched by route: inside Discord the address is / with launch parameters (src/hooks.ts).
   // Telegram Web's frame of the Mini App only offers a browser (routes/tg): no session reaches it.
@@ -74,8 +81,11 @@
     miniApp?.settingsButton(visible);
   });
 
+  // A deploy reached this page's service worker: the page still runs the old code (UpdateBanner).
+  let updated = $state(false);
+
   onMount(async () => {
-    registerServiceWorker();
+    registerServiceWorker(() => (updated = true));
     const launch = takeLaunch();
     if (onScreen) {
       session.ready = true;
@@ -120,9 +130,30 @@
   // App's entry page (routes/tg) decides that itself: the sign-up, or a pikakutsu's own page.
   $effect(() => {
     if (session.ready && !session.me && !onLogin && !onScreen && !onDocs && !session.offline && page.route.id !== "/tg") {
-      rememberReturn(page.url.pathname);
+      rememberReturn(page.url.pathname + page.url.search); // with what was shared to /share
       goto("/login", { replaceState: true });
     }
+  });
+
+  // Installing as an app (#lib/install.svelte.ts): use is noted once signed in, and the popup opens
+  // by itself on the home page once there has been enough of it, never over other notices, a
+  // screen, the Mini App (Telegram has its own home screen shortcut, Asetukset) or a suspension.
+  let usageNoted = false;
+  let popupTried = false;
+  $effect(() => {
+    if (!session.ready || !session.me || onScreen || session.miniApp || suspension) return;
+    if (!usageNoted) {
+      usageNoted = true;
+      noteUse();
+    }
+    // popupDue reads the held install event, which Chromium may fire only after the page loaded
+    if (popupTried || page.url.pathname !== "/" || session.announcements.length || session.notice || updated || !popupDue()) return;
+    // a moment after the page has settled; once per page load
+    const timer = setTimeout(() => {
+      popupTried = true;
+      if (install.open === null) openPopup("popup");
+    }, 2500);
+    return () => clearTimeout(timer);
   });
 
   // Phones: five tabs with Juo raised in the middle as the main action. Ylläpito stays in the header
@@ -194,8 +225,12 @@
   </div>
 {/if}
 
+<!-- a newer build was deployed while this page was open; screens and the Cast receiver keep going -->
+{#if !onScreen}<UpdateBanner swUpdated={updated} />{/if}
+
 <Toasts />
 <DrinkNote />
+{#if !onScreen}<InstallPrompt />{/if}
 
 {#if !session.ready}
   <p class="page text-secondary">Ladataan…</p>

@@ -80,6 +80,17 @@ export class WebSessions {
     return { accountId: row.account_id, identityId: row.identity_id };
   }
 
+  /**
+   * Marks the session as opened from the site installed as an app (the page tells, see
+   * api/app.ts), at most every few minutes. Only for counting the app's users.
+   */
+  markApp(sessionToken: string): void {
+    const now = this.deps.now();
+    this.deps.db
+      .query("UPDATE web_sessions SET app_seen_at = ? WHERE token_hash = ? AND expires_at > ? AND (app_seen_at IS NULL OR app_seen_at <= ?)")
+      .run(now, this.tokenHash(sessionToken), now, now - TOUCH_EVERY_MS);
+  }
+
   revoke(sessionToken: string) {
     this.deps.db.query("DELETE FROM web_sessions WHERE token_hash = ?").run(this.tokenHash(sessionToken));
   }

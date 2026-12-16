@@ -3,36 +3,54 @@
   "id": "/",
   "name": "Bläkkiskili",
   "short_name": "Bläkkiskili",
-  "description": "Promillearvio, juomapäiväkirja ja ryhmät.",
+  "description": "Promillearvio, juomapäiväkirja ja ryhmät. Kirjaa juomat, seuraa arviota ja katso kavereiden illat samasta kuvaajasta.",
   "lang": "fi",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#18181b",
   "theme_color": "#18181b",
+  "categories": ["health", "lifestyle", "social"],
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "prefer_related_applications": false,
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/home-narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Etusivu: promillearvio, kuvaaja ja illan juomat" },
+    { "src": "/screenshots/group-narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Ryhmä: kaikkien promillet samassa kuvaajassa" },
+    { "src": "/screenshots/home-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Etusivu: promillearvio, kuvaaja ja illan juomat" },
+    { "src": "/screenshots/group-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Ryhmä: kaikkien promillet samassa kuvaajassa" }
   ],
   "shortcuts": [
     {
       "name": "Lisää juoma",
       "short_name": "Juo",
       "description": "Kirjaa uusi juoma",
-      "url": "/log"
+      "url": "/log",
+      "icons": [{ "src": "/shortcuts/log.png", "sizes": "96x96", "type": "image/png" }]
     },
     {
       "name": "Päiväkirja",
       "short_name": "Päiväkirja",
       "description": "Avaa päiväkirja",
-      "url": "/logbook"
+      "url": "/logbook",
+      "icons": [{ "src": "/shortcuts/logbook.png", "sizes": "96x96", "type": "image/png" }]
     },
     {
       "name": "Ryhmät",
       "short_name": "Ryhmät",
       "description": "Avaa ryhmät",
-      "url": "/groups"
+      "url": "/groups",
+      "icons": [{ "src": "/shortcuts/groups.png", "sizes": "96x96", "type": "image/png" }]
     }
   ]
 }

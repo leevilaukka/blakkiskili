@@ -56,6 +56,12 @@
   };
   const featureRows = (feature: "search" | "barcode") => view?.alkometriikka.rows.filter((r) => r.feature === feature) ?? [];
   const featureTotal = (feature: "search" | "barcode", key: "last7" | "last30" | "total") => featureRows(feature).reduce((sum, r) => sum + r[key], 0);
+  // The installed app (PWA): the install prompt's events, summed over where and how.
+  const APP_EVENTS: Record<string, string> = { shown: "Kehote näytetty", later: "Ei nyt", done: "Ohjeet luettu (Selvä)", accepted: "Asennusikkunassa asennettu", declined: "Asennusikkuna suljettu", installed: "Asennettu (selain ilmoitti)" };
+  const APP_SOURCES: Record<string, string> = { popup: "Kehote", settings: "Asetukset", browser: "Selaimen oma valikko" };
+  const APP_METHODS: Record<string, string> = { prompt: "Chromium", ios: "iPhone/iPad", menu: "Firefox Android", mac: "Safari Mac", unknown: "muu" };
+  const appTotal = (event: string, key: "last7" | "last30" | "total", source?: string) =>
+    view?.app.rows.filter((r) => r.event === event && (!source || r.source === source)).reduce((sum, r) => sum + r[key], 0) ?? 0;
 
   const plural = (x: number, one: string, many: string) => `${n.format(x)} ${x === 1 ? one : many}`;
   const adderDetails = (a: AdminAdder) =>
@@ -370,6 +376,31 @@
               </div>
             {/each}
           </div>
+        </section>
+
+        <section class="card">
+          <h2 class="flex items-center gap-2">Asennettu sovellus</h2>
+          <p class="text-[0.9rem] text-secondary">
+            Käyttäjät: tunnukset, joiden voimassa olevaa istuntoa on käytetty asennetusta sovelluksesta (merkintä poistuu istunnon mukana; paikallisia tunnuksia ei lasketa).
+            Kehotteen tapahtumat ovat päiväkohtaisia määriä ilman käyttäjää. Asennuksen ilmoittavat vain Chromium-selaimet; iPhonella asennusta ei näe, vain sovelluksen käytön.
+          </p>
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+            <Stat label="Asennetun sovelluksen käyttäjiä" value={n.format(view.app.accounts)} sub="24 h: {n.format(view.app.active1)} · 7 vrk: {n.format(view.app.active7)} · 30 vrk: {n.format(view.app.active30)}" />
+            <Stat label="Asennuksia · 30 vrk" value={n.format(appTotal("installed", "last30"))} sub="Kehotteesta {n.format(appTotal("installed", "last30", "popup"))} · yht. {n.format(appTotal("installed", "total"))}" />
+            <Stat label="Kehote näytetty · 30 vrk" value={n.format(appTotal("shown", "last30", "popup"))} sub="Ei nyt {n.format(appTotal("later", "last30", "popup"))} · Asetuksista {n.format(appTotal("shown", "last30", "settings"))}" />
+          </div>
+          <div class="mt-4 grid gap-5 md:grid-cols-2">
+            <AdminTrend label="Kehotteita päivässä" points={view.app.daily.map((point) => ({ day: point.day, value: point.shown }))} />
+            <AdminTrend label="Asennuksia päivässä" points={view.app.daily.map((point) => ({ day: point.day, value: point.installed }))} />
+          </div>
+          {#each view.app.rows as r (`${r.event}:${r.source}:${r.method}`)}
+            <div class={[productRow, "items-center"]}>
+              <span>{APP_EVENTS[r.event] ?? r.event} · {APP_SOURCES[r.source] ?? r.source} · {APP_METHODS[r.method] ?? r.method}</span>
+              <span class="tabular-nums"><strong>{n.format(r.last30)}</strong> <span class="text-secondary">/ 30 vrk · yht. {n.format(r.total)}</span></span>
+            </div>
+          {:else}
+            <p class="text-secondary">Ei vielä tapahtumia.</p>
+          {/each}
         </section>
 
         <section class="card">
