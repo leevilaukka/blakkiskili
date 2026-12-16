@@ -7,6 +7,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { docsHtml } from "../bot/context.ts";
+import { describeError } from "../lib/redact.ts";
+import { SourceMaps } from "./sourcemaps.ts";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
 import { createWebApp, type WebApp, type WebAppOptions } from "./app.ts";
@@ -20,6 +22,8 @@ export interface WebServerOptions {
   prepareMessage?: WebAppOptions["prepareMessage"];
   /** Telegram messages to the admins (see WebAppOptions.notifyAdmins). */
   notifyAdmins?: (html: string) => Promise<void>;
+  /** See WebAppOptions.errors. */
+  errors?: WebAppOptions["errors"];
   /** Telegram messages to one account (see WebAppOptions.messageAccount). */
   messageAccount?: WebAppOptions["messageAccount"];
   /** Discord server icons (see WebAppOptions.guildIcons). */
@@ -56,7 +60,8 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
       return site.serve(url.pathname, url.search);
     },
     error(e) {
-      console.error("Web request failed:", e);
+      // Handlers' errors are caught and reported in app.ts; this is the rest (static files).
+      console.error("Web request failed:", describeError(e));
       return withSecurityHeaders(new Response(JSON.stringify({ error: "server_error" }), { status: 500, headers: { "content-type": "application/json" } }));
     },
   });
@@ -71,7 +76,7 @@ function readOgBackground(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, notifyAdmins, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, notifyAdmins, errors, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -87,6 +92,8 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     guildIcons,
     discordMember,
     notifyAdmins,
+    errors,
+    sourceMaps: new SourceMaps(config.web.distDir),
     messageAccount,
     docs: docsHtml(config),
     auth: config.auth,

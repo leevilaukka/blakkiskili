@@ -185,6 +185,8 @@ export class StaticSite {
     if (file !== this.root && !file.startsWith(this.root + sep)) return withSecurityHeaders(new Response("Not found", { status: 404 }));
 
     if (rel !== sep && rel !== "." && /\.[a-z0-9]+$/i.test(rel)) {
+      // Source maps are the server's own (src/web/sourcemaps.ts), not for browsers.
+      if (file.endsWith(".map")) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (!existsSync(file) || !statSync(file).isFile()) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (file.endsWith(".html")) return this.page(file, pathname);
       const immutable = rel.includes(`${sep}_app${sep}immutable${sep}`) || rel.includes(`_app${sep}immutable`);

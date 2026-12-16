@@ -31,6 +31,8 @@ import { DiscordClient } from "./discord.ts";
 import type { OAuthPlatform } from "./api/context.ts";
 import type { LoginProvider } from "../../shared/api.ts";
 import { MINUTE_MS } from "../lib/units.ts";
+import { describeError } from "../lib/redact.ts";
+import { errorRoutes } from "./api/errors.ts";
 import { meRoutes } from "./api/me.ts";
 import { productRoutes } from "./api/products.ts";
 import { pushRoutes } from "./api/push.ts";
@@ -44,7 +46,7 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
-const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, calibrationRoutes, adminRoutes, discordRoutes];
+const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 
@@ -101,25 +103,35 @@ export function createWebApp(opts: WebAppOptions) {
       photo: new RateLimiter(600, 60_000, now),
       barcode: new RateLimiter(30, 60_000, now),
       join: new RateLimiter(20, 60_000, now),
+      clientError: new RateLimiter(10, 60_000, now),
     },
   };
 
-  // Every request: same-origin check for writes, then the route's own guards; security headers on the way out.
+  // Every request: same-origin check for writes, then the route's own guards; security headers on
+  // the way out. A handler that throws is reported by its route's pattern ("POST /api/groups/:group"),
+  // never by the address, which holds ids.
   const toBun =
-    (h: Handler): BunHandler =>
-    async (req, server) =>
-      withSecurityHeaders(await sameOrigin(h)(new Ctx(api, req, server)));
+    (h: Handler, where: string): BunHandler =>
+    async (req, server) => {
+      try {
+        return withSecurityHeaders(await sameOrigin(h)(new Ctx(api, req, server)));
+      } catch (e) {
+        if (opts.errors) opts.errors.report("web", e, where);
+        else console.error(`Web request failed (${where}):`, describeError(e));
+        return withSecurityHeaders(fail(500, "server_error"));
+      }
+    };
 
   const routes: Record<string, BunHandler | Partial<Record<string, BunHandler>>> = {};
   for (const module of MODULES) {
     for (const [path, methods] of Object.entries(module(api) satisfies Routes)) {
       if (path in routes) throw new Error(`Route ${path} is defined twice`);
-      routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h)]));
+      routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, `${method} ${path}`)]));
     }
   }
   const og = createOg(api);
   for (const [path, methods] of Object.entries(og.routes)) {
-    routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h)]));
+    routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, `${method} ${path}`)]));
   }
   // Unknown paths and methods (Bun falls through to here when a route lacks the method).
   routes["/api/*"] = async () => withSecurityHeaders(fail(404, "not_found"));

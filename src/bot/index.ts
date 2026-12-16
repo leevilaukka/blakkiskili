@@ -18,6 +18,7 @@ import { S } from "../strings.ts";
 import { splitAmount } from "../lib/servings.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import { describeError } from "../lib/redact.ts";
+import type { ErrorReporter } from "../ops/errors.ts";
 import { miniAppLink } from "../../shared/startapp.ts";
 
 /**
@@ -37,6 +38,8 @@ export interface BotOptions extends InlineOptions {
    * index.ts also reaches the admins on Discord.
    */
   notifyAdmins?: (html: string) => Promise<void>;
+  /** Errors no handler caught go to the admins (src/ops/errors.ts); without it they are only logged. */
+  errors?: ErrorReporter;
 }
 
 export function createBot(config: Config, services: Services, opts: BotOptions = {}): Bot<BotContext> {
@@ -145,14 +148,31 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
 
   bot.catch(async (err) => {
     const e = err.error;
-    // Never the raw error of a Bot API call: its URL contains the token.
-    if (e instanceof GrammyError) console.error("Telegram API error:", describeError(e));
-    else if (e instanceof HttpError) console.error("Could not reach Telegram:", describeError(e));
-    else console.error("Error while handling update", err.ctx.update.update_id, e);
+    // Never the raw error of a Bot API call: its URL contains the token. Telegram being out of
+    // reach, or the person having blocked the bot, is no bug, and can't be messaged on Telegram anyway.
+    if (e instanceof HttpError) console.error("Could not reach Telegram:", describeError(e));
+    else if (e instanceof GrammyError && e.error_code === 403) console.error("Telegram API error:", describeError(e));
+    else if (opts.errors) opts.errors.report("telegram", e, updateLabel(err.ctx));
+    else console.error("Error while handling update", err.ctx.update.update_id, describeError(e));
     await err.ctx.reply(S.error).catch(() => {});
   });
 
   return bot;
+}
+
+/**
+ * What an update was, for an error report: the command, the menu node or the kind of update,
+ * never what was typed or a callback's argument (which can hold ids).
+ */
+export function updateLabel(ctx: BotContext): string {
+  const command = /^\/([A-Za-z0-9_]+)/.exec(ctx.message?.text ?? "")?.[1];
+  if (command) return `/${command.toLowerCase()}`;
+  const data = ctx.callbackQuery?.data;
+  if (data?.startsWith(CB_MENU)) return `menu ${routeNode(data.slice(CB_MENU.length)).node}`;
+  if (data?.startsWith(CB_CHART) || data?.startsWith(CB_CHART_DEMO)) return "chart page";
+  const kind = Object.keys(ctx.update).find((k) => k !== "update_id") ?? "update";
+  const sub = ctx.message ? ["text", "photo", "document"].find((k) => k in ctx.message!) : undefined;
+  return sub ? `${kind}:${sub}${ctx.chat?.type === "private" ? "" : " (group)"}` : kind;
 }
 
 /** What a suspended account may still do on Telegram (see restricted.ts), and updates that aren't theirs to stop. */

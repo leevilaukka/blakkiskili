@@ -881,3 +881,16 @@ export interface ApiError {
   error: string;
 }
 
+
+/**
+ * POST /api/client-errors: an error the website hit in the browser (web/src/lib/errorreport.ts),
+ * for the admins. Nothing that identifies the person: no address, account or session.
+ */
+export interface ClientErrorReport {
+  name: string;
+  message: string;
+  /** Places in our own scripts, "/_app/immutable/…js:line:col", innermost first. */
+  frames: string[];
+  /** SvelteKit's route id ("/groups/[id]"), not the address. */
+  route: string | null;
+}
