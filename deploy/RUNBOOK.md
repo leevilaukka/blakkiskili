@@ -105,7 +105,23 @@ Delete `restore/` when done. It contains the whole database.
 
 ## 5. Routine
 
-- **Updates:** push to `main`, then on the server `cd ~/blakkiskili && deploy/deploy.sh`. It shows the incoming commits (and warns when they add a database migration or change `.env.example`, the compose file or the backup script), asks, pulls `main`, waits for CI's image of that commit (`:latest` labelled with it, so a failed CI never gets deployed; `DEPLOY_WAIT_MINUTES`, default 20), restarts, and checks that the bot logged its start and the website's `/healthz` answers. The image that ran before is kept as `:previous`, and the script prints how to go back to it (not after a migration: that needs a restore, §4). `--build` builds on the server instead of waiting for CI, `--yes` doesn't ask. By hand it is `git pull && docker compose pull kili && docker compose up -d` (CI publishes `ghcr.io/leevilaukka/blakkiskili`; make the package public or `docker login ghcr.io` with a `read:packages` token first). The OS patches itself.
+- **Updates:** push to `main`, then on the server `cd ~/blakkiskili && deploy/deploy.sh`. It shows the incoming commits (and warns when they add a database migration or change `.env.example`, the compose file or the backup script), asks, pulls `main`, waits for CI's image of that commit (`:latest` labelled with it, so a failed CI never gets deployed; `DEPLOY_WAIT_MINUTES`, default 20), restarts, and checks that the bot logged its start and the website's `/healthz` answers. The image that ran before is kept as `:previous`, and the script prints how to go back to it (not after a migration: that needs a restore, §4). A deploy that adds a migration first snapshots the database to `backups/pre-deploy-<old commit>.sqlite` (kept 7 days, local only). `--build` builds on the server instead of waiting for CI, `--yes` doesn't ask. With automatic deploys on (below), this is only needed for held changes or to retry a failed commit. By hand it is `git pull && docker compose pull kili && docker compose up -d` (CI publishes `ghcr.io/leevilaukka/blakkiskili`; make the package public or `docker login ghcr.io` with a `read:packages` token first). The OS patches itself.
+- **Automatic deploys:** the `kili-deploy` timer runs `deploy/deploy.sh --auto` every 5 minutes, so a push to `main` is live a few minutes after CI goes green. The server pulls; nothing is open for GitHub or anyone else to call, and GitHub holds no server credentials. Whoever can push to `main` can deploy, as before: in GitHub's settings protect `main` (no force pushes; require pull requests and the *Image* workflow's checks if more people get write access). With several maintainers that alone isn't enough, since a workflow on any branch can push to GHCR; verifying build attestations would be the next step. `--auto`:
+  - deploys only CI's image of `origin/main`; until it exists it does nothing and looks again next run,
+  - holds any change to `.env.example`, `backup.env.example`, `docker-compose.yml`, `deploy/backup.sh` or `deploy/systemd/`: check what the server needs, then run `deploy/deploy.sh` by hand,
+  - snapshots the database before a migration (as above),
+  - if the new image doesn't start or `/healthz` doesn't answer, rolls back to `:previous` by itself, unless a migration ran (then the bot is left as it is and the snapshot is the way back, §4). The failed commit is written to `.deploy-failed` and not retried until a newer commit, or a deploy by hand,
+  - pings `DEPLOY_PING_URL` after every run, `/fail` when a deploy failed or is held (a healthchecks.io check with a 5 min period and a 30 min grace works; it also notices when the timer stops running).
+
+  Install, once, from `~/blakkiskili` (copied, not linked: root runs the unit files, so they shouldn't be editable as `kili`):
+
+  ```sh
+  sudo cp deploy/systemd/kili-deploy.service deploy/systemd/kili-deploy.timer /etc/systemd/system/
+  sudo systemctl daemon-reload && sudo systemctl enable --now kili-deploy.timer
+  umask 077; echo 'DEPLOY_PING_URL=https://hc-ping.com/<uuid>' > deploy.env   # optional
+  ```
+
+  Repeat the `cp` and `daemon-reload` when `deploy/systemd/` changes. Last runs: `journalctl -u kili-deploy -n 50`; next run: `systemctl list-timers kili-deploy`. Pause with `sudo systemctl stop kili-deploy.timer` (`start` to resume; it stays on across reboots unless `disable`d). The GHCR package must be public or `kili` logged in (`docker login ghcr.io`), as for `deploy.sh`.
 - **Telling users about an update:** add an entry to `src/announcements.ts` before deploying. Users see it once, privately, on their next interaction. With `push: true` it is sent within 5 minutes instead, by Telegram, else Discord DM, else Web Push.
 - **Dependencies:** run `bun audit` and `bun outdated` now and then, and before deploys.
 - **Who has access:** check `~/.ssh/authorized_keys` and the vault members when maintainers change, and remove people who have left.

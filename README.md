@@ -180,7 +180,7 @@ src/strings.ts        all user-facing texts (Finnish, Telegram HTML), incl. help
 shared/               types and code shared with the website (API types, chart colours, startapp links)
 web/                  the website (SvelteKit SPA): pages, Mini App, Activity, Cast receiver, local accounts
 scripts/              Discord command registration, calibration simulation, web demo, VAPID keys
-deploy/               runbook, cloud-init, backup script, Mini App images
+deploy/               runbook, cloud-init, deploy and backup scripts, auto-deploy timer, Mini App images
 test/                 bun test, including end-to-end tests against fake Telegram and Discord APIs
 ```
 

@@ -43,3 +43,8 @@ backup.env
 backups/
 restore/
 tunnel.env
+
+# Server-side deploy state and secrets (deploy/deploy.sh, RUNBOOK §5)
+deploy.env
+.deploy-failed
+.deploy.lock
