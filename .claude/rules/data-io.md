@@ -1,0 +1,18 @@
+---
+paths:
+  - "src/lib/csv.ts"
+  - "src/lib/zip.ts"
+  - "src/services/importer.ts"
+  - "src/web/api/account.ts"
+  - "test/csv.test.ts"
+  - "test/importer.test.ts"
+  - "test/zip.test.ts"
+---
+
+# Import, export, account deletion
+
+- CSV parsing (`src/lib/csv.ts`) enforces `CSV_LIMITS` while reading (columns, rows × columns, cell length); `Importer.peek` reads only the header.
+- On the website, data export (a zip, `src/lib/zip.ts`), import (one raw CSV per request; `Bun.serve`'s body limit is 10 MiB for imports) and account deletion are in `api/account.ts`.
+- Export and import use the legacy sha256 format, so they need the Telegram id behind the session's account, which is read from the encrypted contact (`identities.contacts`); an account with no Telegram login gets `no_telegram`.
+- Imported `groups.csv` memberships are adopted only after Telegram confirms them (`groups.md`).
+- A suspended account must still be able to export and delete (`restrictions.md`).

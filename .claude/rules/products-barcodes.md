@@ -1,0 +1,48 @@
+---
+paths:
+  - "src/services/products.ts"
+  - "src/services/barcodes.ts"
+  - "src/services/customproducts.ts"
+  - "src/services/drinks.ts"
+  - "src/lib/servings.ts"
+  - "src/lib/catalog.ts"
+  - "src/lib/ean.ts"
+  - "src/bot/inline.ts"
+  - "src/bot/barcode.ts"
+  - "src/web/api/barcodes.ts"
+  - "src/web/api/products.ts"
+  - "web/src/lib/barcode.ts"
+  - "web/src/lib/BarcodePanel.svelte"
+  - "web/src/lib/BarcodeScanner.svelte"
+  - "web/src/lib/CustomProductForm.svelte"
+  - "web/src/lib/ProductCard.svelte"
+  - "test/barcodes.test.ts"
+  - "test/products.test.ts"
+---
+
+# Alko catalogue, barcodes, user-added products
+
+## Catalogue
+
+- `src/services/products.ts`: load, refresh and search over Alkometriikka's data.minimal.json, columns looked up by name. Removed products have a null `Tila`: found by number or EAN, never in search. Unknown `Tyyppi` becomes "Muut".
+- `src/lib/servings.ts`: product → servings with alcohol, kcal and price, the merging of package sizes into one `CatalogDrink`, and the logged description.
+- `src/bot/inline.ts`: inline mode (on Discord, autocomplete on `/juoma`).
+- Drinks picked from the catalogue store `product_id`. Every logging path passes `kcal` to `drinks.add` (the serving's or preset's; null for custom drinks).
+
+## Barcodes
+
+- The catalogue's EAN column first (`Products.productIdByEan`), then `src/services/barcodes.ts`, which asks Alkometriikka's API Worker (`GET /gtin/{ean}` → `{id}`, 404 unknown, 429 rate limited per IP, see alkometriikka `docs/api-worker.md`) and caches answers in memory. Nothing user-specific is sent; if you change what is sent to the Worker, update the privacy text in `src/strings.ts`.
+- `src/lib/ean.ts` must accept what the Worker accepts (EAN-8/13; UPC-A is padded to 13).
+- Menu view is `barcodeView` in `menu.ts`; photo decoding is in `src/bot/barcode.ts` and replaced via `BotOptions.barcodeIO` in tests.
+- Lookup order in `barcodeView`: catalogue EAN, then user-added products, then the Worker.
+- The website does the same lookup in `src/web/api/barcodes.ts` (`/api/barcodes/<ean>`, `PUT`/`DELETE …/product`); keep it in step with `barcodeView`. It decodes camera frames and photos in the browser (`web/src/lib/barcode.ts`) and sends only the number.
+
+## User-added products
+
+- `src/services/customproducts.ts`, table `custom_products`, shared by all users, never sent to Alkometriikka.
+- A user-added product becomes a `CatalogDrink` with id `e<ean>` (`customCatalogDrink` in `servings.ts`), so look drinks up with `findDrink` in `menu.ts`, not `products.get`; its drinks store `product_id` NULL (only Alko numbers go there).
+- A new one is allowed only where `alkoKnows` says "no" (the Worker is asked too, so a crafted request can't shadow an Alko product).
+- `PRODUCTS_PER_ACCOUNT` and `PRODUCTS_MAX` cap creation, except for admins and adders an admin has verified on `/admin` (table `trusted_product_adders`, `CustomProducts.setTrusted`; the page lists only adders at `ADDERS_SHOWN_FROM` products or more, and the verified; the admin API names adders by an HMAC ref, never the account id).
+- Hitting a limit messages the admins (`limitNotice` in `src/bot/admin.ts`, once a day per person or for the total cap, in memory); verifying someone messages them in private (`messageAccount`, `WebAppOptions.messageAccount`).
+- Users who can't edit a user-added product get "Ilmoita virheestä" (`CustomProducts.report`, table `custom_product_reports`, one open report per user and product, admins never see who reported): a new report messages the admins with `notifyAdmins` in `src/bot/admin.ts` (the website gets it as `WebAppOptions.notifyAdmins`), and admins clear reports on `/admin`.
+- Restriction scopes `products` and `reports` are enforced in `CustomProducts.save`/`report` (see `restrictions.md`).

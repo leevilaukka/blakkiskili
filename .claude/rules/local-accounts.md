@@ -1,0 +1,19 @@
+---
+paths:
+  - "web/src/lib/local/**"
+  - "web/src/lib/api.ts"
+  - "src/lib/**"
+  - "src/web/api/drinks.ts"
+  - "src/web/api/favorites.ts"
+  - "src/web/api/views.ts"
+  - "test/localaccounts.test.ts"
+---
+
+# Local accounts and browser-safe `src/lib`
+
+- Local accounts (`LOCAL_ACCOUNTS`, `Config.localAccounts`) have no server account; their data is in the browser's IndexedDB (`web/src/lib/local/store.ts`).
+- `web/src/lib/local/core.ts` repeats the server's drink, logbook, favourite and dashboard handlers as pure functions on the bot's own `src/lib` code, which must therefore stay browser-safe: no `Bun`, `process` or `node:` in `src/lib` (the Docker web stage copies `src/lib`).
+- `test/localaccounts.test.ts` checks it gives the server's answers, so change both together.
+- `api.ts` sends a local account's calls there while `session.local` (`withLocal`); calls without a local meaning answer `local_only`.
+- Moving online is `web/src/lib/local/migrate.ts` → `POST /api/account/local-import`.
+- Calibrate has no local-account version (`calibration.md`). On iOS the installed app has its own storage and doesn't see a local account's data (`pwa.md`).

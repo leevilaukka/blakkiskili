@@ -1,0 +1,31 @@
+---
+paths:
+  - "src/web/oidc.ts"
+  - "src/web/authflows.ts"
+  - "src/web/api/auth.ts"
+  - "src/web/api/logins.ts"
+  - "src/web/api/passkeys.ts"
+  - "src/web/api/admin.ts"
+  - "src/web/api/me.ts"
+  - "src/services/websessions.ts"
+  - "src/services/identities.ts"
+  - "src/services/passkeys.ts"
+  - "src/services/accounts.ts"
+  - "web/src/routes/login/**"
+  - "web/src/routes/signup/**"
+  - "web/src/routes/admin/**"
+  - "web/src/lib/logins.ts"
+  - "test/logins.test.ts"
+  - "test/identities.test.ts"
+---
+
+# Website: sign-in, sessions, admin
+
+- Sign-in is `/web` (single-use link, token in the URL fragment) or a redirect to Telegram's login page (oauth.telegram.org, back to `/login#tgAuthResult=…`; not the widget script, whose `eval` the CSP forbids). The Mini App's sign-in is in `telegram-miniapp.md`, the Activity's in `discord-activity.md`.
+- Sessions are in `src/services/websessions.ts` (token hashes only).
+- Google, Microsoft and passkeys are optional sign-in methods, each on only when configured (`Config.auth`, from `GOOGLE_*`, `MICROSOFT_*`, `PASSKEYS`). `Api.auth.providers` is the one list the login page (`Config.loginProviders`), the routes (unconfigured ones aren't registered) and the privacy text (`webPrivacyText`) follow.
+- They are identities like Telegram (`google`, `microsoft`, `passkey` in `PLATFORMS`, no contact stored). OIDC is `src/web/oidc.ts` (only `sub` is used, never email), routes in `src/web/api/logins.ts` and `passkeys.ts` (credentials in table `passkeys` under the account's one passkey identity), in-flight state in memory (`src/web/authflows.ts`).
+- A login with no account goes to `/signup`.
+- Never link by email or merge accounts (`Identities.link`), and never let the last working login be removed.
+- Accounts without Telegram set their name on the site (`webName`) and have no export/import.
+- Admin (`/admin`, `/api/admin/*`) is decided per session by `isAdmin` (built in `app.ts`, checked by the `admin` guard): the session's Telegram identity key must be one of `ADMIN_IDS`'s and still belong to the account; `Me.admin` only shows the nav link. Not to be confused with Telegram group admins (`groups.md`).

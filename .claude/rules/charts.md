@@ -1,0 +1,34 @@
+---
+paths:
+  - "src/lib/chart.ts"
+  - "src/lib/render.ts"
+  - "src/lib/recap.ts"
+  - "shared/colors.ts"
+  - "web/src/lib/Chart.svelte"
+  - "web/src/lib/SeriesKey.svelte"
+  - "web/src/lib/CountTo.svelte"
+  - "web/src/lib/motion.ts"
+  - "test/chart.test.ts"
+  - "test/recap.test.ts"
+---
+
+# Charts, `/kuvaaja`, `/yhteenveto`, motion
+
+## `/kuvaaja`
+
+- `src/lib/chart.ts` builds the SVG (a pure function), and `src/lib/render.ts` converts it to PNG with resvg. The Docker image needs `font-dejavu` for text. After layout changes, render a sample and look at it.
+- Line colours come from `shared/colors.ts`, shared with the website's chart: slots 0-9 are the palette validated with the dataviz skill, later slots are generated (golden-angle hues, held to 3:1 contrast in each mode), and `assignColors` gives each person drawn a distinct slot keyed by account, so `/kuvaaja` and the site agree.
+
+## `/yhteenveto` (group/server only)
+
+- A night is noon to noon in Helsinki, last night's until 18:00 (`nightWindow` in `src/lib/recap.ts`, pure, with `summarizeNight`).
+- `nightRecap` in `src/bot/commands.ts` builds the text and the chart (`buildPermilleChart` with `range`: no forecast, legend shows peaks) for both bots.
+- Popular drinks are listed by name without who drank them, only those had at least `POPULAR_MIN_COUNT` times, sizes merged and `/kalja033`/`/kalja05` counted as their menu presets (`SHORTCUT_NAMES`). The privacy text says groups see them, so keep it in step if that changes.
+
+## Website chart and motion
+
+- Motion lives in `#lib/motion.ts`: the durations (`GLIDE_MS` for the chart and numbers, `REORDER_MS` for rows changing places, `BOARD_MS`), `reducedMotion()` (check it wherever motion is added; it turns all of it off) and `rankWatcher()` (the rows that moved up, which pass over the others).
+- `Chart`'s `animate` (screen, discord, cast) glides new data in on `requestAnimationFrame` with plain numbers, so the Chromecast keeps up. Lines reshape in place, and each frame gets a point at its own "now", so the dot stays on its line.
+- Its legend list follows `data`, not the frame: a list rebuilt every frame would restart, and so cancel, the entries' flip, so only the values come from the frame.
+- `#lib/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/SeriesKey.svelte` is a line's colour key.
+- While the board has rows it is the legend: each row shows its SeriesKey (matched by name, so a name two people share gets none and the chart keeps its legend), and the chart's `legend` is off.

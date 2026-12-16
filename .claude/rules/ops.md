@@ -1,0 +1,35 @@
+---
+paths:
+  - "src/ops/**"
+  - "src/lib/redact.ts"
+  - "src/index.ts"
+  - "src/web/api/errors.ts"
+  - "src/web/sourcemaps.ts"
+  - "web/src/lib/errorreport.ts"
+  - "web/src/hooks.client.ts"
+  - "web/vite.config.ts"
+  - "deploy/**"
+  - "test/errors.test.ts"
+  - "test/ops.test.ts"
+  - "test/redact.test.ts"
+---
+
+# Operations: error reporting, crashes, logging
+
+Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBOOK.md`.
+
+## Error reporting (`src/ops/errors.ts`, RUNBOOK §6)
+
+- Errors nothing handled reach the admins (Telegram, then Discord DMs) through `ErrorReporter`, from:
+  - the Telegram bot's `bot.catch` (not network errors or 403s);
+  - failed Discord interactions;
+  - website handlers (caught in `toBun` in `app.ts`, answered 500);
+  - browsers (`web/src/lib/errorreport.ts` and `hooks.client.ts` → `POST /api/client-errors`, `src/web/api/errors.ts`, which maps the frames to source lines with the build's source maps: `sourcemap: "hidden"` in `web/vite.config.ts`, read by `src/web/sourcemaps.ts`, never served by `static.ts`).
+- A report says where by a label (`updateLabel`, `interactionLabel`, the route's pattern, the page's route id), never an id, a callback's argument, typed text or an address; keep it that way, as the privacy text (website part) promises for browsers.
+- Grouped by fingerprint, one message per bug per 6 h with the count, a budget per hour (browsers their own, marked unverified).
+- Crashes and unclean stops are written to `crashes.json` next to the database (`src/ops/crashes.ts`) and told on the next start.
+
+## Logging
+
+- Never log a raw Bot API error or URL: they contain the token. Log `describeError(e)` (`src/lib/redact.ts`); `installLogRedaction` in `src/index.ts` masks the token in all console output as a safety net, and admin alerts are redacted too.
+- Discord interaction tokens are masked by `redact()` too (`discord.md`).
