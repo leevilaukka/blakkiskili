@@ -1,0 +1,19 @@
+# Deploys origin/main once CI has published its image (deploy/deploy.sh --auto). Started only by
+# kili-deploy.timer: nothing outside the server can trigger it. Install: RUNBOOK §5.
+[Unit]
+Description=Bläkkiskili: deploy main once CI has built it
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=kili
+WorkingDirectory=/home/kili/blakkiskili
+# Optional: DEPLOY_PING_URL=https://hc-ping.com/<uuid> (a dead man's switch, as for backups).
+EnvironmentFile=-/home/kili/blakkiskili/deploy.env
+ExecStart=/home/kili/blakkiskili/deploy/deploy.sh --auto
+# A deploy is a pull, a snapshot and up to two minutes of start checks.
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

@@ -12,3 +12,6 @@ web/node_modules
 web/.svelte-kit
 web/build
 tunnel.env
+deploy.env
+.deploy-failed
+.deploy.lock

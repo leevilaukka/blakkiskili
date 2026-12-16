@@ -4,33 +4,67 @@
 #   deploy/deploy.sh            pull main, wait for CI's image of that commit, restart, check it started
 #   deploy/deploy.sh --build    build the image here instead of waiting for CI
 #   deploy/deploy.sh --yes      don't ask before deploying
+#   deploy/deploy.sh --auto     unattended, for the kili-deploy timer (deploy/systemd/, RUNBOOK §5)
 #
 # CI (.github/workflows/image.yml) publishes :latest only after the tests pass, labelled with the
 # commit it was built from, so the script pulls until :latest carries the commit just pulled. If CI
 # fails it never does: the wait ends after DEPLOY_WAIT_MINUTES (default 20) and nothing is restarted.
 #
 # The image that was running is kept as :previous. Rolling back to it is printed at the end; it is
-# safe only if the deploy added no migration (the script says when one did).
+# safe only if the deploy added no migration (the script says when one did). Before a deploy that
+# adds a migration, the database is snapshotted to backups/pre-deploy-<old commit>.sqlite (kept 7 days).
+#
+# --auto never waits and never asks. Nothing reaches in to start it: the server polls GitHub, so
+# deploying takes a push to main that CI has built, as by hand. It:
+#   - deploys only once :latest is CI's image of origin/main, else exits and tries on the next run;
+#   - holds, for a deploy by hand, any change to .env.example, backup.env.example,
+#     docker-compose.yml, deploy/backup.sh or deploy/systemd/ (the server may need editing first);
+#   - rolls back to :previous by itself if the new image doesn't start, unless it added a migration;
+#   - doesn't retry a commit that failed (.deploy-failed) until a newer one or a deploy by hand;
+#   - pings DEPLOY_PING_URL (healthchecks.io style: /fail on failure or hold) after every run.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 BUILD=0
 YES=0
+AUTO=0
 for arg in "$@"; do
   case "$arg" in
     --build) BUILD=1 ;;
     -y | --yes) YES=1 ;;
-    -h | --help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --auto) AUTO=1; YES=1 ;;
+    -h | --help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
 WAIT_MINUTES="${DEPLOY_WAIT_MINUTES:-20}"
+FAILED_FILE=.deploy-failed
+SNAPSHOT_KEEP_DAYS=7
 
-say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
-fail() { printf '\n\033[31mDeploy failed: %s\033[0m\n' "$*" >&2; exit 1; }
+if [ -t 1 ]; then BOLD=$'\033[1m' RED=$'\033[31m' YELLOW=$'\033[33m' RESET=$'\033[0m'; else BOLD="" RED="" YELLOW="" RESET=""; fi
+say() { printf '\n%s==> %s%s\n' "$BOLD" "$*" "$RESET"; }
+warn() { printf '%s%s%s\n' "$YELLOW" "$*" "$RESET"; }
+fail() { printf '\n%sDeploy failed: %s%s\n' "$RED" "$*" "$RESET" >&2; exit 1; }
 
+# The timer's dead man's switch. The URL is a secret (anyone with it can ping), so it is never printed.
+ping_result() {
+  [ "$AUTO" = 1 ] && [ -n "${DEPLOY_PING_URL:-}" ] || return 0
+  curl -fsS -m 10 --retry 2 -o /dev/null "${DEPLOY_PING_URL}$1" || echo "warning: could not ping DEPLOY_PING_URL"
+}
+on_exit() { if [ "$1" = 0 ]; then ping_result ""; else ping_result /fail; fi; }
+trap 'on_exit $?' EXIT
+
+[ "$AUTO" = 1 ] && [ "$BUILD" = 1 ] && fail "--auto deploys CI's image only, not with --build"
 [ -f .env ] || fail "no .env here: run this in the server's checkout (~/blakkiskili)"
+
+# One deploy at a time: the timer and someone deploying by hand mustn't overlap.
+exec 9>>.deploy.lock
+if ! flock -n 9; then
+  [ "$AUTO" = 1 ] && { echo "Another deploy is running."; exit 0; }
+  fail "another deploy is running (the kili-deploy timer?): try again in a minute"
+fi
+
 git diff --quiet HEAD -- || fail "tracked files have local changes (git status): commit or discard them first"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || fail "the checkout isn't on main"
 
@@ -39,6 +73,14 @@ REPO="${IMAGE%:*}"
 revision() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null || true; }
 running_container() { docker compose ps -q kili 2>/dev/null || true; }
 
+# Pre-deploy snapshots older than a week go, so they stay well inside the backup retention the
+# privacy text promises. Done in the container: backups/ belongs to its user.
+prune_snapshots() {
+  [ -n "$(running_container)" ] || return 0
+  docker compose exec -T kili find /app/backups -maxdepth 1 -name 'pre-deploy-*.sqlite' \
+    -mtime "+$SNAPSHOT_KEEP_DAYS" -exec rm -f {} \; >/dev/null 2>&1 || true
+}
+
 say "Fetching"
 git fetch --quiet origin
 OLD="$(git rev-parse HEAD)"
@@ -46,7 +88,17 @@ NEW="$(git rev-parse '@{u}')"
 CID="$(running_container)"
 RUNNING_REV=""
 [ -n "$CID" ] && RUNNING_REV="$(revision "$(docker inspect --format '{{.Image}}' "$CID")")"
+prune_snapshots
 
+FAILED_REV="$(cat "$FAILED_FILE" 2>/dev/null || true)"
+if [ "$FAILED_REV" = "$NEW" ]; then
+  if [ "$AUTO" = 1 ]; then
+    fail "${NEW:0:7} failed to deploy before (see the journal: journalctl -u kili-deploy). Not retrying it: push a fix, or run deploy/deploy.sh by hand."
+  fi
+  warn "The last deploy of ${NEW:0:7} failed. Deploying it again."
+fi
+
+MIGRATION=0
 if [ "$OLD" = "$NEW" ]; then
   if [ "$RUNNING_REV" = "$NEW" ] && [ "$BUILD" = 0 ]; then
     echo "Already running ${NEW:0:7}, nothing to deploy."
@@ -61,13 +113,37 @@ else
   # Each entry of MIGRATIONS starts with a /* N: … */ comment.
   migrations() { git show "$1:src/db/index.ts" | grep -cE '^[[:space:]]*/\* [0-9]+:' || true; }
   if [ "$(migrations "$NEW")" != "$(migrations "$OLD")" ]; then
-    printf '\n\033[33mThis adds database migrations (%s → %s): once it has run, going back to the old image needs a restore (RUNBOOK §4).\033[0m\n' "$(migrations "$OLD")" "$(migrations "$NEW")"
+    MIGRATION=1
+    printf '\n%sThis adds database migrations (%s → %s): once it has run, going back to the old image needs a restore (RUNBOOK §4). The database is snapshotted first.%s\n' \
+      "$YELLOW" "$(migrations "$OLD")" "$(migrations "$NEW")" "$RESET"
   fi
+  held=()
   for f in .env.example backup.env.example docker-compose.yml Dockerfile deploy/backup.sh; do
     if grep -qx "$f" <<<"$changed"; then
-      printf '\033[33m%s changed: check whether the server needs anything (git diff %s %s -- %s).\033[0m\n' "$f" "${OLD:0:7}" "${NEW:0:7}" "$f"
+      warn "$f changed: check whether the server needs anything (git diff ${OLD:0:7} ${NEW:0:7} -- $f)."
+      [ "$f" = Dockerfile ] || held+=("$f")
     fi
   done
+  if grep -q '^deploy/systemd/' <<<"$changed"; then
+    warn "deploy/systemd/ changed: reinstall the units (RUNBOOK §5)."
+    held+=(deploy/systemd/)
+  fi
+  if [ "$AUTO" = 1 ] && [ "${#held[@]}" -gt 0 ]; then
+    printf '\n%sHeld: %s changed, which may need the server edited first. Check, then run deploy/deploy.sh by hand.%s\n' \
+      "$YELLOW" "${held[*]}" "$RESET" >&2
+    exit 3
+  fi
+fi
+
+if [ "$AUTO" = 1 ]; then
+  # Look once; the timer comes back. Pulling only moves the local tag, nothing restarts.
+  docker compose pull --quiet kili || fail "couldn't pull $IMAGE (network or GHCR)"
+  rev="$(revision "$IMAGE")"
+  if [ "$rev" != "$NEW" ]; then
+    rev="${rev:-unlabelled}"
+    echo "CI's image of ${NEW:0:7} isn't ready yet (:latest is ${rev:0:7}): trying again on the next run."
+    exit 0
+  fi
 fi
 
 if [ "$YES" = 0 ]; then
@@ -107,6 +183,40 @@ else
   done
 fi
 
+SNAPSHOT=""
+if [ "$MIGRATION" = 1 ]; then
+  say "Snapshotting the database before the migration"
+  if [ -n "$CID" ]; then
+    SNAPSHOT="pre-deploy-${OLD:0:7}.sqlite"
+    # The same consistent online copy as src/ops/backup.ts, from the running (old) container.
+    docker compose exec -T -e SNAPSHOT_NAME="$SNAPSHOT" kili bun -e '
+      import { Database } from "bun:sqlite";
+      import { chmodSync, renameSync, rmSync } from "node:fs";
+      const dir = process.env.BACKUP_DIR, name = process.env.SNAPSHOT_NAME;
+      const tmp = `${dir}/.${name}.tmp`;
+      rmSync(tmp, { force: true });
+      const db = new Database(process.env.DB_PATH, { readonly: true });
+      db.run("VACUUM INTO ?", [tmp]);
+      db.close();
+      chmodSync(tmp, 0o600);
+      const check = new Database(tmp, { readonly: true });
+      const { integrity_check } = check.query("PRAGMA integrity_check").get();
+      check.close();
+      if (integrity_check !== "ok") throw new Error(`integrity check: ${integrity_check}`);
+      renameSync(tmp, `${dir}/${name}`);
+    ' || {
+      git reset --quiet --keep "$OLD" || true
+      fail "couldn't snapshot the database. The checkout is back at ${OLD:0:7}, nothing was restarted."
+    }
+    echo "Saved backups/$SNAPSHOT (drinks logged from now until the restart aren't in it)."
+  elif [ "$AUTO" = 1 ]; then
+    git reset --quiet --keep "$OLD" || true
+    fail "kili isn't running, so the database can't be snapshotted before the migration: deploy by hand."
+  else
+    warn "kili isn't running: no snapshot. Take one by hand (RUNBOOK §4) if you want one."
+  fi
+fi
+
 say "Restarting"
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker compose up -d
@@ -117,46 +227,63 @@ if [[ "${kili_started%%.*}" < "${started%Z}" ]]; then
   docker compose restart kili
 fi
 
-say "Checking that the bot started"
-CID="$(running_container)"
-[ -n "$CID" ] || fail "the kili container isn't running"
-ok=0
-for _ in $(seq 1 60); do
-  status="$(docker inspect --format '{{.State.Status}}' "$CID")"
-  if [ "$status" = exited ] || [ "$status" = restarting ] || [ "$status" = dead ]; then break; fi
-  if docker logs --since "$started" "$CID" 2>&1 | grep -qE '^@[^ ]+ (started|listening)'; then ok=1; break; fi
-  sleep 2
-done
-
 rollback_hint() {
   if docker image inspect "$REPO:previous" >/dev/null 2>&1; then
     printf '\nTo go back to the image that ran before (%s), unless this deploy added a migration:\n  docker tag %s %s && docker compose up -d kili\n' \
       "$(revision "$REPO:previous" | cut -c1-7)" "$REPO:previous" "$IMAGE"
   fi
+  if [ -n "$SNAPSHOT" ]; then
+    printf 'This deploy added a migration: going back needs the database from before it, backups/%s (restore as in RUNBOOK §4).\n' "$SNAPSHOT"
+  fi
 }
+
+# The new image didn't come up: remember the commit so the timer doesn't retry it, and in --auto go
+# back to the old image when that is safe (no migration ran).
+start_failed() {
+  echo "$NEW" >"$FAILED_FILE"
+  if [ "$AUTO" = 1 ] && [ "$MIGRATION" = 0 ] && [ -n "$CID" ] && docker image inspect "$REPO:previous" >/dev/null 2>&1; then
+    say "Rolling back to $(revision "$REPO:previous" | cut -c1-7)"
+    docker tag "$REPO:previous" "$IMAGE"
+    docker compose up -d kili
+    fail "$1. Rolled back to the image that ran before; ${NEW:0:7} won't be retried automatically."
+  fi
+  rollback_hint
+  fail "$1"
+}
+
+say "Checking that the bot started"
+CID_NEW="$(running_container)"
+[ -n "$CID_NEW" ] || start_failed "the kili container isn't running"
+ok=0
+for _ in $(seq 1 60); do
+  status="$(docker inspect --format '{{.State.Status}}' "$CID_NEW")"
+  if [ "$status" = exited ] || [ "$status" = restarting ] || [ "$status" = dead ]; then break; fi
+  # Not a pipe: with pipefail, grep -q quitting early can fail the pipeline (SIGPIPE) after a match.
+  if grep -qE '^@[^ ]+ (started|listening)' <<<"$(docker logs --since "$started" "$CID_NEW" 2>&1)"; then ok=1; break; fi
+  sleep 2
+done
 
 if [ "$ok" = 0 ]; then
   echo "Last log lines:"
-  docker logs --since "$started" --tail 40 "$CID" 2>&1 || true
-  rollback_hint
-  fail "the bot didn't report starting within 2 minutes (state: $(docker inspect --format '{{.State.Status}}' "$CID"))"
+  docker logs --since "$started" --tail 40 "$CID_NEW" 2>&1 || true
+  start_failed "the bot didn't report starting within 2 minutes (state: $(docker inspect --format '{{.State.Status}}' "$CID_NEW"))"
 fi
 
 # The website, if on: the same /healthz the tunnel reaches.
-web="$(docker exec "$CID" bun -e '
+web="$(docker exec "$CID_NEW" bun -e '
   if (!["1","true","yes"].includes((process.env.WEB_ENABLED ?? "").trim().toLowerCase())) { console.log("off"); process.exit(0); }
   const r = await fetch(`http://127.0.0.1:${process.env.WEB_PORT || 8081}/healthz`).catch(() => null);
   console.log(r?.ok ? "ok" : "down");
 ' 2>/dev/null || echo "down")"
 if [ "$web" = down ]; then
-  rollback_hint
-  fail "the bot started but the website's /healthz doesn't answer"
+  start_failed "the bot started but the website's /healthz doesn't answer"
 fi
 
+rm -f "$FAILED_FILE"
 docker image prune -f >/dev/null
 
 say "Deployed ${NEW:0:7}"
-docker logs --since "$started" "$CID" 2>&1 | tail -n 5
+docker logs --since "$started" "$CID_NEW" 2>&1 | tail -n 5
 echo
 docker compose ps --format '{{.Service}}\t{{.Status}}'
 if [ "$web" = ok ]; then echo "Website: /healthz ok"; fi
