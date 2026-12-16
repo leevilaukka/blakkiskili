@@ -114,6 +114,44 @@ let lastMethod: AppInstallMethod | null = null;
 /** Where the install the browser is about to report came from (our button), else its own UI. */
 let installingFrom: AppInstallSource = "browser";
 
+// One install is counted once. Chromium may fire `appinstalled` more than once, and in every open
+// tab of the site, so the tab whose button started it notes that here (shared by the tabs) and the
+// first tab to hear of the install claims it.
+const EVENT_KEY = "kili-install-event";
+const CLAIM_MS = 10 * 60_000;
+
+interface InstallNote {
+  /** Our button opened the browser's dialog then, from there. */
+  startedAt?: number;
+  source?: AppInstallSource;
+  /** An install was counted then. */
+  countedAt?: number;
+}
+
+function readNote(): InstallNote {
+  try {
+    const n = JSON.parse(localStorage.getItem(EVENT_KEY) ?? "null") as InstallNote | null;
+    return n && typeof n === "object" ? n : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeNote(n: InstallNote) {
+  try {
+    localStorage.setItem(EVENT_KEY, JSON.stringify(n));
+  } catch {}
+}
+
+/** The install's source if it is this tab's to count, else null (counted already). */
+function claimInstall(now = Date.now()): AppInstallSource | null {
+  const n = readNote();
+  if (n.countedAt && now - n.countedAt < CLAIM_MS) return null;
+  const started = n.startedAt && now - n.startedAt < CLAIM_MS ? n.source : undefined;
+  writeNote({ countedAt: now });
+  return installingFrom !== "browser" ? installingFrom : (started ?? "browser");
+}
+
 /** Holds the browser's install event and notes installs. Call once, as early as possible. */
 export function watchInstall() {
   if (started || typeof window === "undefined") return;
@@ -123,7 +161,10 @@ export function watchInstall() {
     install.prompt = e as BeforeInstallPromptEvent;
   });
   window.addEventListener("appinstalled", () => {
-    report("installed", installingFrom, lastMethod ?? installMethod());
+    if (!install.installed) {
+      const source = claimInstall();
+      if (source) report("installed", source, lastMethod ?? installMethod() ?? "prompt");
+    }
     install.installed = true;
     install.prompt = null;
     install.open = null;
@@ -194,6 +235,7 @@ export async function promptInstall(): Promise<boolean> {
   if (!e) return false;
   install.prompt = null; // it works once
   installingFrom = source;
+  writeNote({ ...readNote(), startedAt: Date.now(), source });
   try {
     await e.prompt();
     const { outcome } = await e.userChoice;
