@@ -32,7 +32,10 @@ const products = new Products({ url: process.env.ALKOMETRIIKKA_URL ?? "https://a
 await products.refresh().then(() => console.log(`Catalogue: ${products.count} products`)).catch(() => console.log("Catalogue unavailable (offline?): search is empty"));
 
 const services = createServices(
-  { db: openDatabase(":memory:"), crypto: createCrypto("demo-secret-demo-secret-demo-secret-1"), now: () => Date.now() },
+  (() => {
+    const crypto = createCrypto("demo-secret-demo-secret-demo-secret-1");
+    return { db: openDatabase(":memory:", crypto), crypto, now: () => Date.now() };
+  })(),
   // Barcodes beyond the catalogue's EAN column are asked from the API Worker only when it is set.
   { products, barcodes: new Barcodes({ url: process.env.ALKOMETRIIKKA_API_URL }) },
 );

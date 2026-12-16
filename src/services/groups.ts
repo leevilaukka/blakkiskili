@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DrinkSample, Gender } from "../lib/alcomath.ts";
 import { estimateFor, type PersonBody } from "../lib/bac.ts";
 import { legacyHash } from "../lib/ids.ts";
+import { openBody } from "../db/body.ts";
 import type { RecapDrink } from "../lib/recap.ts";
 import { DAY_MS, HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { EBAC_WINDOW_MS } from "./drinks.ts";
@@ -337,7 +338,7 @@ export class Groups {
     const now = this.deps.now();
     const rows = this.deps.db
       .query(
-        `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.weight, u.height, u.gender,
+        `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.body_enc,
                 m.joined_at, m.on_screen, d.alcohol_mg, d.created_at
          FROM group_members m
          JOIN users u ON u.id = m.user_id
@@ -351,9 +352,7 @@ export class Groups {
       name_enc: string;
       full_name_enc: string | null;
       chart_name: ChartName;
-      weight: number;
-      height: number;
-      gender: Gender;
+      body_enc: string;
       joined_at: number;
       on_screen: ScreenPresence;
       alcohol_mg: number | null;
@@ -369,7 +368,7 @@ export class Groups {
           name: this.deps.crypto.decrypt(r.name_enc),
           fullName: r.full_name_enc === null ? null : this.deps.crypto.decrypt(r.full_name_enc),
           chartName: r.chart_name,
-          body: { weight: r.weight, height: r.height, gender: r.gender },
+          body: openBody(this.deps.crypto, r.body_enc),
           drinks: [],
           joinedAt: r.joined_at,
           screen: r.on_screen,

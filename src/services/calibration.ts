@@ -45,6 +45,7 @@ import type { BacModelChoice, CalibrationSummary, ObservationItem, PersonalModel
 import { modelHistory, startSegment } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import { SESSION_GAP_MS } from "./drinks.ts";
+import { openBody, sealBody } from "../db/body.ts";
 import type { Deps } from "./index.ts";
 
 /** Most measurements one account keeps. */
@@ -75,9 +76,8 @@ interface Row {
   device_maker: string | null;
   device_model: string | null;
   notes_enc: string | null;
-  weight: number;
-  height: number;
-  gender: Gender;
+  /** Body data when added, encrypted (src/db/body.ts). */
+  body_enc: string;
   created_at: number;
   updated_at: number;
 }
@@ -115,7 +115,7 @@ export class Calibration {
     deviceMaker: r.device_maker,
     deviceModel: r.device_model,
     notes: r.notes_enc === null ? null : this.deps.crypto.decrypt(r.notes_enc),
-    body: { weight: r.weight, height: r.height, gender: r.gender },
+    body: openBody(this.deps.crypto, r.body_enc),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   });
@@ -153,8 +153,8 @@ export class Calibration {
       const row = this.deps.db
         .query(
           `INSERT INTO calibration_observations
-             (user_id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, weight, height, gender, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+             (user_id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, body_enc, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
         )
         .get(
           userId,
@@ -166,9 +166,7 @@ export class Calibration {
           input.deviceMaker,
           input.deviceModel,
           input.notes === null ? null : this.deps.crypto.encrypt(input.notes),
-          body.weight,
-          body.height,
-          body.gender,
+          sealBody(this.deps.crypto, body),
           now,
           now,
         ) as Row;
