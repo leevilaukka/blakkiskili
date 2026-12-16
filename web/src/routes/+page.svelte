@@ -1,13 +1,22 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
+  import { flip } from "svelte/animate";
+  import { slide } from "svelte/transition";
   import type { Dashboard } from "../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { session } from "#lib/session.svelte.ts";
   import Chart from "#lib/Chart.svelte";
+  import CountTo from "#lib/CountTo.svelte";
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
+
+  // A drink added slides into the list and one taken back folds away (only changes: the first
+  // list is drawn as it is), the rest sliding to their places.
+  const rowMs = $derived(reducedMotion() ? 0 : REORDER_MS);
+  const wholeKcal = (n: number) => String(Math.round(n));
 
   let dash = $state<Dashboard | null>(null);
   let error = $state("");
@@ -97,7 +106,8 @@
           <div>
             <h1 class="m-0 text-lg font-medium tracking-normal text-white/80">Promilleja arviolta</h1>
             <p class="mt-0.5 mb-0 text-[clamp(3.6rem,16vw,5.5rem)] leading-none font-bold tracking-tighter tabular-nums">
-              {permille(dash.permille)}<span class="ml-[0.12em] text-[0.42em] tracking-normal text-white/80">‰</span>
+              <!-- counts to each new estimate in step with the chart; screen readers get the value once -->
+              <span class="sr-only">{permille(dash.permille)}</span><span aria-hidden="true"><CountTo value={dash.permille} format={permille} /></span><span class="ml-[0.12em] text-[0.42em] tracking-normal text-white/80">‰</span>
             </p>
             <p class="mt-2 mb-0 text-lg text-white/85">
               {#if dash.soberAt}Selvä {dayClock(dash.soberAt, dash.now)}{:else}Ei alkoholia veressä{/if}
@@ -116,7 +126,7 @@
 
         <section class="card" aria-label="Promillekuvaaja">
           {#if dash.chart.lines.length}
-            <Chart data={dash.chart} />
+            <Chart data={dash.chart} animate />
           {:else}
             <p class="text-secondary">Ei juomia viimeisen vuorokauden ajalta. Kuvaaja ilmestyy, kun lisäät juoman.</p>
           {/if}
@@ -126,15 +136,20 @@
       <section class="grid min-w-0 gap-2.5" aria-labelledby="tonight">
         <h2 id="tonight">Tämä ilta</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
-          <Stat label="Annoksia" value={decimal1(dash.session.standardDrinks)} />
-          <Stat label="Energia" value={dash.session.kcal} unit="kcal" sub={dash.session.unknownKcal ? `+ ${dash.session.unknownKcal} ilman tietoa` : undefined} />
+          <Stat label="Annoksia" value={dash.session.standardDrinks} format={decimal1} />
+          <Stat label="Energia" value={dash.session.kcal} format={wholeKcal} unit="kcal" sub={dash.session.unknownKcal ? `+ ${dash.session.unknownKcal} ilman tietoa` : undefined} />
         </div>
 
         <div class="card px-4 py-1">
           {#if dash.session.drinks.length}
             <ul>
               {#each [...dash.session.drinks].reverse() as d (d.id)}
-                <li class="grid grid-cols-[3rem_1fr_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5 first:border-t-0">
+                <li
+                  class="grid grid-cols-[3rem_1fr_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5 first:border-t-0"
+                  animate:flip={{ duration: rowMs }}
+                  in:slide={{ duration: rowMs }}
+                  out:slide={{ duration: rowMs }}
+                >
                   <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                   <span class="wrap-anywhere">{d.description}</span>
                   <span class="whitespace-nowrap text-secondary tabular-nums">{decimal1(d.standardDrinks)} ann.</span>

@@ -46,6 +46,21 @@
   // A row that moves up passes over the others, on the page's colour (none in a transparent embed).
   const watchRanks = rankWatcher();
   const risers = $derived(watchRanks(boardRows.map((m) => m.name)));
+  // Someone taking the top spot from someone else: their row glows once (not the first leader, nor
+  // the board coming back with the same one on top).
+  let leader: string | null = null;
+  let crowned = $state<string | null>(null);
+  let crownTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const top = boardRows[0]?.name ?? null;
+    if (top && leader && top !== leader && !reducedMotion()) {
+      crowned = top;
+      clearTimeout(crownTimer);
+      crownTimer = setTimeout(() => (crowned = null), 1700);
+    }
+    if (top) leader = top;
+  });
+  $effect(() => () => clearTimeout(crownTimer));
   // With rows on the board, the board is the legend: each row has the person's key, and the chart
   // drops its own legend to give the plot the room. Not if two people share a name: their keys
   // couldn't be told apart, so the chart keeps its legend.
@@ -460,6 +475,7 @@
                 <li
                   class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
                   class:z-10={risers.has(m.name)}
+                  class:animate-crown={crowned === m.name && i === 0}
                   animate:flip={{ duration: reorderMs }}
                   in:fade={{ duration: reorderMs }}
                 >

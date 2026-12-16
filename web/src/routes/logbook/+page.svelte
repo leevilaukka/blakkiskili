@@ -2,10 +2,17 @@
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { ChartData, DrinkItem, DrinkLog } from "../../../../shared/api.ts";
+  import { onMount, tick } from "svelte";
+  import { flip } from "svelte/animate";
+  import { slide } from "svelte/transition";
+  import type { ChartData, DrinkItem, DrinkLog, FavoriteItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { clock, decimal1 } from "#lib/format.ts";
   import Chart from "#lib/Chart.svelte";
+  import { favoriteOf } from "#lib/favorites.ts";
+  import { haptic } from "#lib/miniapp.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { replay, sparkle } from "#lib/sparkle.ts";
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
   import TextField from "#lib/TextField.svelte";
@@ -145,14 +152,34 @@
   }
 
   let notice = $state("");
+  const whole = (n: number) => String(Math.round(n));
 
-  async function pin(d: DrinkItem) {
+  /** Drinks pinned already show a filled star, which takes them off. */
+  let favorites = $state<FavoriteItem[]>([]);
+  onMount(() => void api.favorites().then((f) => (favorites = f.favorites), () => {}));
+
+  async function toggleFavorite(d: DrinkItem, e: MouseEvent) {
+    const button = e.currentTarget as HTMLElement;
+    const pinned = favoriteOf(d, favorites);
     busy = true;
     error = "";
     try {
+      if (pinned) {
+        favorites = (await api.unpinFavorite(pinned.id)).favorites;
+        notice = `Poistettu suosikeista: ${pinned.description}`;
+        return;
+      }
       const r = await api.pinFavorite(d.id);
+      favorites = r.favorites;
       notice =
         r.result === "added" ? `Lisätty suosikkeihin: ${d.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku Juo-sivulla.`;
+      if (r.result === "added") {
+        haptic("success");
+        await tick(); // its star is the filled one now
+        const star = button.querySelector("svg");
+        replay(star, "animate-pop");
+        if (star) sparkle(star);
+      }
     } catch (e) {
       error = errorText(e);
       notice = "";
@@ -161,9 +188,15 @@
     }
   }
 
+  // Only a deleted drink's row folds away, the rows under it sliding up: a new filter or page
+  // replaces the list at once, however many rows go.
+  let removing = $state<number | null>(null);
+  const foldMs = (id?: number) => (reducedMotion() || removing === null || (id !== undefined && id !== removing) ? 0 : REORDER_MS);
+
   async function remove(d: DrinkItem) {
     if (!confirm(`Poistetaanko ${d.description} (${dateLabel(d.createdAt)} klo ${clock(d.createdAt)})?`)) return;
     busy = true;
+    removing = d.id;
     try {
       await api.remove(d.id);
       drinks = drinks.filter((x) => x.id !== d.id);
@@ -173,6 +206,7 @@
       error = errorText(e);
     } finally {
       busy = false;
+      removing = null;
     }
   }
 
@@ -270,16 +304,17 @@
 
     {#if totals}
       <div class="my-4 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5" aria-live="polite">
-        <Stat label="Juomia" value={totals.count} />
-        <Stat label="Annoksia" value={decimal1(totals.standardDrinks)} sub={totals.sessions > 1 ? `${decimal1(totals.standardDrinks / totals.sessions)} / kerta` : undefined} />
-        <Stat label="Juomakertoja" value={totals.sessions} />
-        <Stat label="Energia" value={totals.kcal} unit="kcal" sub={totals.unknownKcal ? `+ ${totals.unknownKcal} ilman tietoa` : undefined} />
+        <Stat label="Juomia" value={totals.count} format={whole} />
+        <Stat label="Annoksia" value={totals.standardDrinks} format={decimal1} sub={totals.sessions > 1 ? `${decimal1(totals.standardDrinks / totals.sessions)} / kerta` : undefined} />
+        <Stat label="Juomakertoja" value={totals.sessions} format={whole} />
+        <Stat label="Energia" value={totals.kcal} format={whole} unit="kcal" sub={totals.unknownKcal ? `+ ${totals.unknownKcal} ilman tietoa` : undefined} />
       </div>
     {/if}
 
     <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]}>
       {#each sessions as s (s.key)}
-        <section class="card px-4 pt-3 pb-1" aria-labelledby="s{s.key}">
+        <!-- a session whose only drink was deleted folds away whole -->
+        <section class="card px-4 pt-3 pb-1" aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
             <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}
@@ -291,12 +326,20 @@
           </header>
           <ul>
             {#each s.drinks as d (d.id)}
-              <li class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5">
+              {@const pinned = favoriteOf(d, favorites)}
+              <li class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
                 <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                 <span class="wrap-anywhere">{d.description}</span>
                 <span class="whitespace-nowrap text-secondary tabular-nums">{decimal1(d.standardDrinks)} ann.</span>
-                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => pin(d)} aria-label="Lisää suosikiksi: {d.description}" title="Lisää suosikiksi">
-                  <Icon name="star" />
+                <button
+                  class="btn btn-ghost btn-sm btn-icon"
+                  disabled={busy}
+                  onclick={(e) => toggleFavorite(d, e)}
+                  aria-pressed={!!pinned}
+                  aria-label={pinned ? `Poista suosikeista: ${d.description}` : `Lisää suosikiksi: ${d.description}`}
+                  title={pinned ? "Suosikeissa (poista)" : "Lisää suosikiksi"}
+                >
+                  {#if pinned}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
                 </button>
                 <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d)} aria-label="Poista {d.description}" title="Poista">
                   <Icon name="trash" />

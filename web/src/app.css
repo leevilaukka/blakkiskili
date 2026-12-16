@@ -55,6 +55,7 @@
   --color-ok-border: #86efac;
   --color-ok-text: #14532d;
   --color-edge: rgb(0 0 0 / 10%); /* the 1px shadow under buttons and inputs */
+  --color-star: #d97706; /* a pinned favourite's filled star (3:1 on white) */
 
   --font-*: initial;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -83,6 +84,140 @@
   --radius-xl: 12px;
 
   --shadow-edge: 0 1px 0 var(--color-edge);
+
+  /* Motion. ease-spring overshoots about 10% and settles (redefined below as a real damped spring
+     where linear() works; this back-out curve is the fallback, e.g. the Chromecast's Chrome 92).
+     Give it ~450-500ms: the settle is part of the curve. */
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --animate-fade-in: fade-in 160ms ease-out both;
+  --animate-rise-in: rise-in 260ms var(--ease-spring) both;
+  /* JuoTab's quick drinks: from the button out to rotate(--a) at --r, swinging along the arc. */
+  --animate-fan-out: fan-out 480ms var(--ease-spring) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+    }
+  }
+  @keyframes fan-out {
+    from {
+      transform: rotate(0deg) translateY(0px) rotate(0deg) scale(0.3);
+    }
+  }
+
+  /* A squash and stretch that springs back (the `scale` property, so it adds to transforms and
+     rotations): JuoTab's button after a quick drink, a star that was pinned. */
+  --animate-pop: pop 520ms ease-out;
+  @keyframes pop {
+    18% {
+      scale: 1.22 0.8;
+    }
+    38% {
+      scale: 0.86 1.16;
+    }
+    58% {
+      scale: 1.07 0.95;
+    }
+    78% {
+      scale: 0.98 1.02;
+    }
+  }
+  /* A tab's icon when its tab becomes the current one. */
+  --animate-hop: hop 420ms ease-out;
+  @keyframes hop {
+    35% {
+      translate: 0 -5px;
+      scale: 1.12;
+    }
+    65% {
+      translate: 0 1px;
+      scale: 0.97;
+    }
+  }
+  /* The install pictures: the arrow nudges on, the highlighted entry breathes. */
+  --animate-nudge: nudge 1.6s ease-in-out infinite;
+  @keyframes nudge {
+    50% {
+      translate: 4px 0;
+    }
+  }
+  --animate-breathe: breathe 1.8s ease-in-out infinite;
+  @keyframes breathe {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  /* The screen's scoreboard: a new leader's row glows once. */
+  --animate-crown: crown 1.6s ease-out;
+  @keyframes crown {
+    0% {
+      box-shadow: 0 0 0 0 rgb(229 27 21 / 0.55);
+      background-color: rgb(229 27 21 / 0.22);
+    }
+    100% {
+      box-shadow: 0 0 0 1.2rem rgb(229 27 21 / 0);
+    }
+  }
+}
+
+/* #lib/sparkle.ts: dots flying out of a point (fixed, at --x/--y) towards --dx/--dy, fading. */
+@utility sparkle {
+  position: fixed;
+  left: var(--x);
+  top: var(--y);
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 50;
+  animation: sparkle 560ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes sparkle {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(1);
+    opacity: 0;
+  }
+}
+
+/* A damped spring (ζ 0.6, sampled over its settle time). */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.047, 0.162, 0.314, 0.477, 0.633, 0.77, 0.883, 0.97, 1.031, 1.069, 1.089, 1.095, 1.09, 1.079, 1.065, 1.049, 1.035, 1.022, 1.011, 1.003, 0.997, 0.993, 0.992, 0.991, 0.991, 0.993, 0.994, 0.995, 0.997, 1);
+  }
+}
+
+/* An arc of a circle in the brand colour, centred on --dir (clockwise from straight up) and
+   --spread to each side; 180deg or more is the whole circle. --spread is registered so the arc can
+   tween (transition-duration and timing from utilities). JuoTab's photo circles. */
+@property --spread {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@utility arc-fill {
+  background: conic-gradient(from calc(var(--dir, 0deg) - var(--spread)), var(--color-brand-2) calc(2 * var(--spread)), transparent 0);
+  transition-property: --spread;
+}
+
+/* Where an element sits on a circle around its origin: turned --a from straight up, --r out, and
+   turned back so it stays upright. animate-fan-out starts from the same functions at zero, so the
+   element swings out along the arc instead of flying straight. */
+@utility orbit {
+  transform: rotate(var(--a)) translateY(calc(-1 * var(--r))) rotate(calc(-1 * var(--a))) scale(1);
 }
 
 :root {
@@ -114,6 +249,7 @@
     --color-ok-border: #166534;
     --color-ok-text: #bbf7d0;
     --color-edge: rgb(0 0 0 / 30%);
+    --color-star: #fbbf24;
   }
 }
 
@@ -135,6 +271,7 @@
   --color-ok-border: #166534;
   --color-ok-text: #bbf7d0;
   --color-edge: rgb(0 0 0 / 30%);
+  --color-star: #fbbf24;
 }
 
 /* A chart line's colour: Chart.svelte sets both steps of the line's colour (shared/colors.ts) on
@@ -303,6 +440,10 @@
   @media (prefers-reduced-motion: reduce) {
     * {
       transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important; /* a looping one would flicker */
     }
   }
 }
@@ -373,9 +514,15 @@
     user-select: none;
     transition:
       background-color 0.15s,
-      border-color 0.15s;
+      border-color 0.15s,
+      transform 0.3s var(--ease-spring);
     @variant hover {
       background: var(--color-surface-2);
+    }
+    /* A press sinks a little and springs back on release. */
+    &:active:not(:disabled) {
+      transform: scale(0.96);
+      transition-duration: 0.15s, 0.15s, 0.08s;
     }
     &[aria-current="page"] {
       background: var(--color-surface-2);

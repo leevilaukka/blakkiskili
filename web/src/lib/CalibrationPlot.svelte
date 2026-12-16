@@ -19,8 +19,27 @@
   // table view. Above zero on the time chart the estimate was higher (the page's caption says so).
   import { seriesColor } from "../../../shared/colors.ts";
   import { permille } from "./format.ts";
+  import { bounceOut, cubicOut } from "svelte/easing";
+  import { reducedMotion } from "./motion.ts";
 
   let { points, kind, label }: { points: PlotPoint[]; kind: "time" | "scatter"; label: string } = $props();
+
+  // A reading just added drops onto the plot with a bounce and sends a ring out where it lands. Only
+  // new ones: Svelte plays an item's intro only when the list was already drawn.
+  const DROP_MS = 520;
+  const drop = (_node: Element, { duration }: { duration: number }) => ({
+    duration,
+    easing: bounceOut,
+    css: (t: number) => `transform: translateY(${((1 - t) * -32).toFixed(2)}px); opacity: ${Math.min(1, t * 3)}`,
+  });
+  const ripple = (_node: Element, { delay, duration }: { delay: number; duration: number }) => ({
+    delay,
+    duration,
+    easing: cubicOut,
+    // from nothing (it waits, held at its start, until the point lands), quickly up, then fading
+    css: (t: number) => `opacity: ${(0.8 * (1 - t) * Math.min(1, t * 12)).toFixed(3)}; transform: scale(${1 + 2.4 * t})`,
+  });
+  const motion = reducedMotion() ? 0 : 1;
 
   const light = seriesColor(0, "light");
   const dark = seriesColor(0, "dark");
@@ -150,13 +169,17 @@
         {@const cx = x(p.x)}
         {@const cy = y(p.y)}
         {@const r = cursor === i ? 7 : 5}
-        {#if p.phase === "absorption"}
-          <rect class={["fill-(--c)", ring]} x={cx - r} y={cy - r} width={2 * r} height={2 * r} rx="1.5" />
-        {:else if p.phase === "elimination"}
-          <circle class={["fill-(--c)", ring]} {cx} {cy} {r} />
-        {:else}
-          <circle class="fill-surface-1 stroke-(--c) stroke-2" {cx} {cy} r={r - 1} />
-        {/if}
+        <g in:drop={{ duration: DROP_MS * motion }}>
+          <!-- the landing ring: invisible but for its intro -->
+          <circle class="origin-center fill-none stroke-(--c) stroke-2 opacity-0 [transform-box:fill-box]" {cx} {cy} r="6" in:ripple={{ delay: DROP_MS * 0.36 * motion, duration: 700 * motion }} />
+          {#if p.phase === "absorption"}
+            <rect class={["fill-(--c)", ring]} x={cx - r} y={cy - r} width={2 * r} height={2 * r} rx="1.5" />
+          {:else if p.phase === "elimination"}
+            <circle class={["fill-(--c)", ring]} {cx} {cy} {r} />
+          {:else}
+            <circle class="fill-surface-1 stroke-(--c) stroke-2" {cx} {cy} r={r - 1} />
+          {/if}
+        </g>
       {/each}
       <rect class="fill-transparent" x={M.left} y={M.top} width={W - M.left - M.right} height={H - M.top - M.bottom} />
     </svg>

@@ -161,6 +161,11 @@
   const tab = (href: string) => nav.find((n) => n.href === href)!;
   const tabs = $derived(links.length ? [{ href: "/", label: "Etusivu", icon: "home" as IconName }, tab("/logbook"), tab("/log"), tab("/groups"), tab("/settings")] : []);
   const currentTab = (href: string) => (href === "/" ? page.url.pathname === "/" : current(href));
+  /** Where the bar's marker sits (the tabs are equal fifths); none on Juo, whose circle lights up instead. */
+  const markerAt = $derived(tabs.findIndex((t) => t.href !== "/log" && currentTab(t.href)));
+  // While hidden it stays over the tab it left, so it fades there rather than sliding away.
+  let markerLast = 0;
+  const markerTab = $derived(markerAt >= 0 ? (markerLast = markerAt) : markerLast);
 </script>
 
 <svelte:head><title>Bläkkiskili</title></svelte:head>
@@ -261,6 +266,17 @@
        (inside the bar's stacking context, at -z-10) falls between them and the page. -->
   <div class="hidden h-[calc(5.25rem+var(--inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
   <nav class="fixed inset-x-0 bottom-0 z-20 hidden pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex" aria-label="Päävalikko">
+    <!-- A short line on the bar's top edge over the current tab, sliding (with the spring) to the
+         next one; the tabs' row spans the bar between the side insets. -->
+    <div class="pointer-events-none absolute inset-y-0 right-[var(--inset-right)] left-[var(--inset-left)]" aria-hidden="true">
+      <span
+        class={[
+          "absolute top-0 left-[calc(var(--tab)*20%+10%-1rem)] h-0.75 w-8 rounded-b-full bg-link transition-[left,opacity] duration-[450ms] ease-spring",
+          markerAt < 0 ? "opacity-0" : "opacity-100",
+        ]}
+        style:--tab={markerTab}
+      ></span>
+    </div>
     {#each tabs as item (item.href)}
       {#if item.href === "/log"}
         <!-- The main action: a bigger circle rising out of the bar; hold it for quick drinks. -->
@@ -271,7 +287,8 @@
           href={item.href}
           aria-current={currentTab(item.href) ? "page" : undefined}
         >
-          <Icon name={item.icon} /><span class="max-w-full truncate">{item.label}</span>
+          <!-- the icon hops as its tab becomes the current one -->
+          <span class={["flex", currentTab(item.href) && "animate-hop"]}><Icon name={item.icon} /></span><span class="max-w-full truncate">{item.label}</span>
         </a>
       {/if}
     {/each}

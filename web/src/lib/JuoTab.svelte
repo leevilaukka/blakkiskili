@@ -7,12 +7,15 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
+  import { fade } from "svelte/transition";
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { drinkNote, hideNote, showNote } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
+  import { reducedMotion } from "#lib/motion.ts";
+  import { replay } from "#lib/sparkle.ts";
 
   let { current }: { current: boolean } = $props();
 
@@ -25,21 +28,24 @@
   const RADIUS = 140; // px from the button's centre to the arc's circles
   const SIZE = 46; // a circle's diameter in px
   const HIT = 40; // how near a circle's centre the finger must be to pick it
+  const BLEED_FROM = 100; // nearer than this, the brand colour starts seeping into a circle from the finger's side
   const MOVE_CANCEL = 12; // moving this far before the menu opens means it wasn't a hold
+  const STAGGER_MS = 35; // each circle sets off this much after the one before it, nearest first
 
   let favorites = $state<FavoriteItem[]>([]);
   let last = $state<DrinkItem | null>(null);
   let open = $state(false);
-  let shown = $state(false); // one frame after `open`, so the circles slide out
   let hovered = $state<number | null>(null);
+  let finger = $state<{ x: number; y: number } | null>(null); // while the arc is open
   let centre = $state({ x: 0, y: 0 });
 
   let circle: HTMLSpanElement;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   let start: { x: number; y: number } | null = null;
   let swallowClick = false;
-  let slideOut = 0; // the frame that starts the circles' slide; cancelled if the menu closes first
   let busy = $state(false); // a drink is being logged: a new hold waits
+  let done = $state(false); // just logged: the "+" shows a tick for a moment
+  let doneTimer: ReturnType<typeof setTimeout> | undefined;
 
   // An Alko product's photo, through our server (src/web/photos.ts); user-added products have none.
   const photoUrl = (productId: string | null) => (productId ? `/api/products/${encodeURIComponent(productId)}/photo` : null);
@@ -69,14 +75,37 @@
     return [{ key: "repeat", description: `Toista: ${last.description}`, standardDrinks: last.standardDrinks, badge: null, short: "Toista", drink: { kind: "repeat" }, photo: photoUrl(last.productId) }, ...favs];
   });
 
-  // Circle centres on an arc above the button (at most 128° wide).
+  // Circle centres on an arc above the button (at most 128° wide). `turn` is the same place as a
+  // CSS rotation from straight up (clockwise, so a slot to the left is negative), for `orbit`.
   const arc = $derived(
     choices.map((c, i) => {
-      const rad = ((90 + (SLOTS[i] ?? 0)) * Math.PI) / 180;
-      return { ...c, dx: RADIUS * Math.cos(rad), dy: -RADIUS * Math.sin(rad) };
+      const slot = SLOTS[i] ?? 0;
+      const rad = ((90 + slot) * Math.PI) / 180;
+      return { ...c, dx: RADIUS * Math.cos(rad), dy: -RADIUS * Math.sin(rad), turn: -slot };
     }),
   );
   const pointed = $derived(hovered === null ? null : (arc[hovered] ?? null));
+
+  // How each circle takes the brand colour as the finger nears, from the side facing it; once
+  // picked, it springs to full. A plain circle gets a soft disc (`blob`, clipped to the circle) that
+  // seeps in from that edge and grows; a photo, whose only free space is the thin band around it,
+  // gets an arc of that band (`dir` its middle, `spread` each half: `arc-fill` in app.css) that
+  // widens around to a full ring. The blob keeps the same functions in every state, so it tweens.
+  const tints = $derived(
+    arc.map((s, i) => {
+      const fx = finger ? finger.x - (centre.x + s.dx) : 0;
+      const fy = finger ? finger.y - (centre.y + s.dy) : 0;
+      const d = Math.hypot(fx, fy) || 1;
+      const near = finger ? Math.min(1, Math.max(0, (BLEED_FROM - d) / (BLEED_FROM - HIT))) : 0;
+      const reach = (SIZE / 2) * (1 - 0.4 * near); // from the edge, a little inwards as it grows
+      const picked = hovered === i;
+      return {
+        blob: picked ? "translate(0px, 0px) scale(2.2)" : `translate(${((fx / d) * reach).toFixed(1)}px, ${((fy / d) * reach).toFixed(1)}px) scale(${(1.2 * near).toFixed(3)})`,
+        dir: `${((Math.atan2(fx, -fy) * 180) / Math.PI).toFixed(1)}deg`,
+        spread: `${picked ? 180 : (75 * near).toFixed(1)}deg`,
+      };
+    }),
+  );
 
   async function refresh() {
     await Promise.all([
@@ -93,7 +122,7 @@
     return () => {
       window.removeEventListener("kili:drinks", changed);
       clearTimeout(holdTimer);
-      cancelAnimationFrame(slideOut);
+      clearTimeout(doneTimer);
     };
   });
 
@@ -101,17 +130,15 @@
     const r = circle.getBoundingClientRect();
     centre = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     hovered = null;
+    finger = null;
     open = true;
     swallowClick = true;
     haptic("light");
-    slideOut = requestAnimationFrame(() => (shown = true));
   }
 
+  // `hovered` stays as it was, so a picked circle stays lit while the arc fades.
   function closeMenu() {
-    cancelAnimationFrame(slideOut);
     open = false;
-    shown = false;
-    hovered = null;
   }
 
   function onPointerDown(e: PointerEvent) {
@@ -133,6 +160,7 @@
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOVE_CANCEL) clearTimeout(holdTimer);
       return;
     }
+    finger = { x: e.clientX, y: e.clientY };
     let best: number | null = null;
     let bestDistance = HIT;
     arc.forEach((s, i) => {
@@ -173,6 +201,11 @@
     try {
       const added = await api.log(c.drink);
       haptic("success");
+      // The button squashes and springs back with a tick in place of the "+".
+      done = true;
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(() => (done = false), 900);
+      replay(circle, "animate-pop");
       showNote(`Lisätty: ${added.description}`, { undo: true });
       last = added;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
@@ -203,8 +236,8 @@
 >
   <span
     bind:this={circle}
-    class={["-mt-7 flex size-[3.9rem] items-center justify-center rounded-full border-4 border-surface-1 text-white shadow-[0_3px_8px_rgb(0_0_0/28%)] transition-transform duration-150 motion-reduce:transition-none [&_svg]:size-[1.75rem] [&_svg]:stroke-[2.6]", current || open ? "bg-brand-3" : "bg-brand-2", open ? "rotate-45" : "rotate-0"]}
-    ><Icon name="plus" /></span
+    class={["-mt-7 flex size-[3.9rem] items-center justify-center rounded-full border-4 border-surface-1 text-white shadow-[0_3px_8px_rgb(0_0_0/28%)] transition-transform duration-[400ms] ease-spring [&_svg]:size-[1.75rem] [&_svg]:stroke-[2.6]", current || open ? "bg-brand-3" : "bg-brand-2", open ? "rotate-45" : "rotate-0"]}
+    ><Icon name={done ? "check" : "plus"} /></span
   >
   <span class="max-w-full truncate">Juo</span>
 </button>
@@ -212,58 +245,89 @@
 {#if open}
   <!-- Under the tab bar, so the bar and the turned "+" stay bright: letting go there cancels. It is
        inside the bar's stacking context (a fixed z-20 nav), so it goes below the bar's background,
-       which is the nav's ::before at z -1 (+layout.svelte), and still above the page. -->
-  <div class="fixed inset-0 -z-10 bg-black/60 select-none" aria-hidden="true">
-    <p
-      class="absolute m-0 w-[17rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-raised px-3 py-2 text-center text-fg shadow-[0_3px_10px_rgb(0_0_0/30%)]"
-      style:left="{centre.x}px"
-      style:top="{centre.y - RADIUS - SIZE / 2 - 64}px"
-    >
-      {#if !choices.length}
-        Ei vielä pikavalintoja. Lisää suosikkeja Lisää juoma -sivulla.
-      {:else if pointed}
-        <b class="block truncate">{pointed.description}</b>
-        <span class="text-sm text-secondary">{decimal1(pointed.standardDrinks)} ann. · päästä irti</span>
-      {:else}
-        Liu'uta juomaan ja päästä irti
-      {/if}
-    </p>
+       which is the nav's ::before at z -1 (+layout.svelte), and still above the page. The circles
+       start at the button's centre, behind the bar and the "+", and fan out along the arc (orbit,
+       animate-fan-out in app.css) one after another, settling with a spring. -->
+  <div class="fixed inset-0 -z-10 animate-fade-in bg-black/60 select-none" aria-hidden="true" out:fade={{ duration: reducedMotion() ? 0 : 140 }}>
+    <div class="absolute" style:left="{centre.x}px" style:top="{centre.y - RADIUS - SIZE / 2 - 64}px">
+      <p
+        class="m-0 w-[17rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-rise-in rounded-md bg-raised px-3 py-2 text-center text-fg shadow-[0_3px_10px_rgb(0_0_0/30%)]"
+        style:animation-delay="120ms"
+      >
+        {#if !choices.length}
+          Ei vielä pikavalintoja. Lisää suosikkeja Lisää juoma -sivulla.
+        {:else if pointed}
+          <b class="block truncate">{pointed.description}</b>
+          <span class="text-sm text-secondary">{decimal1(pointed.standardDrinks)} ann. · päästä irti</span>
+        {:else}
+          Liu'uta juomaan ja päästä irti
+        {/if}
+      </p>
+    </div>
     {#each arc as s, i (s.key)}
       {@const pic = s.photo && !broken[s.photo] ? s.photo : null}
+      <!-- A point at the button's centre, turned out onto the arc; the circle's centre sits on it. -->
       <div
-        class="absolute flex w-[4.9rem] -translate-x-1/2 flex-col items-center gap-1"
-        style:left="{centre.x + s.dx}px"
-        style:top="{centre.y + s.dy - SIZE / 2}px"
+        class="absolute size-0 orbit animate-fan-out"
+        style:left="{centre.x}px"
+        style:top="{centre.y}px"
+        style:--a="{s.turn}deg"
+        style:--r="{RADIUS}px"
+        style:animation-delay="{i * STAGGER_MS}ms"
       >
-        <!-- A photo sits on white, like the product cards' (white-backed bottles, dark mode too); a
-             hovered one gets a ring instead of the brand fill. -->
-        <span
-          class={[
-            "relative flex size-[46px] items-center justify-center rounded-full border text-xl shadow-[0_2px_6px_rgb(0_0_0/30%)] transition-transform duration-150 motion-reduce:transition-none",
-            pic ? "bg-white text-black" : hovered === i ? "bg-brand-2 text-white" : "bg-raised text-fg",
-            hovered === i ? "border-brand-2" : "border-line",
-            pic && hovered === i ? "ring-2 ring-brand-2" : "",
-          ]}
-          style:transform={shown ? (hovered === i ? "scale(1.2)" : "none") : `translate(${-s.dx}px, ${-s.dy}px) scale(0.3)`}
-        >
-          {#if s.badge === null}<Icon name="repeat" />{:else}{s.badge}{/if}
-          {#if pic}
-            <img
-              class="absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-full bg-white object-contain"
-              src={pic}
-              alt=""
-              decoding="async"
-              width="160"
-              height="192"
-              onerror={() => (broken[pic] = true)}
-            />
-            {#if s.badge === null}
-              <!-- Toista's photo keeps its meaning with a small repeat mark. -->
-              <span class="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border-2 border-white bg-brand-2 text-white [&_svg]:size-3"><Icon name="repeat" /></span>
+        <div class="absolute top-0 left-0 flex w-[4.9rem] -translate-x-1/2 -translate-y-[23px] flex-col items-center gap-1">
+          <!-- A photo sits on white, like the product cards' (white-backed bottles, dark mode too); its
+               colour blob shows only in the band around it, so a hovered one gets a ring instead of
+               the brand fill. -->
+          <span
+            class={[
+              "relative flex size-[46px] items-center justify-center rounded-full border bg-clip-padding text-xl shadow-[0_2px_6px_rgb(0_0_0/30%)] transition-transform duration-[400ms] ease-spring",
+              hovered === i ? "scale-[1.2]" : "scale-100",
+              pic ? "bg-white text-black" : hovered === i ? "bg-raised text-white" : "bg-raised text-fg",
+              hovered === i ? "border-brand-2" : "border-line",
+            ]}
+          >
+            <!-- Following the finger the colour eases briefly; picked, it snaps with the spring. It
+                 covers the border too (-inset-px) and the circle's own fill stops inside the border
+                 (bg-clip-padding): a colour edge just inside the border would leave a thin seam of
+                 the fill around a picked circle. -->
+            {#if pic}
+              <span
+                class={["absolute -inset-px rounded-full arc-fill", hovered === i ? "duration-300 ease-spring" : "duration-100 ease-out"]}
+                style:--dir={tints[i]?.dir}
+                style:--spread={tints[i]?.spread}
+              ></span>
+            {:else}
+              <!-- Clipped apart from the circle, so Toista's repeat mark can stick out of it. -->
+              <span class="absolute -inset-px overflow-hidden rounded-full">
+                <span
+                  class={[
+                    "absolute inset-0 rounded-full bg-[radial-gradient(circle_closest-side,var(--color-brand-2)_55%,transparent)] transition-transform",
+                    hovered === i ? "duration-300 ease-spring" : "duration-100 ease-out",
+                  ]}
+                  style:transform={tints[i]?.blob}
+                ></span>
+              </span>
             {/if}
-          {/if}
-        </span>
-        <span class="max-w-full truncate text-[0.72rem] leading-tight font-semibold text-white">{s.short}</span>
+            <span class="relative flex">{#if s.badge === null}<Icon name="repeat" />{:else}{s.badge}{/if}</span>
+            {#if pic}
+              <img
+                class="absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-full bg-white object-contain"
+                src={pic}
+                alt=""
+                decoding="async"
+                width="160"
+                height="192"
+                onerror={() => (broken[pic] = true)}
+              />
+              {#if s.badge === null}
+                <!-- Toista's photo keeps its meaning with a small repeat mark. -->
+                <span class="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border-2 border-white bg-brand-2 text-white [&_svg]:size-3"><Icon name="repeat" /></span>
+              {/if}
+            {/if}
+          </span>
+          <span class="max-w-full truncate text-[0.72rem] leading-tight font-semibold text-white">{s.short}</span>
+        </div>
       </div>
     {/each}
   </div>

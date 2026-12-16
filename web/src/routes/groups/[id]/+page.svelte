@@ -3,14 +3,19 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
+  import { flip } from "svelte/animate";
+  import { backOut } from "svelte/easing";
+  import { fly } from "svelte/transition";
   import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
+  import CountTo from "#lib/CountTo.svelte";
   import GroupAvatar from "#lib/GroupAvatar.svelte";
   import Icon from "#lib/Icon.svelte";
   import QrCode from "#lib/QrCode.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
   import { postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
 
@@ -36,6 +41,10 @@
     if (allMembers || all.length <= MEMBERS_SHOWN + 2) return all;
     return all.filter((m, i) => i < MEMBERS_SHOWN || m.isMe);
   });
+
+  // Someone joining (a pikakutsu, the stream says so) drops into the list with a bounce and the
+  // rows slide to their places; a search just filters, at once.
+  const rowMs = () => (reducedMotion() || query.trim() ? 0 : REORDER_MS);
 
   const tag = "ml-1.5 inline-block rounded-sm border border-line px-1.5 text-xs whitespace-nowrap text-secondary";
 
@@ -276,7 +285,7 @@
       <div class="grid min-w-0 gap-4">
         <section class="card" aria-label="Ryhmän promillekuvaaja">
           {#if view.chart.lines.length}
-            <Chart data={view.chart} />
+            <Chart data={view.chart} animate />
           {:else}
             <p class="text-secondary">Kukaan ei ole juonut viimeisen vuorokauden aikana.</p>
           {/if}
@@ -289,12 +298,16 @@
           {/if}
           <ul>
             {#each shownMembers as m (m.ref)}
-              <li class="grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0">
+              <li
+                class="grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0"
+                animate:flip={{ duration: rowMs() }}
+                in:fly={{ y: -18, duration: rowMs() * 1.3, easing: backOut }}
+              >
                 <span class="wrap-anywhere"
                   >{m.name}{#if m.isMe} <span class={tag}>sinä</span>{/if}{#if ROLE_TAGS[m.role]} <span class={tag}>{ROLE_TAGS[m.role]}</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]}
                     <span class={tag}>{SCREEN_TAGS[view.group.screen]}</span>{/if}</span
                 >
-                <span class="text-right font-bold whitespace-nowrap tabular-nums">{permille(m.permille)}‰</span>
+                <span class="text-right font-bold whitespace-nowrap tabular-nums"><CountTo value={m.permille} format={permille} />‰</span>
                 <span class="text-right whitespace-nowrap text-secondary tabular-nums">{decimal1(m.standardDrinks12h)} ann. / 12 h</span>
                 {#if canEdit(m)}
                   <button

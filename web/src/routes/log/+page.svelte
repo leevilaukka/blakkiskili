@@ -1,10 +1,16 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { flip } from "svelte/animate";
+  import { scale } from "svelte/transition";
+  import { backOut } from "svelte/easing";
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { drinkNote, hideNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
+  import { favoriteOf } from "#lib/favorites.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { replay, sparkle } from "#lib/sparkle.ts";
   import BarcodePanel from "#lib/BarcodePanel.svelte";
   import { dayAndTime } from "#lib/fidate.ts";
   import Icon from "#lib/Icon.svelte";
@@ -72,6 +78,10 @@
     favorites = f.favorites;
     maxFavorites = f.max;
   };
+  /** The latest drink's favourite, when it is pinned already: its star is filled and takes it off. */
+  const lastFavorite = $derived(last ? favoriteOf(last, favorites) : null);
+  // A favourite pinned pops into the list, one taken off shrinks away, the rest slide over.
+  const favMs = $derived(reducedMotion() ? 0 : REORDER_MS);
 
   const categories = [
     { id: "miedot", title: "Miedot" },
@@ -166,13 +176,23 @@
     }
   }
 
-  async function pinLast() {
+  /** The star button: pins the latest drink, or takes it off when it is pinned already. */
+  async function toggleLast(e: MouseEvent) {
     if (!last) return;
+    if (lastFavorite) return unpin(lastFavorite);
+    const button = e.currentTarget as HTMLElement;
     busy = true;
     error = "";
     try {
       const r = await api.pinFavorite(last.id);
       takeFavorites(r);
+      if (r.result === "added") {
+        haptic("success");
+        await tick(); // the button has its filled star now
+        const star = button.querySelector("svg");
+        replay(star, "animate-pop");
+        if (star) sparkle(star);
+      }
       showNote(r.result === "added" ? `Lisätty suosikkeihin: ${last.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku.`, {
         error: r.result === "full",
       });
@@ -261,7 +281,7 @@
     {#if favorites.length}
       <ul class="mb-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2">
         {#each favorites as f (f.id)}
-          <li class="flex items-stretch gap-1">
+          <li class="flex items-stretch gap-1" animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <!-- One line: a long name is cut short (the title has it in full). -->
             <button class="btn min-w-0 flex-1 justify-between text-left" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id })} title={f.description}>
               <span class="truncate">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>
@@ -276,8 +296,12 @@
       <p class="text-secondary max-[40rem]:hidden">Pikavalintoja: yksi napautus kirjaa saman juoman uudestaan (enintään {maxFavorites}). Lisää suosikki alta tai päiväkirjasta.</p>
       <p class="text-secondary min-[40rem]:hidden">Yhden napautuksen pikavalinnat.</p>
     {/if}
-    <button class="btn btn-sm" disabled={busy || !last || favorites.length >= maxFavorites} onclick={pinLast}>
-      <Icon name="star" /> {last ? `Lisää suosikiksi: ${last.description}` : "Lisää viimeisin suosikiksi"}
+    <button class="btn btn-sm" disabled={busy || !last || (!lastFavorite && favorites.length >= maxFavorites)} onclick={toggleLast} aria-pressed={last ? !!lastFavorite : undefined}>
+      {#if lastFavorite}
+        <Icon name="star-filled" class="text-star" /> Suosikeissa: {lastFavorite.description}
+      {:else}
+        <Icon name="star" /> {last ? `Lisää suosikiksi: ${last.description}` : "Lisää viimeisin suosikiksi"}
+      {/if}
     </button>
   </section>
 

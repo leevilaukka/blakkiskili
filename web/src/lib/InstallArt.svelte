@@ -24,7 +24,8 @@
   const text = "fill-fg";
   const quiet = "fill-secondary";
   const card = "fill-raised stroke-line";
-  const mark = "fill-brand-1/12 stroke-brand-1 [stroke-width:1.5]";
+  // What to tap, highlighted: it breathes, so the eye finds it.
+  const mark = "fill-brand-1/12 stroke-brand-1 [stroke-width:1.5] animate-breathe";
 </script>
 
 {#snippet appIcon(x: number, y: number, size: number)}
@@ -60,8 +61,8 @@
     <path class="fill-none stroke-brand-1 [stroke-width:2] [stroke-linecap:round]" d="M30 121c14-1 18-24 34-25s18 9 30 10 20 6 44 12" />
     <circle class="fill-brand-1" cx="94" cy="106" r="2.6" />
 
-    <!-- becomes an app -->
-    <path class="fill-none stroke-secondary [stroke-width:2.5] [stroke-linecap:round] [stroke-linejoin:round]" d="M161 80h26m-7-7 7 7-7 7" />
+    <!-- becomes an app (the arrow nudges on towards the phone) -->
+    <path class="animate-nudge fill-none stroke-secondary [stroke-width:2.5] [stroke-linecap:round] [stroke-linejoin:round]" d="M161 80h26m-7-7 7 7-7 7" />
 
     <!-- on the phone's home screen -->
     <rect class="fill-none stroke-fg [stroke-width:3]" x="200" y="8" width="100" height="146" rx="16" />
