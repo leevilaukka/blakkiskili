@@ -162,7 +162,7 @@ git merge --ff-only --quiet "$NEW"
 
 if [ "$BUILD" = 1 ]; then
   say "Building the image here"
-  docker compose build --pull kili
+  docker compose build --pull --build-arg GIT_COMMIT="$NEW" kili
 else
   say "Waiting for CI's image of ${NEW:0:7}"
   deadline=$((SECONDS + WAIT_MINUTES * 60))

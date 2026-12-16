@@ -27,6 +27,7 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
           localAccounts: auth.local,
           push: opts.pushPublicKey !== undefined,
           castAppId: opts.castAppId ?? null,
+          version: opts.version ? { commit: opts.version.commit, url: opts.version.url ?? null } : null,
           discordActivity: opts.discordActivity?.applicationId ?? null,
           // The bot is the same application as the Discord sign-in. Scopes as in RUNBOOK §9.
           discordInvite:

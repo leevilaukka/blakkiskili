@@ -93,6 +93,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     ogBackground: readOgBackground(config.web.distDir),
     pushPublicKey,
     castAppId: config.web.castAppId,
+    version: config.version,
     live,
   });
   const site = new StaticSite(config.web.distDir, app.meta, config.discord?.activity ? { applicationId: config.discord.applicationId } : undefined, !!config.web.castAppId);

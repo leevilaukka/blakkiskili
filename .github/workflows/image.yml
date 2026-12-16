@@ -88,5 +88,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Shown as the version (Config.version), linked to the commit's page.
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            GIT_REPO_URL=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

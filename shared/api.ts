@@ -236,6 +236,8 @@ export interface Config {
   push: boolean;
   /** The Google Cast receiver's application id (CAST_APP_ID), or null when casting is off. */
   castAppId: string | null;
+  /** The commit the running build is of, and its page when the repository is known; null when the build didn't say. */
+  version: { commit: string; url: string | null } | null;
   /** The Discord application's id when its Activity is on (DISCORD_ACTIVITY), for /discord. */
   discordActivity: string | null;
   /** Discord's page for adding the bot to a server; null when the Discord bot is off. */

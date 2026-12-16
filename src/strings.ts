@@ -446,7 +446,7 @@ export const S = {
         button: "Koodi",
         title: "FAQ: Koodi",
         text:
-          "<b>Miten Bläkkiskili on koodattu?</b>\nBläkkiskili on kirjoitettu TypeScriptillä Bun-ajoympäristöllä ja grammY-kirjastolla, tietokantana SQLite. Se perustuu Joonas Ulmasen (@ultsi) alkuperäiseen Bläkkisvuoheen (https://gitlab.com/ultsi-projects/blakkisvuohi), mutta ei ole sen tekijän ylläpitämä. Bläkkiskili on lisensoitu GPLv3:lla tai sen uudemmalla versiolla.{source}{maintainer}",
+          "<b>Miten Bläkkiskili on koodattu?</b>\nBläkkiskili on kirjoitettu TypeScriptillä Bun-ajoympäristöllä ja grammY-kirjastolla, tietokantana SQLite. Se perustuu Joonas Ulmasen (@ultsi) alkuperäiseen Bläkkisvuoheen (https://gitlab.com/ultsi-projects/blakkisvuohi), mutta ei ole sen tekijän ylläpitämä. Bläkkiskili on lisensoitu GPLv3:lla tai sen uudemmalla versiolla.{source}{version}{maintainer}",
       },
     },
     privacy: {
@@ -545,7 +545,7 @@ export const S = {
   announcement_push_title: "📣 Tiedote",
 
   about:
-    "<b>Bläkkiskili</b> arvioi veren alkoholipitoisuutta juomiesi perusteella. Se perustuu Joonas Ulmasen (@ultsi) alkuperäiseen Bläkkisvuoheen (https://gitlab.com/ultsi-projects/blakkisvuohi), mutta ei ole alkuperäisen tekijän ylläpitämä. Bläkkiskili on vapaata ohjelmistoa GPLv3-lisenssillä tai sen uudemmalla versiolla.\n\nAlkon tuotetiedot tulevat <a href=\"https://alkometriikka.fi\">Alkometriikasta</a>.{source}{maintainer}\n\nKäyttöehdot: /terms",
+    "<b>Bläkkiskili</b> arvioi veren alkoholipitoisuutta juomiesi perusteella. Se perustuu Joonas Ulmasen (@ultsi) alkuperäiseen Bläkkisvuoheen (https://gitlab.com/ultsi-projects/blakkisvuohi), mutta ei ole alkuperäisen tekijän ylläpitämä. Bläkkiskili on vapaata ohjelmistoa GPLv3-lisenssillä tai sen uudemmalla versiolla.\n\nAlkon tuotetiedot tulevat <a href=\"https://alkometriikka.fi\">Alkometriikasta</a>.{source}{version}{maintainer}\n\nKäyttöehdot: /terms",
 
   commands: {
     moro: "Rippaa rauhassa kera {chat_title} -kavereiden.",

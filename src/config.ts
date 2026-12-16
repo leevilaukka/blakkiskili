@@ -19,6 +19,8 @@ export interface Config {
   maintainerTelegram?: string; // Telegram username without "@", shown next to the name
   maintainerEmail?: string; // contact for privacy matters, named in the privacy text
   sourceUrl?: string; // link to this bot's source code, shown in /about
+  /** The commit this build is of (GIT_COMMIT, set by the image build), shown in /about, help and the site. */
+  version?: BuildVersion;
   inactivity: { deleteAfterDays: number; warnDaysBefore: number }; // deleteAfterDays 0 = keep forever
   backup: { dir?: string; everyMinutes: number }; // no dir = snapshots disabled
   productsUrl?: string; // Alkometriikka data.minimal.json; undefined = product search disabled
@@ -182,6 +184,25 @@ export function parseAdminIds(raw: string): { telegram: number[]; discord: strin
  * MAINTAINER names the controller in the privacy text, which the law requires: in production
  * (NODE_ENV=production, set by the Docker image) the bot won't start without it.
  */
+export interface BuildVersion {
+  commit: string; // full hash
+  url?: string; // the commit's page, when the repository is known
+}
+
+/**
+ * The build's commit (GIT_COMMIT) and, with GIT_REPO_URL (or a GitHub SOURCE_URL), a link to it.
+ * Both are baked into the image by its build (Dockerfile, .github/workflows/image.yml).
+ */
+export function buildVersion(env: Record<string, string | undefined>): BuildVersion | undefined {
+  const commit = env.GIT_COMMIT?.trim().toLowerCase();
+  if (!commit || !/^[0-9a-f]{7,40}$/.test(commit)) return undefined;
+  const github = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/;
+  const repo = [env.GIT_REPO_URL, env.SOURCE_URL]
+    .map((u) => u?.trim().replace(/\/+$/, "").replace(/\.git$/, ""))
+    .find((u) => u && github.test(u));
+  return { commit, ...(repo ? { url: `${repo}/commit/${commit}` } : {}) };
+}
+
 function maintainer(): string | undefined {
   const name = (process.env.MAINTAINER ?? "").trim();
   if (!name && process.env.NODE_ENV === "production") {
@@ -207,6 +228,7 @@ export function loadConfig(): Config {
     maintainerTelegram: telegramHandle(process.env.MAINTAINER_TELEGRAM),
     maintainerEmail: email(process.env.MAINTAINER_EMAIL),
     sourceUrl: process.env.SOURCE_URL || undefined,
+    version: buildVersion(process.env),
     inactivity: {
       deleteAfterDays: intEnv("INACTIVE_DELETE_DAYS", 730),
       warnDaysBefore: intEnv("INACTIVE_WARN_DAYS", 30),

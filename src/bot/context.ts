@@ -215,14 +215,26 @@ export function termsHtml(config: Config): string {
 }
 
 /**
- * Optional maintainer/source sentences appended to /about and help texts: {source} and {maintainer}.
+ * Optional maintainer/source/version sentences appended to /about and help texts: {source},
+ * {version} and {maintainer}.
  */
+/** " Versio: abc1234." with the short hash linked to the commit when its page is known. */
+export function versionText(config: Config): string {
+  const v = config.version;
+  if (!v) return "";
+  const short = v.commit.slice(0, 7);
+  return v.url
+    ? fmt(' Versio: <a href="{url}">{short}</a>.', { url: v.url, short })
+    : fmt(" Versio: <code>{short}</code>.", { short });
+}
+
 export function contactExtras(config: Config) {
   const name = config.maintainer;
   const handle = config.maintainerTelegram ? `@${config.maintainerTelegram}` : undefined;
   const who = name && handle ? fmt("{name} ({handle})", { name, handle }) : fmt("{x}", { x: name ?? handle ?? "" });
   return {
     source: raw(config.sourceUrl ? fmt(" Lähdekoodi: {url}.", { url: config.sourceUrl }) : ""),
+    version: raw(versionText(config)),
     maintainer: raw(
       !who
         ? ""

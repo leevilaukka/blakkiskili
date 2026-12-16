@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { contactExtras, controllerText } from "../src/bot/context.ts";
-import { loadConfig, type Config } from "../src/config.ts";
+import { buildVersion, loadConfig, type Config } from "../src/config.ts";
 import { fmt } from "../src/lib/format.ts";
 import { S } from "../src/strings.ts";
 
@@ -9,6 +9,33 @@ const render = (c: Partial<Config>) => {
   const extras = contactExtras({ ...base, ...c });
   return { about: fmt(S.about, extras), faq: fmt(S.help.faq.koodi.text, extras) };
 };
+
+describe("build version", () => {
+  const sha = "1aa37a2e15b2e7c2c412dd75e776feab5b8c6c72";
+
+  test("the commit, linked to its page on GitHub", () => {
+    const version = buildVersion({ GIT_COMMIT: sha, GIT_REPO_URL: "https://github.com/leevilaukka/blakkiskili" });
+    expect(version).toEqual({ commit: sha, url: `https://github.com/leevilaukka/blakkiskili/commit/${sha}` });
+    const r = render({ version });
+    const link = `<a href="https://github.com/leevilaukka/blakkiskili/commit/${sha}">1aa37a2</a>`;
+    expect(r.about).toContain(`Versio: ${link}.`);
+    expect(r.faq).toContain(`Versio: ${link}.`);
+  });
+
+  test("a GitHub SOURCE_URL stands in for the repository; anything else gives no link", () => {
+    expect(buildVersion({ GIT_COMMIT: sha, SOURCE_URL: "https://github.com/a/b.git/" })?.url).toBe(`https://github.com/a/b/commit/${sha}`);
+    expect(buildVersion({ GIT_COMMIT: sha, SOURCE_URL: "https://example.test/src" })).toEqual({ commit: sha });
+    expect(buildVersion({ GIT_COMMIT: sha, GIT_REPO_URL: 'https://github.com/a/b"><x' })).toEqual({ commit: sha });
+    expect(render({ version: { commit: sha } }).about).toContain("Versio: <code>1aa37a2</code>.");
+  });
+
+  test("no commit, or not a hash: no version at all", () => {
+    expect(buildVersion({})).toBeUndefined();
+    expect(buildVersion({ GIT_COMMIT: "" })).toBeUndefined();
+    expect(buildVersion({ GIT_COMMIT: "<b>main</b>" })).toBeUndefined();
+    expect(render({}).about).not.toContain("Versio");
+  });
+});
 
 describe("maintainer contact", () => {
   test("name and Telegram handle", () => {

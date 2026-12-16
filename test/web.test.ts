@@ -1208,6 +1208,23 @@ describe("WEB_* config", () => {
   });
 });
 
+describe("API: config", () => {
+  test("names the build's commit and its page, and null when the build didn't say", async () => {
+    const w = setup();
+    const sha = "1aa37a2e15b2e7c2c412dd75e776feab5b8c6c72";
+    const url = `https://github.com/leevilaukka/blakkiskili/commit/${sha}`;
+    for (const [version, expected] of [
+      [{ commit: sha, url }, { commit: sha, url }],
+      [{ commit: sha }, { commit: sha, url: null }],
+      [undefined, null],
+    ] as const) {
+      const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, version });
+      apps.push(app);
+      expect(((await (await app(new Request(`${ORIGIN}/api/config`))).json()) as { version: unknown }).version).toEqual(expected);
+    }
+  });
+});
+
 describe("API: favourites", () => {
   test("pin a logged drink, log it again, remove it", async () => {
     const { call, alice, cookieOf, services } = world();

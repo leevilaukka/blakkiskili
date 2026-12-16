@@ -29,4 +29,8 @@ COPY --from=web /app/web/build ./web-dist
 RUN mkdir -p /app/data /app/backups && chown bun:bun /app/data /app/backups
 USER bun
 VOLUME ["/app/data", "/app/backups"]
+# The commit this image is of, shown in /about, help and the site's settings (Config.version).
+# Last, so a new commit only changes this layer. CI passes both; `deploy.sh --build` the commit.
+ARG GIT_COMMIT="" GIT_REPO_URL=""
+ENV GIT_COMMIT=$GIT_COMMIT GIT_REPO_URL=$GIT_REPO_URL
 CMD ["bun", "src/index.ts"]

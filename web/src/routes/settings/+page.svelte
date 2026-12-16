@@ -2,7 +2,7 @@
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { ChartName, Gender, LoginPlatform, LoginProvider, LoginsView } from "../../../../shared/api.ts";
+  import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "../../../../shared/api.ts";
   import { api, ApiError, errorText, responseError } from "#lib/api.ts";
   import { date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
@@ -58,6 +58,12 @@
   // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
   let homeScreen = $state<HomeScreen | null>(null);
   onMount(() => watchHomeScreen((status) => (homeScreen = status)));
+
+  // The commit the site and bots run, linked to its page: for bug reports. Local accounts too.
+  let version = $state<Config["version"]>(null);
+  onMount(() => {
+    api.config().then((c) => (version = c.version), () => undefined);
+  });
   let pushOn = $state(false);
   let pushBlocked = $state(false);
   let pushBusy = $state(false);
@@ -603,5 +609,16 @@
       {#if deleteError}<ErrorToast message={deleteError} />{/if}
     </details>
   </section>
+
+  {#if version}
+    <p class="mt-4 text-center text-xs text-secondary">
+      Bläkkiskili, versio
+      {#if version.url}
+        <a href={version.url} target="_blank" rel="noopener"><code>{version.commit.slice(0, 7)}</code></a>
+      {:else}
+        <code>{version.commit.slice(0, 7)}</code>
+      {/if}
+    </p>
+  {/if}
 </div>
 </main>
