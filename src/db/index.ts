@@ -1,7 +1,18 @@
 import { Database } from "bun:sqlite";
+import type { BodyProfile } from "../lib/alcomath.ts";
+import type { Crypto } from "../lib/ids.ts";
+import { sealBody } from "./body.ts";
+
+/**
+ * A migration is SQL, or a function for the rare one that needs the app's keys (it encrypts
+ * existing data, which SQL can't). A function migration runs in the same transaction and with
+ * the same foreign key check as SQL ones, and the file is vacuumed afterwards, so the plaintext
+ * it replaced doesn't linger in free pages.
+ */
+type Migration = string | ((db: Database, crypto: Crypto) => void);
 
 // Append-only list of migrations. PRAGMA user_version tracks how many have run.
-const MIGRATIONS: string[] = [
+const MIGRATIONS: Migration[] = [
   /* 1: initial schema */ `
   CREATE TABLE users (
     id                TEXT PRIMARY KEY,          -- HMAC of Telegram user id
@@ -497,21 +508,97 @@ const MIGRATIONS: string[] = [
   -- may do neither. Unused for Telegram and Discord groups.
   ALTER TABLE group_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'inviter', 'admin'));
   `,
+
+  /* 33: body data encrypted */ (db, crypto) => {
+    // Weight, height and gender become one AES-GCM value (src/db/body.ts), in the account and in
+    // the copy kept with each calibration reading. Pending typed input is encrypted whole, as
+    // registration keeps the body data typed so far there. The columns' NOT NULLs and CHECKs can't
+    // be altered, so both tables are rebuilt (foreign keys are off here, see migrate()).
+    db.run(`
+      CREATE TABLE users_new (
+        id                    TEXT PRIMARY KEY,      -- random account id (HMAC of the Telegram id for old accounts)
+        name_enc              TEXT NOT NULL,         -- AES-GCM encrypted display name
+        full_name_enc         TEXT,                  -- AES-GCM encrypted full name
+        chart_name            TEXT NOT NULL DEFAULT 'full' CHECK (chart_name IN ('full', 'username')),
+        body_enc              TEXT NOT NULL,         -- AES-GCM encrypted weight, height and gender (src/db/body.ts)
+        accepted_terms_at     INTEGER,               -- epoch ms
+        created_at            INTEGER NOT NULL,      -- epoch ms
+        last_active_at        INTEGER NOT NULL,      -- epoch ms, drives inactivity deletion
+        inactivity_warned_at  INTEGER,               -- epoch ms, set when the deletion warning was sent
+        announcements_seen_at INTEGER NOT NULL DEFAULT 0,
+        bac_model             TEXT NOT NULL DEFAULT 'default' CHECK (bac_model IN ('default', 'calibrated')),
+        bac_model_trial       INTEGER NOT NULL DEFAULT 0 CHECK (bac_model_trial IN (0, 1))
+      ) STRICT`);
+    db.run(`
+      INSERT INTO users_new (id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at, created_at,
+        last_active_at, inactivity_warned_at, announcements_seen_at, bac_model, bac_model_trial)
+      SELECT id, name_enc, full_name_enc, chart_name, '', accepted_terms_at, created_at,
+        last_active_at, inactivity_warned_at, announcements_seen_at, bac_model, bac_model_trial FROM users`);
+    sealAll(db, crypto, "users", "id");
+    db.run("DROP TABLE users");
+    db.run("ALTER TABLE users_new RENAME TO users");
+    db.run("CREATE INDEX users_last_active ON users (last_active_at)");
+
+    db.run(`
+      CREATE TABLE calibration_observations_new (
+        id           INTEGER PRIMARY KEY,
+        user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        measured_at  INTEGER NOT NULL,               -- epoch ms
+        value        REAL NOT NULL CHECK (value >= 0),  -- as the device showed it, in unit
+        unit         TEXT NOT NULL CHECK (unit IN ('permille', 'percent', 'mg_l')),
+        breath_ratio INTEGER CHECK (breath_ratio > 0),  -- mg/l → ‰ conversion used; NULL for other units
+        permille     REAL NOT NULL CHECK (permille >= 0),
+        device_maker TEXT,
+        device_model TEXT,
+        notes_enc    TEXT,                           -- AES-GCM encrypted free text
+        body_enc     TEXT NOT NULL,                  -- AES-GCM encrypted body data when added (src/db/body.ts)
+        created_at   INTEGER NOT NULL,               -- epoch ms
+        updated_at   INTEGER NOT NULL                -- epoch ms
+      ) STRICT`);
+    db.run(`
+      INSERT INTO calibration_observations_new (id, user_id, measured_at, value, unit, breath_ratio, permille,
+        device_maker, device_model, notes_enc, body_enc, created_at, updated_at)
+      SELECT id, user_id, measured_at, value, unit, breath_ratio, permille,
+        device_maker, device_model, notes_enc, '', created_at, updated_at FROM calibration_observations`);
+    sealAll(db, crypto, "calibration_observations", "id");
+    db.run("DROP TABLE calibration_observations");
+    db.run("ALTER TABLE calibration_observations_new RENAME TO calibration_observations");
+    db.run("CREATE INDEX calibration_observations_user ON calibration_observations (user_id, measured_at)");
+
+    const setState = db.query("UPDATE pending SET state = ? WHERE user_id = ?");
+    for (const p of db.query("SELECT user_id, state FROM pending").all() as { user_id: string; state: string }[]) {
+      setState.run(crypto.encrypt(p.state), p.user_id);
+    }
+  },
 ];
 
-export function openDatabase(path: string): Database {
+/** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */
+function sealAll(db: Database, crypto: Crypto, table: string, key: string): void {
+  const set = db.query(`UPDATE ${table}_new SET body_enc = ? WHERE ${key} = ?`);
+  const rows = db.query(`SELECT ${key} AS k, weight, height, gender FROM ${table}`).all() as (BodyProfile & { k: string | number })[];
+  for (const r of rows) set.run(sealBody(crypto, r), r.k);
+  const left = db.query(`SELECT count(*) AS n FROM ${table}_new WHERE body_enc = ''`).get() as { n: number };
+  if (left.n > 0) throw new Error(`Migration 33: ${left.n} row(s) of ${table} without body data`);
+}
+
+export function openDatabase(path: string, crypto: Crypto): Database {
   const db = new Database(path, { create: true, strict: true });
   db.run("PRAGMA journal_mode = WAL");
   db.run("PRAGMA foreign_keys = ON");
   db.run("PRAGMA busy_timeout = 5000");
-  migrate(db);
+  migrate(db, { crypto });
   return db;
 }
 
-/** Runs the pending migrations, up to `target` (tests use it to build an old schema). */
-export function migrate(db: Database, target = MIGRATIONS.length): void {
+/**
+ * Runs the pending migrations, up to `to` (tests use it to build an old schema). `crypto` is
+ * needed only when a function migration is among them.
+ */
+export function migrate(db: Database, { to: target = MIGRATIONS.length, crypto }: { to?: number; crypto?: Crypto } = {}): void {
   const { user_version: current } = db.query("PRAGMA user_version").get() as { user_version: number };
   if (current >= target) return;
+  const keyed = MIGRATIONS.slice(current, target).some((m) => typeof m === "function");
+  if (keyed && !crypto) throw new Error("These migrations encrypt data: pass the app's crypto to migrate()");
   // Foreign keys are off while migrating, as SQLite advises for rebuilding a table (its CHECKs
   // can't be altered): with them on, dropping a table others reference would cascade. Each
   // migration must leave no more violations than there were before it, or it is rolled back.
@@ -522,7 +609,9 @@ export function migrate(db: Database, target = MIGRATIONS.length): void {
     let before = violations();
     for (let v = current; v < target; v += 1) {
       db.transaction(() => {
-        db.run(MIGRATIONS[v]!);
+        const m = MIGRATIONS[v]!;
+        if (typeof m === "function") m(db, crypto!);
+        else db.run(m);
         const after = violations();
         if (after > before) throw new Error(`Migration ${v + 1} broke ${after - before} foreign key reference(s)`);
         before = after;
@@ -531,5 +620,11 @@ export function migrate(db: Database, target = MIGRATIONS.length): void {
     }
   } finally {
     if (enforced) db.run("PRAGMA foreign_keys = ON");
+  }
+  if (keyed) {
+    // The replaced plaintext is still in the file's free pages (and the WAL) until overwritten:
+    // rewrite the file and empty the WAL.
+    db.run("VACUUM");
+    db.run("PRAGMA wal_checkpoint(TRUNCATE)");
   }
 }

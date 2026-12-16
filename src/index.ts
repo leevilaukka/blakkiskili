@@ -48,14 +48,15 @@ for (const event of ["uncaughtException", "unhandledRejection"] as const) {
   });
 }
 if (config.dbPath !== ":memory:") mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
-const db = openDatabase(config.dbPath);
+const crypto = createCrypto(config.appSecret);
+const db = openDatabase(config.dbPath, crypto);
 const products = new Products({
   url: config.productsUrl,
   cachePath: config.dbPath === ":memory:" ? undefined : join(dirname(config.dbPath), "alkometriikka-cache.json"),
 });
 if (products.enabled && products.loadCache()) console.log(`Alko catalogue: ${products.count} products from cache`);
 const barcodes = new Barcodes({ url: config.barcodesUrl });
-const services = createServices({ db, crypto: createCrypto(config.appSecret), now: () => Date.now() }, { products, barcodes });
+const services = createServices({ db, crypto, now: () => Date.now() }, { products, barcodes });
 
 // The Discord bot (optional): answers interactions on the website's server, sends DMs.
 const discordApi = config.discord ? new DiscordApi({ applicationId: config.discord.applicationId, botToken: config.discord.botToken }) : undefined;

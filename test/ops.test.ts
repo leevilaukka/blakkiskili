@@ -8,6 +8,8 @@ import { createAdminAlerts } from "../src/bot/admin.ts";
 import { RateLimiter } from "../src/bot/ratelimit.ts";
 import type { Config } from "../src/config.ts";
 import { openDatabase } from "../src/db/index.ts";
+import { createCrypto } from "../src/lib/ids.ts";
+import { TEST_SECRET } from "./helpers.ts";
 import { SNAPSHOT_NAME, writeSnapshot } from "../src/ops/backup.ts";
 import { startJobs } from "../src/ops/scheduler.ts";
 
@@ -15,7 +17,7 @@ describe("backup snapshot", () => {
   test("writes a consistent, private copy of the live WAL database", () => {
     const dir = mkdtempSync(join(tmpdir(), "kili-test-"));
     try {
-      const db = openDatabase(join(dir, "live.sqlite"));
+      const db = openDatabase(join(dir, "live.sqlite"), createCrypto(TEST_SECRET));
       db.run("INSERT INTO groups (id, created_at) VALUES ('g1', 1)");
       const out = writeSnapshot(db, join(dir, "backups"));
       db.run("INSERT INTO groups (id, created_at) VALUES ('g2', 2)"); // after the snapshot

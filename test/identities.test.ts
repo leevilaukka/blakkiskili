@@ -143,7 +143,7 @@ describe("migration 6: platform identities", () => {
   test("existing accounts keep their id and data, and are found through their Telegram login", () => {
     const db = new Database(":memory:", { strict: true });
     db.run("PRAGMA foreign_keys = ON");
-    migrate(db, 5);
+    migrate(db, { to: 5 });
     const crypto = createCrypto(TEST_SECRET);
     const legacyId = crypto.identityKey("telegram", 555);
     db.query(
@@ -157,7 +157,7 @@ describe("migration 6: platform identities", () => {
     db.query("INSERT INTO drinks (user_id, alcohol_mg, description, created_at) VALUES (?, 12000, 'olut', 5)").run(legacyId);
     db.query("INSERT INTO pending (user_id, state, updated_at) VALUES (?, '{\"kind\":\"customDrink\"}', 1)").run(legacyId);
 
-    migrate(db);
+    migrate(db, { crypto });
     const services = createServices({ db, crypto, now: () => 2 });
     const p = services.accounts.byIdentity(crypto.identityKey("telegram", 555))!;
     expect(p).toMatchObject({ id: legacyId, name: "vanha", createdAt: 1000 });
@@ -176,7 +176,7 @@ describe("migration 29: staying off screens", () => {
   test("members shown as Nimetön stay so; everyone else is shown by name", () => {
     const db = new Database(":memory:", { strict: true });
     db.run("PRAGMA foreign_keys = ON");
-    migrate(db, 28);
+    migrate(db, { to: 28 });
     const crypto = createCrypto(TEST_SECRET);
     for (const id of ["u", "v"]) {
       db.query(
@@ -187,7 +187,7 @@ describe("migration 29: staying off screens", () => {
     db.run("INSERT INTO groups (id, created_at, name_enc, kind, owner_id) VALUES ('g', 1, 'n', 'web', 'u')");
     db.run("INSERT INTO group_members (user_id, group_id, joined_at, hide_on_screen) VALUES ('u', 'g', 2, 1), ('v', 'g', 3, 0)");
 
-    migrate(db);
+    migrate(db, { crypto });
     expect(db.query("SELECT user_id, on_screen FROM group_members ORDER BY user_id").all()).toEqual([
       { user_id: "u", on_screen: "anonymous" },
       { user_id: "v", on_screen: "name" },
@@ -200,7 +200,7 @@ describe("migration 25: Discord servers as groups", () => {
   test("the groups table is rebuilt without losing what refers to it, and foreign keys still hold", () => {
     const db = new Database(":memory:", { strict: true });
     db.run("PRAGMA foreign_keys = ON");
-    migrate(db, 24);
+    migrate(db, { to: 24 });
     const crypto = createCrypto(TEST_SECRET);
     db.query(
       `INSERT INTO users (id, name_enc, weight, height, gender, accepted_terms_at, created_at, last_active_at)
@@ -212,7 +212,7 @@ describe("migration 25: Discord servers as groups", () => {
     db.run("INSERT INTO group_jams (group_id, code_hash, code_enc, started_by, started_at, expires_at) VALUES ('g', 'c', 'e', 'u', 1, 9)");
     db.run("INSERT INTO group_invites (code_hash, group_id, created_by, expires_at) VALUES ('i', 'g', 'u', 9)");
 
-    migrate(db);
+    migrate(db, { crypto });
     expect(db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 }); // back on
     expect(db.query("SELECT id, kind, owner_id, name_enc FROM groups").all()).toEqual([{ id: "g", kind: "web", owner_id: "u", name_enc: "n" }]);
     for (const table of ["group_members", "screen_tokens", "group_jams", "group_invites"]) {

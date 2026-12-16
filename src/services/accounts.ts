@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import type { Gender } from "../lib/alcomath.ts";
+import type { BodyProfile, Gender } from "../lib/alcomath.ts";
 import type { ModelSegment } from "../lib/bac.ts";
 import type { BacModelChoice, ScreenPresence } from "../../shared/api.ts";
 import { legacyHash } from "../lib/ids.ts";
+import { openBody, sealBody } from "../db/body.ts";
 import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
@@ -36,9 +37,8 @@ interface UserRow {
   name_enc: string;
   full_name_enc: string | null;
   chart_name: ChartName;
-  weight: number;
-  height: number;
-  gender: Gender;
+  /** Weight, height and gender, encrypted (src/db/body.ts). */
+  body_enc: string;
   accepted_terms_at: number | null;
   created_at: number;
   announcements_seen_at: number;
@@ -93,9 +93,7 @@ export class Accounts {
       name: this.deps.crypto.decrypt(row.name_enc),
       fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
       chartName: row.chart_name,
-      weight: row.weight,
-      height: row.height,
-      gender: row.gender,
+      ...openBody(this.deps.crypto, row.body_enc),
       acceptedTerms: row.accepted_terms_at !== null,
       createdAt: row.created_at,
       announcementsSeenAt: row.announcements_seen_at,
@@ -141,24 +139,25 @@ export class Accounts {
     const existing = this.get(userId);
     const nameEnc = this.deps.crypto.encrypt(p.name);
     const fullNameEnc = p.fullName ? this.deps.crypto.encrypt(p.fullName) : null;
+    const bodyEnc = sealBody(this.deps.crypto, p);
     if (existing) {
       this.deps.db
         .query(
-          `UPDATE users SET name_enc = ?, full_name_enc = coalesce(?, full_name_enc), weight = ?, height = ?, gender = ?,
+          `UPDATE users SET name_enc = ?, full_name_enc = coalesce(?, full_name_enc), body_enc = ?,
              accepted_terms_at = coalesce(accepted_terms_at, ?),
              created_at = min(created_at, ?),
              last_active_at = ?, inactivity_warned_at = NULL
            WHERE id = ?`,
         )
-        .run(nameEnc, fullNameEnc, p.weight, p.height, p.gender, now, p.createdAt ?? existing.createdAt, now, userId);
+        .run(nameEnc, fullNameEnc, bodyEnc, now, p.createdAt ?? existing.createdAt, now, userId);
     } else {
       this.deps.db
         .query(
-          `INSERT INTO users (id, name_enc, full_name_enc, weight, height, gender, accepted_terms_at, created_at, last_active_at, announcements_seen_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO users (id, name_enc, full_name_enc, body_enc, accepted_terms_at, created_at, last_active_at, announcements_seen_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         // New accounts don't get the backlog of old announcements.
-        .run(userId, nameEnc, fullNameEnc, p.weight, p.height, p.gender, now, p.createdAt ?? now, now, now);
+        .run(userId, nameEnc, fullNameEnc, bodyEnc, now, p.createdAt ?? now, now, now);
     }
     return { created: !existing, profile: this.get(userId)! };
   }
@@ -178,17 +177,23 @@ export class Accounts {
   }
 
   updateWeight(userId: string, weight: number) {
-    this.deps.db.query("UPDATE users SET weight = ? WHERE id = ?").run(weight, userId);
-    this.bus.emit({ accountId: userId });
+    this.updateBody(userId, { weight });
   }
 
   updateHeight(userId: string, height: number) {
-    this.deps.db.query("UPDATE users SET height = ? WHERE id = ?").run(height, userId);
-    this.bus.emit({ accountId: userId });
+    this.updateBody(userId, { height });
   }
 
   updateGender(userId: string, gender: Gender) {
-    this.deps.db.query("UPDATE users SET gender = ? WHERE id = ?").run(gender, userId);
+    this.updateBody(userId, { gender });
+  }
+
+  /** Body data is one encrypted value: read, change and write it back (synchronous, so nothing runs in between). */
+  private updateBody(userId: string, change: Partial<BodyProfile>) {
+    const row = this.deps.db.query("SELECT body_enc FROM users WHERE id = ?").get(userId) as { body_enc: string } | null;
+    if (!row) return;
+    const body = { ...openBody(this.deps.crypto, row.body_enc), ...change };
+    this.deps.db.query("UPDATE users SET body_enc = ? WHERE id = ?").run(sealBody(this.deps.crypto, body), userId);
     this.bus.emit({ accountId: userId });
   }
 
@@ -251,7 +256,7 @@ export class Accounts {
 
     const measurements = this.deps.db
       .query(
-        `SELECT measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, weight, height, gender
+        `SELECT measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, body_enc
          FROM calibration_observations WHERE user_id = ? ORDER BY measured_at, id`,
       )
       .all(userId) as {
@@ -263,9 +268,7 @@ export class Accounts {
       device_maker: string | null;
       device_model: string | null;
       notes_enc: string | null;
-      weight: number;
-      height: number;
-      gender: string;
+      body_enc: string;
     }[];
 
     return [
@@ -338,6 +341,7 @@ export class Accounts {
               csv: toCsv(
                 ["measured", "value", "unit", "breath_ratio", "permille", "device_maker", "device_model", "notes", "weight", "height", "gender"],
                 measurements.map((m) => ({
+                  ...openBody(this.deps.crypto, m.body_enc),
                   measured: new Date(m.measured_at),
                   value: m.value,
                   unit: m.unit,
@@ -346,9 +350,6 @@ export class Accounts {
                   device_maker: m.device_maker,
                   device_model: m.device_model,
                   notes: m.notes_enc === null ? null : this.deps.crypto.decrypt(m.notes_enc),
-                  weight: m.weight,
-                  height: m.height,
-                  gender: m.gender,
                 })),
               ),
             },
@@ -378,7 +379,7 @@ export class Accounts {
   exportGdpr(userId: string): { filename: string; json: string } | null {
     const row = this.deps.db
       .query(
-        `SELECT id, name_enc, full_name_enc, chart_name, weight, height, gender, accepted_terms_at,
+        `SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at,
                 created_at, announcements_seen_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial
          FROM users WHERE id = ?`,
       )
@@ -388,9 +389,7 @@ export class Accounts {
           name_enc: string;
           full_name_enc: string | null;
           chart_name: ChartName;
-          weight: number;
-          height: number;
-          gender: Gender;
+          body_enc: string;
           accepted_terms_at: number | null;
           created_at: number;
           announcements_seen_at: number;
@@ -617,7 +616,7 @@ export class Accounts {
       this.deps.db
         .query(
           `SELECT id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc,
-                  weight, height, gender, created_at, updated_at
+                  body_enc, created_at, updated_at
            FROM calibration_observations WHERE user_id = ? ORDER BY measured_at, id`,
         )
         .all(userId) as {
@@ -630,9 +629,7 @@ export class Accounts {
           device_maker: string | null;
           device_model: string | null;
           notes_enc: string | null;
-          weight: number;
-          height: number;
-          gender: Gender;
+          body_enc: string;
           created_at: number;
           updated_at: number;
         }[]
@@ -646,7 +643,7 @@ export class Accounts {
       deviceMaker: o.device_maker,
       deviceModel: o.device_model,
       notes: o.notes_enc === null ? null : this.deps.crypto.decrypt(o.notes_enc),
-      bodyWhenAdded: { weight: o.weight, height: o.height, gender: o.gender },
+      bodyWhenAdded: openBody(this.deps.crypto, o.body_enc),
       createdAt: iso(o.created_at),
       updatedAt: iso(o.updated_at),
     }));
@@ -662,9 +659,7 @@ export class Accounts {
         name: this.deps.crypto.decrypt(row.name_enc),
         fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
         chartName: row.chart_name,
-        weight: row.weight,
-        height: row.height,
-        gender: row.gender,
+        ...openBody(this.deps.crypto, row.body_enc),
         acceptedTermsAt: iso(row.accepted_terms_at),
         createdAt: iso(row.created_at),
         announcementsSeenAt: iso(row.announcements_seen_at),

@@ -1,5 +1,6 @@
 // Multi-step input state ("the next text message is a weight"), persisted in SQLite so a
-// restart mid-flow doesn't lose it. One flow per user at a time.
+// restart mid-flow doesn't lose it. One flow per user at a time. Stored encrypted: registration
+// keeps the body data typed so far here.
 
 import type { Gender } from "../lib/alcomath.ts";
 import type { CustomKind } from "../lib/servings.ts";
@@ -43,7 +44,7 @@ export class Pending {
       this.clear(userId);
       return null;
     }
-    return JSON.parse(row.state) as PendingState;
+    return JSON.parse(this.deps.crypto.decrypt(row.state)) as PendingState;
   }
 
   set(userId: string, state: PendingState) {
@@ -52,7 +53,7 @@ export class Pending {
         `INSERT INTO pending (user_id, state, updated_at) VALUES (?, ?, ?)
          ON CONFLICT (user_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
       )
-      .run(userId, JSON.stringify(state), this.deps.now());
+      .run(userId, this.deps.crypto.encrypt(JSON.stringify(state)), this.deps.now());
   }
 
   clear(userId: string) {

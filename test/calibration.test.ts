@@ -22,6 +22,7 @@ import { RESEARCH_CONSENT_VERSION } from "../src/services/research.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
+import { sealBody } from "../src/db/body.ts";
 
 const T0 = Date.parse("2026-11-06T18:00:00Z");
 const BODY: BodyProfile = { weight: 80, height: 180, gender: "mies" };
@@ -283,12 +284,13 @@ describe("the service", () => {
   });
 
   test("at most MAX_OBSERVATIONS per account", () => {
-    const { services, alice, db } = world();
+    const { services, alice, db, crypto } = world();
     const insert = db.query(
-      "INSERT INTO calibration_observations (user_id, measured_at, value, unit, permille, weight, height, gender, created_at, updated_at) VALUES (?, ?, 0, 'permille', 0, 80, 180, 'mies', 0, 0)",
+      "INSERT INTO calibration_observations (user_id, measured_at, value, unit, permille, body_enc, created_at, updated_at) VALUES (?, ?, 0, 'permille', 0, ?, 0, 0)",
     );
+    const body = sealBody(crypto, { weight: 80, height: 180, gender: "mies" });
     db.transaction(() => {
-      for (let i = 0; i < MAX_OBSERVATIONS; i++) insert.run(alice.id, T0 - i);
+      for (let i = 0; i < MAX_OBSERVATIONS; i++) insert.run(alice.id, T0 - i, body);
     })();
     expect(services.calibration.add(alice.id, alice, input())).toBe("full");
   });
