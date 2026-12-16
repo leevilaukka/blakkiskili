@@ -16,7 +16,10 @@ export default defineConfig({
     }),
   ],
   // Chromecast and TV browsers run old Chromium (the cast receiver page crashed on `??=`): compile down.
-  build: { target: ["chrome68", "safari12"] },
+  // Source maps are written but not linked from the scripts ("hidden") and never served
+  // (src/web/static.ts): only the server reads them, to turn browsers' error reports back into
+  // source lines (src/web/sourcemaps.ts).
+  build: { target: ["chrome68", "safari12"], sourcemap: "hidden" },
   server: {
     port: 5173,
     proxy: { "/api": "http://localhost:8081" },

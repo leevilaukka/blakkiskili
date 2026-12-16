@@ -21,6 +21,7 @@ import { CB_MENU } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import { describeError } from "../lib/redact.ts";
+import type { ErrorReporter } from "../ops/errors.ts";
 import { customServing, emojiFor, splitAmount } from "../lib/servings.ts";
 import type { Services } from "../services/index.ts";
 import { D, S } from "../strings.ts";
@@ -86,6 +87,8 @@ export interface DiscordBotOptions {
   barcodeIO?: DiscordBarcodeIO;
   /** Messages to the admins; default: DMs to ADMIN_IDS' discord:<id> entries. index.ts reaches Telegram's too. */
   notifyAdmins?: (html: string) => Promise<void>;
+  /** Interactions that failed go to the admins (src/ops/errors.ts); without it they are only logged. */
+  errors?: ErrorReporter;
 }
 
 interface Option {
@@ -160,13 +163,17 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 
   // One user's interactions in order; nothing blocks the answer to Discord.
   const queues = new Map<string, Promise<void>>();
-  const enqueue = (userId: string, task: () => Promise<void>) => {
+  const reportFailure = (i: Interaction, e: unknown) => {
+    if (opts.errors) opts.errors.report("discord", e, interactionLabel(i));
+    else console.error("Discord interaction failed:", describeError(e));
+  };
+  const enqueue = (userId: string, i: Interaction, task: () => Promise<void>) => {
     // The task starts on a later turn of the event loop: promise callbacks would otherwise run
     // before the acknowledgement is even written, and its synchronous work would delay it.
     const run = (queues.get(userId) ?? Promise.resolve())
       .then(() => Bun.sleep(0))
       .then(task)
-      .catch((e) => console.error("Discord interaction failed:", describeError(e)));
+      .catch((e) => reportFailure(i, e));
     queues.set(userId, run);
     void run.finally(() => {
       if (queues.get(userId) === run) queues.delete(userId);
@@ -202,7 +209,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   }
 
   const failed = (i: Interaction) => (e: unknown) => {
-    console.error("Discord interaction failed:", describeError(e));
+    reportFailure(i, e);
     return api.editOriginal(i.token, htmlMessage(S.error, [], { legacy: legacyOf(i) })).then(
       () => {},
       () => {},
@@ -230,7 +237,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
       if (form) return json({ type: InteractionResponseType.Modal, data: formModal(def.form, form) });
     }
 
-    enqueue(ctx.user.id, async () => {
+    enqueue(ctx.user.id, i, async () => {
       const fresh = ctxOf(i);
       // Starting a command abandons a flow in progress, as on Telegram.
       if (fresh.kili.identityId) services.pending.clear(fresh.kili.identityId);
@@ -247,7 +254,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     const targetId = i.data.target_id ?? "";
     const target = i.data.resolved?.users?.[targetId];
     const name = target ? target.global_name || target.username : D.groups.server;
-    enqueue(ctx.user.id, async () => {
+    enqueue(ctx.user.id, i, async () => {
       const fresh = ctxOf(i);
       await answer(i, fresh, await memberPermillesText(fresh, { id: targetId, name })).catch(failed(i));
     });
@@ -289,7 +296,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
       const node = data.slice(CB_MENU.length);
       const form = formFor(ctx, node);
       if (form) return json({ type: InteractionResponseType.Modal, data: formModal(node, form) });
-      enqueue(ctx.user.id, async () => {
+      enqueue(ctx.user.id, i, async () => {
         const fresh = ctxOf(i);
         const view = await menuNode(fresh, node);
         await answer(i, fresh, view).catch(failed(i));
@@ -297,7 +304,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     } else if (data.startsWith(CHART_PREFIX) || data.startsWith(DEMO_CHART_PREFIX)) {
       const demo = data.startsWith(DEMO_CHART_PREFIX);
       const page = Number.parseInt(data.slice(demo ? DEMO_CHART_PREFIX.length : CHART_PREFIX.length), 10) || 0;
-      enqueue(ctx.user.id, async () => {
+      enqueue(ctx.user.id, i, async () => {
         const fresh = ctxOf(i);
         const now = services.deps.now();
         const reply = demo ? (fresh.kili.platform.admin ? chartReply(demoChartSource(now), now, page, DEMO_CHART_PREFIX) : null) : await chartFor(fresh, page);
@@ -336,7 +343,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     }
     // From a button: update that message. From a command (/tunnus): a new one, only for the person.
     const fromMessage = !!i.message;
-    enqueue(ctx.user.id, async () => {
+    enqueue(ctx.user.id, i, async () => {
       const fresh = ctxOf(i);
       const view = customId.startsWith(FORM_PREFIX) ? await submitForm(fresh, customId.slice(FORM_PREFIX.length), { values, files }) : { text: S.error, keyboard: [] };
       await answer(i, fresh, view).catch(failed(i));
@@ -510,3 +517,24 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 }
 
 export type DiscordBot = ReturnType<typeof createDiscordBot>;
+
+/**
+ * What an interaction was, for an error report: the command, the menu node or the form, never
+ * the options typed or a button's argument (which can hold ids).
+ */
+export function interactionLabel(i: Interaction): string {
+  const customId = i.data?.custom_id ?? "";
+  const data = customId === SELECT_ID ? (i.data?.values?.[0] ?? "") : customId;
+  switch (i.type) {
+    case InteractionType.ApplicationCommand:
+      return `/${i.data?.name ?? "?"}`;
+    case InteractionType.MessageComponent:
+      if (data.startsWith(CB_MENU)) return `menu ${routeNode(data.slice(CB_MENU.length)).node}`;
+      if (data.startsWith(CHART_PREFIX) || data.startsWith(DEMO_CHART_PREFIX)) return "chart page";
+      return "button";
+    case InteractionType.ModalSubmit:
+      return customId.startsWith(FORM_PREFIX) ? `form ${routeNode(customId.slice(FORM_PREFIX.length)).node}` : "form";
+    default:
+      return "interaction";
+  }
+}

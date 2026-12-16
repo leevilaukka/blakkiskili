@@ -13,6 +13,8 @@ import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
 import { writeSnapshot } from "./ops/backup.ts";
 import { startJobs, type Job } from "./ops/scheduler.ts";
+import { CRASH_FILE, CrashLog } from "./ops/crashes.ts";
+import { ErrorReporter } from "./ops/errors.ts";
 import { Products } from "./services/products.ts";
 import { Barcodes } from "./services/barcodes.ts";
 import { GuildIcons } from "./web/photos.ts";
@@ -32,22 +34,29 @@ const config = loadConfig();
 // Bot API URLs contain the token, and network errors carry their URL: never let it reach the logs.
 // The same for the Discord bot's token and the OAuth client secrets (redact.ts also masks
 // Discord interaction tokens, which change with every interaction).
-installLogRedaction([
+const secrets = [
   config.botToken,
   config.discord?.botToken ?? "",
   config.auth.discord?.clientSecret ?? "",
   config.auth.google?.clientSecret ?? "",
   config.auth.microsoft?.clientSecret ?? "",
-]);
+];
+installLogRedaction(secrets);
+if (config.dbPath !== ":memory:") mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
+// Crashes are written next to the database and told to the admins on the next start (ops/crashes.ts).
+const crashLog = new CrashLog(config.dbPath === ":memory:" ? undefined : join(dirname(config.dbPath), CRASH_FILE), {
+  secrets,
+  detectKills: process.env.NODE_ENV === "production",
+});
 // An error nobody caught would be printed by Bun itself, past the redaction above, URL and all
 // (2026-12-10, a deleteWebhook reset at startup). Log it redacted instead and exit, as Bun would.
 for (const event of ["uncaughtException", "unhandledRejection"] as const) {
   process.on(event, (e) => {
     console.error(`Fatal (${event}):`, describeError(e));
+    crashLog.crashed(event, e);
     process.exit(1);
   });
 }
-if (config.dbPath !== ":memory:") mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
 const crypto = createCrypto(config.appSecret);
 const db = openDatabase(config.dbPath, crypto);
 const products = new Products({
@@ -67,9 +76,13 @@ const toAdmins = async (html: string) => {
   await toTelegramAdmins(html);
   await toDiscordAdmins?.(html);
 };
-const bot = createBot(config, services, { notifyAdmins: toAdmins });
+// Errors nothing else handled, in the bots and the website, reach the admins too (ops/errors.ts).
+const errors = new ErrorReporter({ send: (html) => toAdmins(html), secrets, version: config.version?.commit.slice(0, 7) });
+const bot = createBot(config, services, { notifyAdmins: toAdmins, errors });
 toTelegramAdmins = (html) => notifyAdmins(bot.api, config.adminIds, html);
-const discordBot = discordApi ? createDiscordBot(config, services, { api: discordApi, notifyAdmins: toAdmins }) : undefined;
+const discordBot = discordApi ? createDiscordBot(config, services, { api: discordApi, notifyAdmins: toAdmins, errors }) : undefined;
+const crashNews = crashLog.start();
+if (crashNews) void toAdmins(crashNews);
 if (discordBot) console.log("Discord bot: enabled (interactions at /api/discord/interactions)");
 
 // Web Push, for warning inactive accounts that only have a website login. Off unless both VAPID
@@ -172,6 +185,7 @@ if (config.web.enabled) {
             return null;
           }),
       notifyAdmins: toAdmins,
+      errors,
       // Telegram first, then a Discord DM.
       messageAccount: async (accountId, html) =>
         (await messageAccount(bot.api, services, accountId, html)) || (discordApi ? (await dmAccount(discordApi, services, accountId, html)) === "ok" : false),
@@ -215,6 +229,7 @@ const shutdown = async () => {
   // Lets updates that are being handled finish before the database closes
   await (runner?.isRunning() ? runner.stop() : bot.stop()).catch(() => {});
   db.close();
+  crashLog.stopped();
   process.exit(0);
 };
 process.on("SIGINT", shutdown);

@@ -1,6 +1,8 @@
 // What every API handler gets: the request context (one per request) and the shared dependencies
 // (one per app).
 
+import type { ErrorReporter } from "../../ops/errors.ts";
+import type { SourceMaps } from "../sourcemaps.ts";
 import type { BunRequest, Server } from "bun";
 import type { Config } from "../../config.ts";
 import type { IdentityRef } from "../../services/identities.ts";
@@ -51,6 +53,10 @@ export interface WebAppOptions {
   adminIds?: readonly number[];
   /** Sends a Telegram HTML message to the admins (new "Ilmoita virheestä" reports). Never throws. */
   notifyAdmins?: (html: string) => Promise<void>;
+  /** Errors in handlers and what browsers report (/api/client-errors) go to the admins (src/ops/errors.ts). */
+  errors?: ErrorReporter;
+  /** The build's source maps, which turn browsers' error reports back into source lines. */
+  sourceMaps?: SourceMaps;
   /** Sends a Telegram HTML message to an account, in private (an adder was verified). False if it couldn't. Never throws. */
   messageAccount?: (accountId: string, html: string) => Promise<boolean>;
   /** The help, terms and privacy texts as Telegram HTML (bot/context.ts docsHtml), shown at /help, /terms and /privacy. */
@@ -152,6 +158,8 @@ export interface Api {
     barcode: RateLimiter;
     /** Joining a group from the website asks Telegram or Discord, so it has a small budget of its own. */
     join: RateLimiter;
+    /** Browsers' error reports, per client address. */
+    clientError: RateLimiter;
   };
 }
 

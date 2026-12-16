@@ -15,6 +15,7 @@
   import { loadLocal } from "#lib/local/store.ts";
   import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
+  import { installErrorReporting } from "#lib/errorreport.ts";
   import { applyTheme } from "#lib/theme.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
@@ -23,6 +24,8 @@
 
   // Light or dark as chosen in Asetukset (app.html already set it; this also matches the browser bar).
   applyTheme();
+  // Errors nothing caught go to the admins, from every page (screens, Cast and the Activity too).
+  installErrorReporting(() => page.route.id);
 
   // Signing in and signing up happen signed out.
   const onLogin = $derived(["/login", "/signup", "/liity", "/jam"].includes(page.url.pathname) || page.url.pathname.startsWith("/liity/"));
