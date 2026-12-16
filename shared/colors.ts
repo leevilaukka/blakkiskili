@@ -25,8 +25,11 @@ const CHROMA = 0.16;
 const GOLDEN_ANGLE = 137.508;
 const FIRST_HUE = 330; // the first generated hue (a magenta), away from the fixed palette's blues
 
+// sRGB transfer function (IEC 61966-2-1): encoded 0..1 <-> linear light.
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const fromLinear = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+// Relative luminance (Rec. 709 weights) and contrast ratio, as defined by WCAG 2.x:
+// https://www.w3.org/TR/WCAG21/#dfn-relative-luminance
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => toLinear(Number.parseInt(hex.slice(i, i + 2), 16) / 255));
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -36,7 +39,11 @@ const contrast = (a: string, b: string) => {
   return (hi! + 0.05) / (lo! + 0.05);
 };
 
-/** OKLCH to linear sRGB; components outside 0..1 mean the colour is out of gamut. */
+/**
+ * OKLCH to linear sRGB; components outside 0..1 mean the colour is out of gamut.
+ * Matrices from Björn Ottosson's Oklab reference implementation (also in CSS Color 4):
+ * https://bottosson.github.io/posts/oklab/
+ */
 function oklchToLinear(L: number, C: number, hue: number): [number, number, number] {
   const a = C * Math.cos((hue * Math.PI) / 180);
   const b = C * Math.sin((hue * Math.PI) / 180);
