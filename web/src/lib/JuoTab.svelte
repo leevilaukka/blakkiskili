@@ -32,6 +32,18 @@
   const MOVE_CANCEL = 12; // moving this far before the menu opens means it wasn't a hold
   const STAGGER_MS = 35; // each circle sets off this much after the one before it, nearest first
 
+  // The "+" morphs into a tick after a quick drink and back: two strokes (lines 16 long, shown for
+  // `len` of it by their dash), each placed by a start point and angle on the 24-unit icon grid.
+  // The "+"'s across becomes the tick's long side and its upright the short one, both turning 45°.
+  const PLUS = [
+    { at: "5px, 12px", turn: 0, len: 14 },
+    { at: "12px, 5px", turn: 90, len: 14 },
+  ];
+  const TICK = [
+    { at: "9px, 17px", turn: -45, len: 15.56 },
+    { at: "4px, 12px", turn: 45, len: 7.07 },
+  ];
+
   let favorites = $state<FavoriteItem[]>([]);
   let last = $state<DrinkItem | null>(null);
   let open = $state(false);
@@ -237,7 +249,16 @@
   <span
     bind:this={circle}
     class={["-mt-7 flex size-[3.9rem] items-center justify-center rounded-full border-4 border-surface-1 text-white shadow-[0_3px_8px_rgb(0_0_0/28%)] transition-transform duration-[400ms] ease-spring [&_svg]:size-[1.75rem] [&_svg]:stroke-[2.6]", current || open ? "bg-brand-3" : "bg-brand-2", open ? "rotate-45" : "rotate-0"]}
-    ><Icon name={done ? "check" : "plus"} /></span
+    ><svg class="inline-block flex-none fill-none stroke-current [stroke-linecap:round]" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {#each done ? TICK : PLUS as s, i (i)}
+        <line
+          x2="16"
+          class="origin-top-left transition-[transform,stroke-dasharray] duration-[450ms] ease-spring [transform-box:view-box]"
+          style:transform="translate({s.at}) rotate({s.turn}deg)"
+          style:stroke-dasharray="{s.len} 40"
+        />
+      {/each}
+    </svg></span
   >
   <span class="max-w-full truncate">Juo</span>
 </button>
