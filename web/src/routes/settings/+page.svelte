@@ -228,7 +228,7 @@
   });
 
   async function logoutEverywhere() {
-    if (outbox.waiting.length) await flush(); // drinks waiting for a connection: sent first if they can be
+    if (outbox.waiting.length) await flush("manual"); // drinks waiting for a connection: sent first if they can be
     const waiting = outbox.waiting.length ? " Yhteyttä odottavat juomat poistetaan tältä laitteelta." : "";
     if (!(await ask({ text: `Kirjaudutaanko ulos kaikilta laitteilta, myös tältä?${waiting}`, ok: "Kirjaudu ulos", danger: true }))) return;
     outBusy = true;

@@ -12,7 +12,7 @@ import { flush, forgetOutbox, outbox } from "#lib/outbox.svelte.ts";
  */
 export async function logout() {
   if (session.local) return;
-  if (outbox.waiting.length) await flush();
+  if (outbox.waiting.length) await flush("manual");
   const left = outbox.waiting.length;
   if (left) {
     const text = `${left === 1 ? "Yksi juoma odottaa" : `${left} juomaa odottaa`} vielä yhteyttä. Jos kirjaudut ulos nyt, ${left === 1 ? "se poistetaan" : "ne poistetaan"} tältä laitteelta eikä ${left === 1 ? "sitä" : "niitä"} kirjata.`;

@@ -349,7 +349,7 @@
     <span>
       {outbox.waiting.length === 1 ? "Yksi juoma odottaa" : `${outbox.waiting.length} juomaa odottaa`} yhteyttä: {outbox.waiting.map((d) => d.label).join(", ")}. Ne lähtevät itsestään kirjausaikoineen, mutta eivät vielä näy arviossa.
     </span>
-    <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush()}>Lähetä nyt</button>
+    <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush("manual")}>Lähetä nyt</button>
   </div>
 {/if}
 

@@ -71,9 +71,10 @@ export async function responseError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, res.status >= 502 && res.status <= 504 ? "network" : "error");
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(path, {
     method,
+    signal,
     credentials: "same-origin",
     headers: {
       ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -117,7 +118,8 @@ const server = {
   /** "Ilmoita virheestä" on a user-added product. */
   reportCustomProduct: (ean: string, message: string) =>
     request<{ ok: true }>("POST", `/api/barcodes/${encodeURIComponent(ean)}/report`, { message }),
-  log: (drink: LogDrinkRequest) => request<DrinkItem>("POST", "/api/drinks", drink),
+  /** `signal`: the outbox aborts a send that gets no answer in time (#lib/outbox-core.ts). */
+  log: (drink: LogDrinkRequest, signal?: AbortSignal) => request<DrinkItem>("POST", "/api/drinks", drink, signal),
   /** The logbook; see DrinkLog for the parameters. */
   drinks: (filter: { from?: number; to?: number; q?: string; before?: string; limit?: number }) => {
     const params = new URLSearchParams();

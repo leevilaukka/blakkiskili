@@ -2,18 +2,9 @@
 // browser's IndexedDB until they are. Used by the page and by the service worker (Background Sync),
 // so nothing here may touch `window`.
 
-import type { LogDrinkRequest } from "../../../shared/api.ts";
+import type { QueuedDrink } from "./outbox-core.ts";
 
-export interface QueuedDrink {
-  /** The request's own key too (LogDrinkRequest.key): sending it again logs nothing new. */
-  key: string;
-  /** Me.outboxTag of the account it was logged for: only sent while that account is signed in. */
-  owner: string;
-  /** With `at` (when it was tapped) and `key`. */
-  request: LogDrinkRequest & { at: number; key: string };
-  /** What the note and the waiting notice call it. */
-  label: string;
-}
+export type { QueuedDrink };
 
 const DB = "kili-outbox";
 const STORE = "drinks";
