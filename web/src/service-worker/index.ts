@@ -41,7 +41,14 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      // Which build took over: a page running another one offers Päivitä (#lib/serviceworker.ts).
+      // A page already reloaded onto this build (it noticed the deploy by its version poll first)
+      // must not be told again.
+      .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+      .then((windows) => {
+        for (const client of windows) client.postMessage({ type: "kili-activated", version });
+      }),
   );
 });
 

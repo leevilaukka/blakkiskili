@@ -2,7 +2,8 @@
   // "Bläkkiskilistä on uusi versio": a newer build has been deployed while this page was open (an
   // installed app or a tab can stay open for days). Two signs: SvelteKit's poll of
   // _app/version.json (vite.config.ts), checked again when the page comes back into view, and the
-  // deploy's service worker taking over (`swUpdated`, #lib/serviceworker.ts). Päivitä reloads; the
+  // deploy's service worker taking over with another build than this page's (`swUpdated`,
+  // #lib/serviceworker.ts). Päivitä reloads; the
   // banner can be closed, and SvelteKit then loads the new build on the next link anyway.
   import { updated } from "$app/state";
   import { onMount } from "svelte";
