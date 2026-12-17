@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -315,7 +316,7 @@
     <div class={["mb-5 flex items-center gap-3.5", !kept && !listed && "animate-fade-in"]}>
       {#if group.photo}<GroupAvatar {group} large />{/if}
       <div class="min-w-0">
-        <h1 class="w-fit" data-morph="name" data-morph-key={id}>{group.name}</h1>
+        <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
         <p class="mt-1.5 mb-0 text-lg text-secondary">{group.memberCount} jäsentä · {KIND_LABEL[group.kind]}{#if view} · päivittyy automaattisesti ({clock(view.now)}){/if}</p>
       </div>
     </div>

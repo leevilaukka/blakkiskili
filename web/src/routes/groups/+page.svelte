@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -81,7 +82,7 @@
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
   <div class="mb-5">
-    <h1>Ryhmät</h1>
+    <h1 use:largeTitle>Ryhmät</h1>
     <p class="mt-1.5 mb-0 text-lg text-secondary">Ryhmässä näet muiden promillet samassa kuvaajassa, ja näyttölinkillä ne saa myös esimerkiksi tv:hen.</p>
   </div>
   {#if session.local}

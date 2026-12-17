@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageTitle } from "#lib/pagetitle.svelte.ts";
   import "#lib/polyfills.ts";
   import "../app.css";
   import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
@@ -377,6 +378,14 @@
   const currentTab = (href: string) => (href === "/" ? page.url.pathname === "/" : current(href));
   /** Where the bar's marker sits (the tabs are equal fifths); none on Juo, whose circle lights up instead. */
   const markerAt = $derived(tabs.findIndex((t) => t.href !== "/log" && currentTab(t.href)));
+  // Without a connection a slim notice says so at once, as a phone's own apps do, and that drinks
+  // still save (the outbox). The outbox's own notice says it once drinks wait; a local account
+  // works offline anyway.
+  let online = $state(typeof navigator === "undefined" || navigator.onLine);
+  const offlineNotice = $derived(!online && !!session.me && !session.local && !onScreen && outbox.waiting.length === 0);
+
+  // The page's name in the header once its heading has scrolled away (phones only).
+  const titleInHeader = $derived(pageTitle.shown && pageTitle.text !== "");
   // While hidden it stays over the tab it left, so it fades there rather than sliding away.
   let markerLast = 0;
   const markerTab = $derived(markerAt >= 0 ? (markerLast = markerAt) : markerLast);
@@ -387,8 +396,26 @@
 {#snippet brand(href: string, label: string)}
   <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label} aria-keyshortcuts={href === "/" ? "1" : undefined}>
     <img class="block size-[40px] rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
-    <!-- phones have at most one icon beside it (the buttons are the bottom tab bar), so it always fits -->
-    <span class="text-[1.75rem] leading-none font-brand tracking-tight text-wordmark max-[40rem]:text-[1.45rem]">Bläkkiskili</span>
+    <!-- phones have at most one icon beside it (the buttons are the bottom tab bar), so it always fits.
+         There, once the page's big heading has scrolled under the header, the page's name takes
+         the wordmark's place, as an app's bar names its screen (#lib/pagetitle.svelte.ts). -->
+    <span class="grid min-w-0 items-center">
+      <span
+        class={[
+          "col-start-1 row-start-1 text-[1.75rem] leading-none font-brand tracking-tight text-wordmark transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
+          titleInHeader && "max-[40rem]:-translate-y-2 max-[40rem]:opacity-0",
+        ]}>Bläkkiskili</span
+      >
+      {#if pageTitle.text}
+        <span
+          class={[
+            "col-start-1 row-start-1 hidden truncate text-lg leading-tight font-bold text-fg transition-[opacity,translate] duration-300 max-[40rem]:block",
+            titleInHeader ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+          ]}
+          aria-hidden="true">{pageTitle.text}</span
+        >
+      {/if}
+    </span>
   </a>
 {/snippet}
 
@@ -451,6 +478,13 @@
   </div>
 {/if}
 
+<svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
+{#if offlineNotice}
+  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] animate-fade-in [&_svg]:shrink-0" role="status">
+    <Icon name="cloud-off" />
+    <span>Ei yhteyttä. Juomat tallentuvat silti ja lähtevät, kun yhteys palaa.</span>
+  </div>
+{/if}
 {#if !onScreen && outbox.waiting.length > 0}
   <!-- Drinks logged without a connection (#lib/outbox.svelte.ts): they go by themselves, dated when tapped. -->
   <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">

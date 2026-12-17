@@ -5,6 +5,7 @@
   bar (#lib/DrinkNote.svelte) then says what was logged, with Kumoa.
 -->
 <script lang="ts">
+  import { fadeIn } from "./fadein.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -353,6 +354,7 @@
                 width="160"
                 height="192"
                 onerror={() => (broken[pic] = true)}
+                use:fadeIn
               />
               {#if s.badge === null}
                 <!-- Toista's photo keeps its meaning with a small repeat mark. -->

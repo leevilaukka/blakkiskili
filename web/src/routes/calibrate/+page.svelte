@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
@@ -219,7 +220,7 @@
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
     <div class="mb-5">
-      <h1>Kalibrointi</h1>
+      <h1 use:largeTitle>Kalibrointi</h1>
       <p class="mt-1.5 mb-0 text-lg text-secondary">
         Tallenna alkometrin lukemia ja katso, miten ne vastaavat Bläkkiskilin arviota samalla hetkellä. Kokeellinen ominaisuus.
       </p>

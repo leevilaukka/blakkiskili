@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { drinksKey } from "#lib/prefetch.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
@@ -260,15 +261,18 @@
     if (!asked && !(await ask({ text: `Poistetaanko ${d.description} (${dateLabel(d.createdAt)} klo ${clock(d.createdAt)})?`, ok: "Poista", danger: true }))) return;
     busy = true;
     removing = d.id;
+    // Folded away at once, as a phone's own lists do; back in its place if it couldn't be deleted.
+    const at = drinks.findIndex((x) => x.id === d.id);
+    drinks = drinks.filter((x) => x.id !== d.id);
     try {
       await api.remove(d.id);
-      drinks = drinks.filter((x) => x.id !== d.id);
       // The totals cover more than the loaded pages; ask for them again.
       if (typeof filter !== "string") {
         totals = (await api.drinks({ ...filter, limit: 1 })).totals;
         keep(keyOf(filter), { drinks: $state.snapshot(drinks), totals, next });
       }
     } catch (e) {
+      if (at >= 0 && !drinks.some((x) => x.id === d.id)) drinks = [...drinks.slice(0, at), d, ...drinks.slice(at)];
       error = errorText(e);
     } finally {
       busy = false;
@@ -331,7 +335,7 @@
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
     <div class="mb-5">
-      <h1>Juomapäiväkirja</h1>
+      <h1 use:largeTitle>Juomapäiväkirja</h1>
       <p class="mt-1.5 mb-0 text-lg text-secondary">Kaikki merkitsemäsi juomat illoittain. Rajaa ajan tai juoman nimen mukaan.</p>
       {#if !session.local}
         <p class="mt-2 mb-0"><a href="/calibrate">Alkometrimittaukset ja vertailu arvioon (kalibrointi) →</a></p>

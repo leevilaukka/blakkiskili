@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeIn } from "./fadein.ts";
   import type { Snippet } from "svelte";
   import type { ProductItem } from "../../../shared/api.ts";
   import { decimal1 } from "#lib/format.ts";
@@ -30,6 +31,7 @@
         width="160"
         height="192"
         onerror={() => (noPhoto = true)}
+        use:fadeIn
       />
     {/if}
   </div>

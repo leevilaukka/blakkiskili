@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -410,7 +411,7 @@
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
   <div class="mb-5">
-    <h1>Asetukset</h1>
+    <h1 use:largeTitle>Asetukset</h1>
     <p class="mt-1.5 mb-0 text-lg text-secondary">Tunnus <strong>{me.name}</strong>. Painon, pituuden ja sukupuolen perusteella arvioidaan promillet.</p>
   </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount, tick } from "svelte";
   import { flip } from "svelte/animate";
@@ -262,7 +263,7 @@
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
   <div class="mb-5 max-[40rem]:mb-3">
-    <h1>Lisää juoma</h1>
+    <h1 use:largeTitle>Lisää juoma</h1>
     <!-- Phones: hidden, so the first screen holds drinks, not instructions. -->
     <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">Hae Alkon valikoimasta nimellä tai viivakoodilla, valitse valmis juoma tai kirjoita oma. Juoma merkitään valitsemaasi aikaan, oletuksena tähän hetkeen.</p>
   </div>

@@ -95,12 +95,18 @@
     };
   });
 
+  // The row folds away at once, as a phone's own lists do; the estimate follows the server's
+  // answer, and the drink comes back if it couldn't be deleted.
   async function remove(id: number) {
+    if (!dash) return;
+    const before = dash;
+    const without = (dash = { ...dash, session: { ...dash.session, drinks: dash.session.drinks.filter((d) => d.id !== id) } });
     busy = true;
     try {
       await api.remove(id);
       await load();
     } catch (e) {
+      if (dash === without) dash = before; // unless a fresher dashboard arrived meanwhile
       error = errorText(e);
     } finally {
       busy = false;
