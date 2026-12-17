@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { prefetchTabs } from "#lib/prefetch.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onRefresh } from "#lib/refresh.svelte.ts";
   import { updateBadge } from "#lib/badge.ts";
@@ -35,6 +36,7 @@
       dash = fresh;
       error = "";
       void updateBadge(fresh);
+      prefetchTabs();
     } catch (e) {
       error = errorText(e);
     }

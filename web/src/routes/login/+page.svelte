@@ -9,6 +9,7 @@
   import { decodeTelegramResult, goToProvider, goToTelegram, passkeysSupported, signInWithPasskey } from "#lib/logins.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
+  import { lastLogin, noteLoginStart, rememberLogin } from "#lib/lastlogin.ts";
 
   let error = $state("");
   let working = $state(false);
@@ -29,8 +30,15 @@
     if (!names.length) return "";
     return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} tai ${names.at(-1)}`;
   });
+  // The method this browser signed in with last time goes first, apart from the rest.
+  let last = $state<LoginProvider | null>(null);
+  const options = $derived<LoginProvider[]>(["telegram", ...oauth, ...(passkeys ? (["passkey"] as const) : [])]);
+  const recent = $derived(last && options.includes(last) ? last : null);
+  const others = $derived(options.filter((p) => p !== recent));
 
-  async function done() {
+  /** `method`: the one used (`null`: the bot's /web link); left out, the one noted before a redirect. */
+  async function done(method?: LoginProvider | null) {
+    rememberLogin(method);
     session.local = false; // a server session now; a local account on the device stays until moved
     session.me = await api.me();
     await loadAnnouncements();
@@ -54,7 +62,7 @@
     error = "";
     try {
       await api.signInWithLink(token);
-      await done();
+      await done(null);
     } catch (e) {
       error = errorText(e);
       working = false;
@@ -66,7 +74,7 @@
     error = "";
     try {
       await api.signInWithTelegram(user);
-      await done();
+      await done("telegram");
     } catch (e) {
       error = errorText(e);
       working = false;
@@ -77,6 +85,7 @@
     working = true;
     error = "";
     try {
+      noteLoginStart(platform);
       await goToProvider(platform, false); // the browser leaves for the provider's page
     } catch (e) {
       error = errorText(e);
@@ -89,7 +98,7 @@
     error = "";
     passkeyOffer = false;
     try {
-      if (await signInWithPasskey()) return await done();
+      if (await signInWithPasskey()) return await done("passkey");
       passkeyOffer = true;
     } catch (e) {
       error = errorText(e);
@@ -164,6 +173,7 @@
     if (session.miniAppSignup) return goto("/signup", { replaceState: true });
 
     if (handleFragment()) return;
+    last = lastLogin();
 
     // The Telegram button needs the bot's id, and the site's domain registered with BotFather
     // (/setdomain), or Telegram's page says "Bot domain invalid".
@@ -178,6 +188,16 @@
     }
   });
 </script>
+
+{#snippet option(p: LoginProvider, primary: boolean)}
+  {#if p === "telegram"}
+    <button class={["btn justify-center", primary && "btn-primary"]} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
+  {:else if p === "passkey"}
+    <button class={["btn justify-center", primary && "btn-primary"]} onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
+  {:else}
+    <button class={["btn justify-center", primary && "btn-primary"]} onclick={() => withProvider(p)}>{oauthName(p)}</button>
+  {/if}
+{/snippet}
 
 <svelte:head><title>Kirjaudu · Bläkkiskili</title></svelte:head>
 <svelte:window onhashchange={onHashChange} />
@@ -210,14 +230,17 @@
           {/if}
 
           <h2 class="mb-4 mt-0">Kirjaudu sisään tai luo tunnus</h2>
-          <div class="grid gap-2.5">
-            <button class="btn btn-primary justify-center" disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
-            {#each oauth as p (p)}
-              <button class="btn justify-center" onclick={() => withProvider(p)}>{oauthName(p)}</button>
-            {/each}
-            {#if passkeys}
-              <button class="btn justify-center" onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
+          {#if recent}
+            <p class="mb-2 mt-0 text-sm font-semibold text-secondary">Viimeksi käytetty</p>
+            <div class="grid">{@render option(recent, true)}</div>
+            {#if others.length}
+              <p class="mb-2 mt-5 text-sm font-semibold text-secondary">Muut tavat</p>
             {/if}
+          {/if}
+          <div class="grid gap-2.5">
+            {#each others as p (p)}
+              {@render option(p, !recent && p === "telegram")}
+            {/each}
           </div>
 
           {#if passkeyOffer}

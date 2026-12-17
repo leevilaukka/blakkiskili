@@ -7,6 +7,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon from "#lib/Icon.svelte";
   import { createSignupPasskey, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
+  import { rememberLogin } from "#lib/lastlogin.ts";
   import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
   import { checkProfile, LocalError, me as localMe, newLocalData } from "#lib/local/core.ts";
@@ -106,6 +107,7 @@
       } else {
         await api.signup(profile);
       }
+      rememberLogin(method);
       session.local = false;
       session.me = await api.me();
       if (session.miniApp) {

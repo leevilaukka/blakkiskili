@@ -7,7 +7,7 @@
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import { drinkNote, hideNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
+  import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import { favoriteOf } from "#lib/favorites.ts";
@@ -164,24 +164,26 @@
     }
     busy = true;
     error = "";
-    hideNote();
+    // In the note above the tab bar, not at the top of the page: the drink was likely tapped
+    // further down, and without a sign people tapped it again. Shown on the tap, as a phone's own
+    // apps do; the answer then settles it.
+    const when = at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`;
+    const note = pendingNote(`Lisätty: ${label}${when}`);
+    haptic("success");
     try {
       const result = await logDrink(at === undefined ? drink : { ...drink, at }, label);
-      // In the note above the tab bar, not at the top of the page: the drink was likely tapped
-      // further down, and without a sign people tapped it again.
-      haptic("success");
-      const when = at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`;
       if (result.queued) {
-        showNote(`Tallennettu, lähtee kun yhteys palaa: ${label}${when}`, { undo: true, queued: { key: result.queued.key, label } });
+        settleNote(note, `Tallennettu, lähtee kun yhteys palaa: ${label}${when}`, { undo: true, queued: { key: result.queued.key, label } });
         return;
       }
       const added = result.drink;
-      showNote(`Lisätty: ${added.description}${when}`, { undo: true });
+      settleNote(note, `Lisätty: ${added.description}${when}`, { undo: true });
       last = keep("lastDrink", added);
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "log" })); // the tab bar's quick drinks
       if (config?.catalogue && drink.kind === "product") await search(); // recents move to the top
     } catch (e) {
       haptic("error");
+      settleNote(note, null);
       error = errorText(e);
     } finally {
       busy = false;

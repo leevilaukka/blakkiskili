@@ -12,7 +12,7 @@
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { keep } from "#lib/cache.ts";
-  import { drinkNote, hideNote, showNote } from "#lib/drinknote.svelte.ts";
+  import { drinkNote, pendingNote, settleNote } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
@@ -215,25 +215,28 @@
 
   async function logChoice(c: Choice) {
     busy = true;
-    hideNote();
+    const label = c.description.replace(/^Toista: /, "");
+    // Shown and ticked on the release, before the server answers; the answer settles the note.
+    const note = pendingNote(`Lisätty: ${label}`);
+    haptic("success");
+    // The button squashes and springs back with a tick in place of the "+".
+    done = true;
+    clearTimeout(doneTimer);
+    doneTimer = setTimeout(() => (done = false), 900);
+    replay(circle, "animate-pop");
     try {
-      const result = await logDrink(c.drink, c.description.replace(/^Toista: /, ""));
-      haptic("success");
-      // The button squashes and springs back with a tick in place of the "+".
-      done = true;
-      clearTimeout(doneTimer);
-      doneTimer = setTimeout(() => (done = false), 900);
-      replay(circle, "animate-pop");
+      const result = await logDrink(c.drink, label);
       if (result.queued) {
-        showNote(`Tallennettu, lähtee kun yhteys palaa: ${result.queued.label}`, { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
+        settleNote(note, `Tallennettu, lähtee kun yhteys palaa: ${result.queued.label}`, { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
         return;
       }
-      showNote(`Lisätty: ${result.drink.description}`, { undo: true });
+      settleNote(note, `Lisätty: ${result.drink.description}`, { undo: true });
       last = result.drink;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
     } catch (e) {
       haptic("error");
-      showNote(errorText(e), { error: true });
+      done = false;
+      settleNote(note, errorText(e), { error: true });
     } finally {
       busy = false;
     }

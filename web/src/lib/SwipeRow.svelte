@@ -185,7 +185,8 @@
       </button>
     {/if}
   </div>
-  <div class={["relative translate-x-(--x) bg-surface-1 px-4", !dragging && "transition-[translate] duration-[450ms] ease-spring"]}>
+  <!-- a row that has a menu darkens while held (`press`), not while it slides -->
+  <div class={["relative translate-x-(--x) bg-surface-1 px-4", !dragging && "transition-[translate] duration-[450ms] ease-spring", onmenu && !dragging && offset === 0 && "press"]}>
     {@render children()}
   </div>
 </div>

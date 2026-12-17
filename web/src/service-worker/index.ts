@@ -11,6 +11,7 @@ import { self } from "$app/service-worker";
 import { immutable, assets } from "$app/manifest";
 import { version } from "$app/env";
 import { ANSWER_MS, OUTBOX_LOCK } from "../lib/outbox-core.ts";
+import { SHARE_CACHE, SHARED_PHOTO } from "../lib/sharedphoto.ts";
 import { dequeue, queued } from "../lib/outbox-store.ts";
 
 const CACHE = `kili-${version}`;
@@ -40,7 +41,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       // Which build took over: a page running another one offers Päivitä (#lib/serviceworker.ts).
       // A page already reloaded onto this build (it noticed the deploy by its version poll first)
@@ -83,8 +84,38 @@ async function cacheFirst(request: Request, path: string): Promise<Response> {
   return res;
 }
 
+// The manifest's share target posts what was shared to /share (multipart). Text and links go on to
+// the page as ?title=&text=&url=, as a GET share would; a photo (a barcode, #routes/share) waits in
+// SHARE_CACHE on this phone (#lib/sharedphoto.ts), never sent anywhere, until the page reads it and
+// deletes it. src/web/sharepost.ts answers a post that reached the server because no worker ran.
+
+async function receiveShare(request: Request): Promise<Response> {
+  const to = new URLSearchParams();
+  try {
+    const form = await request.formData();
+    for (const name of ["title", "text", "url"]) {
+      const value = form.get(name);
+      if (typeof value === "string" && value) to.set(name, value);
+    }
+    const photo = form.getAll("photo").find((v): v is File => typeof v !== "string" && v.type.startsWith("image/"));
+    if (photo) {
+      const cache = await caches.open(SHARE_CACHE);
+      await cache.put(SHARED_PHOTO, new Response(photo, { headers: { "content-type": photo.type } }));
+      to.set("kuva", "1");
+    }
+  } catch {
+    // nothing readable: the page says nothing was recognised
+  }
+  const query = to.toString();
+  return Response.redirect(new URL(`/share${query ? `?${query}` : ""}`, self.location.origin).href, 303);
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  if (request.method === "POST" && new URL(request.url).pathname === "/share") {
+    event.respondWith(receiveShare(request));
+    return;
+  }
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;

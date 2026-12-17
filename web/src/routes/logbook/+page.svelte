@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { drinksKey } from "#lib/prefetch.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -19,7 +20,7 @@
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
   import Sheet from "#lib/Sheet.svelte";
-  import { hideNote, showNote } from "#lib/drinknote.svelte.ts";
+  import { pendingNote, settleNote } from "#lib/drinknote.svelte.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
   import SwipeRow from "#lib/SwipeRow.svelte";
   import TextField from "#lib/TextField.svelte";
@@ -37,7 +38,7 @@
     { id: "custom", label: "Oma väli" },
   ] as const;
   type Range = (typeof RANGES)[number]["id"];
-  const DEFAULT_RANGE: Range = "30";
+  const DEFAULT_RANGE: Range = "30"; // also logbookDefault in #lib/prefetch.ts
   /** A pause this long starts a new session, as on the front page (SESSION_GAP_MS). */
   const SESSION_GAP_MS = 6 * 3_600_000;
 
@@ -87,7 +88,8 @@
   let generation = 0;
   // The first page of each filter's answer is kept (#lib/cache.ts): back on the page, or on a
   // filter seen before, it is drawn at once and the fresh answer replaces it in place.
-  const keyOf = (f: { from?: number; to?: number; q?: string }) => `drinks:${JSON.stringify(f)}`;
+  // The front page fetches the default view ahead (#lib/prefetch.ts, which has its key).
+  const keyOf = drinksKey;
   // A first visit fades the page in when it arrives; a kept one is there from the start.
   const kept = untrack(() => typeof filter !== "string" && cached(keyOf(filter)) !== undefined);
   function show(log: DrinkLog) {
@@ -233,19 +235,20 @@
     menu = null;
     busy = true;
     error = "";
-    hideNote();
+    const note = pendingNote(`Lisätty: ${d.description}`);
+    haptic("success");
     try {
       const result = await logDrink({ kind: "again", drinkId: d.id }, d.description);
-      haptic("success");
       if (result.queued) {
-        showNote(`Tallennettu, lähtee kun yhteys palaa: ${d.description}`, { undo: true, queued: { key: result.queued.key, label: d.description } });
+        settleNote(note, `Tallennettu, lähtee kun yhteys palaa: ${d.description}`, { undo: true, queued: { key: result.queued.key, label: d.description } });
         return;
       }
-      showNote(`Lisätty: ${result.drink.description}`, { undo: true });
+      settleNote(note, `Lisätty: ${result.drink.description}`, { undo: true });
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "logbook" }));
       await load(filter);
     } catch (e) {
       haptic("error");
+      settleNote(note, null);
       error = errorText(e);
     } finally {
       busy = false;
@@ -377,7 +380,9 @@
     <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]}>
       {#each sessions as s (s.key)}
         <!-- a session whose only drink was deleted folds away whole -->
-        <section class={["card px-4 pt-3 pb-1", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
+        <!-- content-visibility: a session off screen isn't laid out or painted until it nears the
+             view, so years of drinks scroll smoothly; its height is guessed until first drawn, then remembered -->
+        <section class={["card px-4 pt-3 pb-1 [content-visibility:auto] [contain-intrinsic-size:auto_16rem]", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
             <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}

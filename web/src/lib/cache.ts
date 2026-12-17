@@ -23,6 +23,12 @@ export function forget(key: string) {
   answers.delete(key);
 }
 
+let epoch = 0;
+
+/** Changes whenever everything is forgotten: an answer asked for before must not be kept after. */
+export const cacheEpoch = () => epoch;
+
 export function forgetAll() {
   answers.clear();
+  epoch++;
 }

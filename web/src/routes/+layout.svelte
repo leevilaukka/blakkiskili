@@ -267,6 +267,8 @@
     // before SvelteKit's own popstate listener (a capture listener runs first at the window)
     window.addEventListener("popstate", noteBrowserAnimation, { capture: true });
     window.addEventListener("keydown", onShortcut);
+    // Without a touch listener Safari on iOS never applies :active, so rows wouldn't darken (`press`).
+    document.addEventListener("touchstart", () => {}, { passive: true });
     watchKeyboard();
     // the sticky header's line (the `scrolled:` variant)
     const scrolled = () => document.documentElement.toggleAttribute("data-scrolled", window.scrollY > 2);

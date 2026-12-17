@@ -106,7 +106,7 @@
       {#each groups as g (g.id)}
         <li>
           <a
-            class="flex items-center gap-3.5 rounded-sm border border-line bg-surface-1 px-4 py-3.25 text-secondary no-underline shadow-edge transition-colors hover:bg-surface-2"
+            class="flex items-center gap-3.5 rounded-sm border border-line bg-surface-1 px-4 py-3.25 text-secondary no-underline shadow-edge transition-colors hover:bg-surface-2 press"
             href="/groups/{g.id}"
           >
             <GroupAvatar group={g} />

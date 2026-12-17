@@ -33,3 +33,4 @@ paths:
 - Its legend list follows `data`, not the frame: a list rebuilt every frame would restart, and so cancel, the entries' flip, so only the values come from the frame.
 - `#lib/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/SeriesKey.svelte` is a line's colour key.
 - While the board has rows it is the legend: each row shows its SeriesKey (matched by name, so a name two people share gets none and the chart keeps its legend), and the chart's `legend` is off.
+- A finger scrubbing the web chart ticks (`haptic("selection")`) at each full hour and at "now", not at every 15-minute point; never for a mouse.

@@ -15,6 +15,7 @@
   import type { ChartData } from "../../../shared/api.ts";
   import { seriesColor } from "../../../shared/colors.ts";
   import { clock, permille } from "./format.ts";
+  import { haptic } from "./miniapp.ts";
   import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "./motion.ts";
 
   let {
@@ -273,10 +274,17 @@
     });
     return best;
   }
+  /**
+   * A finger dragging along the curve feels each full hour and "now" go by, as a phone's own
+   * charts tick at their points (the 15-minute points would buzz). Not for a mouse.
+   */
+  const ticks = (i: number | null) => i !== null && (times[i]! % 3_600_000 === 0 || times[i] === data.now);
   function pick(e: PointerEvent) {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
+    const was = cursor;
     cursor = nearest(((e.clientX - r.left) / r.width) * W);
     byMouse = e.pointerType === "mouse";
+    if (!byMouse && was !== null && cursor !== was && ticks(cursor)) haptic("selection");
   }
   /** A tap: pointerup rather than pointerdown, so a scroll that starts on the chart shows nothing. */
   function onUp(e: PointerEvent) {

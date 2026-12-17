@@ -29,7 +29,7 @@
       >
         {#if !drinkNote.current.error}<Icon name="check" />{/if}
         <span class="min-w-0 truncate">{drinkNote.current.text}</span>
-        {#if drinkNote.current.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={drinkNote.busy} onclick={undoLast}><Icon name="undo" /> Kumoa</button>{/if}
+        {#if drinkNote.current.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={drinkNote.busy || drinkNote.current.pending} onclick={undoLast}><Icon name="undo" /> Kumoa</button>{/if}
       </p>
     {/key}
   {/if}

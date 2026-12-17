@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { docsHtml } from "../bot/context.ts";
 import { describeError } from "../lib/redact.ts";
+import { sharePost } from "./sharepost.ts";
 import { SourceMaps } from "./sourcemaps.ts";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
@@ -54,6 +55,8 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
       ...app.routes,
     },
     fetch(req) {
+      // the share target, when no service worker took it (src/web/sharepost.ts)
+      if (req.method === "POST" && new URL(req.url).pathname === "/share") return sharePost(req);
       if (req.method !== "GET" && req.method !== "HEAD") return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       if (!site) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       const url = new URL(req.url);

@@ -217,6 +217,16 @@
   transition-property: --spread;
 }
 
+/* A tappable row or card darkens under the finger, as a phone's own lists do (.btn has its own
+   press). A utility, so it wins over the row's own bg-*; iOS shows :active only because the layout
+   listens to touchstart. */
+@utility press {
+  transition: background-color 120ms;
+  &:active {
+    background-color: var(--color-surface-2);
+  }
+}
+
 /* Where an element sits on a circle around its origin: turned --a from straight up, --r out, and
    turned back so it stays upright. animate-fan-out starts from the same functions at zero, so the
    element swings out along the arc instead of flying straight. */

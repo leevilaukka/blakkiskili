@@ -135,6 +135,33 @@ describe("share target", () => {
     // signed out (no local accounts here): nothing
     expect((await w.app(new Request(`${ORIGIN}/api/products/e4006381333931`))).status).toBe(401);
   });
+
+  // The share target posts (multipart); the service worker answers it in the browser. A post that
+  // reached the server (no worker running yet) goes on to the page, its text as GET parameters and
+  // a photo never read.
+  test("a share that reached the server goes on to /share without the photo", async () => {
+    const w = world();
+    const share = async (form: FormData) => {
+      const res = await w.app(new Request(`${ORIGIN}/share`, { method: "POST", body: form }));
+      expect(res.status).toBe(303);
+      return res.headers.get("location");
+    };
+    const text = new FormData();
+    text.set("title", "");
+    text.set("text", "6408430000227");
+    expect(await share(text)).toBe("/share?text=6408430000227");
+    const small = new FormData();
+    small.set("text", "olut");
+    small.set("photo", new File([new Uint8Array(100)], "a.jpg", { type: "image/jpeg" }));
+    expect(await share(small)).toBe("/share?text=olut&kuva=lost");
+    const big = new FormData();
+    big.set("text", "olut");
+    big.set("photo", new File([new Uint8Array(64 * 1024)], "a.jpg", { type: "image/jpeg" }));
+    expect(await share(big)).toBe("/share?kuva=lost");
+    expect((await w.app(new Request(`${ORIGIN}/share`, { method: "POST", body: "x" }))).headers.get("location")).toBe("/share");
+    // only /share takes a post
+    expect((await w.app(new Request(`${ORIGIN}/log`, { method: "POST", body: "x" }))).status).toBe(405);
+  });
 });
 
 describe("web app manifest", () => {

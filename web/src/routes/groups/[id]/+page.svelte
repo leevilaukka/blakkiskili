@@ -336,7 +336,7 @@
             {#each shownMembers as m (m.ref)}
               <!-- holding a member one may edit opens the editor, as the pencil does -->
               <li
-                class={["grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0", canEdit(m) && "select-none [-webkit-touch-callout:none]"]}
+                class={["grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0", canEdit(m) && "press -mx-2 px-2 select-none [-webkit-touch-callout:none]"]}
                 use:hold={canEdit(m) && !busy ? () => (editing = m.ref) : null}
                 animate:flip={{ duration: rowMs() }}
                 in:fly={{ y: -18, duration: rowMs() * 1.3, easing: backOut }}
