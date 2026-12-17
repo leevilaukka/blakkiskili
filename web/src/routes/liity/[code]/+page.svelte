@@ -108,7 +108,7 @@
         </section>
       {/if}
     {:else if !error}
-      <p class="text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
     {/if}
     {#if error}
       <ErrorToast message={error} />

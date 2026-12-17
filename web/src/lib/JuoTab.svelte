@@ -6,15 +6,18 @@
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { keep } from "#lib/cache.ts";
   import { drinkNote, hideNote, showNote } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
-  import { reducedMotion } from "#lib/motion.ts";
+  import { logDrink } from "#lib/outbox.svelte.ts";
+  import { reducedMotion, scrollToTop } from "#lib/motion.ts";
   import { replay } from "#lib/sparkle.ts";
 
   let { current }: { current: boolean } = $props();
@@ -121,8 +124,9 @@
 
   async function refresh() {
     await Promise.all([
-      api.favorites().then((f) => (favorites = f.favorites), () => {}),
-      api.lastDrink().then((r) => (last = r.drink), () => {}),
+      // kept for /log too (#lib/cache.ts), which then opens with them
+      api.favorites().then((f) => (favorites = keep("favorites", f.favorites)), () => {}),
+      api.lastDrink().then((r) => (last = keep("lastDrink", r.drink)), () => {}),
     ]);
   }
 
@@ -204,22 +208,28 @@
       swallowClick = false;
       return;
     }
-    void goto("/log");
+    // tapped again on its own page: back to the top, as the other tabs do
+    if (page.url.pathname === "/log") scrollToTop();
+    else void goto("/log");
   }
 
   async function logChoice(c: Choice) {
     busy = true;
     hideNote();
     try {
-      const added = await api.log(c.drink);
+      const result = await logDrink(c.drink, c.description.replace(/^Toista: /, ""));
       haptic("success");
       // The button squashes and springs back with a tick in place of the "+".
       done = true;
       clearTimeout(doneTimer);
       doneTimer = setTimeout(() => (done = false), 900);
       replay(circle, "animate-pop");
-      showNote(`Lisätty: ${added.description}`, { undo: true });
-      last = added;
+      if (result.queued) {
+        showNote(`Tallennettu, lähtee kun yhteys palaa: ${result.queued.label}`, { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
+        return;
+      }
+      showNote(`Lisätty: ${result.drink.description}`, { undo: true });
+      last = result.drink;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
     } catch (e) {
       haptic("error");

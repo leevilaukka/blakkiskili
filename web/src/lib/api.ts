@@ -92,8 +92,12 @@ async function postText<T>(path: string, text: string): Promise<T> {
   return (await res.json().catch(() => ({}))) as T;
 }
 
+// The same for everyone and fixed until a deploy (which the update banner tells of), and several
+// pages ask for it: one answer per page load, asked again only after a failure.
+let config: Promise<Config> | null = null;
+
 const server = {
-  config: () => request<Config>("GET", "/api/config"),
+  config: () => (config ??= request<Config>("GET", "/api/config").catch((e) => ((config = null), Promise.reject(e)))),
   docs: (page: DocPage) => request<{ blocks: DocBlock[] }>("GET", `/api/docs/${page}`),
   favorites: () => request<Favorites>("GET", "/api/favorites"),
   pinFavorite: (drinkId: number) => request<Favorites>("POST", "/api/favorites", { drinkId }),

@@ -1,10 +1,13 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
+  import { onRefresh } from "#lib/refresh.svelte.ts";
+  import { updateBadge } from "#lib/badge.ts";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import type { Dashboard } from "../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
+  import { cached, keep } from "#lib/cache.ts";
   import { session } from "#lib/session.svelte.ts";
   import Chart from "#lib/Chart.svelte";
   import CountTo from "#lib/CountTo.svelte";
@@ -18,18 +21,25 @@
   const rowMs = $derived(reducedMotion() ? 0 : REORDER_MS);
   const wholeKcal = (n: number) => String(Math.round(n));
 
-  let dash = $state<Dashboard | null>(null);
+  // Back on the page: the last dashboard at once, until the fresh one replaces it.
+  const kept = cached<Dashboard>("dashboard");
+  let dash = $state<Dashboard | null>(kept ?? null);
+  // (A first visit fades the page in when it arrives; a kept one is there from the start.)
   let error = $state("");
   let busy = $state(false);
 
   async function load() {
     try {
-      dash = await api.dashboard();
+      const fresh = keep("dashboard", await api.dashboard());
+      dash = fresh;
       error = "";
+      void updateBadge(fresh);
     } catch (e) {
       error = errorText(e);
     }
   }
+  // pulled down in the app (#lib/PullToRefresh.svelte)
+  $effect(() => onRefresh(load));
 
   onMount(() => {
     load();
@@ -49,7 +59,9 @@
     let lastUpdate = Date.now();
     const source = new EventSource("/api/events");
     source.addEventListener("update", (e) => {
-      dash = JSON.parse((e as MessageEvent).data);
+      const fresh = keep<Dashboard>("dashboard", JSON.parse((e as MessageEvent).data));
+      dash = fresh;
+      void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
       error = "";
       lastUpdate = Date.now();
     });
@@ -99,7 +111,7 @@
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if dash}
-    <div class="grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6">
+    <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
         <!-- Alkometriikka's highlight card: brand-4 with white text, the same in light and dark -->
         <section class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-sm border border-brand-2 bg-brand-4 px-6 pt-5 pb-6 text-white" aria-live="polite">
@@ -167,6 +179,6 @@
       </section>
     </div>
   {:else if !error}
-    <p class="text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
   {/if}
 </main>

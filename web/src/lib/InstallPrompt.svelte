@@ -6,6 +6,7 @@
   import InstallArt, { type InstallArtKind } from "#lib/InstallArt.svelte";
   import { closePopup, install, installMethod, promptInstall, separateStorage } from "#lib/install.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
+  import { dimBars } from "#lib/theme.ts";
   import type { AppInstallMethod } from "../../../shared/api.ts";
 
   let dialog = $state<HTMLDialogElement>();
@@ -19,7 +20,11 @@
     if (open && !dialog.open) {
       method = installMethod();
       dialog.showModal();
-    } else if (!open && dialog.open) dialog.close();
+      dimBars(true); // the browser's bars dim with the page (theme.ts)
+    } else if (!open && dialog.open) {
+      dialog.close();
+      dimBars(false);
+    }
   });
 
   const STEPS: Partial<Record<AppInstallMethod, { art: InstallArtKind; text: string }[]>> = {
@@ -46,7 +51,7 @@
 
 <dialog
   bind:this={dialog}
-  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100%-2rem))] overflow-y-auto rounded-lg border border-line bg-surface-1 p-0 text-fg shadow-[0_12px_40px_rgb(0_0_0/35%)] backdrop:bg-black/55 max-[40rem]:mb-0 max-[40rem]:max-h-[calc(100dvh-1rem)] max-[40rem]:w-full max-[40rem]:max-w-none max-[40rem]:rounded-b-none max-[40rem]:border-x-0 max-[40rem]:border-b-0"
+  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface-1 p-0 text-fg shadow-[0_12px_40px_rgb(0_0_0/35%)] backdrop:bg-black/55 max-[40rem]:mb-0 max-[40rem]:max-h-[calc(100dvh-1rem)] max-[40rem]:w-full max-[40rem]:max-w-none max-[40rem]:rounded-b-none max-[40rem]:border-x-0 max-[40rem]:border-b-0"
   aria-labelledby="install-title"
   oncancel={(e) => {
     e.preventDefault();

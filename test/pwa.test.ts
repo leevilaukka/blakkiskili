@@ -168,3 +168,33 @@ describe("web app manifest", () => {
     expect(shots.some((s) => s.form_factor === "narrow")).toBe(true);
   });
 });
+
+describe("iOS startup images", () => {
+  // app.html's links, written by scripts/pwa-splash.ts
+  const links = [...readFileSync("web/src/app.html", "utf8").matchAll(/<link rel="apple-touch-startup-image" href="%sveltekit\.assets%(\/splash\/[^"]+)" media="([^"]+)"/g)].map((m) => ({
+    src: m[1]!,
+    media: m[2]!,
+  }));
+
+  /** A JPEG's width and height, from its first start-of-frame segment. */
+  function jpegSize(jpeg: Buffer): [number, number] {
+    let at = 2;
+    while (at < jpeg.length) {
+      const marker = jpeg[at + 1]!;
+      if (marker >= 0xc0 && marker <= 0xc3) return [jpeg.readUInt16BE(at + 7), jpeg.readUInt16BE(at + 5)];
+      at += 2 + jpeg.readUInt16BE(at + 2);
+    }
+    throw new Error("no frame");
+  }
+
+  test("one per screen and theme, each the screen's size in pixels", () => {
+    expect(links.length).toBeGreaterThan(20);
+    for (const { src, media } of links) {
+      const [, w, h, r, orientation] = media.match(/device-width: (\d+)px\) and \(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\) and \(orientation: (\w+)\)/)!;
+      const [pw, ph] = [Number(w) * Number(r), Number(h) * Number(r)];
+      expect(jpegSize(readFileSync(`web/static${src}`))).toEqual(orientation === "portrait" ? [pw, ph] : [ph, pw]);
+    }
+    expect(new Set(links.map((l) => l.media)).size).toBe(links.length);
+    expect(links.filter((l) => l.media.includes("prefers-color-scheme: dark")).length * 2).toBe(links.length);
+  });
+});

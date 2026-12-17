@@ -49,7 +49,7 @@
     {#if error}
       <ErrorToast message={error} />
     {:else if !loaded}
-      <p class="text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
     {/if}
     {#each groups as g}
       {#if g.type === "section"}

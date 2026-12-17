@@ -106,8 +106,17 @@ export function drinkRoutes({ services }: Api): Routes {
       }
       at = Math.min(r.at, t);
     }
+    // The website's key (its offline outbox): the same drink sent again answers with the one logged.
+    const key = r.key;
+    if (key !== undefined && (typeof key !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(key))) return fail(400, "bad_request");
+    if (key) {
+      const logged = drinks.byKey(id, key);
+      if (logged) return json(toItem(logged), 200);
+    }
     const added = addDrink(services, id, r, at);
-    return added instanceof Response ? added : json(toItem(added), 201);
+    if (added instanceof Response) return added;
+    if (key) drinks.setKey(id, added.id, key); // nothing awaited since the lookup: no other request in between
+    return json(toItem(added), 201);
   }
 
   /** A session's curve: from an hour before the first drink until the estimate is long gone (at most 12 h after the last), never past now. */

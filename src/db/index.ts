@@ -588,6 +588,14 @@ const MIGRATIONS: Migration[] = [
     PRIMARY KEY (day, event, source, method)
   ) STRICT;
   `,
+
+  /* 35: drinks sent again by the website's offline outbox */ `
+  -- A random key the website gives a drink it logs (web/src/lib/outbox.ts), so a drink sent again
+  -- after a lost answer (a connection that dropped, the app sending its queue later) is recognised
+  -- and not logged twice. NULL for drinks logged any other way.
+  ALTER TABLE drinks ADD COLUMN client_key TEXT;
+  CREATE UNIQUE INDEX drinks_client_key ON drinks (user_id, client_key) WHERE client_key IS NOT NULL;
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

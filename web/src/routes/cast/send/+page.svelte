@@ -94,7 +94,7 @@
     {#if status === "unavailable"}
       <p class="m-0" role="alert">{message}</p>
     {:else if status === "loading"}
-      <p class="m-0 text-secondary">Ladataan…</p>
+      <p class="m-0 animate-fade-in-late text-secondary">Ladataan…</p>
     {:else if status === "casting"}
       <p class="m-0" role="status">Näytetään: {device}. Voit sulkea tämän sivun, näyttö jatkaa itsestään. Lähetys päättyy, kun linkki vanhenee tai kaikki ovat olleet tunnin ajan nollassa.</p>
       <button class="btn" onclick={stop}><Icon name="x" /> Lopeta lähetys</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
@@ -178,7 +179,7 @@
 
   /** Verified adders have no limit on adding products. */
   async function setTrusted(a: AdminAdder, trusted: boolean) {
-    if (!trusted && !confirm(`Perutaanko käyttäjän ${a.name} vahvistus? Hän voi sen jälkeen lisätä enintään ${view?.adders.limit} tuotetta.`)) return;
+    if (!trusted && !(await ask({ text: `Perutaanko käyttäjän ${a.name} vahvistus? Hän voi sen jälkeen lisätä enintään ${view?.adders.limit} tuotetta.`, ok: "Peru vahvistus", danger: true }))) return;
     busy = true;
     try {
       const r = await api.adminTrustAdder(a.ref, trusted);
@@ -228,7 +229,7 @@
 
   async function restrict() {
     if (!target) return;
-    if (scope === "all" && !confirm(`Estetäänkö käyttäjältä ${target.name} koko palvelu ${until(hours === null ? null : Date.now() + hours * 3600_000)}? Hän voi silti ladata ja poistaa tietonsa.`)) return;
+    if (scope === "all" && !(await ask({ text: `Estetäänkö käyttäjältä ${target.name} koko palvelu ${until(hours === null ? null : Date.now() + hours * 3600_000)}? Hän voi silti ladata ja poistaa tietonsa.`, ok: "Estä", danger: true }))) return;
     busy = true;
     error = "";
     try {
@@ -245,7 +246,7 @@
   }
 
   async function lift(a: AdminAccount, s: RestrictionScope) {
-    if (!confirm(`Poistetaanko käyttäjän ${a.name} rajoitus (${SCOPES[s].toLowerCase()})?`)) return;
+    if (!(await ask({ text: `Poistetaanko käyttäjän ${a.name} rajoitus (${SCOPES[s].toLowerCase()})?`, ok: "Poista rajoitus" }))) return;
     busy = true;
     error = "";
     try {
@@ -260,7 +261,7 @@
   }
 
   async function removeProduct(p: AdminProduct) {
-    if (!confirm(`Poistetaanko tuote ${p.name} (${p.ean}) kaikilta? Jo kirjatut juomat säilyvät.`)) return;
+    if (!(await ask({ text: `Poistetaanko tuote ${p.name} (${p.ean}) kaikilta? Jo kirjatut juomat säilyvät.`, ok: "Poista", danger: true }))) return;
     busy = true;
     try {
       await api.adminDeleteProduct(p.ean);
@@ -287,7 +288,7 @@
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if view}
-    <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Ylläpidon näkymät">
+    <div class="mb-4 flex gap-1 overflow-x-auto overscroll-x-contain border-b border-line" role="tablist" aria-label="Ylläpidon näkymät">
       <button id="admin-tab-overview" role="tab" aria-selected={activeTab === "overview"} aria-controls="admin-panel-overview" tabindex={activeTab === "overview" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "overview" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "overview")} onkeydown={(event) => moveTab(event, "overview")}>Yhteenveto</button>
       <button id="admin-tab-analytics" role="tab" aria-selected={activeTab === "analytics"} aria-controls="admin-panel-analytics" tabindex={activeTab === "analytics" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "analytics" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "analytics")} onkeydown={(event) => moveTab(event, "analytics")}>Tunnusluvut ja vienti</button>
       <button id="admin-tab-products" role="tab" aria-selected={activeTab === "products"} aria-controls="admin-panel-products" tabindex={activeTab === "products" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "products" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "products")} onkeydown={(event) => moveTab(event, "products")}>Tuotteet ja ilmoitukset{#if view.reported.length}<span class={count} aria-label="Ilmoitettuja tuotteita: {n.format(view.reported.length)}">{n.format(view.reported.length)}</span>{/if}</button>
@@ -670,6 +671,6 @@
       </div>
     {/if}
   {:else if !error}
-    <p class="text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
   {/if}
 </main>

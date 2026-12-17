@@ -1,9 +1,11 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
+  import { onRefresh } from "#lib/refresh.svelte.ts";
   import { onMount } from "svelte";
   import type { GroupSummary } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { cached, keep } from "#lib/cache.ts";
   import GroupAvatar from "#lib/GroupAvatar.svelte";
   import Icon from "#lib/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
@@ -14,7 +16,10 @@
     goto("/login");
   }
 
-  let groups = $state<GroupSummary[] | null>(null);
+  // Back on the page: the list as last seen at once, until the fresh one replaces it.
+  const kept = cached<GroupSummary[]>("groups");
+  let groups = $state<GroupSummary[] | null>(kept ?? null);
+  // (A first visit fades the list in when it arrives; a kept one is there from the start.)
   let error = $state("");
   let name = $state("");
   let invite = $state("");
@@ -25,11 +30,12 @@
 
   async function load() {
     try {
-      groups = (await api.groups()).groups;
+      groups = keep("groups", (await api.groups()).groups);
     } catch (e) {
       error = errorText(e);
     }
   }
+  $effect(() => onRefresh(() => !session.local && load()));
   onMount(() => {
     // Only the "add the bot" links depend on this, so a failure just leaves them out.
     void api.config().then((c) => {
@@ -92,11 +98,11 @@
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if groups === null}
-    <p class="text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
   {:else if groups.length === 0}
-    <p class="card text-secondary">Et ole vielä missään ryhmässä. Luo ryhmä tai liity kutsulinkillä. Telegram-ryhmät ilmestyvät tänne, kun sanot ryhmässä /moro tai avaat ryhmän sivun, esimerkiksi näytön QR-koodilla.</p>
+    <p class={["card text-secondary", !kept && "animate-fade-in"]}>Et ole vielä missään ryhmässä. Luo ryhmä tai liity kutsulinkillä. Telegram-ryhmät ilmestyvät tänne, kun sanot ryhmässä /moro tai avaat ryhmän sivun, esimerkiksi näytön QR-koodilla.</p>
   {:else}
-    <ul class="mb-6 grid gap-2">
+    <ul class={["mb-6 grid gap-2", !kept && "animate-fade-in"]}>
       {#each groups as g (g.id)}
         <li>
           <a
@@ -129,7 +135,7 @@
       <h2>Liity kutsulla</h2>
       <form class="flex gap-2" onsubmit={join}>
         <label class="sr-only" for="invite">Kutsulinkki tai koodi</label>
-        <input id="invite" type="text" bind:value={invite} placeholder="Liitä kutsulinkki tai koodi" required autocomplete="off" />
+        <input id="invite" type="text" bind:value={invite} placeholder="Liitä kutsulinkki tai koodi" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <button class="btn" disabled={busy} type="submit">Liity</button>
       </form>
     </section>

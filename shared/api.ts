@@ -45,6 +45,12 @@ export interface Me {
    * "reports" reporting them 403 reports_restricted. Local accounts have none.
    */
   restrictions: MeRestriction[];
+  /**
+   * Names this account to its own browser, and to nothing else (a hash of the account's id): the
+   * website's offline outbox sends a queued drink only while the same account is signed in. None for
+   * a local account, which queues nothing.
+   */
+  outboxTag?: string;
 }
 
 export interface MeRestriction {
@@ -257,6 +263,11 @@ export type LogDrinkRequest = (
 ) & {
   /** When the drink was had (epoch ms), for forgotten drinks: at most a week ago, never in the future. Default: now. */
   at?: number;
+  /**
+   * A random key (16–64 of A–Z, a–z, 0–9, _ and -) from the website's offline outbox: the same key
+   * again answers 200 with the drink logged the first time instead of logging another.
+   */
+  key?: string;
 };
 
 /** A pinned drink (GET /api/favorites): logging it adds the same amount again. */

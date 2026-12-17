@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { onRefresh } from "#lib/refresh.svelte.ts";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { backOut } from "svelte/easing";
   import { fly } from "svelte/transition";
   import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
+  import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
   import CountTo from "#lib/CountTo.svelte";
@@ -22,10 +25,17 @@
   const KIND_LABEL = { telegram: "Telegram-ryhmä", discord: "Discord-palvelin", web: "Verkkoryhmä" } as const;
 
   const id = page.params.id!;
-  let view = $state<GroupView | null>(null);
+  // Back on the page: the group as last seen at once, until the stream's first update replaces it.
+  const viewKey = `group:${id}`;
+  const kept = cached<GroupView>(viewKey);
+  let view = $state<GroupView | null>(kept ?? null);
+  // (A first visit fades the page in when it arrives; a kept one is there from the start.)
+  $effect(() => {
+    if (view) keep(viewKey, $state.snapshot(view));
+  });
   let error = $state("");
   let busy = $state(false);
-  let rename = $state("");
+  let rename = $state(kept?.group.name ?? "");
   let hours = $state("24");
   /** Links are only shown right after they are made: the server keeps just a hash. */
   let fresh = $state<{ kind: "invite" | "screen"; url: string } | null>(null);
@@ -78,6 +88,8 @@
     // Deleted, or you were removed: back to the list.
     s.addEventListener("end", () => {
       s.close();
+      forget(viewKey);
+      forget("groups");
       goto("/groups", { replaceState: true });
     });
     s.onerror = async () => {
@@ -86,6 +98,7 @@
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) {
           s.close();
+          forget(viewKey);
           // Never in it (a QR code or link from a screen): Telegram or Discord says first whether they are in the chat or server, and only then is anything shown.
           if (view) return goto("/groups", { replaceState: true });
           try {
@@ -101,6 +114,19 @@
     };
   }
 
+  // Pulled down in the app (#lib/PullToRefresh.svelte): the group as it is now, and the live
+  // stream again if it had stopped.
+  $effect(() =>
+    onRefresh(async () => {
+      try {
+        view = await api.group(id);
+        error = "";
+      } catch (e) {
+        error = errorText(e);
+      }
+      if (source?.readyState === EventSource.CLOSED) connect();
+    }),
+  );
   onMount(() => {
     canCast().then((can) => (castOffered = can));
     connect();
@@ -172,8 +198,8 @@
   }
 
   const startJam = () => run(async () => (view = await api.startJam(id, JAM_LENGTHS[jamLength]!.hours())));
-  const endJam = () => {
-    if (!confirm("Perutaanko pikakutsu? Linkillä ei voi enää liittyä. Jo liittyneet pysyvät ryhmässä.")) return;
+  const endJam = async () => {
+    if (!(await ask({ text: "Perutaanko pikakutsu? Linkillä ei voi enää liittyä. Jo liittyneet pysyvät ryhmässä.", ok: "Peru pikakutsu", danger: true }))) return;
     void run(async () => (view = await api.endJam(id)));
   };
   async function shareJam() {
@@ -209,8 +235,8 @@
     { value: "absent", label: "En lainkaan" },
   ];
   const SCREEN_TAGS: Record<ScreenPresence, string | null> = { name: null, anonymous: "nimetön näytöillä", absent: "ei näytöillä" };
-  const remove = (ref: string, name: string) => {
-    if (!confirm(`Poistetaanko ${name} ryhmästä?`)) return;
+  const remove = async (ref: string, name: string) => {
+    if (!(await ask({ text: `Poistetaanko ${name} ryhmästä?`, ok: "Poista ryhmästä", danger: true }))) return;
     return run(async () => {
       await api.removeMember(id, ref);
       editing = null;
@@ -235,13 +261,20 @@
   /** The member whose role and removal are open. */
   let editing = $state<string | null>(null);
   const setRole = (ref: string, role: AssignableRole) => run(async () => (view = await api.setMemberRole(id, ref, role)));
+  /** Out of the group: neither it nor the list as kept shows it again. */
+  function gone() {
+    forget(viewKey);
+    forget("groups");
+    goto("/groups");
+  }
+
   const leave = async () => {
-    if (!confirm("Poistutaanko ryhmästä?")) return;
-    if (await run(() => api.leaveGroup(id))) goto("/groups");
+    if (!(await ask({ text: "Poistutaanko ryhmästä?", ok: "Poistu", danger: true }))) return;
+    if (await run(() => api.leaveGroup(id))) gone();
   };
   const destroy = async () => {
-    if (!confirm("Poistetaanko ryhmä kaikilta? Tätä ei voi perua.")) return;
-    if (await run(() => api.deleteGroup(id))) goto("/groups");
+    if (!(await ask({ text: "Poistetaanko ryhmä kaikilta? Tätä ei voi perua.", ok: "Poista ryhmä", danger: true }))) return;
+    if (await run(() => api.deleteGroup(id))) gone();
   };
 </script>
 
@@ -273,7 +306,7 @@
       <a class="btn" href="/groups">Omiin ryhmiin</a>
     </section>
   {:else if view}
-    <div class="mb-5 flex items-center gap-3.5">
+    <div class={["mb-5 flex items-center gap-3.5", !kept && "animate-fade-in"]}>
       {#if view.group.photo}<GroupAvatar group={view.group} large />{/if}
       <div class="min-w-0">
         <h1>{view.group.name}</h1>
@@ -281,7 +314,7 @@
       </div>
     </div>
 
-    <div class="grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6">
+    <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
         <section class="card" aria-label="Ryhmän promillekuvaaja">
           {#if view.chart.lines.length}
@@ -473,7 +506,7 @@
       </div>
     </div>
   {:else if !error}
-    <p class="text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
   {/if}
 </main>
 

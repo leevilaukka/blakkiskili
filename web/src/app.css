@@ -90,6 +90,8 @@
      Give it ~450-500ms: the settle is part of the curve. */
   --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --animate-fade-in: fade-in 160ms ease-out both;
+  /* "Ladataan…": only once a wait has lasted, so a quick answer never flashes it before the page. */
+  --animate-fade-in-late: fade-in 200ms ease-out 400ms both;
   --animate-rise-in: rise-in 260ms var(--ease-spring) both;
   /* JuoTab's quick drinks: from the button out to rotate(--a) at --r, swinging along the arc. */
   --animate-fan-out: fan-out 480ms var(--ease-spring) both;
@@ -300,6 +302,23 @@
     line-height: 1.45;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* No double-tap zoom (two quick taps on a drink would zoom the page on iPhones); pinching still
+       zooms. Touch-action applies through the ancestors, so this covers the whole page. */
+    touch-action: manipulation;
+    /* a jump to an anchor (#viivakoodi) stops below the sticky header */
+    scroll-padding-top: 4.5rem;
+  }
+
+  /* #lib/PullToRefresh.svelte is on: the page doesn't bounce or glow at its top edge as well. */
+  :root[data-pull] {
+    overscroll-behavior-y: none;
+  }
+
+  /* An open sheet or dialog: the page behind doesn't scroll (phones; elsewhere the scrollbar would jump) */
+  @media (pointer: coarse) {
+    html:has(dialog[open]) {
+      overflow: hidden;
+    }
   }
 
   *,
@@ -578,4 +597,153 @@
       min-height: 40px;
     }
   }
+
+  /* #lib/Sheet.svelte: a modal <dialog> that pops in the middle, and on phones rises from the bottom
+     and can be pulled down (data-pulling, the finger's offset as `translate`). data-closing plays
+     the way out before the dialog closes. Opening animates from @starting-style; a browser without
+     it just shows the sheet. */
+  .sheet {
+    margin: auto;
+    width: min(28rem, calc(100% - 2rem));
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+    color: var(--color-fg);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+    transition:
+      opacity 180ms ease-out,
+      scale 400ms var(--ease-spring),
+      translate 340ms cubic-bezier(0.2, 0, 0, 1);
+    &::backdrop {
+      background: rgb(0 0 0 / 55%); /* theme.ts dimBars darkens the bars as much */
+      transition: opacity 220ms ease-out;
+    }
+    &[data-pulling] {
+      transition: none;
+    }
+    &[data-closing] {
+      opacity: 0;
+      scale: 0.96;
+      transition-duration: 140ms;
+      transition-timing-function: ease-in;
+    }
+    &[data-closing]::backdrop {
+      opacity: 0;
+    }
+  }
+  @starting-style {
+    .sheet[open] {
+      opacity: 0;
+      scale: 0.96;
+    }
+    .sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (width < 40rem) {
+    .sheet {
+      margin: auto 0 0;
+      width: 100%;
+      max-height: calc(100dvh - 1rem - var(--inset-top));
+      border-width: 1px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      padding-bottom: var(--inset-bottom);
+      box-shadow: 0 -4px 24px rgb(0 0 0 / 25%);
+    }
+    .sheet[data-closing] {
+      opacity: 1;
+      scale: 1;
+      translate: 0 100%;
+      transition-duration: 220ms;
+      transition-timing-function: cubic-bezier(0.3, 0, 1, 1);
+    }
+    @starting-style {
+      .sheet[open] {
+        opacity: 1;
+        scale: 1;
+        translate: 0 100%;
+      }
+    }
+  }
 }
+
+/* ---- going from page to page (+layout.svelte's onNavigate, where View Transitions work) ----
+   The page slides a little and fades, towards where it came from going back (data-nav="back") and
+   onwards otherwise; between the phones' tabs, by their order. What stays (the header, the tab bar,
+   the drink note, the toasts) is named only while navigating (the `navigating:` variant) and kept
+   still: its new state shows at once, without the old one fading under it. */
+@custom-variant navigating (:root[data-nav] &);
+
+::view-transition-old(root) {
+  animation:
+    90ms linear both vt-fade-out,
+    300ms cubic-bezier(0.2, 0, 0, 1) both vt-to-start;
+}
+::view-transition-new(root) {
+  animation:
+    210ms linear 90ms both vt-fade-in,
+    300ms cubic-bezier(0.2, 0, 0, 1) both vt-from-end;
+}
+:root[data-nav="back"]::view-transition-old(root) {
+  animation-name: vt-fade-out, vt-to-end;
+}
+:root[data-nav="back"]::view-transition-new(root) {
+  animation-name: vt-fade-in, vt-from-start;
+}
+::view-transition-group(site-header),
+::view-transition-group(tab-bar),
+::view-transition-group(drink-note),
+::view-transition-group(toasts),
+::view-transition-new(site-header),
+::view-transition-new(tab-bar),
+::view-transition-new(drink-note),
+::view-transition-new(toasts) {
+  animation: none;
+}
+::view-transition-old(site-header),
+::view-transition-old(tab-bar),
+::view-transition-old(drink-note),
+::view-transition-old(toasts) {
+  display: none;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-to-start {
+  to {
+    transform: translateX(-30px);
+  }
+}
+@keyframes vt-to-end {
+  to {
+    transform: translateX(30px);
+  }
+}
+@keyframes vt-from-end {
+  from {
+    transform: translateX(30px);
+  }
+}
+@keyframes vt-from-start {
+  from {
+    transform: translateX(-30px);
+  }
+}
+
+/* While the on-screen keyboard is up (#lib/keyboard.ts): the phones' tab bar steps aside. */
+@custom-variant keyboard (:root[data-keyboard] &);
+
+/* The page is scrolled down (+layout.svelte): the sticky header shows its bottom line. */
+@custom-variant scrolled (:root[data-scrolled] &);

@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onMount, tick } from "svelte";
+  import { onRefresh } from "#lib/refresh.svelte.ts";
+  import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import type { ChartData, DrinkItem, DrinkLog, FavoriteItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { cached, keep } from "#lib/cache.ts";
   import { clock, decimal1 } from "#lib/format.ts";
   import Chart from "#lib/Chart.svelte";
   import { favoriteOf } from "#lib/favorites.ts";
@@ -15,8 +18,10 @@
   import { replay, sparkle } from "#lib/sparkle.ts";
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
+  import SwipeRow from "#lib/SwipeRow.svelte";
   import TextField from "#lib/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
+  import { blurOnEnter } from "#lib/keyboard.ts";
 
   // The filters live in the address (?range=&from=&to=&q=), so a view can be bookmarked and
   // survives a reload. Days are the browser's: the API takes plain timestamps.
@@ -77,6 +82,16 @@
   let error = $state("");
   // Answers to an older filter are dropped when they come back late.
   let generation = 0;
+  // The first page of each filter's answer is kept (#lib/cache.ts): back on the page, or on a
+  // filter seen before, it is drawn at once and the fresh answer replaces it in place.
+  const keyOf = (f: { from?: number; to?: number; q?: string }) => `drinks:${JSON.stringify(f)}`;
+  // A first visit fades the page in when it arrives; a kept one is there from the start.
+  const kept = untrack(() => typeof filter !== "string" && cached(keyOf(filter)) !== undefined);
+  function show(log: DrinkLog) {
+    drinks = log.drinks;
+    totals = log.totals;
+    next = log.next;
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function setParams(changes: Record<string, string | undefined>) {
@@ -115,13 +130,14 @@
       next = null;
       return;
     }
-    loading = true;
+    const key = keyOf(f);
+    const known = cached<DrinkLog>(key);
+    if (known) show(known);
+    loading = !known; // a kept answer isn't dimmed while it is checked
     try {
-      const log = await api.drinks(f);
+      const log = keep(key, await api.drinks(f));
       if (mine !== generation) return;
-      drinks = log.drinks;
-      totals = log.totals;
-      next = log.next;
+      show(log);
       error = "";
     } catch (e) {
       if (mine === generation) error = errorText(e);
@@ -130,6 +146,8 @@
     }
   }
 
+  // pulled down in the app (#lib/PullToRefresh.svelte): the same filter again
+  $effect(() => onRefresh(() => load(filter)));
   $effect(() => {
     void load(filter);
   });
@@ -155,28 +173,29 @@
   const whole = (n: number) => String(Math.round(n));
 
   /** Drinks pinned already show a filled star, which takes them off. */
-  let favorites = $state<FavoriteItem[]>([]);
-  onMount(() => void api.favorites().then((f) => (favorites = f.favorites), () => {}));
+  let favorites = $state<FavoriteItem[]>(cached<FavoriteItem[]>("favorites") ?? []);
+  onMount(() => void api.favorites().then((f) => (favorites = keep("favorites", f.favorites)), () => {}));
 
-  async function toggleFavorite(d: DrinkItem, e: MouseEvent) {
-    const button = e.currentTarget as HTMLElement;
+  /** From the row's star button or a swipe on the row: `from` is in the row, to find its star. */
+  async function toggleFavorite(d: DrinkItem, from: Element) {
+    const row = from.closest("li");
     const pinned = favoriteOf(d, favorites);
     busy = true;
     error = "";
     try {
       if (pinned) {
-        favorites = (await api.unpinFavorite(pinned.id)).favorites;
+        favorites = keep("favorites", (await api.unpinFavorite(pinned.id)).favorites);
         notice = `Poistettu suosikeista: ${pinned.description}`;
         return;
       }
       const r = await api.pinFavorite(d.id);
-      favorites = r.favorites;
+      favorites = keep("favorites", r.favorites);
       notice =
         r.result === "added" ? `Lisätty suosikkeihin: ${d.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku Juo-sivulla.`;
       if (r.result === "added") {
         haptic("success");
         await tick(); // its star is the filled one now
-        const star = button.querySelector("svg");
+        const star = row?.querySelector("[data-star] svg") ?? null;
         replay(star, "animate-pop");
         if (star) sparkle(star);
       }
@@ -193,15 +212,19 @@
   let removing = $state<number | null>(null);
   const foldMs = (id?: number) => (reducedMotion() || removing === null || (id !== undefined && id !== removing) ? 0 : REORDER_MS);
 
-  async function remove(d: DrinkItem) {
-    if (!confirm(`Poistetaanko ${d.description} (${dateLabel(d.createdAt)} klo ${clock(d.createdAt)})?`)) return;
+  /** A swipe's Poista was asked already (the row had to be opened on it first). */
+  async function remove(d: DrinkItem, asked = false) {
+    if (!asked && !(await ask({ text: `Poistetaanko ${d.description} (${dateLabel(d.createdAt)} klo ${clock(d.createdAt)})?`, ok: "Poista", danger: true }))) return;
     busy = true;
     removing = d.id;
     try {
       await api.remove(d.id);
       drinks = drinks.filter((x) => x.id !== d.id);
       // The totals cover more than the loaded pages; ask for them again.
-      if (typeof filter !== "string") totals = (await api.drinks({ ...filter, limit: 1 })).totals;
+      if (typeof filter !== "string") {
+        totals = (await api.drinks({ ...filter, limit: 1 })).totals;
+        keep(keyOf(filter), { drinks: $state.snapshot(drinks), totals, next });
+      }
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -295,7 +318,7 @@
       <div class="relative flex items-center">
         <Icon name="search" class="pointer-events-none absolute left-2.75 text-muted" />
         <label class="sr-only" for="q">Hae juoman nimellä</label>
-        <input id="q" class="pl-8.75" type="search" placeholder="Hae juoman nimellä, esim. karhu" bind:value={search} oninput={onSearch} autocomplete="off" maxlength="80" />
+        <input id="q" class="pl-8.75" type="search" placeholder="Hae juoman nimellä, esim. karhu" bind:value={search} oninput={onSearch} autocomplete="off" maxlength="80" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
       </div>
     </section>
 
@@ -303,7 +326,7 @@
     {#if notice}<p class="notice" role="status"><Icon name="check" /> <span>{notice}</span></p>{/if}
 
     {#if totals}
-      <div class="my-4 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5" aria-live="polite">
+      <div class={["my-4 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5", !kept && "animate-fade-in"]} aria-live="polite">
         <Stat label="Juomia" value={totals.count} format={whole} />
         <Stat label="Annoksia" value={totals.standardDrinks} format={decimal1} sub={totals.sessions > 1 ? `${decimal1(totals.standardDrinks / totals.sessions)} / kerta` : undefined} />
         <Stat label="Juomakertoja" value={totals.sessions} format={whole} />
@@ -314,7 +337,7 @@
     <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]}>
       {#each sessions as s (s.key)}
         <!-- a session whose only drink was deleted folds away whole -->
-        <section class="card px-4 pt-3 pb-1" aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
+        <section class={["card px-4 pt-3 pb-1", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
             <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}
@@ -327,14 +350,18 @@
           <ul>
             {#each s.drinks as d (d.id)}
               {@const pinned = favoriteOf(d, favorites)}
-              <li class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
+              <!-- edge to edge of the card, so what a swipe uncovers fills the width -->
+              <li class="-mx-4" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
+                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel="Poista {d.description}" onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)}>
+                <div class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5">
                 <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                 <span class="wrap-anywhere">{d.description}</span>
                 <span class="whitespace-nowrap text-secondary tabular-nums">{decimal1(d.standardDrinks)} ann.</span>
                 <button
                   class="btn btn-ghost btn-sm btn-icon"
+                  data-star
                   disabled={busy}
-                  onclick={(e) => toggleFavorite(d, e)}
+                  onclick={(e) => toggleFavorite(d, e.currentTarget)}
                   aria-pressed={!!pinned}
                   aria-label={pinned ? `Poista suosikeista: ${d.description}` : `Lisää suosikiksi: ${d.description}`}
                   title={pinned ? "Suosikeissa (poista)" : "Lisää suosikiksi"}
@@ -344,13 +371,15 @@
                 <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d)} aria-label="Poista {d.description}" title="Poista">
                   <Icon name="trash" />
                 </button>
+                </div>
+                </SwipeRow>
               </li>
             {/each}
           </ul>
           <details class="border-t border-line-soft pt-2 pb-3" ontoggle={(e) => openChart(s, e.currentTarget.open)}>
             <summary class="cursor-pointer font-semibold">Promillekäyrä</summary>
             {#if charts[s.key] === "loading" || charts[s.key] === undefined}
-              <p class="text-secondary">Ladataan…</p>
+              <p class="animate-fade-in-late text-secondary">Ladataan…</p>
             {:else if charts[s.key] === null}
               <p class="text-danger">Käyrää ei voitu ladata.</p>
             {:else if (charts[s.key] as ChartData).lines.length}
@@ -367,7 +396,7 @@
             {#if q}Ei juomia haulla ”{q}” tällä aikavälillä.{:else}Ei juomia tällä aikavälillä.{/if}
           </p>
         {:else if loading}
-          <p class="text-secondary">Ladataan…</p>
+          <p class="animate-fade-in-late text-secondary">Ladataan…</p>
         {/if}
       {/each}
 

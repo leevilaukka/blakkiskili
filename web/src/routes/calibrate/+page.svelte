@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
   import type { BacModelChoice, BacUnit, CalibrationComparison, CalibrationView, ErrorStats, ObservationItem, ObservationRequest } from "../../../../shared/api.ts";
@@ -109,7 +110,7 @@
   }
 
   async function remove(o: ObservationItem) {
-    if (!confirm(`Poistetaanko mittaus ${when(o.measuredAt)}?`)) return;
+    if (!(await ask({ text: `Poistetaanko mittaus ${when(o.measuredAt)}?`, ok: "Poista", danger: true }))) return;
     busy = true;
     try {
       await api.deleteObservation(o.id);
@@ -536,7 +537,7 @@
         </section>
       {/if}
     {:else if !error}
-      <p class="text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
     {/if}
   </div>
 </main>

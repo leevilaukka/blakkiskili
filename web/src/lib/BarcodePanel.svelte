@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   // A barcode, and what it leads to: the same answers as the bot's barcodeView (src/bot/menu.ts).
   import type { BarcodeResult, CustomProductItem, LogDrinkRequest } from "../../../shared/api.ts";
@@ -11,7 +12,8 @@
   import { onMount } from "svelte";
 
   /** `code`: a barcode to look up at once (one shared to the app, routes/share). */
-  let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest) => Promise<void>; code?: string | null } = $props();
+  // `log`'s label names the drink in the note if it has to wait for a connection (#lib/outbox.svelte.ts).
+  let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest, label: string) => Promise<void>; code?: string | null } = $props();
 
   const KIND_NAMES: Record<CustomProductItem["kind"], string> = {
     olut: "Olut, siideri tai lonkero",
@@ -95,7 +97,7 @@
   }
 
   async function remove(c: CustomProductItem) {
-    if (!confirm(`Poistetaanko viivakoodin ${c.ean} tuote ${c.name} kaikilta? Jo merkityt juomat säilyvät.`)) return;
+    if (!(await ask({ text: `Poistetaanko viivakoodin ${c.ean} tuote ${c.name} kaikilta? Jo merkityt juomat säilyvät.`, ok: "Poista", danger: true }))) return;
     try {
       await api.deleteCustomProduct(c.ean);
       result = { status: "unknown", ean: c.ean };
@@ -126,7 +128,7 @@
         <p class="m-0">
           Viivakoodi <code>{result.ean}</code> kuuluu tälle {custom ? "käyttäjien lisäämälle tuotteelle" : "tuotteelle"}.
         </p>
-        <ProductCard {product} {busy} onLog={(serving) => log({ kind: "product", productId: product.id, serving })}>
+        <ProductCard {product} {busy} onLog={(serving) => log({ kind: "product", productId: product.id, serving }, `${product.name} ${product.servings.find((v) => v.key === serving)?.label ?? ""}`.trim())}>
           {#if custom}
             <p class="m-0 text-sm text-secondary">
               {KIND_NAMES[custom.kind]}{#if custom.kcal100 !== null}{" · "}{num(custom.kcal100)} kcal / 100 ml{/if}<br />

@@ -14,7 +14,7 @@
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
 
 import { startPath } from "../../../shared/startapp.ts";
-import { onThemeChange, setPlatformTheme } from "./theme.ts";
+import { barColor, onThemeChange, setPlatformTheme } from "./theme.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";
 const STORE = "kili-miniapp";
@@ -160,9 +160,10 @@ function applyTheme(theme: ThemeParams | null) {
 function paintTelegram() {
   const surface = getComputedStyle(document.documentElement).getPropertyValue("--color-surface-1").trim();
   if (/^#[0-9a-f]{6}$/i.test(surface)) {
-    postEvent("web_app_set_header_color", { color: surface });
+    // darker while a sheet is open (theme.ts dimBars); the background stays the page's own
+    postEvent("web_app_set_header_color", { color: barColor(surface) });
     postEvent("web_app_set_background_color", { color: surface });
-    postEvent("web_app_set_bottom_bar_color", { color: surface });
+    postEvent("web_app_set_bottom_bar_color", { color: barColor(surface) });
   }
 }
 
@@ -224,14 +225,43 @@ const TELEGRAM_HAPTIC: Record<Haptic, object> = {
   error: { type: "notification", notification_type: "error" },
 };
 
+// iPhones have no navigator.vibrate, but since iOS 18 Safari ticks the Taptic Engine when an
+// <input type="checkbox" switch> is toggled, also through its label and from script. One hidden
+// switch is kept for it; a kind is played as that many ticks.
+const TICKS: Record<Haptic, number> = { selection: 1, light: 1, success: 2, error: 3 };
+const TICK_GAP_MS = 110;
+let tickLabel: HTMLLabelElement | null = null;
+
+function tick() {
+  if (!tickLabel) {
+    tickLabel = document.createElement("label");
+    tickLabel.hidden = true;
+    tickLabel.setAttribute("aria-hidden", "true");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    input.tabIndex = -1;
+    tickLabel.append(input);
+    document.body.append(tickLabel);
+  }
+  tickLabel.click();
+}
+
 /**
  * A tap felt in the hand: Telegram's haptics in the Mini App (they work on iPhones too), the
- * browser's vibration elsewhere (Android; iPhones' browsers ignore it).
+ * browser's vibration elsewhere (Android), and on iPhones without it a hidden switch's tick (iOS 18+;
+ * older ones feel nothing).
  */
 export function haptic(kind: Haptic) {
   if (active) return postEvent("web_app_trigger_haptic_feedback", TELEGRAM_HAPTIC[kind]);
   try {
-    navigator.vibrate?.(VIBRATION[kind]);
+    if (typeof navigator.vibrate === "function") {
+      navigator.vibrate(VIBRATION[kind]);
+    } else if (navigator.maxTouchPoints > 0) {
+      // the first at once, while a touch may still count as the user's own (Safari may want that)
+      tick();
+      for (let i = 1; i < TICKS[kind]; i++) setTimeout(tick, i * TICK_GAP_MS);
+    }
   } catch {}
 }
 

@@ -121,6 +121,17 @@ export class Drinks {
     }
   }
 
+  /** The drink the website logged under this key (its offline outbox sends a drink again after a lost answer). */
+  byKey(userId: string, key: string): Drink | null {
+    const row = this.deps.db.query("SELECT * FROM drinks WHERE user_id = ? AND client_key = ?").get(userId, key) as DrinkRow | null;
+    return row ? toDrink(row) : null;
+  }
+
+  /** Notes the website's key on a drink just logged (see byKey). */
+  setKey(userId: string, drinkId: number, key: string): void {
+    this.deps.db.query("UPDATE drinks SET client_key = ? WHERE user_id = ? AND id = ?").run(key, userId, drinkId);
+  }
+
   /**
    * Drinks from elsewhere (a local account of the website moving online). A drink already there
    * (same time, amount and description) is skipped, so sending the same batch again is harmless.

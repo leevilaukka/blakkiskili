@@ -19,7 +19,7 @@
      bottom elsewhere; each note pops up anew (keyed), so logging the same drink twice shows twice.
      A grid of one cell: the note going away (Kumoa's, or the next drink's) sinks under the new one
      instead of pushing it aside. -->
-<div class="pointer-events-none fixed inset-x-3 bottom-[calc(1rem+var(--inset-bottom))] z-30 grid justify-items-center max-[40rem]:bottom-[calc(5rem+var(--inset-bottom))]" role="status">
+<div class="pointer-events-none fixed inset-x-3 bottom-[calc(1rem+var(--inset-bottom))] z-30 grid justify-items-center max-[40rem]:bottom-[calc(5rem+var(--inset-bottom))] navigating:[view-transition-name:drink-note]" role="status">
   {#if drinkNote.current}
     {#key drinkNote.current.id}
       <p

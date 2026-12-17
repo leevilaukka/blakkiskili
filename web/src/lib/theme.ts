@@ -56,7 +56,29 @@ export function applyTheme() {
   const surface = theme ? getComputedStyle(root).getPropertyValue("--color-surface-1").trim() : "";
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     meta.dataset.system ??= meta.content;
-    meta.content = surface || meta.dataset.system;
+    meta.content = barColor(surface || meta.dataset.system);
   }
   for (const listener of listeners) listener();
+}
+
+// An open sheet's backdrop (#lib/Sheet.svelte, rgb(0 0 0 / 55%)) dims the page; the browser's bars
+// (theme-color: Android's status bar, Safari's) and the Mini App's Telegram header dim with it, as a
+// native app's do.
+const DIM = 0.55;
+let dimmed = 0;
+
+/** A sheet opened (true) or closed (false); the bars stay dimmed while any is open. */
+export function dimBars(on: boolean) {
+  dimmed = Math.max(0, dimmed + (on ? 1 : -1));
+  applyTheme();
+}
+
+/** The page's surface colour (#rrggbb) as the bars should show it now: darker under a sheet's backdrop. */
+export function barColor(surface: string): string {
+  if (!dimmed || !/^#[0-9a-f]{6}$/i.test(surface)) return surface;
+  const channel = (i: number) =>
+    Math.round(parseInt(surface.slice(i, i + 2), 16) * (1 - DIM))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
 }

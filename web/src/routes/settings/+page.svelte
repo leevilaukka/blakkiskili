@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "../../../../shared/api.ts";
   import { api, ApiError, errorText, responseError } from "#lib/api.ts";
+  import { cached, keep } from "#lib/cache.ts";
   import { date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { logout } from "#lib/logout.ts";
@@ -16,6 +18,8 @@
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
   import { chooseTheme, type ThemeChoice, themeChoice } from "#lib/theme.ts";
+  import { flush, forgetOutbox, outbox } from "#lib/outbox.svelte.ts";
+  import { badgeNeedsPermission, badgeOn, badgeSupported, chooseBadge, clearBadge } from "#lib/badge.ts";
 
   const me = session.me!;
 
@@ -36,14 +40,18 @@
   let busy = $state(false);
 
   // Browsers signed in to this account (this one included); null until known.
-  let sessions = $state<number | null>(null);
+  // As last seen until the fresh answers are in (#lib/cache.ts), so the page doesn't grow as they come.
+  let sessions = $state<number | null>(cached("sessions") ?? null);
   let outBusy = $state(false);
   let outError = $state("");
 
   // Ways to sign in: the account's logins, and the site's methods it could add.
-  let logins = $state<LoginsView | null>(null);
-  let providers = $state<LoginProvider[]>([]);
-  let botId = $state(0);
+  let logins = $state<LoginsView | null>(cached("logins") ?? null);
+  /** An action here answered with the logins: newer than the page's first answer. */
+  let loginsChanged = false;
+  const keptConfig = cached<Config>("config");
+  let providers = $state<LoginProvider[]>(keptConfig?.loginProviders ?? []);
+  let botId = $state(keptConfig?.botId ?? 0);
   let loginBusy = $state(false);
   let loginMessage = $state("");
   let loginError = $state("");
@@ -55,10 +63,25 @@
 
   // Web Push: warn this browser before an inactive account is deleted, so a login without
   // Telegram is still warned. Only on when the server is configured and the browser can.
-  let pushConfigured = $state(false);
+  let pushConfigured = $state(keptConfig?.push === true);
   // Installing the site as an app (#lib/install.svelte.ts); null once installed or where it can't be.
   // Not in the Mini App, whose home screen shortcut is Telegram's (Aloitusnäyttö below).
   const installable = $derived(session.miniApp ? null : installMethod());
+
+  // The installed app's icon badge (#lib/badge.ts): this device only.
+  const badgeOffered = badgeSupported();
+  let badge = $state(badgeOn());
+  let badgeBusy = $state(false);
+  let badgeError = $state("");
+  async function toggleBadge(input: HTMLInputElement) {
+    badgeBusy = true;
+    badgeError = "";
+    const want = !badge;
+    if (await chooseBadge(want)) badge = want;
+    else badgeError = "Ilmoitukset on estetty: salli ne Bläkkiskilille laitteen asetuksista, niin juomien määrä voi näkyä kuvakkeessa.";
+    input.checked = badge; // refused: the box goes back
+    badgeBusy = false;
+  }
   // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
   let homeScreen = $state<HomeScreen | null>(null);
   onMount(() => watchHomeScreen((status) => (homeScreen = status)));
@@ -100,7 +123,8 @@
     try {
       const r = await action();
       if (r === false) return; // cancelled in the browser's dialog
-      logins = await api.logins();
+      logins = keep("logins", await api.logins());
+      loginsChanged = true;
       loginMessage = done;
     } catch (err) {
       loginError = errorText(err);
@@ -119,13 +143,13 @@
     });
   }
 
-  function removeLogin(p: LoginPlatform) {
-    if (!confirm(`Poistetaanko kirjautumistapa ${LOGIN_NAMES[p]}?`)) return;
+  async function removeLogin(p: LoginPlatform) {
+    if (!(await ask({ text: `Poistetaanko kirjautumistapa ${LOGIN_NAMES[p]}?`, ok: "Poista", danger: true }))) return;
     void loginAction(() => api.removeLogin(p), `${LOGIN_NAMES[p]} poistettu.`);
   }
 
-  function removePasskey(id: string) {
-    if (!confirm("Poistetaanko pääsyavain? Sillä ei voi enää kirjautua.")) return;
+  async function removePasskey(id: string) {
+    if (!(await ask({ text: "Poistetaanko pääsyavain? Sillä ei voi enää kirjautua.", ok: "Poista", danger: true }))) return;
     void loginAction(() => api.removePasskey(id), "Pääsyavain poistettu.");
   }
 
@@ -181,7 +205,7 @@
   }
 
   async function dropLocal() {
-    if (!confirm("Poistetaanko tämän laitteen paikalliset tiedot? Niitä ei voi palauttaa.")) return;
+    if (!(await ask({ text: "Poistetaanko tämän laitteen paikalliset tiedot? Niitä ei voi palauttaa.", ok: "Poista tiedot", danger: true }))) return;
     await clearLocal();
     localData = null;
   }
@@ -193,9 +217,10 @@
       return; // no server account: nothing else to load
     }
     void handleFragment();
-    sessions = await api.sessions().then((r) => r.count, () => null);
+    sessions = await api.sessions().then((r) => keep("sessions", r.count), () => null);
     const [view, config] = await Promise.all([api.logins().catch(() => null), api.config().catch(() => null)]);
-    logins ??= view;
+    if (view && !loginsChanged) logins = keep("logins", view);
+    if (config) keep("config", config);
     providers = config?.loginProviders ?? [];
     botId = config?.botId ?? 0;
     pushConfigured = config?.push === true;
@@ -203,11 +228,15 @@
   });
 
   async function logoutEverywhere() {
-    if (!confirm("Kirjaudutaanko ulos kaikilta laitteilta, myös tältä?")) return;
+    if (outbox.waiting.length) await flush(); // drinks waiting for a connection: sent first if they can be
+    const waiting = outbox.waiting.length ? " Yhteyttä odottavat juomat poistetaan tältä laitteelta." : "";
+    if (!(await ask({ text: `Kirjaudutaanko ulos kaikilta laitteilta, myös tältä?${waiting}`, ok: "Kirjaudu ulos", danger: true }))) return;
     outBusy = true;
     outError = "";
     try {
       await api.logoutEverywhere();
+      await forgetOutbox();
+      clearBadge();
       session.me = null;
       goto("/login");
     } catch (err) {
@@ -317,6 +346,8 @@
     deleteError = "";
     try {
       await api.deleteAccount();
+      await forgetOutbox(); // drinks still waiting to be sent go with the account
+      clearBadge();
       session.local = false;
       session.me = null;
       goto("/login");
@@ -539,6 +570,22 @@
         <p class="notice">Asennettu sovellus ei näe tämän Safarin tietoja: siirrä juomasi ensin verkkoon, niin ne ovat sovelluksessakin.</p>
       {/if}
       <button class="btn btn-primary" onclick={() => openPopup("settings")}><Icon name="download" /> {installable === "prompt" ? "Asenna sovellus" : "Näytä, miten asennetaan"}</button>
+    </section>
+  {/if}
+
+  {#if badgeOffered}
+    <section class="card card-panel mt-4">
+      <h2>Sovelluksen kuvake</h2>
+      <p class="text-secondary">
+        Kuvakkeessa voi näkyä illan juomien määrä niin kauan kuin promillearviosi on yli nollan. Se näkyy kaikille, jotka näkevät aloitusnäyttösi. Määrä päivittyy, kun avaat sovelluksen
+        tai kirjaat juoman, ja asetus koskee vain tätä laitetta.
+        {#if badgeNeedsPermission() && !badge}iPhonessa kuvakkeen numero tarvitsee luvan ilmoituksiin.{/if}
+      </p>
+      <label class="flex items-center gap-2.5">
+        <input type="checkbox" checked={badge} disabled={badgeBusy} onchange={(e) => toggleBadge(e.currentTarget)} />
+        Näytä juomien määrä kuvakkeessa
+      </label>
+      {#if badgeError}<ErrorToast message={badgeError} />{/if}
     </section>
   {/if}
 

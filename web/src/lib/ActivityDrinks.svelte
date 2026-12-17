@@ -83,7 +83,7 @@
 
 <dialog
   bind:this={dialog}
-  class="m-auto max-h-[calc(100dvh-1rem)] w-[min(34rem,calc(100vw-1rem))] overflow-y-auto rounded-md border border-line bg-surface-1 p-4 text-fg backdrop:bg-black/60"
+  class="m-auto max-h-[calc(100dvh-1rem)] w-[min(34rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-md border border-line bg-surface-1 p-4 text-fg backdrop:bg-black/60"
   aria-labelledby="add-drink"
   {onclose}
 >
@@ -108,7 +108,7 @@
   </div>
 
   {#if !drinks}
-    {#if !error}<p class="text-secondary">Ladataan…</p>{/if}
+    {#if !error}<p class="animate-fade-in-late text-secondary">Ladataan…</p>{/if}
   {:else if !drinks.account}
     <p>Sinulla ei ole vielä Bläkkiskili-tunnusta tälle Discord-tilille. Sano palvelimella <code>/moro</code>, niin voit lisätä juomia täältä.</p>
   {:else}

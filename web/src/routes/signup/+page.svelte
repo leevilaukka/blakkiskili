@@ -142,7 +142,7 @@
   <div class="mx-auto max-w-[30rem] pt-8">
     <h1>Luo tunnus</h1>
     {#if loading}
-      <p class="text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
     {:else if missing}
       <section class="card card-panel mt-4">
         {#if session.miniApp}

@@ -22,3 +22,6 @@ export function rankWatcher() {
 
 /** The event screen's scoreboard opens and closes in this time (its column grows or shrinks). */
 export const BOARD_MS = 450;
+
+/** Back to the top of the page, gliding unless the device asked for less motion (a tab tapped again). */
+export const scrollToTop = () => window.scrollTo({ top: 0, behavior: reducedMotion() ? "instant" : "smooth" });

@@ -590,6 +590,33 @@ describe("API: request checks", () => {
     expect((await call("POST", "/api/drinks", { cookie, body })).status).toBe(201);
   });
 
+  test("a drink sent again with its key (the site's offline outbox) is logged once", async () => {
+    const { call, alice, bob, cookieOf, services } = world();
+    const cookie = cookieOf(alice.id);
+    const at = services.deps.now() - 30 * 60_000; // tapped half an hour ago, sent now
+    const body = { kind: "repeat", at, key: "0f8c1a52-7d3e-4b9a-9d2c-1e5f6a7b8c9d" };
+    services.drinks.add(alice.id, 12_000, "Karhu", { at: at - 60 * 60_000 });
+    const first = await call("POST", "/api/drinks", { cookie, body });
+    expect(first.status).toBe(201);
+    const again = await call("POST", "/api/drinks", { cookie, body });
+    expect(again.status).toBe(200);
+    const [a, b] = [(await first.json()) as { id: number; createdAt: number }, (await again.json()) as { id: number }];
+    expect(b.id).toBe(a.id);
+    expect(a.createdAt).toBe(at);
+    expect(services.drinks.since(alice.id, 0)).toHaveLength(2);
+    // another account's drink with the same key is its own
+    services.drinks.add(bob.id, 12_000, "Karhu", { at: at - 60 * 60_000 });
+    expect((await call("POST", "/api/drinks", { cookie: cookieOf(bob.id), body })).status).toBe(201);
+    // a key that isn't one of ours
+    expect((await call("POST", "/api/drinks", { cookie, body: { ...body, key: "short" } })).status).toBe(400);
+    expect((await call("POST", "/api/drinks", { cookie, body: { ...body, key: 42 } })).status).toBe(400);
+    // /api/me names the account to its own browser, the same each time
+    const me = (await (await call("GET", "/api/me", { cookie })).json()) as { outboxTag?: string };
+    const other = (await (await call("GET", "/api/me", { cookie: cookieOf(bob.id) })).json()) as { outboxTag?: string };
+    expect(me.outboxTag).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(me.outboxTag).not.toBe(other.outboxTag);
+  });
+
   test("sign-in is covered by the origin check too (login CSRF)", async () => {
     const { call } = world();
     expect((await call("POST", "/api/auth/link", { body: { token: "x" }, origin: "https://evil.test" })).status).toBe(403);

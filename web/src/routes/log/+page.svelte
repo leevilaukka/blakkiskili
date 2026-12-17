@@ -6,7 +6,9 @@
   import { backOut } from "svelte/easing";
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { cached, keep } from "#lib/cache.ts";
   import { drinkNote, hideNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
+  import { logDrink } from "#lib/outbox.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import { favoriteOf } from "#lib/favorites.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -18,6 +20,7 @@
   import ProductCard from "#lib/ProductCard.svelte";
   import TextField from "#lib/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
+  import { blurOnEnter } from "#lib/keyboard.ts";
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
 
@@ -27,13 +30,17 @@
   const sharedQuery = page.url.searchParams.get("q");
   let shared = $state<ProductItem | null>(null);
 
-  let config = $state<Config | null>(null);
-  let products = $state<ProductItem[]>([]);
+  // Back on the page (#lib/cache.ts): the catalogue's first results, favourites and Toista as last
+  // seen at once, until the fresh ones replace them.
+  const kept = cached<Config>("config");
+  let config = $state<Config | null>(kept ?? null);
+  // (A first visit fades the sections that wait for the config in; a kept one has them from the start.)
+  let products = $state<ProductItem[]>((!sharedQuery && cached("products")) || []);
   let query = $state("");
   let error = $state("");
   let busy = $state(false);
   /** What "Toista" logs again; null when there is nothing, undefined until known. */
-  let last = $state<DrinkItem | null | undefined>(undefined);
+  let last = $state<DrinkItem | null | undefined>(cached("lastDrink"));
   let cl = $state("");
   let percent = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -72,10 +79,10 @@
     return minutes > 0 ? Date.now() - minutes * 60_000 : undefined;
   }
 
-  let favorites = $state<FavoriteItem[]>([]);
+  let favorites = $state<FavoriteItem[]>(cached("favorites") ?? []);
   let maxFavorites = $state(8);
   const takeFavorites = (f: Favorites) => {
-    favorites = f.favorites;
+    favorites = keep("favorites", f.favorites);
     maxFavorites = f.max;
   };
   /** The latest drink's favourite, when it is pinned already: its star is filled and takes it off. */
@@ -91,7 +98,10 @@
 
   async function search() {
     try {
-      products = (await api.products(query.trim())).products;
+      const q = query.trim();
+      const found = (await api.products(q)).products;
+      if (!q) keep("products", found); // what the page opens with; searches aren't kept
+      products = found;
     } catch (e) {
       error = errorText(e);
     }
@@ -99,7 +109,7 @@
 
   async function loadLast() {
     try {
-      last = (await api.lastDrink()).drink;
+      last = keep("lastDrink", (await api.lastDrink()).drink);
     } catch {
       last = undefined; // the button still works; it just doesn't say what
     }
@@ -126,7 +136,7 @@
     void loadLast();
     void api.favorites().then(takeFavorites, () => {});
     try {
-      config = await api.config();
+      config = keep("config", await api.config());
       if (sharedEan && (session.local || !config.barcodes)) error = "Viivakoodilla haku toimii vain tunnuksella, kun Alkon tuotteet ovat käytössä.";
       else if (sharedEan) requestAnimationFrame(() => document.getElementById("viivakoodi")?.scrollIntoView({ block: "start" }));
       if (config.catalogue) await search();
@@ -140,7 +150,11 @@
     timer = setTimeout(search, 250);
   }
 
-  async function log(drink: LogDrinkRequest) {
+  /** What the note calls a product's drink while it waits to be sent (the server names it once logged). */
+  const productLabel = (p: ProductItem, serving: string) => `${p.name} ${p.servings.find((s) => s.key === serving)?.label ?? ""}`.trim();
+
+  /** `label`: the drink's name for the note if it has to wait for a connection (#lib/outbox.svelte.ts). */
+  async function log(drink: LogDrinkRequest, label: string) {
     const at = chosenTime();
     if (at === null) {
       error = "Valitse aika, joka on enintään viikon takaa eikä tulevaisuudessa.";
@@ -150,12 +164,18 @@
     error = "";
     hideNote();
     try {
-      const added = await api.log(at === undefined ? drink : { ...drink, at });
+      const result = await logDrink(at === undefined ? drink : { ...drink, at }, label);
       // In the note above the tab bar, not at the top of the page: the drink was likely tapped
       // further down, and without a sign people tapped it again.
       haptic("success");
-      showNote(`Lisätty: ${added.description}${at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`}`, { undo: true });
-      last = added;
+      const when = at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`;
+      if (result.queued) {
+        showNote(`Tallennettu, lähtee kun yhteys palaa: ${label}${when}`, { undo: true, queued: { key: result.queued.key, label } });
+        return;
+      }
+      const added = result.drink;
+      showNote(`Lisätty: ${added.description}${when}`, { undo: true });
+      last = keep("lastDrink", added);
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "log" })); // the tab bar's quick drinks
       if (config?.catalogue && drink.kind === "product") await search(); // recents move to the top
     } catch (e) {
@@ -224,7 +244,7 @@
       error = "Tarkista määrä ja prosentti.";
       return;
     }
-    log({ kind: "custom", cl: c, percent: p });
+    log({ kind: "custom", cl: c, percent: p }, `Oma juoma - ${c}cl ${p}%`);
   }
 </script>
 
@@ -256,7 +276,7 @@
       </div>
     {/if}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[9rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" })} title={last ? `Toista: ${last.description}` : undefined}>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[9rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" }, last?.description ?? "Toista")} title={last ? `Toista: ${last.description}` : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? `Toista: ${last.description}` : "Toista viimeisin"}</span>
     </button>
     <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label="Kumoa viimeisin" title="Kumoa viimeisin"><Icon name="undo" /> <span class="max-[40rem]:hidden">Kumoa viimeisin</span></button>
@@ -272,7 +292,7 @@
         <h2 id="shared-heading" class="m-0">Jaettu tuote</h2>
         <button class="btn btn-ghost btn-sm btn-icon" onclick={() => (shared = null)} aria-label="Sulje" title="Sulje"><Icon name="x" /></button>
       </div>
-      <div class="mt-3"><ProductCard product={shared} {busy} onLog={(serving) => log({ kind: "product", productId: shared!.id, serving })} /></div>
+      <div class="mt-3"><ProductCard product={shared} {busy} onLog={(serving) => log({ kind: "product", productId: shared!.id, serving }, productLabel(shared!, serving))} /></div>
     </section>
   {/if}
 
@@ -283,7 +303,7 @@
         {#each favorites as f (f.id)}
           <li class="flex items-stretch gap-1" animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <!-- One line: a long name is cut short (the title has it in full). -->
-            <button class="btn min-w-0 flex-1 justify-between text-left" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id })} title={f.description}>
+            <button class="btn min-w-0 flex-1 justify-between text-left" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
               <span class="truncate">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>
             </button>
             <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => unpin(f)} aria-label="Poista suosikeista: {f.description}" title="Poista suosikeista">
@@ -307,13 +327,13 @@
 
   {#if config?.catalogue}
     <!-- First: finding a drink by name is the common case besides favourites. -->
-    <section class="card card-panel mt-4">
+    <section class={["card card-panel mt-4", !kept && "animate-fade-in"]}>
       <h2>Hae Alkon tuotteista</h2>
       <div class="flex items-center gap-2">
         <div class="relative flex min-w-0 flex-1 items-center">
           <Icon name="search" class="pointer-events-none absolute left-2.75 text-muted" />
           <label class="sr-only" for="q">Hae juomaa</label>
-          <input id="q" class="pl-8.75" type="search" placeholder="Esim. karhu, jaloviina, prosecco" bind:value={query} oninput={onInput} autocomplete="off" />
+          <input id="q" class="pl-8.75" type="search" placeholder="Esim. karhu, jaloviina, prosecco" bind:value={query} oninput={onInput} autocomplete="off" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
         </div>
         <!-- The reader stays in its own card below; this only jumps there. -->
         {#if config.barcodes && !session.local}
@@ -324,7 +344,7 @@
         <ul class="mt-3 rounded-sm border border-line bg-surface-1">
           {#each products as p (p.id)}
             <li class="border-t border-line-soft px-3.5 py-3 first:border-t-0">
-              <ProductCard product={p} {busy} onLog={(serving) => log({ kind: "product", productId: p.id, serving })} />
+              <ProductCard product={p} {busy} onLog={(serving) => log({ kind: "product", productId: p.id, serving }, productLabel(p, serving))} />
             </li>
           {/each}
         </ul>
@@ -336,12 +356,12 @@
 
   {#if config}
     {#each categories as cat}
-      <section class="card card-panel mt-4">
+      <section class={["card card-panel mt-4", !kept && "animate-fade-in"]}>
         <h2>{cat.title}</h2>
         <!-- phones: two columns down to 360px wide; wider screens keep three, so a drink fits on one line -->
         <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 max-[40rem]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
           {#each config.presets.filter((p) => p.category === cat.id) as p (p.id)}
-            <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id })}>
+            <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id }, p.name)}>
               <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
             </button>
           {/each}
@@ -352,7 +372,7 @@
 
   <!-- Barcodes can add products for everyone and use a shared lookup quota: accounts only. -->
   {#if config?.barcodes && !session.local}
-    <section class="card card-panel mt-4 scroll-mt-4" id="viivakoodi">
+    <section class={["card card-panel mt-4 scroll-mt-4", !kept && "animate-fade-in"]} id="viivakoodi">
       <h2>Viivakoodi</h2>
       <BarcodePanel {busy} {log} code={sharedEan && /^\d{8,13}$/.test(sharedEan) ? sharedEan : null} />
     </section>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import "#lib/polyfills.ts";
   import "../app.css";
-  import { afterNavigate, goto } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
@@ -22,6 +22,13 @@
   import { applyTheme } from "#lib/theme.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
+  import { forgetAll } from "#lib/cache.ts";
+  import ConfirmSheet from "#lib/ConfirmSheet.svelte";
+  import { watchKeyboard } from "#lib/keyboard.ts";
+  import { reducedMotion, scrollToTop } from "#lib/motion.ts";
+  import PullToRefresh from "#lib/PullToRefresh.svelte";
+  import { flush, outbox, startOutbox } from "#lib/outbox.svelte.ts";
+  import { clearBadge, updateBadge } from "#lib/badge.ts";
 
   let { children } = $props();
 
@@ -56,7 +63,97 @@
   // Only for admins (ADMIN_IDS); the API answers 404 to everyone else anyway.
   const links = $derived(suspension ? [] : session.me?.admin ? [...nav, { href: "/admin", label: "Ylläpito", icon: "shield" as IconName }] : nav);
   const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
+  // Holding the logo or a link here shows no text selection or iOS's link preview, as in an app's bar.
+  // It stays at the top as an app's bar does, the page showing through it blurred; its bottom line
+  // appears once the page is scrolled (data-scrolled). Clear of the Mini App's full-screen buttons.
+  const header =
+    "sticky top-0 z-20 flex items-center gap-3 border-b border-transparent bg-surface-1/85 px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 backdrop-blur-md transition-colors duration-200 select-none [-webkit-touch-callout:none] scrolled:border-line navigating:[view-transition-name:site-header]";
+  let headerHeight = $state(0);
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
+
+  // The pages' kept answers (#lib/cache.ts) belong to the account they were asked for: signing
+  // out, deleting the account or moving a local account online forgets them.
+  const owner = $derived(session.me ? (session.local ? "local" : "server") : null);
+  $effect(() => {
+    void owner;
+    forgetAll();
+    tabScroll.clear();
+  });
+
+  // Drinks logged without a connection (#lib/outbox.svelte.ts) go once their account is signed in;
+  // the icon badge (#lib/badge.ts) follows the account too.
+  const outboxTag = $derived(session.me?.outboxTag);
+  $effect(() => {
+    void outboxTag;
+    if (!session.ready || onScreen) return;
+    startOutbox();
+    if (session.me) void updateBadge();
+    else clearBadge();
+  });
+
+  // The phones' tabs in the tab bar's order: going between them slides by it (onNavigate below).
+  const TAB_PATHS = ["/", "/logbook", "/log", "/groups", "/settings"];
+  const tabOf = (path: string) => (path === "/" ? 0 : TAB_PATHS.findIndex((t, i) => i > 0 && (path === t || path.startsWith(`${t}/`))));
+
+  // Each tab keeps its place, as in a phone's own apps: leaving a tab's page notes how far down it
+  // was, and coming back to it from the tab bar returns there (the page draws its kept answer at
+  // once, #lib/cache.ts). Back and forward are restored by SvelteKit itself.
+  const tabScroll = new Map<string, number>();
+  let tabTapped: string | null = null;
+  beforeNavigate((nav) => {
+    const from = nav.from?.url.pathname;
+    if (from && TAB_PATHS.includes(from)) tabScroll.set(from, window.scrollY);
+  });
+  afterNavigate((nav) => {
+    const to = nav.to?.url.pathname;
+    if (tabTapped && to === tabTapped && nav.type === "link") window.scrollTo(0, tabScroll.get(to) ?? 0);
+    tabTapped = null;
+  });
+  /** A tab tapped: on its own page, back to the top; else noted, so its place is restored. */
+  function tapTab(e: MouseEvent, href: string) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (page.url.pathname === href) {
+      e.preventDefault();
+      scrollToTop();
+    } else tabTapped = href;
+  }
+
+  // Page changes as View Transitions (app.css): a short slide and fade, back towards where the
+  // person came from. Not where the browser already animated a back swipe (Safari's edge swipe,
+  // `hasUAVisualTransition`), nor for less motion, the screens, or a page that only changes its query.
+  let browserAnimated = false;
+  let transitions = 0;
+  function noteBrowserAnimation(e: PopStateEvent) {
+    browserAnimated = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true;
+  }
+  onNavigate((nav) => {
+    const skip = browserAnimated;
+    browserAnimated = false;
+    if (!document.startViewTransition || skip || nav.willUnload || !nav.from || !nav.to || onScreen || reducedMotion()) return;
+    const from = nav.from.url.pathname;
+    const to = nav.to.url.pathname;
+    if (from === to || nav.to.route.id === "/screen" || to.startsWith("/cast")) return;
+    const a = tabOf(from);
+    const b = tabOf(to);
+    const back =
+      a >= 0 && b >= 0 && a !== b ? b < a : nav.type === "popstate" ? (nav.delta ?? -1) < 0 : from.startsWith(`${to}/`);
+    const root = document.documentElement;
+    root.dataset.nav = back ? "back" : "forward";
+    const token = ++transitions;
+    return new Promise<void>((resolve) => {
+      const transition = document.startViewTransition(async () => {
+        resolve();
+        await nav.complete.catch(() => {});
+      });
+      // a skipped one (another navigation, a hidden tab) rejects these: nothing to report
+      transition.ready.catch(() => {});
+      transition.updateCallbackDone.catch(() => {});
+      transition.finished.catch(() => {}).finally(() => {
+        // a newer one (a quick second tap) has set its own direction
+        if (token === transitions) delete root.dataset.nav;
+      });
+    });
+  });
 
   // Telegram's back button in the Mini App: back through the pages opened here, or home.
   let miniApp: MiniAppControls | null = null;
@@ -86,6 +183,16 @@
 
   onMount(async () => {
     registerServiceWorker(() => (updated = true));
+    // before SvelteKit's own popstate listener (a capture listener runs first at the window)
+    window.addEventListener("popstate", noteBrowserAnimation, { capture: true });
+    watchKeyboard();
+    // the sticky header's line (the `scrolled:` variant)
+    const scrolled = () => document.documentElement.toggleAttribute("data-scrolled", window.scrollY > 2);
+    window.addEventListener("scroll", scrolled, { passive: true });
+    scrolled();
+    // the icon badge catches up with drinks logged or taken back, and when the app comes back into view
+    window.addEventListener("kili:drinks", () => void updateBadge());
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && session.me && void updateBadge());
     const launch = takeLaunch();
     if (onScreen) {
       session.ready = true;
@@ -179,7 +286,7 @@
 {/snippet}
 
 {#if session.me && !onScreen}
-  <header class="flex items-center gap-3 border-b border-line bg-surface-1 px-4 py-2">
+  <header class={header} bind:clientHeight={headerHeight}>
     {@render brand("/", "Bläkkiskili, etusivu")}
     <!-- phones: the links are the bottom tab bar, so this keeps only Ylläpito, or sign-out for a
          suspended account; with neither it goes, so screen readers don't list an empty menu -->
@@ -204,7 +311,7 @@
 
 {#if session.ready && !session.me && onDocs}
   <!-- Signed out on a public text: the way back to the sign-in. -->
-  <header class="flex items-center gap-3 border-b border-line bg-surface-1 px-4 py-2">
+  <header class={header}>
     {@render brand("/login", "Bläkkiskili, kirjautuminen")}
     <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
       <a class={navButton} href="/login"><span class="max-[40rem]:hidden">Kirjaudu</span><Icon name="login" /></a>
@@ -230,15 +337,28 @@
   </div>
 {/if}
 
+{#if !onScreen && outbox.waiting.length > 0}
+  <!-- Drinks logged without a connection (#lib/outbox.svelte.ts): they go by themselves, dated when tapped. -->
+  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">
+    <Icon name="cloud-off" />
+    <span>
+      {outbox.waiting.length === 1 ? "Yksi juoma odottaa" : `${outbox.waiting.length} juomaa odottaa`} yhteyttä: {outbox.waiting.map((d) => d.label).join(", ")}. Ne lähtevät itsestään kirjausaikoineen, mutta eivät vielä näy arviossa.
+    </span>
+    <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush()}>Lähetä nyt</button>
+  </div>
+{/if}
+
 <!-- a newer build was deployed while this page was open; screens and the Cast receiver keep going -->
 {#if !onScreen}<UpdateBanner swUpdated={updated} />{/if}
 
 <Toasts />
 <DrinkNote />
+{#if session.me && !onScreen}<PullToRefresh top={headerHeight} />{/if}
 {#if !onScreen}<InstallPrompt />{/if}
+<ConfirmSheet />
 
 {#if !session.ready}
-  <p class="page text-secondary">Ladataan…</p>
+  <p class="page animate-fade-in-late text-secondary">Ladataan…</p>
 {:else if session.offline && !session.me && !onLogin && !onScreen && !onDocs}
   <p class="page text-danger">Yhteys palvelimeen ei toimi. Päivitä sivu hetken päästä.</p>
 {:else if suspension && !onDocs && !onScreen && !onLogin}
@@ -265,7 +385,12 @@
        The bar's background and top line are its ::before at z -1, so that Juo's dimming overlay
        (inside the bar's stacking context, at -z-10) falls between them and the page. -->
   <div class="hidden h-[calc(5.25rem+var(--inset-bottom))] max-[40rem]:block" aria-hidden="true"></div>
-  <nav class="fixed inset-x-0 bottom-0 z-20 hidden pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex" aria-label="Päävalikko">
+  <!-- No text selection, link preview or long-press menu on the tabs; hidden while the keyboard is up. -->
+  <nav
+    class="fixed inset-x-0 bottom-0 z-20 hidden pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] select-none [-webkit-touch-callout:none] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex keyboard:invisible navigating:[view-transition-name:tab-bar]"
+    aria-label="Päävalikko"
+    oncontextmenu={(e) => e.preventDefault()}
+  >
     <!-- A short line on the bar's top edge over the current tab, sliding (with the spring) to the
          next one; the tabs' row spans the bar between the side insets. -->
     <div class="pointer-events-none absolute inset-y-0 right-[var(--inset-right)] left-[var(--inset-left)]" aria-hidden="true">
@@ -286,6 +411,8 @@
           class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
           href={item.href}
           aria-current={currentTab(item.href) ? "page" : undefined}
+          draggable="false"
+          onclick={(e) => tapTab(e, item.href)}
         >
           <!-- the icon hops as its tab becomes the current one -->
           <span class={["flex", currentTab(item.href) && "animate-hop"]}><Icon name={item.icon} /></span><span class="max-w-full truncate">{item.label}</span>
