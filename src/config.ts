@@ -38,6 +38,12 @@ export interface Config {
     push?: { publicKey: string; privateKey: string };
     /** CAST_APP_ID: the Google Cast receiver registered as <origin>/cast; casting is off without. */
     castAppId?: string;
+    /**
+     * WEB_APP_LABEL: added to the installed app's name ("Kili DEV"), so a development server's app
+     * can be told from production's on the home screen and in app lists. "DEV" unless
+     * NODE_ENV=production; set it empty to leave the name alone.
+     */
+    appLabel?: string;
   };
   /**
    * Website sign-in methods besides Telegram, each on only when configured (see .env.example).
@@ -251,6 +257,7 @@ export function loadConfig(): Config {
       distDir: process.env.WEB_DIST || "./web/build",
       push: vapidKeys(),
       castAppId: castAppId(),
+      appLabel: (process.env.WEB_APP_LABEL ?? (process.env.NODE_ENV === "production" ? "" : "DEV")).trim() || undefined,
     },
     auth: {
       discord: oauthClient("DISCORD"),

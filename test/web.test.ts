@@ -1177,6 +1177,19 @@ describe("static site", () => {
     expect((await s.serve("/manifest.webmanifest")).headers.get("content-type")).toContain("application/manifest+json");
   });
 
+  test("a development server's installed app has a label in its name", async () => {
+    const { dir } = site('<html><head><meta name="apple-mobile-web-app-title" content="Bläkkiskili" /></head><body></body></html>');
+    writeFileSync(join(dir, "manifest.webmanifest"), JSON.stringify({ name: "Bläkkiskili", short_name: "Bläkkiskili", display: "standalone" }));
+    const dev = new StaticSite(dir, undefined, undefined, false, "DEV");
+    const manifest = await dev.serve("/manifest.webmanifest");
+    expect(manifest.headers.get("content-type")).toContain("application/manifest+json");
+    expect(await manifest.json()).toEqual({ name: "Bläkkiskili DEV", short_name: "Kili DEV", display: "standalone" });
+    expect(await (await dev.serve("/")).text()).toContain('content="Kili DEV"');
+    // production: as built
+    expect(((await (await new StaticSite(dir).serve("/manifest.webmanifest")).json()) as { name: string }).name).toBe("Bläkkiskili");
+    expect(await (await new StaticSite(dir).serve("/")).text()).toContain('content="Bläkkiskili"');
+  });
+
   test("only the Mini App's entry page may be framed, and only by Telegram Web", async () => {
     const { site: s } = site();
     const ancestors = async (path: string) => /frame-ancestors ([^;]+)/.exec((await s.serve(path)).headers.get("content-security-policy") ?? "")?.[1];

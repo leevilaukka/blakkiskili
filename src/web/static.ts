@@ -153,12 +153,15 @@ export class StaticSite {
    * `meta`: a page's link preview by its path (src/web/api/og.ts); the build's generic one without.
    * `activity`: the Discord application whose Activity may frame ACTIVITY_PATH (DISCORD_ACTIVITY).
    * `cast`: Google Cast is on (CAST_APP_ID), see CAST_POLICIES.
+   * `label`: added to the installed app's name (WEB_APP_LABEL), so a development server's app
+   * differs from production's on the home screen and in app lists (see `labelled`).
    */
   constructor(
     distDir: string,
     private readonly meta?: (pathname: string) => PageMeta,
     private readonly activity?: { applicationId: string },
     private readonly cast = false,
+    private readonly label?: string,
   ) {
     this.root = resolve(distDir);
   }
@@ -189,6 +192,10 @@ export class StaticSite {
       if (file.endsWith(".map")) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (!existsSync(file) || !statSync(file).isFile()) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (file.endsWith(".html")) return this.page(file, pathname);
+      if (this.label && rel === `${sep}manifest.webmanifest`) {
+        const manifest = labelledManifest(await Bun.file(file).text(), this.label);
+        return withSecurityHeaders(new Response(manifest, { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache" } }));
+      }
       const immutable = rel.includes(`${sep}_app${sep}immutable${sep}`) || rel.includes(`_app${sep}immutable`);
       // The service worker must be checked for a new version on every visit (also by Cloudflare's
       // edge), and so must the build's version, which open pages poll to notice a deploy.
@@ -215,12 +222,25 @@ export class StaticSite {
     }
     const shell = file === join(this.root, "index.html");
     // Only the app's shell gets the page's preview; the meta tags don't change the script hashes.
-    const html = this.meta && shell ? withMeta(cached.html, this.meta(pathname)) : cached.html;
+    let html = this.meta && shell ? withMeta(cached.html, this.meta(pathname)) : cached.html;
+    // the name under the icon when an iPhone adds the app (the manifest's short_name elsewhere)
+    if (this.label && shell) html = html.replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, `$1${attr(appShortName(this.label))}"`);
     let csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;
     if (shell && pathname === MINI_APP_PATH) csp = contentSecurityPolicy(cached.hashes, MINI_APP_FRAME_ANCESTORS);
     if (shell && this.cast && Object.hasOwn(CAST_POLICIES, pathname)) csp = contentSecurityPolicy(cached.hashes, "'none'", CAST_POLICIES[pathname]);
     return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }), csp);
   }
+}
+
+/** The installed app's short name with a label, e.g. "Kili DEV": short enough for a home screen. */
+const appShortName = (label: string) => `Kili ${label}`;
+
+/** The web app manifest with `label` in its names ("Bläkkiskili DEV", "Kili DEV"). */
+export function labelledManifest(text: string, label: string): string {
+  const manifest = JSON.parse(text) as { name?: string; short_name?: string };
+  manifest.name = `${manifest.name ?? "Bläkkiskili"} ${label}`;
+  manifest.short_name = appShortName(label);
+  return JSON.stringify(manifest);
 }
 
 /** The query Discord opens an Activity with (the Embedded App SDK needs frame_id and instance_id). */
