@@ -8,7 +8,7 @@
   import { flip } from "svelte/animate";
   import { backOut } from "svelte/easing";
   import { fly } from "svelte/transition";
-  import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
+  import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";
@@ -31,6 +31,9 @@
   const viewKey = `group:${id}`;
   const kept = cached<GroupView>(viewKey);
   let view = $state<GroupView | null>(kept ?? null);
+  // A first visit from the groups list draws the header (picture, name) at once from the list's own
+  // answer, so it glides there from the list (morphKey in +layout.svelte) and only the rest waits.
+  const listed = kept ? undefined : cached<GroupSummary[]>("groups")?.find((g) => g.id === id);
   // (A first visit fades the page in when it arrives; a kept one is there from the start.)
   $effect(() => {
     if (view) keep(viewKey, $state.snapshot(view));
@@ -285,7 +288,7 @@
 <main class="page">
   <nav class="mb-3.5 flex items-center gap-1.5 text-base text-secondary" aria-label="Murupolku">
     <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-fg hover:underline" href="/groups"><Icon name="users" /> Ryhmät</a>
-    {#if view}<Icon name="chevron-right" /><span class="text-fg" aria-current="page">{view.group.name}</span>{/if}
+    {#if view || listed}<Icon name="chevron-right" /><span class="text-fg" aria-current="page">{(view?.group ?? listed)?.name}</span>{/if}
   </nav>
   {#if error}<ErrorToast message={error} />{/if}
 
@@ -307,15 +310,19 @@
       </p>
       <a class="btn" href="/groups">Omiin ryhmiin</a>
     </section>
-  {:else if view}
-    <div class={["mb-5 flex items-center gap-3.5", !kept && "animate-fade-in"]}>
-      {#if view.group.photo}<GroupAvatar group={view.group} large />{/if}
+  {:else if view || listed}
+    {@const group = view?.group ?? listed!}
+    <div class={["mb-5 flex items-center gap-3.5", !kept && !listed && "animate-fade-in"]}>
+      {#if group.photo}<GroupAvatar {group} large />{/if}
       <div class="min-w-0">
-        <h1 class="w-fit" data-morph="name" data-morph-key={id}>{view.group.name}</h1>
-        <p class="mt-1.5 mb-0 text-lg text-secondary">{view.group.memberCount} jäsentä · {KIND_LABEL[view.group.kind]} · päivittyy automaattisesti ({clock(view.now)})</p>
+        <h1 class="w-fit" data-morph="name" data-morph-key={id}>{group.name}</h1>
+        <p class="mt-1.5 mb-0 text-lg text-secondary">{group.memberCount} jäsentä · {KIND_LABEL[group.kind]}{#if view} · päivittyy automaattisesti ({clock(view.now)}){/if}</p>
       </div>
     </div>
 
+    {#if !view}
+      {#if !error}<p class="animate-fade-in-late text-secondary">Ladataan…</p>{/if}
+    {:else}
     <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
         <section class="card" aria-label="Ryhmän promillekuvaaja">
@@ -510,6 +517,7 @@
         </section>
       </div>
     </div>
+    {/if}
   {:else if !error}
     <p class="animate-fade-in-late text-secondary">Ladataan…</p>
   {/if}
