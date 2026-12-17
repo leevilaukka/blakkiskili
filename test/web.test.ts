@@ -9,7 +9,7 @@ import { legacyHash } from "../src/lib/ids.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { contentSecurityPolicy, inlineScriptHashes, StaticSite } from "../src/web/static.ts";
 import { LOGIN_MAX_AGE_S, MINI_APP_MAX_AGE_S, verifyMiniAppInitData, verifyTelegramLogin } from "../src/web/telegram.ts";
-import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { LOGIN_LINK_TTL_MS, SESSION_TTL_MS } from "../src/services/websessions.ts";
 import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
@@ -1255,6 +1255,20 @@ describe("API: config", () => {
       apps.push(app);
       expect(((await (await app(new Request(`${ORIGIN}/api/config`))).json()) as { version: unknown }).version).toEqual(expected);
     }
+  });
+});
+
+describe("API: inactivity", () => {
+  test("using the site keeps the account alive and cancels a deletion warning", async () => {
+    const { call, alice, cookieOf, services, clock } = world();
+    const policy = { deleteAfterDays: 730, warnDaysBefore: 30 };
+    clock.now += 701 * DAY_MS;
+    expect(services.inactivity.dueForWarning(policy).map((t) => t.userId)).toContain(alice.id);
+    services.inactivity.markWarned(alice.id);
+    expect((await call("GET", "/api/me", { cookie: cookieOf(alice.id) })).status).toBe(200);
+    clock.now += 40 * DAY_MS;
+    expect(services.inactivity.purge(policy)).toBe(0);
+    expect(services.accounts.get(alice.id)).not.toBeNull();
   });
 });
 

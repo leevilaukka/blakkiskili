@@ -88,6 +88,9 @@ export const user: Guard = (h) => {
     limitByAccount("api")((c) => {
       const p = c.api.services.accounts.get(c.session.accountId);
       if (!p) return fail(401, "unauthorized");
+      // Using the site is using Bläkkiskili: it keeps the account from being deleted as inactive
+      // (src/bot/inactivity.ts; the warning's push says to open the site). Written at most hourly.
+      c.api.services.accounts.touch(p.id);
       if (!suspendedOk && c.api.services.restrictions.blocking(p.id, "all")) return fail(403, "suspended");
       c.user = p;
       c.admin = c.api.isAdmin(c.session);
