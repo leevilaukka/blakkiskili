@@ -10,6 +10,7 @@
 import { self } from "$app/service-worker";
 import { immutable, assets } from "$app/manifest";
 import { version } from "$app/env";
+import { ANSWER_MS, OUTBOX_LOCK } from "../lib/outbox-core.ts";
 import { dequeue, queued } from "../lib/outbox-store.ts";
 
 const CACHE = `kili-${version}`;
@@ -145,8 +146,29 @@ const SYNC_TAG = "kili-outbox";
 
 self.addEventListener("sync", (event) => {
   const sync = event as ExtendableEvent & { tag: string };
-  if (sync.tag === SYNC_TAG) sync.waitUntil(sendOutbox());
+  if (sync.tag === SYNC_TAG) sync.waitUntil(sendOutboxOnce());
 });
+
+// One send at a time here, and none while a page holds the outbox lock (it is sending: an
+// uncontrolled page isn't among the windows below). The server's key logs a drink once anyway.
+let sending: Promise<void> | null = null;
+
+function sendOutboxOnce(): Promise<void> {
+  sending ??= withLock(sendOutbox).finally(() => {
+    sending = null;
+  });
+  return sending;
+}
+
+type Locks = { request(name: string, options: { ifAvailable: boolean }, work: (lock: unknown) => Promise<void>): Promise<void> };
+
+function withLock(work: () => Promise<void>): Promise<void> {
+  const locks = (self.navigator as Navigator & { locks?: Locks }).locks;
+  if (!locks) return work();
+  return locks.request(OUTBOX_LOCK, { ifAvailable: true }, async (lock) => {
+    if (lock) await work();
+  });
+}
 
 async function sendOutbox() {
   const windows = await self.clients.matchAll({ type: "window" });
@@ -156,7 +178,7 @@ async function sendOutbox() {
   }
   const waiting = await queued();
   if (!waiting.length) return;
-  const me = await fetch("/api/me", { credentials: "same-origin" }); // a failed fetch throws: tried again later
+  const me = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) }); // a failed fetch throws: tried again later
   if (!me.ok) return; // signed out: they wait for their account
   const { outboxTag } = (await me.json()) as { outboxTag?: string };
   for (const drink of waiting.filter((d) => d.owner === outboxTag)) {
@@ -165,6 +187,7 @@ async function sendOutbox() {
       credentials: "same-origin",
       headers: { "content-type": "application/json", "x-kili": "1" },
       body: JSON.stringify(drink.request),
+      signal: AbortSignal.timeout(ANSWER_MS),
     });
     if (res.ok) await dequeue(drink.key);
     else if (res.status === 429 || res.status >= 500) throw new Error(`outbox: ${res.status}`);
