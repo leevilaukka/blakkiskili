@@ -683,8 +683,9 @@
 }
 
 /* ---- going from page to page (+layout.svelte's onNavigate, where View Transitions work) ----
-   The page slides a little and fades, towards where it came from going back (data-nav="back") and
-   onwards otherwise; between the phones' tabs, by their order. What stays (the header, the tab bar,
+   On phones the page slides a little and fades, towards where it came from going back
+   (data-nav="back") and onwards otherwise; between the tabs, by their order. Wider screens only
+   cross-fade (below). What stays (the header, the tab bar,
    the drink note, the toasts) is named only while navigating (the `navigating:` variant) and kept
    still: its new state shows at once, without the old one fading under it. */
 @custom-variant navigating (:root[data-nav] &);
@@ -705,6 +706,18 @@
 :root[data-nav="back"]::view-transition-new(root) {
   animation-name: vt-fade-in, vt-from-start;
 }
+/* Wider screens (the header instead of the phones' tab bar, 40rem as max-[40rem]): a desktop app's
+   page doesn't slide, so the pages only cross-fade, quickly. */
+@media (width >= 40rem) {
+  ::view-transition-old(root),
+  :root[data-nav="back"]::view-transition-old(root) {
+    animation: 120ms linear both vt-fade-out;
+  }
+  ::view-transition-new(root),
+  :root[data-nav="back"]::view-transition-new(root) {
+    animation: 160ms linear 40ms both vt-fade-in;
+  }
+}
 ::view-transition-group(site-header),
 ::view-transition-group(tab-bar),
 ::view-transition-group(drink-note),
@@ -714,6 +727,13 @@
 ::view-transition-new(drink-note),
 ::view-transition-new(toasts) {
   animation: none;
+}
+/* A group's picture and name gliding between the groups list and its page (morphKey in
+   +layout.svelte, data-morph): moved on the spring while the two crossfade. */
+::view-transition-group(morph-avatar),
+::view-transition-group(morph-name) {
+  animation-duration: 450ms;
+  animation-timing-function: var(--ease-spring);
 }
 ::view-transition-old(site-header),
 ::view-transition-old(tab-bar),

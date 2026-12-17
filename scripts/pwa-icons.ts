@@ -2,7 +2,8 @@
 // (web/src/lib/Icon.svelte, Feather) in white on the brand's dark red, 96 px, which Android shows
 // when the app's icon is held. Also the notifications' small icon (web/static/notification-badge.png,
 // the service worker's `badge`): Kili's head in white on nothing, as Android draws it from the alpha
-// channel only (the app icon there would be a grey square). Run after changing them: bun scripts/pwa-icons.ts
+// channel only (the app icon there would be a grey square), and the manifest's monochrome icon
+// (icon-monochrome-512.png, the same outline whole). Run after changing them: bun scripts/pwa-icons.ts
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,7 +40,17 @@ const corners = ["0,0", "511,0", "0,511", "511,511"].flatMap((at) => ["-draw", `
 magick("web/static/icon-512.png", "-colorspace", "sRGB", "-channel", "RGB", "-separate", "-evaluate-sequence", "min", "-threshold", "70%",
   "-fill", "gray50", "-fuzz", "0", ...corners, "-fill", "white", "-opaque", "black", "-fill", "black", "-opaque", "gray50",
   "-morphology", "Open", "Disk:2", "-define", "connected-components:area-threshold=5000", "-define", "connected-components:mean-color=true", "-connected-components", "8",
-  "-morphology", "Close", "Disk:7", "-morphology", "Open", "Disk:7", "-crop", "400x400+56+100", "+repage", "-resize", "96x96", join(tmp, "alpha.png"));
-magick("-size", "96x96", "xc:white", join(tmp, "alpha.png"), "-alpha", "off", "-compose", "CopyOpacity", "-composite", "-strip", "-define", "png:color-type=6", "web/static/notification-badge.png");
-rmSync(tmp, { recursive: true, force: true });
+  "-morphology", "Close", "Disk:7", "-morphology", "Open", "Disk:7", join(tmp, "mask.png"));
+/** White, with `alpha` (a grey picture, white = opaque) as its alpha channel. */
+const whiteOn = (alpha: string, size: number, out: string) =>
+  magick("-size", `${size}x${size}`, "xc:white", alpha, "-alpha", "off", "-compose", "CopyOpacity", "-composite", "-strip", "-define", "png:color-type=6", out);
+// The badge: the head, cut close (a status bar icon is tiny).
+magick(join(tmp, "mask.png"), "-crop", "400x400+56+100", "+repage", "-resize", "96x96", join(tmp, "badge.png"));
+whiteOn(join(tmp, "badge.png"), 96, "web/static/notification-badge.png");
 console.log("web/static/notification-badge.png");
+// The manifest's monochrome icon (Android's themed icons): the whole goat, inside the middle
+// 60%, where a launcher's mask never cuts.
+magick(join(tmp, "mask.png"), "-trim", "+repage", "-resize", "300x300", "-background", "black", "-gravity", "center", "-extent", "512x512", join(tmp, "mono.png"));
+whiteOn(join(tmp, "mono.png"), 512, "web/static/icon-monochrome-512.png");
+console.log("web/static/icon-monochrome-512.png");
+rmSync(tmp, { recursive: true, force: true });

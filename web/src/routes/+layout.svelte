@@ -3,7 +3,7 @@
   import "../app.css";
   import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
   import DrinkNote from "#lib/DrinkNote.svelte";
@@ -50,6 +50,28 @@
   const onScreen = $derived(["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord" || (page.route.id === "/tg" && framed));
   // The help, terms and privacy texts can be read before signing in.
   const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
+
+  // The app's frame (header, tab bar) is drawn at once while the session loads, as an app's own
+  // would, when this browser was signed in last time: a flag, nothing about the account. A cold
+  // start otherwise showed only "Ladataan…" until /api/me answered.
+  const FRAME_KEY = "kili-frame";
+  const wasSignedIn = (() => {
+    try {
+      return localStorage.getItem(FRAME_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
+  const loadingFrame = $derived(!session.ready && wasSignedIn && !onLogin && !onDocs);
+  $effect(() => {
+    if (!session.ready || onScreen) return;
+    try {
+      if (session.me) localStorage.setItem(FRAME_KEY, "1");
+      else localStorage.removeItem(FRAME_KEY);
+    } catch {
+      // storage off: no frame next time
+    }
+  });
 
   // The logo is the way home, as on Alkometriikka; these are the header buttons after it. Phones get
   // them as a tab bar at the bottom instead (see `tabs`), and sign out in Settings.
@@ -124,6 +146,51 @@
     } else tabTapped = href;
   }
 
+  // Keyboard shortcuts on a computer, as a desktop app has: 1-5 the pages in the order of the bar
+  // on screen (wide: the logo, then the header's buttons; narrow: the tab bar), N Juo, / the page's
+  // search field (#q). Not while typing, with a modifier, or over a dialog.
+  const HEADER_ORDER = ["/", ...nav.map((n) => n.href)];
+  const narrow = () => matchMedia("(width < 40rem)").matches; // the tab bar's breakpoint (max-[40rem])
+  const shortcutOf = (href: string, order: readonly string[]): string | undefined => {
+    const i = order.indexOf(href);
+    return i < 0 ? undefined : href === "/log" ? `${i + 1} N` : String(i + 1);
+  };
+  function onShortcut(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (!session.me || onScreen || suspension || document.querySelector("dialog[open]")) return;
+    if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+    if (e.key === "/") {
+      const search = document.getElementById("q");
+      if (search) {
+        e.preventDefault();
+        search.focus();
+      }
+      return;
+    }
+    const tab = e.key === "n" || e.key === "N" ? "/log" : /^[1-5]$/.test(e.key) ? (narrow() ? TAB_PATHS : HEADER_ORDER)[Number(e.key) - 1] : undefined;
+    if (!tab) return;
+    e.preventDefault();
+    if (page.url.pathname === tab) scrollToTop();
+    else void goto(tab);
+  }
+
+  // Between the groups list and a group's page, the group's picture and name glide into place
+  // (a shared-element View Transition): the elements marked data-morph and data-morph-key=<group>
+  // are named on both pages only during that transition, so no other one captures them apart.
+  const morphKey = (from: string, to: string) => {
+    const group = (path: string) => /^\/groups\/([0-9a-f]{32,64})$/.exec(path)?.[1];
+    if (from === "/groups") return group(to);
+    if (to === "/groups") return group(from);
+    return undefined;
+  };
+  function nameMorphs(key: string | undefined, named: HTMLElement[]) {
+    if (!key) return;
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-morph-key="${key}"]`)) {
+      el.style.viewTransitionName = `morph-${el.dataset.morph}`;
+      named.push(el);
+    }
+  }
+
   // Page changes as View Transitions (app.css): a short slide and fade, back towards where the
   // person came from. Not where the browser already animated a back swipe (Safari's edge swipe,
   // `hasUAVisualTransition`), nor for less motion, the screens, or a page that only changes its query.
@@ -146,15 +213,23 @@
     const root = document.documentElement;
     root.dataset.nav = back ? "back" : "forward";
     const token = ++transitions;
+    const morph = morphKey(from, to);
+    const named: HTMLElement[] = [];
+    nameMorphs(morph, named); // the old page's, before it is captured
     return new Promise<void>((resolve) => {
       const transition = document.startViewTransition(async () => {
         resolve();
         await nav.complete.catch(() => {});
+        await tick();
+        // the old page's are gone; the new page's (if it is drawn already, from its kept answer)
+        for (const el of named.splice(0)) el.style.viewTransitionName = "";
+        nameMorphs(morph, named);
       });
       // a skipped one (another navigation, a hidden tab) rejects these: nothing to report
       transition.ready.catch(() => {});
       transition.updateCallbackDone.catch(() => {});
       transition.finished.catch(() => {}).finally(() => {
+        for (const el of named) el.style.viewTransitionName = "";
         // a newer one (a quick second tap) has set its own direction
         if (token === transitions) delete root.dataset.nav;
       });
@@ -191,6 +266,7 @@
     registerServiceWorker(() => (updated = true));
     // before SvelteKit's own popstate listener (a capture listener runs first at the window)
     window.addEventListener("popstate", noteBrowserAnimation, { capture: true });
+    window.addEventListener("keydown", onShortcut);
     watchKeyboard();
     // the sticky header's line (the `scrolled:` variant)
     const scrolled = () => document.documentElement.toggleAttribute("data-scrolled", window.scrollY > 2);
@@ -199,6 +275,10 @@
     // the icon badge catches up with drinks logged or taken back, and when the app comes back into view
     window.addEventListener("kili:drinks", () => void updateBadge());
     document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && session.me && void updateBadge());
+    // iOS's text size may have changed while the app was away (app.html's kiliTextSize)
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") (window as Window & { kiliTextSize?: () => void }).kiliTextSize?.();
+    });
     // The installed app notes its page as it goes into the background, and a start at / soon after
     // goes back there (#lib/resume.ts); read before anything changes the address.
     document.addEventListener("visibilitychange", () => {
@@ -303,22 +383,29 @@
 <svelte:head><title>Bläkkiskili</title></svelte:head>
 
 {#snippet brand(href: string, label: string)}
-  <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label}>
+  <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label} aria-keyshortcuts={href === "/" ? "1" : undefined}>
     <img class="block size-[40px] rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
     <!-- phones have at most one icon beside it (the buttons are the bottom tab bar), so it always fits -->
     <span class="text-[1.75rem] leading-none font-brand tracking-tight text-wordmark max-[40rem]:text-[1.45rem]">Bläkkiskili</span>
   </a>
 {/snippet}
 
-{#if session.me && !onScreen}
+{#if (session.me || loadingFrame) && !onScreen}
   <header class={header} data-titlebar bind:clientHeight={headerHeight}>
     {@render brand("/", "Bläkkiskili, etusivu")}
     <!-- phones: the links are the bottom tab bar, so this keeps only Ylläpito, or sign-out for a
          suspended account; with neither it goes, so screen readers don't list an empty menu -->
-    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && !session.me.admin && "max-[40rem]:hidden"]} aria-label="Päävalikko">
+    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && !session.me?.admin && "max-[40rem]:hidden"]} aria-label="Päävalikko">
       {#each links as item (item.href)}
         <!-- Ylläpito isn't one of the phones' tabs, so it stays here as an icon. -->
-        <a class={[navButton, item.href !== "/admin" && "max-[40rem]:hidden"]} href={item.href} aria-current={current(item.href) ? "page" : undefined} aria-label={item.label}>
+        <a
+          class={[navButton, item.href !== "/admin" && "max-[40rem]:hidden"]}
+          href={item.href}
+          aria-current={current(item.href) ? "page" : undefined}
+          aria-label={item.label}
+          aria-keyshortcuts={shortcutOf(item.href, HEADER_ORDER)}
+          title={shortcutOf(item.href, HEADER_ORDER) ? `${item.label} (${shortcutOf(item.href, HEADER_ORDER)?.split(" ")[0]})` : undefined}
+        >
           <span class="max-[40rem]:hidden">{item.label}</span><Icon name={item.icon} />
         </a>
       {/each}
@@ -382,7 +469,15 @@
 {#if !onScreen}<InstallPrompt />{/if}
 <ConfirmSheet />
 
-{#if !session.ready}
+{#if !session.ready && loadingFrame}
+  <!-- the frame is up: the page's place holds grey blocks until it can be drawn -->
+  <div class="page grid animate-fade-in-late content-start gap-4" role="status">
+    <span class="sr-only">Ladataan…</span>
+    <div class="h-24 rounded-md bg-surface-2" aria-hidden="true"></div>
+    <div class="h-64 rounded-md bg-surface-2" aria-hidden="true"></div>
+    <div class="h-16 rounded-md bg-surface-2" aria-hidden="true"></div>
+  </div>
+{:else if !session.ready}
   <p class="page animate-fade-in-late text-secondary">Ladataan…</p>
 {:else if session.offline && !session.me && !onLogin && !onScreen && !onDocs}
   <p class="page text-danger">Yhteys palvelimeen ei toimi. Päivitä sivu hetken päästä.</p>
@@ -404,7 +499,7 @@
   </footer>
 {/if}
 
-{#if session.me && !onScreen && tabs.length}
+{#if (session.me || loadingFrame) && !onScreen && tabs.length}
   <!-- Phones: the main links at the bottom, where a thumb reaches them, above the home indicator.
        The spacer keeps the end of the page from hiding behind the bar and Juo's raised circle.
        The bar's background and top line are its ::before at z -1, so that Juo's dimming overlay
@@ -436,6 +531,7 @@
           class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
           href={item.href}
           aria-current={currentTab(item.href) ? "page" : undefined}
+          aria-keyshortcuts={shortcutOf(item.href, TAB_PATHS)}
           draggable="false"
           onclick={(e) => tapTab(e, item.href)}
         >

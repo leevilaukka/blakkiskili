@@ -18,6 +18,22 @@
         var t = localStorage.getItem("kili-theme");
         if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
       } catch (e) {}
+      // iPhones and iPads: the text size chosen in iOS's settings (Dynamic Type), as in their own
+      // apps. WebKit's -apple-system-body is 17px at the default size, so the 14px root grows and
+      // shrinks with it (within 0.85-1.6x, so the layout holds). Macs (no touch) keep 14px. The
+      // layout calls it again when the app comes back into view, as the setting may have changed.
+      window.kiliTextSize = function () {
+        try {
+          var root = document.documentElement;
+          if (!(navigator.maxTouchPoints > 0) || !CSS.supports("font", "-apple-system-body")) return;
+          root.style.fontSize = "";
+          root.style.font = "-apple-system-body";
+          var px = parseFloat(getComputedStyle(root).fontSize);
+          root.style.font = "";
+          if (px > 0) root.style.fontSize = 14 * Math.min(1.6, Math.max(0.85, px / 17)) + "px";
+        } catch (e) {}
+      };
+      window.kiliTextSize();
     </script>
     <!-- link previews: crawlers don't run JS. The server replaces these per page (src/web/api/og.ts);
          these are what a page without its own preview gets. -->

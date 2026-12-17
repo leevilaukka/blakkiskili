@@ -14,8 +14,10 @@
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
   import CountTo from "#lib/CountTo.svelte";
+  import ShareChart from "#lib/ShareChart.svelte";
   import GroupAvatar from "#lib/GroupAvatar.svelte";
   import Icon from "#lib/Icon.svelte";
+  import { hold } from "#lib/hold.ts";
   import QrCode from "#lib/QrCode.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -309,7 +311,7 @@
     <div class={["mb-5 flex items-center gap-3.5", !kept && "animate-fade-in"]}>
       {#if view.group.photo}<GroupAvatar group={view.group} large />{/if}
       <div class="min-w-0">
-        <h1>{view.group.name}</h1>
+        <h1 class="w-fit" data-morph="name" data-morph-key={id}>{view.group.name}</h1>
         <p class="mt-1.5 mb-0 text-lg text-secondary">{view.group.memberCount} jäsentä · {KIND_LABEL[view.group.kind]} · päivittyy automaattisesti ({clock(view.now)})</p>
       </div>
     </div>
@@ -319,6 +321,7 @@
         <section class="card" aria-label="Ryhmän promillekuvaaja">
           {#if view.chart.lines.length}
             <Chart data={view.chart} animate />
+            {#if !session.miniApp}<div class="mt-1 flex justify-end"><ShareChart url="/api/groups/{id}/chart.png" title={view.group.name} /></div>{/if}
           {:else}
             <p class="text-secondary">Kukaan ei ole juonut viimeisen vuorokauden aikana.</p>
           {/if}
@@ -331,8 +334,10 @@
           {/if}
           <ul>
             {#each shownMembers as m (m.ref)}
+              <!-- holding a member one may edit opens the editor, as the pencil does -->
               <li
-                class="grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0"
+                class={["grid grid-cols-[1fr_auto_auto_2.5rem] items-center gap-3 border-t border-line-soft py-1.75 first:border-t-0", canEdit(m) && "select-none [-webkit-touch-callout:none]"]}
+                use:hold={canEdit(m) && !busy ? () => (editing = m.ref) : null}
                 animate:flip={{ duration: rowMs() }}
                 in:fly={{ y: -18, duration: rowMs() * 1.3, easing: backOut }}
               >

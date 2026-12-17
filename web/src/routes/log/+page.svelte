@@ -16,6 +16,8 @@
   import BarcodePanel from "#lib/BarcodePanel.svelte";
   import { dayAndTime } from "#lib/fidate.ts";
   import Icon from "#lib/Icon.svelte";
+  import { ask } from "#lib/confirm.svelte.ts";
+  import { hold } from "#lib/hold.ts";
   import { haptic } from "#lib/miniapp.ts";
   import ProductCard from "#lib/ProductCard.svelte";
   import TextField from "#lib/TextField.svelte";
@@ -223,6 +225,11 @@
     }
   }
 
+  /** A favourite held (or right-clicked): taking it off, as its ✕ does. */
+  async function askUnpin(f: FavoriteItem) {
+    if (await ask({ text: `Poistetaanko ${f.description} suosikeista?`, ok: "Poista suosikeista", danger: true })) await unpin(f);
+  }
+
   async function unpin(f: FavoriteItem) {
     busy = true;
     error = "";
@@ -301,7 +308,7 @@
     {#if favorites.length}
       <ul class="mb-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2">
         {#each favorites as f (f.id)}
-          <li class="flex items-stretch gap-1" animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
+          <li class="flex items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => void askUnpin(f)} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <!-- One line: a long name is cut short (the title has it in full). -->
             <button class="btn min-w-0 flex-1 justify-between text-left" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
               <span class="truncate">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>

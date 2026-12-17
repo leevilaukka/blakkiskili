@@ -111,7 +111,7 @@
           >
             <GroupAvatar group={g} />
             <span class="grid min-w-0 flex-1 gap-0.5">
-              <span class="text-lg font-bold wrap-anywhere text-fg">{g.name}</span>
+              <span class="w-fit text-lg font-bold wrap-anywhere text-fg" data-morph="name" data-morph-key={g.id}>{g.name}</span>
               <span>{g.memberCount} jäsentä · {g.kind === "telegram" ? "Telegram" : g.kind === "discord" ? "Discord" : "Verkkoryhmä"}{g.role === "owner" ? " · perustaja" : g.role === "admin" ? " · ylläpitäjä" : g.role === "inviter" ? " · kutsuja" : ""}</span>
             </span>
             <Icon name="chevron-right" />
