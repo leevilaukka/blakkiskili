@@ -604,6 +604,12 @@ describe("API: request checks", () => {
     expect(b.id).toBe(a.id);
     expect(a.createdAt).toBe(at);
     expect(services.drinks.since(alice.id, 0)).toHaveLength(2);
+    // sent several times at once (a timed-out send still on its way while the outbox sends it again, two tabs): one drink
+    const burst = { kind: "repeat", key: "7c1d9e40-2b6a-4f8e-a3c5-0d9b8e7f6a51" };
+    const answers = await Promise.all(Array.from({ length: 5 }, () => call("POST", "/api/drinks", { cookie, body: burst })));
+    expect(answers.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 201]);
+    expect(new Set(await Promise.all(answers.map(async (r) => ((await r.json()) as { id: number }).id))).size).toBe(1);
+    expect(services.drinks.since(alice.id, 0)).toHaveLength(3);
     // another account's drink with the same key is its own
     services.drinks.add(bob.id, 12_000, "Karhu", { at: at - 60 * 60_000 });
     expect((await call("POST", "/api/drinks", { cookie: cookieOf(bob.id), body })).status).toBe(201);
