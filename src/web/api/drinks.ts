@@ -13,6 +13,8 @@ import { user } from "./guards.ts";
 import { toItem } from "./views.ts";
 import { servingDrink } from "./products.ts";
 import { chartImage, personalChartSource, type ChartSource } from "../../chartimage.ts";
+import { asDownloadLink } from "./downloads.ts";
+import { shareChart } from "./telegramshare.ts";
 
 /**
  * A chart as a PNG to share (the home and group pages' share button): what /kuvaaja sends, drawn
@@ -80,12 +82,18 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
 export function drinkRoutes(api: Api): Routes {
   const { services } = api;
   const { drinks } = services;
+  const ownChart = (c: Ctx) => chartPicture(api, c, personalChartSource(services, c.user));
 
   return {
     "/api/drinks": { GET: user(logbook), POST: user(logDrink) },
 
-    // The account's own chart as a picture to share.
-    "/api/chart.png": { GET: user((c) => chartPicture(api, c, personalChartSource(services, c.user))) },
+    // The account's own chart as a picture to share; a POST answers a link to it for Telegram's
+    // downloader (api/downloads.ts), and /api/chart/share prepares it as a Telegram message.
+    "/api/chart.png": {
+      GET: user(ownChart),
+      POST: user(asDownloadLink(ownChart)),
+    },
+    "/api/chart/share": { POST: user((c) => shareChart(api, c, personalChartSource(services, c.user))) },
 
     // What "repeat" would log (the last drink of any time, not only this session).
     "/api/drinks/last": {

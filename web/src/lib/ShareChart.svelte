@@ -4,11 +4,15 @@
   (src/chartimage.ts, GET /api/chart.png and /api/groups/:group/chart.png), for whoever asks and
   never kept. Safari may refuse to share after the wait for the picture (the tap's permission ran
   out): the button then offers it again, ready, for one more tap.
+  In the Telegram Mini App the bot prepares it as a photo message (POST …/chart/share) for
+  Telegram's share dialog; if Telegram refuses (the bot may not message them), Telegram downloads
+  the picture instead (#lib/download.ts).
 -->
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { errorText, responseError } from "./api.ts";
-  import { haptic } from "./miniapp.ts";
+  import { api, ApiError, errorText, responseError } from "./api.ts";
+  import { saveBlob, saveFile } from "./download.ts";
+  import { canSendPrepared, haptic, sendPreparedMessage } from "./miniapp.ts";
   import { showError } from "./toasts.svelte.ts";
 
   let { url, title }: { url: string; title: string } = $props();
@@ -19,6 +23,7 @@
     if (busy) return;
     busy = true;
     try {
+      if (canSendPrepared()) return await shareInTelegram();
       const file = ready ?? (await draw());
       ready = null;
       if (file) await send(file);
@@ -29,10 +34,23 @@
     }
   }
 
+  const NOTHING = "Kuvaajassa ei ole nyt mitään jaettavaa.";
+
+  async function shareInTelegram() {
+    try {
+      sendPreparedMessage((await api.prepareChartShare(url.replace(/chart\.png$/, "chart/share"))).id);
+      return;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "nothing_to_draw") return showError(NOTHING);
+      if (e instanceof ApiError && e.code === "rate_limited") throw e;
+    }
+    await saveFile(url, "kuvaaja.png");
+  }
+
   async function draw(): Promise<File | null> {
     const res = await fetch(url, { credentials: "same-origin" });
     if (res.status === 404) {
-      showError("Kuvaajassa ei ole nyt mitään jaettavaa.");
+      showError(NOTHING);
       return null;
     }
     if (!res.ok) throw await responseError(res);
@@ -51,12 +69,7 @@
       }
       return;
     }
-    const href = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = href;
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(href), 30_000);
+    saveBlob(file, file.name);
   }
 </script>
 

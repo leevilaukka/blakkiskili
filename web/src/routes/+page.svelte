@@ -1,6 +1,6 @@
 <script lang="ts">
   import FloatChart from "#lib/FloatChart.svelte";
-  import { haptic } from "#lib/miniapp.ts";
+  import { canSendPrepared, haptic } from "#lib/miniapp.ts";
   import { prefetchTabs } from "#lib/prefetch.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -151,10 +151,10 @@
         <section class="card" aria-label="Promillekuvaaja">
           {#if dash.chart.lines.length}
             <Chart data={dash.chart} animate />
-            <!-- not a local account (the server has none of its drinks) nor the Mini App (no share sheet or downloads there) -->
-            {#if !session.miniApp}
+            <!-- sharing: not a local account (the server has none of its drinks); in the Mini App through Telegram (8.0+), and no floating window there -->
+            {#if !session.miniApp || canSendPrepared()}
               <div class="mt-1 flex flex-wrap justify-end gap-1">
-                <FloatChart data={dash.chart} title="Promillet arviolta" />
+                {#if !session.miniApp}<FloatChart data={dash.chart} title="Promillet arviolta" />{/if}
                 {#if !session.local}<ShareChart url="/api/chart.png" title="Promillekuvaaja" />{/if}
               </div>
             {/if}

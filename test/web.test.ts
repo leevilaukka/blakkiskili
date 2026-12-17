@@ -16,6 +16,7 @@ import { Barcodes } from "../src/services/barcodes.ts";
 import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
 import { ADDERS_SHOWN_FROM } from "../src/web/api/admin.ts";
 import { ProductPhotos } from "../src/web/photos.ts";
+import { DOWNLOAD_TTL_MS } from "../src/web/downloads.ts";
 import { adminCsv, adminExportSheets } from "../web/src/lib/admin-export.ts";
 import { catalogJson } from "./fixtures.ts";
 import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
@@ -58,13 +59,14 @@ function world(
     notifyAdmins?: (html: string) => Promise<void>;
     messageAccount?: (accountId: string, html: string) => Promise<boolean>;
     prepareMessage?: WebAppOptions["prepareMessage"];
+    uploadPhoto?: WebAppOptions["uploadPhoto"];
     botMiniApp?: () => boolean;
   } = {},
 ) {
   const w = setup(undefined, [], extra.products, extra.barcodes);
   const alice = w.services.accounts.register(tg(1), { name: "alice", fullName: "Alice A", weight: 70, height: 170, gender: "nainen" }).profile;
   const bob = w.services.accounts.register(tg(2), { name: "bob", weight: 90, height: 185, gender: "mies" }).profile;
-  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, photos: extra.photos, adminIds: extra.adminIds, notifyAdmins: extra.notifyAdmins, messageAccount: extra.messageAccount, prepareMessage: extra.prepareMessage, botMiniApp: extra.botMiniApp, docs: docsHtml(testConfig()) });
+  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, photos: extra.photos, adminIds: extra.adminIds, notifyAdmins: extra.notifyAdmins, messageAccount: extra.messageAccount, prepareMessage: extra.prepareMessage, uploadPhoto: extra.uploadPhoto, botMiniApp: extra.botMiniApp, docs: docsHtml(testConfig()) });
   apps.push(app);
   apps.push(app);
   const cookieOf = (accountId: string, identityId: string | null = null) =>
@@ -245,6 +247,53 @@ describe("API: sharing a pikakutsu from the Mini App", () => {
     const code = ((await (await call("POST", `/api/groups/${group.id}/jam`, { cookie, body: { hours: 3 } })).json()) as { jam: { code: string } }).jam.code;
     expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie })).status).toBe(200);
     expect(prepared[0].reply_markup.inline_keyboard[0][0].url).toBe(`${ORIGIN}/liity/${code}`);
+  });
+});
+
+describe("API: sharing a chart from the Mini App", () => {
+  test("the bot uploads the picture for the person's Telegram login and prepares it as a photo", async () => {
+    const uploads: { user: number; png: Uint8Array }[] = [];
+    const prepared: { user: number; result: any }[] = [];
+    const { call, alice, bob, telegramCookie, cookieOf, services } = world({
+      uploadPhoto: async (user, png) => (uploads.push({ user, png }), "file-1"),
+      prepareMessage: async (user, result) => (prepared.push({ user, result }), "prep-chart"),
+    });
+    const cookie = telegramCookie(alice.id, 1);
+    expect(await (await call("POST", "/api/chart/share", { cookie })).json()).toEqual({ error: "nothing_to_draw" });
+    await call("POST", "/api/drinks", { cookie, body: { kind: "preset", id: "b33a" } });
+
+    const res = await call("POST", "/api/chart/share", { cookie });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: "prep-chart" });
+    expect(uploads[0]!.user).toBe(1);
+    expect([...uploads[0]!.png.slice(1, 4)]).toEqual([0x50, 0x4e, 0x47]); // "PNG"
+    const { user, result } = prepared[0]!;
+    expect(user).toBe(1);
+    expect(result).toMatchObject({ type: "photo", photo_file_id: "file-1", parse_mode: "HTML" });
+    expect(result.id).toMatch(/^share-[0-9a-f]{16}$/); // the bot's inline handler skips these
+    expect(result.caption).toContain("alice");
+
+    // A group's chart: members only.
+    const group = (await (await call("POST", "/api/groups", { cookie, body: { name: "Mökki" } })).json()) as { id: string };
+    expect((await call("POST", `/api/groups/${group.id}/chart/share`, { cookie })).status).toBe(200);
+    expect((await call("POST", `/api/groups/${group.id}/chart/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(404);
+    // An account without a Telegram login has nobody to prepare it for.
+    const web = services.accounts.upsert("web-only", { name: "web", weight: 70, height: 170, gender: "mies" }).profile;
+    services.drinks.add(web.id, 10000, "Olut");
+    expect(await (await call("POST", "/api/chart/share", { cookie: cookieOf(web.id) })).json()).toEqual({ error: "no_telegram" });
+  });
+
+  test("when Telegram refuses the upload (the bot may not message them), it says so and prepares nothing", async () => {
+    const prepared: unknown[] = [];
+    const { call, alice, telegramCookie } = world({ uploadPhoto: async () => null, prepareMessage: async (_u, r) => (prepared.push(r), "x") });
+    const cookie = telegramCookie(alice.id, 1);
+    await call("POST", "/api/drinks", { cookie, body: { kind: "preset", id: "b33a" } });
+    expect(await (await call("POST", "/api/chart/share", { cookie })).json()).toEqual({ error: "telegram_failed" });
+    expect(prepared).toEqual([]);
+    // The page then downloads it instead.
+    const { url, fileName } = (await (await call("POST", "/api/chart.png", { cookie })).json()) as { url: string; fileName: string };
+    expect(fileName).toBe("kuvaaja.png");
+    expect((await call("GET", url.slice(ORIGIN.length))).headers.get("content-type")).toBe("image/png");
   });
 });
 
@@ -1410,6 +1459,41 @@ describe("API: the account's data", () => {
     expect(services.drinks.since(alice.id, 0)).toHaveLength(1);
   });
 
+  test("in the Mini App a POST holds the file for Telegram's downloader, a few minutes and without a cookie", async () => {
+    const { call, alice, cookieOf, clock, services } = world();
+    const cookie = cookieOf(alice.id);
+    await call("POST", "/api/drinks", { cookie, body: { kind: "preset", id: "b33a" } });
+    const res = await call("POST", "/api/account/export", { cookie });
+    expect(res.status).toBe(200);
+    const { url, fileName } = (await res.json()) as { url: string; fileName: string };
+    expect(fileName).toMatch(/^blakkiskili-\d{4}-\d\d-\d\d\.zip$/);
+    expect(url).toMatch(new RegExp(`^${ORIGIN}/api/download/[0-9a-f]{64}$`));
+    const path = url.slice(ORIGIN.length);
+
+    // Telegram fetches it without our cookie, and may fetch it again.
+    for (let i = 0; i < 2; i++) {
+      const file = await call("GET", path);
+      expect(file.status).toBe(200);
+      expect(file.headers.get("content-type")).toBe("application/zip");
+      expect(file.headers.get("content-disposition")).toBe(`attachment; filename="${fileName}"`);
+      expect(Object.keys(unzip(new Uint8Array(await file.arrayBuffer())))).toContain("drinks.csv");
+    }
+    expect((await call("GET", "/api/download/" + "0".repeat(64))).status).toBe(404);
+    expect((await call("GET", "/api/download/nope")).status).toBe(404);
+
+    // Gone after a few minutes, and with the account.
+    clock.now += DOWNLOAD_TTL_MS;
+    expect((await call("GET", path)).status).toBe(404);
+    const again = ((await (await call("POST", "/api/account/gdpr-export", { cookie })).json()) as { url: string }).url.slice(ORIGIN.length);
+    expect((await call("GET", again)).status).toBe(200);
+    expect((await call("DELETE", "/api/account", { cookie, body: { confirm: true } })).status).toBe(200);
+    expect((await call("GET", again)).status).toBe(404);
+    expect(services.accounts.get(alice.id)).toBeNull();
+
+    // As the GET: signed in only.
+    expect((await call("POST", "/api/account/export")).status).toBe(401);
+  });
+
   test("export needs a session", async () => {
     const { call } = world();
     expect((await call("GET", "/api/account/export")).status).toBe(401);
@@ -1509,6 +1593,8 @@ describe("API: restrictions", () => {
     expect(await error(await call("PATCH", "/api/me", { cookie: bobCookie, body: { weight: 80 } }))).toEqual([403, "suspended"]);
     expect((await call("GET", "/api/account/gdpr-export", { cookie: bobCookie })).status).toBe(200);
     expect((await call("GET", "/api/account/export", { cookie: bobCookie })).status).toBe(200);
+    expect((await call("POST", "/api/account/gdpr-export", { cookie: bobCookie })).status).toBe(200); // the Mini App's download
+    expect((await call("POST", "/api/account/export", { cookie: bobCookie })).status).toBe(200);
 
     // Ended: everything works again
     clock.now += HOUR_MS;

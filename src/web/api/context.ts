@@ -20,6 +20,7 @@ import type { GroupAdmins } from "../groupadmins.ts";
 import type { GroupJoin } from "../groupjoin.ts";
 import type { GroupPhotos, GroupPictures, GuildIcons, ProductPhotos } from "../photos.ts";
 import type { Live } from "./live.ts";
+import type { Downloads } from "../downloads.ts";
 import type { Views } from "./views.ts";
 import type { ActivityInstance } from "../../discord/api.ts";
 
@@ -35,6 +36,12 @@ export interface WebAppOptions {
    * Telegram's share dialog, or null when Telegram refused. Absent without the bot (tests pass a fake).
    */
   prepareMessage?: (telegramUserId: number, result: InlineQueryResult) => Promise<string | null>;
+  /**
+   * Uploads a picture to Telegram through the bot for one Telegram user (sent silently to their
+   * private chat with the bot and deleted at once) and gives its file id, for a prepared message;
+   * null when Telegram refused (they never started the bot, or blocked it). Absent without the bot.
+   */
+  uploadPhoto?: (telegramUserId: number, png: Uint8Array) => Promise<string | null>;
   /** Public origin, e.g. "https://kili.example.com" (no trailing slash). */
   origin: string;
   /** Alko's product photos, fetched by the server (see photos.ts); tests pass a fake fetch. */
@@ -131,6 +138,8 @@ export interface Api {
   pictures: GroupPictures;
   groupAdmins: GroupAdmins;
   groupJoin: GroupJoin;
+  /** Files held for Telegram's downloader (the Mini App's downloads, api/downloads.ts). */
+  downloads: Downloads;
   auth: {
     /** Configured sign-in methods, Telegram first (Config.loginProviders). */
     providers: LoginProvider[];

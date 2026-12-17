@@ -24,7 +24,7 @@
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
+  import { canSendPrepared, postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
 
   const KIND_LABEL = { telegram: "Telegram-ryhmä", discord: "Discord-palvelin", web: "Verkkoryhmä" } as const;
 
@@ -330,9 +330,9 @@
         <section class="card" aria-label="Ryhmän promillekuvaaja">
           {#if view.chart.lines.length}
             <Chart data={view.chart} animate />
-            {#if !session.miniApp}
+            {#if !session.miniApp || canSendPrepared()}
               <div class="mt-1 flex flex-wrap justify-end gap-1">
-                <FloatChart data={view.chart} title={view.group.name} />
+                {#if !session.miniApp}<FloatChart data={view.chart} title={view.group.name} />{/if}
                 <ShareChart url="/api/groups/{id}/chart.png" title={view.group.name} />
               </div>
             {/if}

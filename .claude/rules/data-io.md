@@ -17,3 +17,4 @@ paths:
 - Export and import use the legacy sha256 format, so they need the Telegram id behind the session's account, which is read from the encrypted contact (`identities.contacts`); an account with no Telegram login gets `no_telegram`.
 - Imported `groups.csv` memberships are adopted only after Telegram confirms them (`groups.md`).
 - A suspended account must still be able to export and delete (`restrictions.md`).
+- In the Telegram Mini App the exports download through Telegram: a POST to the same route answers a short-lived link (`asDownloadLink`, `telegram-miniapp.md`). The site saves them with `saveFile` from `#lib/download.ts`, in Asetukset and on the suspended page alike.

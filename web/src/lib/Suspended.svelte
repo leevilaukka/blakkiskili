@@ -4,7 +4,8 @@
   // src/services/restrictions.ts): the API answers it only for its data, signing out and deletion.
   import { goto } from "$app/navigation";
   import type { MeRestriction } from "../../../shared/api.ts";
-  import { api, errorText, responseError } from "#lib/api.ts";
+  import { api, errorText } from "#lib/api.ts";
+  import { saveFile } from "#lib/download.ts";
   import { clock, date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { session } from "#lib/session.svelte.ts";
@@ -19,14 +20,7 @@
     busy = true;
     error = "";
     try {
-      const res = await fetch("/api/account/gdpr-export", { credentials: "same-origin" });
-      if (!res.ok) throw await responseError(res);
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "blakkiskili-tiedot.zip";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await saveFile("/api/account/gdpr-export", "blakkiskili-tiedot.zip"); // Telegram's download in the Mini App
     } catch (e) {
       error = errorText(e);
     } finally {

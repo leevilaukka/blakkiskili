@@ -6,7 +6,8 @@ import type { ImportOutcome, LocalDrink, LocalImportResult } from "../../../shar
 import { isAlkoProductId } from "../../lib/servings.ts";
 import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Routes } from "./context.ts";
+import type { Api, Handler, Routes } from "./context.ts";
+import { asDownloadLink } from "./downloads.ts";
 import { user, whileSuspended } from "./guards.ts";
 
 /** Telegram's import limit in the bot; the same here. */
@@ -37,7 +38,7 @@ function localDrink(raw: unknown, now: number, withTime: boolean): LocalDrink | 
   };
 }
 
-export function accountRoutes({ services, cookies, now }: Api): Routes {
+export function accountRoutes({ services, cookies, now, downloads }: Api): Routes {
   /**
    * The Telegram id behind the account's login, which the export format needs (`userid` is
    * the original bot's sha256 of it, so the files can be imported again). The server holds it
@@ -49,42 +50,49 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
     return Number.isSafeInteger(id) ? id : null;
   };
 
+  const gdprExport: Handler = (c) => {
+    const exportData = services.accounts.exportGdpr(c.user.id);
+    if (!exportData) return fail(409, "no_account");
+    const archive = zip([{ name: exportData.filename, data: exportData.json }], now());
+    const day = new Date(now()).toISOString().slice(0, 10);
+    return new Response(archive, {
+      headers: {
+        "content-type": "application/zip",
+        "content-disposition": `attachment; filename="blakkiskili-gdpr-${day}.zip"`,
+        "cache-control": "no-store",
+      },
+    });
+  };
+
+  const csvExport: Handler = (c) => {
+    const id = telegramId(c.user.id);
+    const files = id === null ? null : services.accounts.exportCsv(c.user.id, id);
+    if (!files) return fail(409, "no_telegram");
+    const archive = zip(
+      files.map((f) => ({ name: f.filename, data: f.csv })),
+      now(),
+    );
+    const day = new Date(now()).toISOString().slice(0, 10);
+    return new Response(archive, {
+      headers: {
+        "content-type": "application/zip",
+        "content-disposition": `attachment; filename="blakkiskili-${day}.zip"`,
+        "cache-control": "no-store",
+      },
+    });
+  };
+
   return {
-    // Complete personal-data export (GDPR-style). It does not require a Telegram login.
+    // Complete personal-data export (GDPR-style). It does not require a Telegram login. A POST
+    // answers a link to the same file for Telegram's downloader (the Mini App, api/downloads.ts).
     "/api/account/gdpr-export": {
-      GET: user(whileSuspended((c) => {
-        const exportData = services.accounts.exportGdpr(c.user.id);
-        if (!exportData) return fail(409, "no_account");
-        const archive = zip([{ name: exportData.filename, data: exportData.json }], now());
-        const day = new Date(now()).toISOString().slice(0, 10);
-        return new Response(archive, {
-          headers: {
-            "content-type": "application/zip",
-            "content-disposition": `attachment; filename="blakkiskili-gdpr-${day}.zip"`,
-            "cache-control": "no-store",
-          },
-        });
-      })),
+      GET: user(whileSuspended(gdprExport)),
+      POST: user(whileSuspended(asDownloadLink(gdprExport))),
     },
     // All the account's data as CSV files in a zip, like /data in the bot.
     "/api/account/export": {
-      GET: user(whileSuspended((c) => {
-        const id = telegramId(c.user.id);
-        const files = id === null ? null : services.accounts.exportCsv(c.user.id, id);
-        if (!files) return fail(409, "no_telegram");
-        const archive = zip(
-          files.map((f) => ({ name: f.filename, data: f.csv })),
-          now(),
-        );
-        const day = new Date(now()).toISOString().slice(0, 10);
-        return new Response(archive, {
-          headers: {
-            "content-type": "application/zip",
-            "content-disposition": `attachment; filename="blakkiskili-${day}.zip"`,
-            "cache-control": "no-store",
-          },
-        });
-      })),
+      GET: user(whileSuspended(csvExport)),
+      POST: user(whileSuspended(asDownloadLink(csvExport))),
     },
 
     // One CSV file per request (user.csv, drinks.csv or groups.csv), as the raw text.
@@ -134,6 +142,7 @@ export function accountRoutes({ services, cookies, now }: Api): Routes {
         const data = await c.body();
         if (data?.confirm !== true) return fail(400, "bad_request");
         services.accounts.delete(c.user.id);
+        downloads.drop(c.user.id);
         return json({ ok: true }, 200, { "set-cookie": cookies.clear(cookies.session) });
       })),
     },

@@ -13,11 +13,11 @@ import { isScreenPresence, type GroupJoinPreview, type JamPreview } from "../../
 import { lifetime } from "./screens.ts";
 import { chartPicture } from "./drinks.ts";
 import { groupChartSource } from "../../chartimage.ts";
-import { randomBytes } from "node:crypto";
 import { S } from "../../strings.ts";
 import { dateTime, fmt } from "../../lib/format.ts";
 import { miniAppLink } from "../../../shared/startapp.ts";
-import { SHARED_RESULT_PREFIX } from "../../lib/ids.ts";
+import { asDownloadLink } from "./downloads.ts";
+import { sharedResultId, shareChart, telegramUserOf } from "./telegramshare.ts";
 
 interface Group {
   id: string;
@@ -39,6 +39,8 @@ export function groupRoutes(api: Api): Routes {
       if (!id || !info || !groups.isMemberOf(c.user.id, id)) return fail(404, "not_found");
       return h(c, { id, info, role: groups.roleOf(id, c.user.id) ?? "member" });
     });
+  // The group's chart as a picture: what /kuvaaja sends in its chat, which the members see on the group page anyway.
+  const groupChart = (c: Ctx, g: Group) => chartPicture(api, c, groupChartSource(services, g.id, g.info.name ?? ""));
   const owner = (h: GroupHandler): Handler => member((c, g) => (g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
   // The owner or an admin. Only web groups have them.
   const manager = (h: GroupHandler): Handler => member((c, g) => (canManage(g.role) ? h(c, g) : fail(403, "not_admin")));
@@ -148,7 +150,11 @@ export function groupRoutes(api: Api): Routes {
     // The group's chart as a picture to share: what /kuvaaja sends in its chat, which the members
     // see on the group page anyway.
     "/api/groups/:group/chart.png": {
-      GET: member((c, g) => chartPicture(api, c, groupChartSource(services, g.id, g.info.name ?? ""))),
+      GET: member(groupChart),
+      POST: member((c, g) => asDownloadLink((c) => groupChart(c, g))(c)), // a link for Telegram's downloader
+    },
+    "/api/groups/:group/chart/share": {
+      POST: member((c, g) => shareChart(api, c, groupChartSource(services, g.id, g.info.name ?? ""))),
     },
 
     "/api/groups/:group/photo": {
@@ -235,9 +241,8 @@ export function groupRoutes(api: Api): Routes {
         if (!canInvite(g.role)) return fail(403, "not_inviter"); // they aren't shown the link either
         const jam = groups.jam(g.id);
         if (!opts.prepareMessage || !jam) return fail(404, "not_found");
-        const contact = services.identities.contacts(c.user.id).find((x) => x.platform === "telegram");
-        const telegramUserId = Number(contact?.address);
-        if (!Number.isSafeInteger(telegramUserId)) return fail(409, "no_telegram");
+        const telegramUserId = telegramUserOf(services, c.user.id);
+        if (telegramUserId === null) return fail(409, "no_telegram");
         // It asks Telegram, so it shares the small budget of the other calls that do.
         if (limits.join.hit(`share:${c.user.id}`) !== "ok") return fail(429, "rate_limited");
         const path = `/liity/${jam.code}`;
@@ -247,7 +252,7 @@ export function groupRoutes(api: Api): Routes {
         const group = g.info.name ?? "Bläkkiskili";
         const id = await opts.prepareMessage(telegramUserId, {
           type: "article",
-          id: SHARED_RESULT_PREFIX + randomBytes(8).toString("hex"), // not a drink to log (bot/inline.ts)
+          id: sharedResultId(), // not a drink to log (bot/inline.ts)
           title: S.jam_share.title.replace("{group}", group), // plain text, not HTML
           input_message_content: {
             message_text: fmt(S.jam_share.text, { group, until: dateTime(jam.expiresAt) }),

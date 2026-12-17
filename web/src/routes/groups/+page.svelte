@@ -11,6 +11,8 @@
   import Icon from "#lib/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
   import { session } from "#lib/session.svelte.ts";
+  import { canScanQr, scanQr } from "#lib/miniapp.ts";
+  import { startPath } from "../../../../shared/startapp.ts";
 
   function startMove() {
     setMoving(true);
@@ -59,6 +61,28 @@
       error = errorText(err);
       busy = false;
     }
+  }
+
+  // In the Mini App, Telegram's own QR reader: a pikakutsu's or a screen's code (the group's page) opens here.
+  const scannable = $derived(session.miniApp && canScanQr()); // session.miniApp: the layout may start the Mini App after this page
+  async function scan() {
+    const text = await scanQr("Lue pikakutsun tai näytön QR-koodi");
+    if (text === null) return;
+    const path = ownPath(text.trim());
+    if (path) void goto(path);
+    else error = "Koodi ei ole Bläkkiskilin linkki.";
+  }
+  /** The site's page a read code points to: one of our addresses, or the bot's t.me startapp link. */
+  function ownPath(text: string): string | null {
+    let url: URL;
+    try {
+      url = new URL(text);
+    } catch {
+      return null;
+    }
+    if (url.origin === location.origin) return url.pathname + url.search + url.hash;
+    const param = url.hostname === "t.me" ? url.searchParams.get("startapp") : null;
+    return param ? startPath(param) : null;
   }
 
   async function join(e: SubmitEvent) {
@@ -139,6 +163,9 @@
         <input id="invite" type="text" bind:value={invite} placeholder="Liitä kutsulinkki tai koodi" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <button class="btn" disabled={busy} type="submit">Liity</button>
       </form>
+      {#if scannable}
+        <button class="btn mt-3" disabled={busy} onclick={scan}><Icon name="camera" /> Lue QR-koodi</button>
+      {/if}
     </section>
   </div>
   {/if}

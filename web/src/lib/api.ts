@@ -197,6 +197,10 @@ const server = {
   revokeInvite: (id: string) => request<{ ok: true }>("DELETE", `/api/groups/${id}/invite`),
   /** The bot prepares the jam's invite as a Telegram message (the Mini App's "Jaa Telegramiin"). */
   prepareJamShare: (id: string) => request<{ id: string }>("POST", `/api/groups/${id}/jam/share`),
+  /** The bot prepares a chart (`…/chart/share`) as a Telegram photo message (the Mini App's "Jaa kuvana"). */
+  prepareChartShare: (path: string) => request<{ id: string }>("POST", path),
+  /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/download.ts). */
+  downloadLink: (path: string) => request<{ url: string; fileName: string }>("POST", path),
   createGroupScreen: (id: string, hours: number) => request<{ token: string; expiresAt: number }>("POST", `/api/groups/${id}/screens`, { hours }),
   revokeGroupScreen: (id: string, ref: string) => request<{ ok: true }>("DELETE", `/api/groups/${id}/screens/${ref}`),
 

@@ -9,6 +9,8 @@ import type { BunRequest, Server } from "bun";
 import { RateLimiter } from "../bot/ratelimit.ts";
 import type { WebSession } from "../services/websessions.ts";
 import { accountRoutes } from "./api/account.ts";
+import { downloadRoutes } from "./api/downloads.ts";
+import { Downloads } from "./downloads.ts";
 import { adminRoutes } from "./api/admin.ts";
 import { appRoutes } from "./api/app.ts";
 import { announcementRoutes } from "./api/announcements.ts";
@@ -47,7 +49,7 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
-const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes];
+const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, drinkRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 
@@ -81,6 +83,7 @@ export function createWebApp(opts: WebAppOptions) {
     pictures,
     groupAdmins,
     groupJoin,
+    downloads: new Downloads(now),
     auth: {
       providers,
       oauth,

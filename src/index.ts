@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { webhookCallback } from "grammy";
+import { InputFile, webhookCallback } from "grammy";
 import { startPolling } from "./bot/polling.ts";
 import type { RunnerHandle } from "@grammyjs/runner";
 import { loadConfig } from "./config.ts";
@@ -184,6 +184,18 @@ if (config.web.enabled) {
             console.error("Could not prepare a message to share:", describeError(e));
             return null;
           }),
+      // A photo must be on Telegram before it can be prepared: sent silently to the person's own
+      // chat with the bot and deleted at once, keeping its file id (api/telegramshare.ts).
+      uploadPhoto: async (userId, png) => {
+        try {
+          const sent = await bot.api.sendPhoto(userId, new InputFile(png, "kuvaaja.png"), { disable_notification: true });
+          void bot.api.deleteMessage(userId, sent.message_id).catch((e) => console.error("Could not delete an uploaded picture:", describeError(e)));
+          return sent.photo.at(-1)?.file_id ?? null;
+        } catch (e) {
+          console.error("Could not upload a picture to share:", describeError(e));
+          return null;
+        }
+      },
       notifyAdmins: toAdmins,
       errors,
       // Telegram first, then a Discord DM.

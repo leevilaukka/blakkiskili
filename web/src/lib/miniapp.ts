@@ -86,7 +86,10 @@ export function supports(min: string): boolean {
   return true;
 }
 
-/** Opens Telegram's dialog for sending a message the bot prepared (POST …/jam/share) to a chat the person picks. */
+/** Telegram's dialog for prepared messages (Bot API 8.0); only in the Mini App. */
+export const canSendPrepared = () => active && supports("8.0");
+
+/** Opens Telegram's dialog for sending a message the bot prepared (POST …/jam/share, …/chart/share) to a chat the person picks. */
 export function sendPreparedMessage(id: string) {
   postEvent("web_app_send_prepared_message", { id });
 }
@@ -132,7 +135,7 @@ export function postEvent(type: string, data?: unknown) {
 
 const handlers = new Map<string, (data: unknown) => void>();
 
-/** Where the Telegram apps deliver their events (theme, insets, the back and settings buttons, the home screen). */
+/** Where the Telegram apps deliver their events (theme, insets, the back and settings buttons, the home screen, QR codes, visibility). */
 function listen() {
   const receiveEvent = (type: string, data: unknown) => handlers.get(type)?.(data);
   const w = window as unknown as Record<string, unknown> & { Telegram?: { WebView?: object } };
@@ -311,6 +314,74 @@ export function addToHomeScreen() {
   postEvent("web_app_add_to_home_screen");
 }
 
+/**
+ * Telegram downloads files itself (Bot API 8.0): its apps' webviews ignore <a download>. Use
+ * #lib/download.ts, which asks the server for a link Telegram can fetch without our cookie.
+ */
+export const canDownload = () => active && supports("8.0");
+
+/** Telegram's own download of `url` (https, fetched by Telegram), after it asks the person. */
+export function downloadFile(url: string, fileName: string) {
+  postEvent("web_app_request_file_download", { url, file_name: fileName });
+}
+
+/** Telegram's QR code reader (Bot API 6.4); only in the Mini App. */
+export const canScanQr = () => active && supports("6.4");
+
+/**
+ * Opens Telegram's QR code reader with `text` under it (at most 64 characters) and answers the
+ * first code read, or null when the person closed it.
+ */
+export function scanQr(text: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const done = (value: string | null) => {
+      handlers.delete("qr_text_received");
+      handlers.delete("scan_qr_popup_closed");
+      resolve(value);
+    };
+    handlers.set("qr_text_received", (data) => {
+      const text = (data as { data?: unknown } | null)?.data;
+      if (typeof text !== "string" || !text) return; // keeps reading
+      postEvent("web_app_close_scan_qr_popup");
+      done(text);
+    });
+    handlers.set("scan_qr_popup_closed", () => done(null));
+    postEvent("web_app_open_scan_qr_popup", { text: text.slice(0, 64) });
+  });
+}
+
+/**
+ * Minimised into Telegram's bar, the Mini App keeps running and its webview may still call itself
+ * visible. Telegram says so (visibility_changed, Bot API 8.0): the document then reads as hidden
+ * and a visibilitychange goes out, so what stops in the background (the camera, …) stops there too.
+ */
+function followVisibility() {
+  const state = Object.getOwnPropertyDescriptor(Document.prototype, "visibilityState")?.get;
+  const hidden = Object.getOwnPropertyDescriptor(Document.prototype, "hidden")?.get;
+  if (!state || !hidden) return;
+  let minimised = false;
+  try {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (minimised ? "hidden" : state.call(document)) });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => minimised || hidden.call(document) });
+  } catch {
+    return;
+  }
+  handlers.set("visibility_changed", (data) => {
+    const away = (data as { is_visible?: unknown } | null)?.is_visible === false;
+    if (away === minimised) return;
+    const before = document.visibilityState;
+    minimised = away;
+    if (document.visibilityState !== before) document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** A sent form closes the phone's keyboard, as a native app's does (Bot API 9.1; older clients keep it open). */
+function hideKeyboardOnSubmit() {
+  document.addEventListener("submit", () => {
+    if (supports("9.1")) postEvent("web_app_hide_keyboard");
+  });
+}
+
 export interface MiniAppControls {
   backButton(visible: boolean): void;
   settingsButton(visible: boolean): void;
@@ -342,6 +413,8 @@ export function startMiniApp(launch: Launch, back: () => void, settings: () => v
   applyTheme(launch.theme);
   trackInsets();
   routeLinks();
+  followVisibility();
+  hideKeyboardOnSubmit();
   postEvent("web_app_ready");
   postEvent("web_app_expand");
   // Swiping down closes the app on phones; the board, the chart and Juo's hold have gestures of their own.

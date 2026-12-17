@@ -5,7 +5,8 @@
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "../../../../shared/api.ts";
-  import { api, ApiError, errorText, responseError } from "#lib/api.ts";
+  import { api, ApiError, errorText } from "#lib/api.ts";
+  import { saveBlob, saveFile } from "#lib/download.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
@@ -264,14 +265,7 @@
     exportBusy = true;
     dataError = "";
     try {
-      const res = await fetch("/api/account/export", { credentials: "same-origin" });
-      if (!res.ok) throw await responseError(res);
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "blakkiskili.zip";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await saveFile("/api/account/export", "blakkiskili.zip");
     } catch (err) {
       dataError = errorText(err);
     } finally {
@@ -283,14 +277,7 @@
     gdprExportBusy = true;
     dataError = "";
     try {
-      const res = await fetch("/api/account/gdpr-export", { credentials: "same-origin" });
-      if (!res.ok) throw await responseError(res);
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "blakkiskili-tiedot.zip";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await saveFile("/api/account/gdpr-export", "blakkiskili-tiedot.zip");
     } catch (err) {
       dataError = errorText(err);
     } finally {
@@ -307,12 +294,7 @@
       drinks: localData.drinks,
       favorites: localData.favorites,
     }, null, 2);
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "blakkiskili-tiedot.json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveBlob(new Blob([json], { type: "application/json;charset=utf-8" }), "blakkiskili-tiedot.json");
   }
 
   async function importFiles(e: Event) {
