@@ -504,12 +504,12 @@
           Lisää OBS:ssä lähteeksi <strong>Selain</strong> (Browser) ja liitä osoitteeksi alla oleva linkki. Kuvaaja täyttää lähteen koon.
         </p>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 [&_label]:flex [&_label]:items-center [&_label]:gap-1.75">
-          <label><input type="checkbox" bind:checked={opt.title} /> Otsikko</label>
-          <label><input type="checkbox" bind:checked={opt.legend} /> Nimet kuvaajan yllä</label>
-          <label><input type="checkbox" bind:checked={opt.board} /> Tilanne kuvaajan vieressä</label>
-          {#if opt.board}<label><input type="checkbox" bind:checked={opt.scroll} /> Tilanne vierittyy itsestään</label>{/if}
-          {#if view?.groupId}<label><input type="checkbox" bind:checked={opt.qr} /> QR-koodi ryhmän sivulle</label>{/if}
-          <label><input type="checkbox" bind:checked={opt.transparent} /> Läpinäkyvä tausta</label>
+          <label><input type="checkbox" switch bind:checked={opt.title} /> Otsikko</label>
+          <label><input type="checkbox" switch bind:checked={opt.legend} /> Nimet kuvaajan yllä</label>
+          <label><input type="checkbox" switch bind:checked={opt.board} /> Tilanne kuvaajan vieressä</label>
+          {#if opt.board}<label><input type="checkbox" switch bind:checked={opt.scroll} /> Tilanne vierittyy itsestään</label>{/if}
+          {#if view?.groupId}<label><input type="checkbox" switch bind:checked={opt.qr} /> QR-koodi ryhmän sivulle</label>{/if}
+          <label><input type="checkbox" switch bind:checked={opt.transparent} /> Läpinäkyvä tausta</label>
           <label>Värit
             <select class="w-auto" bind:value={opt.theme}>
               <option value="dark">Tumma</option>

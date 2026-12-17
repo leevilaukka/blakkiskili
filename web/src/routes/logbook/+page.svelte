@@ -197,6 +197,7 @@
     try {
       if (pinned) {
         favorites = keep("favorites", (await api.unpinFavorite(pinned.id)).favorites);
+        haptic("light");
         notice = `Poistettu suosikeista: ${pinned.description}`;
         return;
       }
@@ -259,6 +260,7 @@
   /** A swipe's Poista was asked already (the row had to be opened on it first). */
   async function remove(d: DrinkItem, asked = false) {
     if (!asked && !(await ask({ text: `Poistetaanko ${d.description} (${dateLabel(d.createdAt)} klo ${clock(d.createdAt)})?`, ok: "Poista", danger: true }))) return;
+    haptic("light");
     busy = true;
     removing = d.id;
     // Folded away at once, as a phone's own lists do; back in its place if it couldn't be deleted.

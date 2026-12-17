@@ -5,7 +5,7 @@
 // page. Instead of allowing 'unsafe-inline' scripts, the policy lists the sha256 of exactly the
 // inline scripts in the HTML being served, so injected markup can't run.
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 
 const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
@@ -214,7 +214,8 @@ export class StaticSite {
     let cached = this.htmlCache.get(file);
     const modified = Bun.file(file).lastModified; // a rebuild during development is picked up
     if (!cached || cached.modified !== modified) {
-      const html = await Bun.file(file).text();
+      let html = await Bun.file(file).text();
+      if (file === join(this.root, "index.html")) html = withFontPreloads(html, this.root);
       const hashes = inlineScriptHashes(html);
       const activityCsp = this.activity ? contentSecurityPolicy(hashes, activityFrameAncestors(this.activity.applicationId)) : null;
       cached = { modified, html, csp: contentSecurityPolicy(hashes), activityCsp, hashes };
@@ -230,6 +231,24 @@ export class StaticSite {
     if (shell && this.cast && Object.hasOwn(CAST_POLICIES, pathname)) csp = contentSecurityPolicy(cached.hashes, "'none'", CAST_POLICIES[pathname]);
     return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }), csp);
   }
+}
+
+/**
+ * The shell with a preload of each of the build's fonts. The app draws its text only once its
+ * script has run, and a font the CSS names is fetched only when text first needs it, so Inter
+ * arrived after the first paint and the text reflowed when it swapped in. Fetched with the HTML,
+ * it is there by then. (The service worker caches them in any case, Apple's devices too.)
+ */
+export function withFontPreloads(html: string, root: string): string {
+  let fonts: string[];
+  try {
+    fonts = readdirSync(join(root, "_app/immutable/assets")).filter((f) => f.endsWith(".woff2"));
+  } catch {
+    return html;
+  }
+  if (!fonts.length) return html;
+  const links = fonts.map((f) => `<link rel="preload" href="/_app/immutable/assets/${attr(f)}" as="font" type="font/woff2" crossorigin>`);
+  return html.replace("</head>", `    ${links.join("\n    ")}\n  </head>`);
 }
 
 /** The installed app's short name with a label, e.g. "Kili DEV": short enough for a home screen. */

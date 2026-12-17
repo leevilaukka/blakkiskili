@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FloatChart from "#lib/FloatChart.svelte";
+  import { haptic } from "#lib/miniapp.ts";
   import { prefetchTabs } from "#lib/prefetch.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -100,6 +102,7 @@
   async function remove(id: number) {
     if (!dash) return;
     const before = dash;
+    haptic("light");
     const without = (dash = { ...dash, session: { ...dash.session, drinks: dash.session.drinks.filter((d) => d.id !== id) } });
     busy = true;
     try {
@@ -149,7 +152,12 @@
           {#if dash.chart.lines.length}
             <Chart data={dash.chart} animate />
             <!-- not a local account (the server has none of its drinks) nor the Mini App (no share sheet or downloads there) -->
-            {#if !session.local && !session.miniApp}<div class="mt-1 flex justify-end"><ShareChart url="/api/chart.png" title="Promillekuvaaja" /></div>{/if}
+            {#if !session.miniApp}
+              <div class="mt-1 flex flex-wrap justify-end gap-1">
+                <FloatChart data={dash.chart} title="Promillet arviolta" />
+                {#if !session.local}<ShareChart url="/api/chart.png" title="Promillekuvaaja" />{/if}
+              </div>
+            {/if}
           {:else}
             <p class="text-secondary">Ei juomia viimeisen vuorokauden ajalta. Kuvaaja ilmestyy, kun lisäät juoman.</p>
           {/if}

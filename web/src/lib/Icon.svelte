@@ -3,6 +3,7 @@
   // elsewhere and these few are smaller than one. Decorative: the button or link names the action.
   const ICONS = {
     plus: '<path d="M12 5v14M5 12h14"/>',
+    float: '<path d="M21 10V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h5"/><rect x="13" y="13" width="9" height="7" rx="1.5"/>',
     users:
       '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
     settings:

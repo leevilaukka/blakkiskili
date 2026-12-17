@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FloatChart from "#lib/FloatChart.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
@@ -329,7 +330,12 @@
         <section class="card" aria-label="Ryhmän promillekuvaaja">
           {#if view.chart.lines.length}
             <Chart data={view.chart} animate />
-            {#if !session.miniApp}<div class="mt-1 flex justify-end"><ShareChart url="/api/groups/{id}/chart.png" title={view.group.name} /></div>{/if}
+            {#if !session.miniApp}
+              <div class="mt-1 flex flex-wrap justify-end gap-1">
+                <FloatChart data={view.chart} title={view.group.name} />
+                <ShareChart url="/api/groups/{id}/chart.png" title={view.group.name} />
+              </div>
+            {/if}
           {:else}
             <p class="text-secondary">Kukaan ei ole juonut viimeisen vuorokauden aikana.</p>
           {/if}

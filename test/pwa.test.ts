@@ -2,9 +2,12 @@
 // anonymous daily counts, and what the admin page makes of them.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DAY_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { installEvent } from "../src/web/api/app.ts";
+import { withFontPreloads } from "../src/web/static.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
@@ -161,6 +164,24 @@ describe("share target", () => {
     expect((await w.app(new Request(`${ORIGIN}/share`, { method: "POST", body: "x" }))).headers.get("location")).toBe("/share");
     // only /share takes a post
     expect((await w.app(new Request(`${ORIGIN}/log`, { method: "POST", body: "x" }))).status).toBe(405);
+  });
+});
+
+describe("font preloads", () => {
+  test("the shell preloads each of the build's fonts, so text doesn't reflow when they arrive", () => {
+    const root = mkdtempSync(join(tmpdir(), "kili-fonts-"));
+    try {
+      const html = "<html><head><title>x</title></head><body></body></html>";
+      expect(withFontPreloads(html, root)).toBe(html); // no assets folder: as it was
+      mkdirSync(join(root, "_app/immutable/assets"), { recursive: true });
+      writeFileSync(join(root, "_app/immutable/assets/Inter-Medium.abc.woff2"), "");
+      writeFileSync(join(root, "_app/immutable/assets/app.css"), "");
+      const out = withFontPreloads(html, root);
+      expect(out.match(/<link rel="preload"[^>]*>/g)).toEqual(['<link rel="preload" href="/_app/immutable/assets/Inter-Medium.abc.woff2" as="font" type="font/woff2" crossorigin>']);
+      expect(out.indexOf("rel=\"preload\"")).toBeLessThan(out.indexOf("</head>"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

@@ -238,6 +238,7 @@
     error = "";
     try {
       takeFavorites(await api.unpinFavorite(f.id));
+      haptic("light");
       showNote(`Poistettu suosikeista: ${f.description}`);
     } catch (e) {
       error = errorText(e);

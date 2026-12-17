@@ -10,7 +10,7 @@
   import { date } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";
   import { logout } from "#lib/logout.ts";
-  import { addToHomeScreen, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
+  import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
   import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
   import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
@@ -77,6 +77,7 @@
   async function toggleBadge(input: HTMLInputElement) {
     badgeBusy = true;
     badgeError = "";
+    if (typeof navigator.vibrate === "function") haptic("selection"); // Safari's switch ticks by itself
     const want = !badge;
     if (await chooseBadge(want)) badge = want;
     else badgeError = "Ilmoitukset on estetty: salli ne Bläkkiskilille laitteen asetuksista, niin juomien määrä voi näkyä kuvakkeessa.";
@@ -610,7 +611,8 @@
         {#if badgeNeedsPermission() && !badge}iPhonessa kuvakkeen numero tarvitsee luvan ilmoituksiin.{/if}
       </p>
       <label class="flex items-center gap-2.5">
-        <input type="checkbox" checked={badge} disabled={badgeBusy} onchange={(e) => toggleBadge(e.currentTarget)} />
+        <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere a checkbox -->
+        <input type="checkbox" switch checked={badge} disabled={badgeBusy} onchange={(e) => toggleBadge(e.currentTarget)} />
         Näytä juomien määrä kuvakkeessa
       </label>
       {#if badgeError}<ErrorToast message={badgeError} />{/if}

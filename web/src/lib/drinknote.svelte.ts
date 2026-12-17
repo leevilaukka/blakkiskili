@@ -4,6 +4,7 @@
  * down the page the drink was tapped. The tab bar's quick drinks and Lisää juoma share it.
  */
 import { api, errorText } from "./api.ts";
+import { haptic } from "./miniapp.ts";
 import { cancel } from "./outbox.svelte.ts";
 
 export const NOTE_MS = 6000;
@@ -69,6 +70,7 @@ export function hideNote() {
 export async function undoLast() {
   if (drinkNote.busy) return; // a second tap before the answer would take back the drink before it too
   drinkNote.busy = true;
+  haptic("light");
   const queued = drinkNote.current?.queued;
   try {
     // still waiting to be sent: it only has to leave the outbox (if it went meanwhile, the server takes it back)
