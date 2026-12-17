@@ -59,6 +59,8 @@
 
   --font-*: initial;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* the wordmark stays Inter everywhere, also where the text is Apple's font (below) */
+  --font-brand: "Inter", system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* No line heights: text keeps the inherited 1.45 unless a leading-* utility says otherwise. */
@@ -307,6 +309,14 @@
     touch-action: manipulation;
     /* a jump to an anchor (#viivakoodi) stops below the sticky header */
     scroll-padding-top: 4.5rem;
+  }
+
+  /* iPhones, iPads and Macs (only WebKit knows `-apple-system-body`): Apple's own font, as in their
+     own apps and Telegram, so the app doesn't look like a web page beside them; Inter elsewhere. */
+  @supports (font: -apple-system-body) {
+    :root {
+      --font-sans: -apple-system, system-ui, "Inter", sans-serif;
+    }
   }
 
   /* #lib/PullToRefresh.svelte is on: the page doesn't bounce or glow at its top edge as well. */
@@ -747,3 +757,21 @@
 
 /* The page is scrolled down (+layout.svelte): the sticky header shows its bottom line. */
 @custom-variant scrolled (:root[data-scrolled] &);
+
+/* The app installed on a computer with its title bar folded away (the manifest's display_override,
+   window-controls-overlay; the person can switch it back): the header is the title bar. It keeps
+   clear of the window's own buttons (left on a Mac, right elsewhere) and drags the window, except
+   where there is something to press. Outside the layers, so it wins over the header's px-4. */
+@media (display-mode: window-controls-overlay) {
+  [data-titlebar] {
+    padding-left: max(1rem, env(titlebar-area-x, 0px));
+    padding-right: max(1rem, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+    min-height: env(titlebar-area-height, 0px);
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  [data-titlebar] :is(a, button, input) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}

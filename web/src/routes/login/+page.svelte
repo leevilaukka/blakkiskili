@@ -188,7 +188,7 @@
     <div class="grid items-center gap-8 min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] min-[52rem]:gap-16 min-[52rem]:py-6">
       <section class="text-center min-[52rem]:text-left">
         <img class="mx-auto mb-5 block size-24 rounded-2xl min-[52rem]:mx-0" src="/kili-256.jpg" alt="" width="96" height="96" />
-        <h1 class="mx-auto max-w-[13ch] text-4xl leading-tight tracking-tight text-wordmark min-[52rem]:mx-0 min-[52rem]:text-5xl">
+        <h1 class="mx-auto max-w-[13ch] text-4xl leading-tight font-brand tracking-tight text-wordmark min-[52rem]:mx-0 min-[52rem]:text-5xl">
           Bläkkiskili
         </h1>
         <p class="mx-auto mt-3 max-w-[34rem] text-lg text-secondary min-[52rem]:mx-0">

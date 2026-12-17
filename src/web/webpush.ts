@@ -20,6 +20,15 @@ export interface PushMessage {
   body: string;
   url?: string;
   tag?: string;
+  /** Buttons under the notification (Chromium shows up to two; others show none, and a tap opens `url`). */
+  actions?: PushAction[];
+}
+
+/** A notification button: pressing it opens `url`, a page of the site. */
+export interface PushAction {
+  action: string;
+  title: string;
+  url: string;
 }
 
 /** "gone": the push service says the subscription ended (404/410); forget it. */

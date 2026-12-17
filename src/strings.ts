@@ -538,6 +538,9 @@ export const S = {
   inactivity_push_title: "Bläkkiskili",
   inactivity_push_body:
     "Et ole käyttänyt Bläkkiskiliä {months} kuukauteen. Tunnuksesi ja kaikki tietosi poistetaan {warn_days} päivän kuluttua. Jos haluat pitää tunnuksesi, avaa Bläkkiskili.",
+  // The notification's buttons (Chromium): open the site, or its data download in Asetukset.
+  inactivity_push_keep: "Pidä tunnus",
+  inactivity_push_data: "Lataa tiedot",
 
   announcement: "📣 <b>Tiedote {date}</b>\n{text}",
 

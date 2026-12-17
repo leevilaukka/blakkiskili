@@ -89,8 +89,15 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Web Push (src/web/webpush.ts): the server sends JSON { title, body, url, tag }. Used for the
-// inactivity warning when the account has no chat login (Settings turns notifications on).
+// Web Push (src/web/webpush.ts): the server sends JSON { title, body, url, tag, actions }. Used for
+// the inactivity warning and announcements (Settings turns notifications on).
+// The notification's small icon (`badge`) is a white silhouette: Android draws it from the alpha
+// channel only, so the app icon there would be a grey square (scripts/pwa-icons.ts draws it).
+const BADGE = "/notification-badge.png";
+
+/** A page of this site ("/settings#x"), never another site ("//x", "https:"). */
+const ownPath = (u: unknown): string | null => (typeof u === "string" && u.startsWith("/") && !u.startsWith("//") && !u.startsWith("/\\") ? u : null);
+
 self.addEventListener("push", (event) => {
   const push = event as PushEvent;
   event.waitUntil(
@@ -99,39 +106,61 @@ self.addEventListener("push", (event) => {
       let body = "";
       let url = "/";
       let tag = "kili";
+      // the buttons' pages, by action (the notification keeps only data, not the URLs on its buttons)
+      const pages: Record<string, string> = {};
+      const actions: { action: string; title: string }[] = [];
       try {
-        const data = push.data?.json() as { title?: string; body?: string; url?: string; tag?: string } | undefined;
+        const data = push.data?.json() as { title?: string; body?: string; url?: string; tag?: string; actions?: { action?: unknown; title?: unknown; url?: unknown }[] } | undefined;
         if (data?.title) title = data.title;
         if (data?.body) body = data.body;
-        if (data?.url) url = data.url;
+        url = ownPath(data?.url) ?? url;
         if (data?.tag) tag = data.tag;
+        for (const a of Array.isArray(data?.actions) ? data.actions.slice(0, 2) : []) {
+          const page = ownPath(a.url);
+          if (typeof a.action !== "string" || typeof a.title !== "string" || !page) continue;
+          pages[a.action] = page;
+          actions.push({ action: a.action, title: a.title });
+        }
       } catch {
         if (push.data) body = push.data.text();
       }
       await self.registration.showNotification(title, {
         body,
         icon: "/icon-192.png",
-        badge: "/icon-192.png",
+        badge: BADGE,
         tag,
-        data: { url },
-      });
+        data: { url, pages },
+        ...(actions.length ? { actions } : {}),
+      } as NotificationOptions);
     })(),
   );
 });
 
+// Pages a notification mustn't take over: a screen on a TV, the Cast receiver, the Discord Activity.
+const NOT_TAKEN = ["/screen", "/cast", "/cast/send", "/discord"];
+
 self.addEventListener("notificationclick", (event) => {
   const click = event as NotificationEvent;
   click.notification.close();
-  const url = (click.notification.data as { url?: string } | undefined)?.url ?? "/";
+  const data = click.notification.data as { url?: string; pages?: Record<string, string> } | undefined;
+  const url = ownPath((click.action && data?.pages?.[click.action]) || data?.url) ?? "/";
   click.waitUntil(
     (async () => {
-      // An open tab of the site: focus it. Otherwise open the notification's page.
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of windows) {
-        if (new URL(client.url).origin === self.location.origin) {
-          await client.focus();
-          return;
-        }
+      // An open window of the site (a visible one first): it goes to the notification's page
+      // itself, without a reload (the layout's "kili-open" listener), and comes to the front.
+      // Otherwise the app or a tab opens on that page.
+      const windows = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })) as WindowClient[];
+      const open = windows
+        .filter((c) => {
+          const at = new URL(c.url);
+          return at.origin === self.location.origin && !NOT_TAKEN.includes(at.pathname);
+        })
+        .sort((a, b) => Number(b.visibilityState === "visible") - Number(a.visibilityState === "visible"));
+      const client = open[0];
+      if (client) {
+        client.postMessage({ type: "kili-open", url });
+        await client.focus().catch(() => {});
+        return;
       }
       await self.clients.openWindow(url);
     })(),

@@ -29,6 +29,7 @@
   import PullToRefresh from "#lib/PullToRefresh.svelte";
   import { flush, outbox, startOutbox } from "#lib/outbox.svelte.ts";
   import { clearBadge, updateBadge } from "#lib/badge.ts";
+  import { keepStorage, notePage, pageToResume } from "#lib/resume.ts";
 
   let { children } = $props();
 
@@ -198,6 +199,18 @@
     // the icon badge catches up with drinks logged or taken back, and when the app comes back into view
     window.addEventListener("kili:drinks", () => void updateBadge());
     document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && session.me && void updateBadge());
+    // The installed app notes its page as it goes into the background, and a start at / soon after
+    // goes back there (#lib/resume.ts); read before anything changes the address.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && session.me && !onScreen && !onLogin) notePage(page.url.pathname + page.url.search);
+    });
+    const resumeTo = onScreen ? null : pageToResume();
+    // A notification tapped while the app is open (the service worker's notificationclick): its
+    // page, without a reload.
+    navigator.serviceWorker?.addEventListener("message", (e) => {
+      const url: unknown = e.data?.type === "kili-open" ? e.data.url : null;
+      if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) void goto(url);
+    });
     const launch = takeLaunch();
     if (onScreen) {
       session.ready = true;
@@ -233,6 +246,13 @@
         // Only a 401 means signed out. A 5xx or 429 (the bot restarting, Cloudflare's 502) must not
         // send a signed-in person to the sign-in page as if they had been logged out.
         session.offline = !(e instanceof ApiError && e.status === 401);
+      }
+    }
+    if (session.me) {
+      void keepStorage();
+      // Back where the app was left, before a page is drawn (no flash of home); / stays under it for Back.
+      if (resumeTo && !session.miniApp && !session.me.restrictions.some((r) => r.scope === "all") && page.url.pathname === "/") {
+        await goto(resumeTo).catch(() => {});
       }
     }
     session.ready = true;
@@ -286,12 +306,12 @@
   <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label}>
     <img class="block size-[40px] rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
     <!-- phones have at most one icon beside it (the buttons are the bottom tab bar), so it always fits -->
-    <span class="text-[1.75rem] leading-none tracking-tight text-wordmark max-[40rem]:text-[1.45rem]">Bläkkiskili</span>
+    <span class="text-[1.75rem] leading-none font-brand tracking-tight text-wordmark max-[40rem]:text-[1.45rem]">Bläkkiskili</span>
   </a>
 {/snippet}
 
 {#if session.me && !onScreen}
-  <header class={header} bind:clientHeight={headerHeight}>
+  <header class={header} data-titlebar bind:clientHeight={headerHeight}>
     {@render brand("/", "Bläkkiskili, etusivu")}
     <!-- phones: the links are the bottom tab bar, so this keeps only Ylläpito, or sign-out for a
          suspended account; with neither it goes, so screen readers don't list an empty menu -->
@@ -316,7 +336,7 @@
 
 {#if session.ready && !session.me && onDocs}
   <!-- Signed out on a public text: the way back to the sign-in. -->
-  <header class={header}>
+  <header class={header} data-titlebar>
     {@render brand("/login", "Bläkkiskili, kirjautuminen")}
     <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
       <a class={navButton} href="/login"><span class="max-[40rem]:hidden">Kirjaudu</span><Icon name="login" /></a>

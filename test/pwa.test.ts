@@ -162,6 +162,18 @@ describe("web app manifest", () => {
     }
   });
 
+  test("the notifications' small icon is there: white on nothing, as Android draws it from the alpha channel", () => {
+    expect(readFileSync("web/src/service-worker/index.ts", "utf8")).toContain('const BADGE = "/notification-badge.png"');
+    const png = readFileSync("web/static/notification-badge.png");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([96, 96]);
+    expect(png[25]).toBe(6); // colour type: RGBA
+  });
+
+  test("opens CSV files in Asetukset, where the import is", () => {
+    const handlers = (manifest as { file_handlers?: { action: string; accept: Record<string, string[]> }[] }).file_handlers ?? [];
+    expect(handlers).toEqual([expect.objectContaining({ action: "/settings", accept: { "text/csv": [".csv"] } })]);
+  });
+
   test("has screenshots for phones and wide screens (Chromium's richer install dialog)", () => {
     const shots = manifest.screenshots ?? [];
     expect(shots.some((s) => s.form_factor === "wide")).toBe(true);

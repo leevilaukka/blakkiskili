@@ -211,6 +211,8 @@
   }
 
   onMount(async () => {
+    // opened from a notification's button: SvelteKit's own jump to it came before the page was drawn
+    if (location.hash === "#tietosi") requestAnimationFrame(() => document.getElementById("tietosi")?.scrollIntoView({ block: "start" }));
     localData = await loadLocal();
     if (session.local) {
       persisted = (await navigator.storage?.persisted?.().catch(() => null)) ?? null;
@@ -313,9 +315,35 @@
 
   async function importFiles(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
+    try {
+      await importList([...(input.files ?? [])]);
+    } finally {
+      input.value = "";
+    }
+  }
+
+  // CSV files opened with the installed app on a computer (the manifest's file_handlers, Chromium):
+  // the app opens here and imports them as if they were chosen above.
+  type LaunchParams = { files?: readonly { kind: string; getFile(): Promise<File> }[] };
+  onMount(() => {
+    const queue = (window as Window & { launchQueue?: { setConsumer(consumer: (params: LaunchParams) => void): void } }).launchQueue;
+    queue?.setConsumer(async (params) => {
+      const handles = (params.files ?? []).filter((h) => h.kind === "file");
+      if (!handles.length) return;
+      if (session.local || !me.telegram) {
+        session.notice = "CSV-tiedostojen tuonti toimii tunnuksella, johon on lisätty Telegram (Asetukset, Kirjautumistavat).";
+        return;
+      }
+      const files = await Promise.all(handles.map((h) => h.getFile()));
+      document.getElementById("tietosi")?.scrollIntoView({ block: "start" });
+      await importList(files);
+    });
+  });
+
+  async function importList(chosen: File[]) {
     // user.csv first: it can create or update the body data the others are checked against.
-    const files = [...(input.files ?? [])].sort((a, b) => Number(b.name.startsWith("user")) - Number(a.name.startsWith("user")));
-    if (!files.length) return;
+    const files = [...chosen].sort((a, b) => Number(b.name.startsWith("user")) - Number(a.name.startsWith("user")));
+    if (!files.length || importBusy) return;
     importBusy = true;
     dataError = "";
     importResults = [];
@@ -337,7 +365,6 @@
       dataError = errorText(err);
     } finally {
       importBusy = false;
-      input.value = "";
     }
   }
 
@@ -597,7 +624,8 @@
     </section>
   {/if}
 
-  <section class="card card-panel mt-4">
+  <!-- #tietosi: the inactivity warning's "Lataa tiedot" button opens here (src/bot/inactivity.ts) -->
+  <section class="card card-panel mt-4" id="tietosi">
     <h2>Tietosi</h2>
     <p class="text-secondary">
       <strong>Täydellinen tietovienti</strong> sisältää kaikki tähän tunnukseen liittyvät tallennetut tiedot JSON-muodossa zip-paketissa.

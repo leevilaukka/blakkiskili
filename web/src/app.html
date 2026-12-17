@@ -40,6 +40,8 @@
     <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- iOS would make long runs of digits (a barcode's EAN, a drink's numbers) tap-to-call links -->
+    <meta name="format-detection" content="telephone=no" />
     <!-- what an iPhone or iPad shows while the home screen app starts (Android draws its own from
          the manifest): one image per screen size and theme -->
     <!-- splash:start (scripts/pwa-splash.ts writes these) -->
@@ -106,7 +108,9 @@
     <!-- splash:end -->
     %sveltekit.head%
   </head>
-  <body>
+  <!-- a page's code is fetched once a link to it is on screen (the service worker usually has it),
+       so a tap draws the next page at once; the pages load their data themselves, so nothing else -->
+  <body data-sveltekit-preload-code="viewport">
     <div id="app">%sveltekit.body%</div>
   </body>
 </html>

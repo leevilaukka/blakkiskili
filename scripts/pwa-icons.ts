@@ -1,8 +1,12 @@
 // Draws the web app manifest's shortcut icons (web/static/shortcuts/): the site's own line icons
 // (web/src/lib/Icon.svelte, Feather) in white on the brand's dark red, 96 px, which Android shows
-// when the app's icon is held. Run after changing them: bun scripts/pwa-icons.ts
+// when the app's icon is held. Also the notifications' small icon (web/static/notification-badge.png,
+// the service worker's `badge`): Kili's head in white on nothing, as Android draws it from the alpha
+// channel only (the app icon there would be a grey square). Run after changing them: bun scripts/pwa-icons.ts
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 
 const ICONS: Record<string, string> = {
@@ -21,3 +25,21 @@ for (const [name, paths] of Object.entries(ICONS)) {
   writeFileSync(`web/static/shortcuts/${name}.png`, new Resvg(svg).render().asPng());
   console.log(`web/static/shortcuts/${name}.png`);
 }
+
+// The badge is Kili's own outline, traced from the app icon (needs ImageMagick's `magick`): the
+// goat has a white sticker edge, so the near-white pixels are that edge, the fire flood-filled
+// from the corners is the outside, and what is left (the KERAVA sign's inside dropped as a small
+// piece) is the goat. Smoothed, cut to the head and used as the alpha of plain white.
+const tmp = mkdtempSync(join(tmpdir(), "kili-badge-"));
+const magick = (...args: string[]) => {
+  const run = Bun.spawnSync(["magick", ...args]);
+  if (run.exitCode !== 0) throw new Error(`magick ${args.join(" ")}: ${run.stderr.toString()}`);
+};
+const corners = ["0,0", "511,0", "0,511", "511,511"].flatMap((at) => ["-draw", `color ${at} floodfill`]);
+magick("web/static/icon-512.png", "-colorspace", "sRGB", "-channel", "RGB", "-separate", "-evaluate-sequence", "min", "-threshold", "70%",
+  "-fill", "gray50", "-fuzz", "0", ...corners, "-fill", "white", "-opaque", "black", "-fill", "black", "-opaque", "gray50",
+  "-morphology", "Open", "Disk:2", "-define", "connected-components:area-threshold=5000", "-define", "connected-components:mean-color=true", "-connected-components", "8",
+  "-morphology", "Close", "Disk:7", "-morphology", "Open", "Disk:7", "-crop", "400x400+56+100", "+repage", "-resize", "96x96", join(tmp, "alpha.png"));
+magick("-size", "96x96", "xc:white", join(tmp, "alpha.png"), "-alpha", "off", "-compose", "CopyOpacity", "-composite", "-strip", "-define", "png:color-type=6", "web/static/notification-badge.png");
+rmSync(tmp, { recursive: true, force: true });
+console.log("web/static/notification-badge.png");

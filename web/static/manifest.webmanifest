@@ -9,11 +9,19 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#18181b",
   "theme_color": "#18181b",
   "categories": ["health", "lifestyle", "social"],
   "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
   "prefer_related_applications": false,
+  "file_handlers": [
+    {
+      "action": "/settings",
+      "accept": { "text/csv": [".csv"] },
+      "launch_type": "single-client"
+    }
+  ],
   "share_target": {
     "action": "/share",
     "method": "GET",

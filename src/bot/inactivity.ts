@@ -42,6 +42,11 @@ export async function runInactivityJob(
     body: fmt(S.inactivity_push_body, retentionParams(config)),
     url: "/settings",
     tag: "inactivity",
+    // Opening any page keeps the account (the site's use resets the clock); the data is in Asetukset.
+    actions: [
+      { action: "keep", title: S.inactivity_push_keep, url: "/" },
+      { action: "data", title: S.inactivity_push_data, url: "/settings#tietosi" },
+    ],
   };
 
   for (const target of services.inactivity.dueForWarning(policy)) {
