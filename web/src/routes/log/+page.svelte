@@ -93,11 +93,106 @@
   // A favourite pinned pops into the list, one taken off shrinks away, the rest slide over.
   const favMs = $derived(reducedMotion() ? 0 : REORDER_MS);
 
-  const categories = [
+  // Ready drinks and Oma juoma: on phones one tab at a time, side by side in a row a finger can
+  // swipe; wider screens show them all.
+  const TABS = [
     { id: "miedot", title: "Miedot" },
     { id: "viinit", title: "Viinit" },
     { id: "shotit", title: "Shotit" },
+    { id: "oma", title: "Oma" },
   ] as const;
+  let tab = $state(0);
+  /** The tab bar's breakpoint (max-[40rem]): only there are the panels a row of tabs. */
+  const narrow = () => matchMedia("(width < 40rem)").matches;
+  /** The space (px) between the panels in the row, wider than the frame's padding so a neighbour never peeks in. */
+  const GAP_PX = 32;
+  /** True while the row glides to a tab: the panels beside it stay drawn until it has. */
+  let gliding = $state(false);
+  let glideTimer: ReturnType<typeof setTimeout> | undefined;
+  function selectTab(i: number) {
+    if (i === tab) return;
+    tab = i;
+    gliding = true;
+    clearTimeout(glideTimer);
+    glideTimer = setTimeout(() => (gliding = false), 500);
+  }
+  function moveTab(e: KeyboardEvent) {
+    const next = e.key === "ArrowRight" ? (tab + 1) % TABS.length : e.key === "ArrowLeft" ? (tab + TABS.length - 1) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    selectTab(next);
+    document.getElementById(`juoma-tab-${TABS[next]!.id}`)?.focus();
+  }
+
+  // Swiping the panels sideways (touch and pen): the row follows the finger, and let go past a
+  // quarter of the width, or flicked, it moves on to the next tab; a vertical move is left to the
+  // page's scroll (touch-pan-y), and the tap that ends a swipe presses nothing.
+  let panelsWidth = $state(0);
+  const heights = $state<number[]>([]);
+  let swipeX = $state(0);
+  let swiping = $state(false);
+  let swipe: { x: number; y: number; id: number; lastX: number; lastT: number; speed: number } | null = null;
+  let swallowClick = false;
+  /** How far along (in panels) the row is, the finger's pull included: the tab underline follows it. */
+  const position = $derived(tab - (panelsWidth ? swipeX / (panelsWidth + GAP_PX) : 0));
+
+  function swipeDown(e: PointerEvent) {
+    swallowClick = false;
+    if (e.pointerType === "mouse" || !e.isPrimary || !narrow()) return;
+    swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, lastX: e.clientX, lastT: e.timeStamp, speed: 0 };
+  }
+  function swipeMove(e: PointerEvent) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const mx = e.clientX - swipe.x;
+    const my = e.clientY - swipe.y;
+    if (!swiping) {
+      if (Math.abs(my) > 10 && Math.abs(my) >= Math.abs(mx)) return void (swipe = null); // a scroll
+      if (Math.abs(mx) < 10) return;
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      swipe.x += Math.sign(mx) * 10; // no jump as the row starts to follow
+      swiping = true;
+    }
+    const x = e.clientX - swipe.x;
+    // past the first and the last tab the row follows at a third of the finger's pace
+    swipeX = (tab === 0 && x > 0) || (tab === TABS.length - 1 && x < 0) ? x / 3 : x;
+    swipe.speed = (e.clientX - swipe.lastX) / Math.max(1, e.timeStamp - swipe.lastT);
+    swipe.lastX = e.clientX;
+    swipe.lastT = e.timeStamp;
+  }
+  function swipeUp(e: PointerEvent) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const { speed } = swipe;
+    swipe = null;
+    if (!swiping) return;
+    swiping = false;
+    swallowClick = true;
+    const flick = Math.abs(speed) > 0.4 && Math.sign(speed) === Math.sign(swipeX);
+    const next = tab - Math.sign(swipeX);
+    if (e.type === "pointerup" && (Math.abs(swipeX) > panelsWidth / 4 || flick) && next >= 0 && next < TABS.length) {
+      haptic("selection");
+      selectTab(next);
+    }
+    swipeX = 0;
+  }
+  function swipeClick(e: MouseEvent) {
+    if (!swallowClick) return;
+    swallowClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  // The barcode reader opens under the search from its camera button (or a barcode shared here).
+  let scanning = $state(!!sharedEan);
+  async function toggleScan() {
+    scanning = !scanning;
+    if (scanning) {
+      await tick();
+      document.getElementById("viivakoodi")?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "instant" : "smooth" });
+    }
+  }
+  /** Phones show three of the recent products until asked for all (a search shows all it found). */
+  const RECENT_ON_PHONE = 3;
+  let allRecent = $state(false);
 
   async function search() {
     try {
@@ -275,17 +370,18 @@
 
 <svelte:head><title>Juo · Bläkkiskili</title></svelte:head>
 
+
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
   <div class="mb-5 max-[40rem]:mb-3">
     <h1 use:largeTitle>Lisää juoma</h1>
     <!-- Phones: hidden, so the first screen holds drinks, not instructions. -->
-    <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">Hae Alkon valikoimasta nimellä tai viivakoodilla, valitse valmis juoma tai kirjoita oma. Juoma merkitään valitsemaasi aikaan, oletuksena tähän hetkeen.</p>
+    <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">Valitse suosikki tai valmis juoma, hae Alkon valikoimasta nimellä tai viivakoodilla, tai kirjoita oma. Juoma merkitään valitsemaasi aikaan, oletuksena tähän hetkeen.</p>
   </div>
 
-  <!-- Phones: one row (narrower select, Toista takes what is left, Kumoa as an icon), unless the date fields are open. -->
+  <!-- Phones: one row (narrower select, Toista takes what is left, the star and Kumoa as icons), unless the date fields are open. -->
   <div class={["flex items-end gap-2", when === "custom" ? "flex-wrap" : "flex-wrap max-[40rem]:flex-nowrap"]}>
-    <label class="grid w-[12.5rem] shrink-0 gap-1.25 max-[40rem]:w-[9.5rem]">Milloin
+    <label class="grid w-[12.5rem] shrink-0 gap-1.25 max-[40rem]:w-[7.5rem]">Milloin
       <select bind:value={when} onchange={startCustom}>
         {#each AGO as a (a.minutes)}<option value={String(a.minutes)}>{a.label}</option>{/each}
         <option value="custom">Valitse aika…</option>
@@ -301,8 +397,19 @@
       </div>
     {/if}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[9rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" }, last?.description ?? "Toista")} title={last ? `Toista: ${last.description}` : undefined}>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" }, last?.description ?? "Toista")} title={last ? `Toista: ${last.description}` : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? `Toista: ${last.description}` : "Toista viimeisin"}</span>
+    </button>
+    <!-- The latest drink to the favourites, or off them when it is there already. -->
+    <button
+      class="btn btn-icon shrink-0"
+      disabled={busy || !last || (!lastFavorite && favorites.length >= maxFavorites)}
+      onclick={toggleLast}
+      aria-pressed={last ? !!lastFavorite : undefined}
+      aria-label={lastFavorite ? `Poista suosikeista: ${lastFavorite.description}` : last ? `Lisää suosikiksi: ${last.description}` : "Lisää viimeisin suosikiksi"}
+      title={lastFavorite ? "Suosikeissa (poista)" : favorites.length >= maxFavorites ? `Suosikkeja voi olla enintään ${maxFavorites}` : "Lisää viimeisin suosikiksi"}
+    >
+      {#if lastFavorite}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
     </button>
     <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label="Kumoa viimeisin" title="Kumoa viimeisin"><Icon name="undo" /> <span class="max-[40rem]:hidden">Kumoa viimeisin</span></button>
   </div>
@@ -321,37 +428,31 @@
     </section>
   {/if}
 
-  <section class="card card-panel mt-4">
+  <!-- Phones leave it out until there is one: the star above is how they start. -->
+  <section class={["card card-panel mt-4", !favorites.length && "max-[40rem]:hidden"]}>
     <h2>Suosikit</h2>
     {#if favorites.length}
-      <ul class="mb-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2">
+      <!-- Phones: two to a row, the name over its amount; holding one takes it off (its ✕ stays for screen readers). -->
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
         {#each favorites as f (f.id)}
-          <li class="flex items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => void askUnpin(f)} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
-            <!-- One line: a long name is cut short (the title has it in full). -->
-            <button class="btn min-w-0 flex-1 justify-between text-left" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
-              <span class="truncate">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>
+          <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => void askUnpin(f)} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
+            <!-- Wider screens: one line, a long name cut short (the title has it in full). -->
+            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
+              <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>
             </button>
-            <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => unpin(f)} aria-label="Poista suosikeista: {f.description}" title="Poista suosikeista">
+            <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => unpin(f)} aria-label="Poista suosikeista: {f.description}" title="Poista suosikeista">
               <Icon name="x" />
             </button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="text-secondary max-[40rem]:hidden">Pikavalintoja: yksi napautus kirjaa saman juoman uudestaan (enintään {maxFavorites}). Lisää suosikki alta tai päiväkirjasta.</p>
-      <p class="text-secondary min-[40rem]:hidden">Yhden napautuksen pikavalinnat.</p>
+      <p class="mb-0 text-secondary">Pikavalintoja: yksi napautus kirjaa saman juoman uudestaan (enintään {maxFavorites}). Lisää viimeisin juoma tähdellä ylhäältä tai suosikki päiväkirjasta.</p>
     {/if}
-    <button class="btn btn-sm" disabled={busy || !last || (!lastFavorite && favorites.length >= maxFavorites)} onclick={toggleLast} aria-pressed={last ? !!lastFavorite : undefined}>
-      {#if lastFavorite}
-        <Icon name="star-filled" class="text-star" /> Suosikeissa: {lastFavorite.description}
-      {:else}
-        <Icon name="star" /> {last ? `Lisää suosikiksi: ${last.description}` : "Lisää viimeisin suosikiksi"}
-      {/if}
-    </button>
   </section>
 
   {#if config?.catalogue}
-    <!-- First: finding a drink by name is the common case besides favourites. -->
+    <!-- First after favourites: finding a drink by name is the common case. -->
     <section class={["card card-panel mt-4", !kept && "animate-fade-in"]}>
       <h2>Hae Alkon tuotteista</h2>
       <div class="flex items-center gap-2">
@@ -360,56 +461,102 @@
           <label class="sr-only" for="q">Hae juomaa</label>
           <input id="q" class="pl-8.75" type="search" placeholder="Esim. karhu, jaloviina, prosecco" bind:value={query} oninput={onInput} autocomplete="off" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
         </div>
-        <!-- The reader stays in its own card below; this only jumps there. -->
+        <!-- Barcodes can add products for everyone and use a shared lookup quota: accounts only. -->
         {#if config.barcodes && !session.local}
-          <a class="btn btn-icon shrink-0" href="#viivakoodi" aria-label="Lue viivakoodi" title="Lue viivakoodi"><Icon name="camera" /></a>
+          <button class={["btn btn-icon shrink-0", scanning && "btn-primary"]} onclick={toggleScan} aria-expanded={scanning} aria-controls="viivakoodi" aria-label="Lue viivakoodi" title="Lue viivakoodi"><Icon name="camera" /></button>
         {/if}
       </div>
+      {#if scanning && config.barcodes && !session.local}
+        <div class="mt-3 scroll-mt-4 rounded-sm border border-line bg-surface-1 px-3.5 py-3" id="viivakoodi">
+          <BarcodePanel {busy} {log} code={sharedEan && /^\d{8,13}$/.test(sharedEan) ? sharedEan : null} />
+        </div>
+      {/if}
       {#if products.length}
-        <ul class="mt-3 rounded-sm border border-line bg-surface-1">
-          {#each products as p (p.id)}
-            <li class="border-t border-line-soft px-3.5 py-3 first:border-t-0">
+        {@const recentOnly = !query.trim()}
+        {#if recentOnly}<p class="mt-3 mb-1.5 text-sm text-secondary">Viimeksi juomasi</p>{/if}
+        <ul class={["rounded-sm border border-line bg-surface-1", !recentOnly && "mt-3"]}>
+          {#each products as p, i (p.id)}
+            <li class={["border-t border-line-soft px-3.5 py-3 first:border-t-0", recentOnly && !allRecent && i >= RECENT_ON_PHONE && "max-[40rem]:hidden"]}>
               <ProductCard product={p} {busy} onLog={(serving) => log({ kind: "product", productId: p.id, serving }, productLabel(p, serving))} />
             </li>
           {/each}
         </ul>
+        {#if recentOnly && !allRecent && products.length > RECENT_ON_PHONE}
+          <button class="btn btn-ghost btn-sm mt-1.5 min-[40rem]:hidden" onclick={() => (allRecent = true)}>Näytä kaikki ({products.length})</button>
+        {/if}
       {:else if query.trim()}
-        <p class="text-secondary">Ei tuloksia.</p>
+        <p class="mb-0 text-secondary">Ei tuloksia.</p>
       {/if}
     </section>
   {/if}
 
-  {#if config}
-    {#each categories as cat}
-      <section class={["card card-panel mt-4", !kept && "animate-fade-in"]}>
-        <h2>{cat.title}</h2>
-        <!-- phones: two columns down to 360px wide; wider screens keep three, so a drink fits on one line -->
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 max-[40rem]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
-          {#each config.presets.filter((p) => p.category === cat.id) as p (p.id)}
-            <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id }, p.name)}>
-              <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/each}
-  {/if}
-
-  <!-- Barcodes can add products for everyone and use a shared lookup quota: accounts only. -->
-  {#if config?.barcodes && !session.local}
-    <section class={["card card-panel mt-4 scroll-mt-4", !kept && "animate-fade-in"]} id="viivakoodi">
-      <h2>Viivakoodi</h2>
-      <BarcodePanel {busy} {log} code={sharedEan && /^\d{8,13}$/.test(sharedEan) ? sharedEan : null} />
-    </section>
-  {/if}
-
-  <section class="card card-panel mt-4">
-    <h2>Oma juoma</h2>
-    <form class="grid grid-cols-[1fr_1fr_auto] items-end gap-3 max-[30rem]:grid-cols-2" onsubmit={custom}>
-      <label class="grid gap-1.25">Määrä (cl)<input type="text" inputmode="decimal" bind:value={cl} placeholder="33" required /></label>
-      <label class="grid gap-1.25">Alkoholia (%)<input type="text" inputmode="decimal" bind:value={percent} placeholder="5,1" required /></label>
-      <button class="btn btn-primary max-[30rem]:col-span-full" disabled={busy} type="submit"><Icon name="plus" /> Lisää</button>
-    </form>
+  <!-- Oma juoma works without the config; the ready drinks fill in when it comes. -->
+  <section class="card card-panel mt-4" aria-labelledby="juomat-heading">
+    <h2 id="juomat-heading" class="max-[40rem]:sr-only">Valmiit juomat</h2>
+    <!-- Phones: one kind at a time; the underline slides with the row, and with a finger pulling it. -->
+    <div class="relative -mt-1 mb-3 grid grid-cols-4 border-b border-line min-[40rem]:hidden" role="tablist" aria-labelledby="juomat-heading">
+      {#each TABS as t, i (t.id)}
+        <button
+          id="juoma-tab-{t.id}"
+          role="tab"
+          aria-selected={tab === i}
+          aria-controls="juoma-panel-{t.id}"
+          tabindex={tab === i ? 0 : -1}
+          class={["px-1 py-2 font-medium transition-colors", tab === i ? "text-fg" : "text-secondary"]}
+          onclick={() => selectTab(i)}
+          onkeydown={moveTab}>{t.title}</button>
+      {/each}
+      <span
+        class={["pointer-events-none absolute -bottom-px left-0 h-0.5 w-1/4 translate-x-(--at) bg-brand-2", !swiping && "transition-[translate] duration-[400ms] ease-spring-soft"]}
+        style:--at="{position * 100}%"
+        aria-hidden="true"
+      ></span>
+    </div>
+    <!-- Phones: the panels side by side in a frame as tall as the open one (a taller neighbour is cut while pulled in); the padding keeps focus rings in. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class={["max-[40rem]:-m-[6px] max-[40rem]:h-(--h) max-[40rem]:touch-pan-y max-[40rem]:overflow-hidden max-[40rem]:p-[6px]", swiping ? "select-none" : "max-[40rem]:transition-[height] max-[40rem]:duration-300 max-[40rem]:ease-out"]}
+      style:--h="{(heights[tab] ?? 0) + 12}px"
+      bind:clientWidth={panelsWidth}
+      onpointerdown={swipeDown}
+      onpointermove={swipeMove}
+      onpointerup={swipeUp}
+      onpointercancel={swipeUp}
+      onclickcapture={swipeClick}
+    >
+      <div
+        class={["max-[40rem]:flex max-[40rem]:items-start max-[40rem]:gap-(--gap) max-[40rem]:translate-x-(--x)", !swiping && "max-[40rem]:transition-[translate] max-[40rem]:duration-[400ms] max-[40rem]:ease-spring-soft"]}
+        style:--gap="{GAP_PX}px"
+        style:--x="calc({-tab} * (100% + {GAP_PX}px) + {swipeX}px)"
+      >
+        {#each TABS as t, i (t.id)}
+          <!-- Off to the side (phones), a panel is hidden from screen readers and the keyboard, but drawn while the row moves. -->
+          <div
+            id="juoma-panel-{t.id}"
+            class={["max-[40rem]:w-full max-[40rem]:shrink-0", i > 0 && "min-[40rem]:mt-5", tab !== i && !swiping && !gliding && "max-[40rem]:invisible"]}
+            bind:offsetHeight={heights[i]}
+          >
+            <h3 class="mt-0 mb-2 max-[40rem]:hidden">{t.id === "oma" ? "Oma juoma" : t.title}</h3>
+            {#if t.id === "oma"}
+              <form class="grid grid-cols-[1fr_1fr_auto] items-end gap-3 max-[30rem]:grid-cols-2" onsubmit={custom}>
+                <label class="grid gap-1.25">Määrä (cl)<input type="text" inputmode="decimal" bind:value={cl} placeholder="33" required /></label>
+                <label class="grid gap-1.25">Alkoholia (%)<input type="text" inputmode="decimal" bind:value={percent} placeholder="5,1" required /></label>
+                <button class="btn btn-primary max-[30rem]:col-span-full" disabled={busy} type="submit"><Icon name="plus" /> Lisää</button>
+              </form>
+            {:else}
+              <!-- phones: two columns down to 360px wide; wider screens keep three, so a drink fits on one line -->
+              <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 max-[40rem]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
+                {#each config?.presets.filter((p) => p.category === t.id) ?? [] as p (p.id)}
+                  <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id }, p.name)}>
+                    <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </div>
   </section>
 </div>
 </main>
