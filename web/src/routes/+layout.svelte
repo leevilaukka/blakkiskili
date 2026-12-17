@@ -3,7 +3,7 @@
   import "../app.css";
   import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
   import DrinkNote from "#lib/DrinkNote.svelte";
@@ -81,14 +81,19 @@
   });
 
   // Drinks logged without a connection (#lib/outbox.svelte.ts) go once their account is signed in;
-  // the icon badge (#lib/badge.ts) follows the account too.
+  // the icon badge (#lib/badge.ts) follows the account too. This runs again when the account
+  // changes, and only then: untrack, since what it calls reads state of its own (the outbox's
+  // `sending` made this call flush in a loop, thousands of requests a second while a drink waited).
   const outboxTag = $derived(session.me?.outboxTag);
   $effect(() => {
     void outboxTag;
     if (!session.ready || onScreen) return;
-    startOutbox();
-    if (session.me) void updateBadge();
-    else clearBadge();
+    const signedIn = !!session.me;
+    untrack(() => {
+      startOutbox();
+      if (signedIn) void updateBadge();
+      else clearBadge();
+    });
   });
 
   // The phones' tabs in the tab bar's order: going between them slides by it (onNavigate below).
