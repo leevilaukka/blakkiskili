@@ -1,7 +1,7 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
@@ -108,6 +108,20 @@
     } catch (e) {
       error = errorText(e);
     }
+  }
+
+  // The app icon's "Toista viimeisin" shortcut (the manifest's, /log?toista=1): the last drink again
+  // at once, its note's Kumoa there to take it back. The query goes first, so a reload never logs
+  // it twice; an effect, not onMount, as the open app may already be on /log when the shortcut
+  // navigates it here.
+  $effect(() => {
+    if (page.url.searchParams.has("toista")) untrack(() => void repeatFromShortcut());
+  });
+  async function repeatFromShortcut() {
+    replaceState("/log", page.state);
+    await loadLast();
+    if (last === null) return void showNote("Ei vielä toistettavaa juomaa: lisää ensin yksi.", { error: true });
+    await log({ kind: "repeat" }, last?.description ?? "Toista");
   }
 
   async function loadLast() {

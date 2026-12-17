@@ -68,6 +68,18 @@
       dx = 0;
     }
   }
+  // Ctrl+Z (⌘Z) is Kumoa while the note offers it, as in a desktop app; not while typing (the
+  // field's own undo) or over a dialog.
+  function onKey(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.repeat || e.key.toLowerCase() !== "z") return;
+    const note = drinkNote.current;
+    if (!note?.undo || note.pending || drinkNote.busy) return;
+    if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    void undoLast();
+  }
+
   // A new note starts where notes start (the swiped one has begun its way out by now).
   $effect(() => {
     void drinkNote.current?.id;
@@ -75,6 +87,8 @@
     flung = 0;
   });
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <!-- Always there (empty), so screen readers hear what was logged. Above the phones' tab bar, at the
      bottom elsewhere; each note pops up anew (keyed), so logging the same drink twice shows twice.
@@ -100,7 +114,7 @@
       >
         {#if !drinkNote.current.error}<Icon name="check" />{/if}
         <span class="min-w-0 truncate">{drinkNote.current.text}</span>
-        {#if drinkNote.current.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={drinkNote.busy || drinkNote.current.pending} onclick={undoLast}><Icon name="undo" /> Kumoa</button>{/if}
+        {#if drinkNote.current.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={drinkNote.busy || drinkNote.current.pending} onclick={undoLast} aria-keyshortcuts="Control+Z Meta+Z" title="Kumoa (Ctrl+Z)"><Icon name="undo" /> Kumoa</button>{/if}
       </p>
     {/key}
   {/if}

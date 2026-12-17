@@ -54,6 +54,13 @@
       "icons": [{ "src": "/shortcuts/log.png", "sizes": "96x96", "type": "image/png" }]
     },
     {
+      "name": "Toista viimeisin",
+      "short_name": "Toista",
+      "description": "Kirjaa viimeisin juoma uudelleen",
+      "url": "/log?toista=1",
+      "icons": [{ "src": "/shortcuts/repeat.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
       "name": "Päiväkirja",
       "short_name": "Päiväkirja",
       "description": "Avaa päiväkirja",

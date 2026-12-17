@@ -25,6 +25,7 @@
   import Toasts from "#lib/Toasts.svelte";
   import { forgetAll } from "#lib/cache.ts";
   import ConfirmSheet from "#lib/ConfirmSheet.svelte";
+  import ShortcutHelp from "#lib/ShortcutHelp.svelte";
   import { watchKeyboard } from "#lib/keyboard.ts";
   import { reducedMotion, scrollToTop } from "#lib/motion.ts";
   import PullToRefresh from "#lib/PullToRefresh.svelte";
@@ -156,10 +157,22 @@
     const i = order.indexOf(href);
     return i < 0 ? undefined : href === "/log" ? `${i + 1} N` : String(i + 1);
   };
+  // ? lists the shortcuts (#lib/ShortcutHelp.svelte).
+  let helpOpen = $state(false);
+  let helpPages = $state<{ key: string; label: string }[]>([]);
+
   function onShortcut(e: KeyboardEvent) {
     if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     if (!session.me || onScreen || suspension || document.querySelector("dialog[open]")) return;
     if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+    if (e.key === "?") {
+      e.preventDefault();
+      // the pages' numbers as they are now (the bar on screen decides, as for the keys themselves)
+      const label = (href: string) => (href === "/" ? "Etusivu" : (nav.find((n) => n.href === href)?.label ?? href));
+      helpPages = (narrow() ? TAB_PATHS : HEADER_ORDER).map((href, i) => ({ key: String(i + 1), label: label(href) }));
+      helpOpen = true;
+      return;
+    }
     if (e.key === "/") {
       const search = document.getElementById("q");
       if (search) {
@@ -504,6 +517,7 @@
 {#if session.me && !onScreen}<PullToRefresh top={headerHeight} />{/if}
 {#if !onScreen}<InstallPrompt />{/if}
 <ConfirmSheet />
+<ShortcutHelp open={helpOpen} pages={helpPages} ondismiss={() => (helpOpen = false)} />
 
 {#if !session.ready && loadingFrame}
   <!-- the frame is up: the page's place holds grey blocks until it can be drawn -->

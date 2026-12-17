@@ -238,6 +238,13 @@
   transform: rotate(var(--a)) translateY(calc(-1 * var(--r))) rotate(calc(-1 * var(--a))) scale(1);
 }
 
+/* Thin scrollbars in the app's colours (computers; phones' overlay ones are left alone), not the
+   system's wide grey one that makes the installed app look like a web page. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
 :root {
   color-scheme: light;
   /* Clear of the notch, the home indicator and, in the Telegram Mini App, Telegram's own insets
