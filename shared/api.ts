@@ -260,6 +260,8 @@ export type LogDrinkRequest = (
   | { kind: "custom"; cl: number; percent: number }
   | { kind: "repeat" }
   | { kind: "favorite"; id: number }
+  /** The same drink as one in the logbook (the logbook row's menu): its amount, name and product. */
+  | { kind: "again"; drinkId: number }
 ) & {
   /** When the drink was had (epoch ms), for forgotten drinks: at most a week ago, never in the future. Default: now. */
   at?: number;

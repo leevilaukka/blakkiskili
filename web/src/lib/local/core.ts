@@ -188,6 +188,11 @@ export async function logDrink(
       if (!fav) throw new LocalError(404, "not_found");
       return addDrink(data, fav, at);
     }
+    case "again": {
+      const drink = data.drinks.find((d) => d.id === r.drinkId);
+      if (!drink) throw new LocalError(404, "not_found");
+      return addDrink(data, drink, at);
+    }
   }
 }
 

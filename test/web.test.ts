@@ -1306,6 +1306,19 @@ describe("API: favourites", () => {
     expect((await call("DELETE", `/api/favorites/${fav.id}`, { cookie: b })).status).toBe(404);
   });
 
+  test("a logbook drink logged again: one's own only", async () => {
+    const { call, alice, bob, cookieOf, services } = world();
+    const a = cookieOf(alice.id);
+    const logged = (await (await call("POST", "/api/drinks", { cookie: a, body: { kind: "preset", id: "b33a" } })).json()) as any;
+    await call("POST", "/api/drinks", { cookie: a, body: { kind: "custom", cl: 4, percent: 40 } });
+    const again = await call("POST", "/api/drinks", { cookie: a, body: { kind: "again", drinkId: logged.id } });
+    expect(again.status).toBe(201);
+    expect(((await again.json()) as any).description).toBe(logged.description);
+    expect(services.drinks.since(alice.id, 0)).toHaveLength(3);
+    expect((await call("POST", "/api/drinks", { cookie: cookieOf(bob.id), body: { kind: "again", drinkId: logged.id } })).status).toBe(404);
+    expect((await call("POST", "/api/drinks", { cookie: a, body: { kind: "again", drinkId: "x" } })).status).toBe(404);
+  });
+
   test("at most eight", async () => {
     const { call, alice, cookieOf, services } = world();
     const cookie = cookieOf(alice.id);

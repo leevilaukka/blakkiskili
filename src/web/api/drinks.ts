@@ -55,6 +55,11 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
       if (!fav) return fail(404, "not_found");
       return drinks.add(id, fav.alcoholMg, fav.description, { at, productId: fav.productId, kcal: fav.kcal });
     }
+    case "again": {
+      const drink = typeof r.drinkId === "number" && Number.isSafeInteger(r.drinkId) ? drinks.get(id, r.drinkId) : null;
+      if (!drink) return fail(404, "not_found");
+      return drinks.add(id, drink.alcoholMg, drink.description, { at, productId: drink.productId, kcal: drink.kcal });
+    }
     default:
       return fail(400, "bad_request");
   }

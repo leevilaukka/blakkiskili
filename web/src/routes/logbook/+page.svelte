@@ -18,6 +18,9 @@
   import { replay, sparkle } from "#lib/sparkle.ts";
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
+  import Sheet from "#lib/Sheet.svelte";
+  import { hideNote, showNote } from "#lib/drinknote.svelte.ts";
+  import { logDrink } from "#lib/outbox.svelte.ts";
   import SwipeRow from "#lib/SwipeRow.svelte";
   import TextField from "#lib/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
@@ -148,6 +151,12 @@
 
   // pulled down in the app (#lib/PullToRefresh.svelte): the same filter again
   $effect(() => onRefresh(() => load(filter)));
+  // a drink logged or taken back elsewhere (the tab bar's quick drinks, the note's Kumoa)
+  onMount(() => {
+    const changed = (e: Event) => (e as CustomEvent).detail !== "logbook" && void load(untrack(() => filter));
+    window.addEventListener("kili:drinks", changed);
+    return () => window.removeEventListener("kili:drinks", changed);
+  });
   $effect(() => {
     void load(filter);
   });
@@ -211,6 +220,37 @@
   // replaces the list at once, however many rows go.
   let removing = $state<number | null>(null);
   const foldMs = (id?: number) => (reducedMotion() || removing === null || (id !== undefined && id !== removing) ? 0 : REORDER_MS);
+
+  // A row's menu (held, or a right click: SwipeRow's onmenu), as in a phone's own lists: the same
+  // drink again now, its star, deleting it. Still drawn while the sheet slides away.
+  let menu = $state<DrinkItem | null>(null);
+  let menuLast: DrinkItem | null = null;
+  const menuDrink = $derived(menu ? (menuLast = menu) : menuLast);
+  const rowOf = (d: DrinkItem) => document.querySelector(`[data-drink="${d.id}"]`) ?? document.body;
+
+  /** The same drink again, now (LogDrinkRequest "again"); the note above the tab bar has its Kumoa. */
+  async function again(d: DrinkItem) {
+    menu = null;
+    busy = true;
+    error = "";
+    hideNote();
+    try {
+      const result = await logDrink({ kind: "again", drinkId: d.id }, d.description);
+      haptic("success");
+      if (result.queued) {
+        showNote(`Tallennettu, lähtee kun yhteys palaa: ${d.description}`, { undo: true, queued: { key: result.queued.key, label: d.description } });
+        return;
+      }
+      showNote(`Lisätty: ${result.drink.description}`, { undo: true });
+      window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "logbook" }));
+      await load(filter);
+    } catch (e) {
+      haptic("error");
+      error = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
 
   /** A swipe's Poista was asked already (the row had to be opened on it first). */
   async function remove(d: DrinkItem, asked = false) {
@@ -352,8 +392,8 @@
               {@const pinned = favoriteOf(d, favorites)}
               <!-- edge to edge of the card, so what a swipe uncovers fills the width -->
               <li class="-mx-4" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
-                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel="Poista {d.description}" onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)}>
-                <div class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5">
+                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel="Poista {d.description}" onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)} onmenu={() => (menu = d)}>
+                <div data-drink={d.id} class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5">
                 <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                 <span class="wrap-anywhere">{d.description}</span>
                 <span class="whitespace-nowrap text-secondary tabular-nums">{decimal1(d.standardDrinks)} ann.</span>
@@ -406,3 +446,39 @@
     </div>
   </div>
 </main>
+
+<Sheet open={menu !== null} ondismiss={() => (menu = null)} labelledby="drink-menu-title">
+  {#if menuDrink}
+    {@const d = menuDrink}
+    {@const pinned = favoriteOf(d, favorites)}
+    <div class="px-5 pt-3 pb-5 min-[40rem]:pt-5">
+      <p id="drink-menu-title" class="m-0 text-lg font-bold wrap-anywhere">{d.description}</p>
+      <p class="m-0 text-secondary">{dateLabel(d.createdAt)} klo {clock(d.createdAt)} · {decimal1(d.standardDrinks)} annosta</p>
+      <!-- full-width rows on phones, as the systems' own action sheets; Peruuta last -->
+      <div class="mt-4 grid gap-2">
+        <button class="btn btn-primary justify-start" disabled={busy} onclick={() => again(d)}><Icon name="repeat" /> Juo sama uudelleen</button>
+        <button
+          class="btn justify-start"
+          disabled={busy}
+          onclick={() => {
+            menu = null;
+            void toggleFavorite(d, rowOf(d));
+          }}
+        >
+          {#if pinned}<Icon name="star-filled" class="text-star" /> Poista suosikeista{:else}<Icon name="star" /> Lisää suosikiksi{/if}
+        </button>
+        <button
+          class="btn btn-danger justify-start"
+          disabled={busy}
+          onclick={() => {
+            menu = null;
+            void remove(d);
+          }}
+        >
+          <Icon name="trash" /> Poista
+        </button>
+        <button class="btn" onclick={() => (menu = null)}>Peruuta</button>
+      </div>
+    </div>
+  {/if}
+</Sheet>

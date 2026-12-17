@@ -99,6 +99,9 @@ describe("the local account computes what the server would", () => {
     const fav = data.favorites[0]!;
     expect((await core.logDrink(data, { kind: "favorite", id: fav.id }, t, noServing)).description).toBe(beer.description);
     expect(core.undo(data).description).toBe(beer.description);
+    expect(await core.logDrink(data, { kind: "again", drinkId: product.id }, t, noServing)).toMatchObject({ description: "Tuote 0,33 l", productId: "123", kcal: 140 });
+    await expect(core.logDrink(data, { kind: "again", drinkId: 9999 }, t, noServing)).rejects.toMatchObject({ code: "not_found" });
+    expect(core.undo(data).description).toBe("Tuote 0,33 l");
     expect(data.drinks).toHaveLength(3);
     expect(() => core.checkProfile({ name: "@x", weight: 80, height: 180, gender: "mies" })).toThrow();
     expect(() => core.updateProfile(data, { weight: 5 })).toThrow();
