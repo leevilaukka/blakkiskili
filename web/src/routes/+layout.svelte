@@ -206,15 +206,21 @@
   }
 
   // Page changes as View Transitions (app.css): a short slide and fade, back towards where the
-  // person came from. Not where the browser already animated a back swipe (Safari's edge swipe,
-  // `hasUAVisualTransition`), nor for less motion, the screens, or a page that only changes its query.
+  // person came from. Not where the browser already animated a back swipe (`hasUAVisualTransition`:
+  // Safari's edge swipe, Chrome on Android's predictive back preview from the left edge), nor for
+  // less motion, the screens, or a page that only changes its query. A back through the history
+  // that the browser left to us (Android's right-edge swipe, the back key, Telegram's back button)
+  // is "pop", drawn like Chrome's own preview, so both edges look alike: the page can't tell them
+  // apart, nor turn the browser's preview off.
   let browserAnimated = false;
   let transitions = 0;
   function noteBrowserAnimation(e: PopStateEvent) {
     browserAnimated = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true;
   }
   onNavigate((nav) => {
-    const skip = browserAnimated;
+    // only for the popstate it came with: SvelteKit doesn't navigate on a shallow or cancelled one,
+    // so the flag could otherwise outlive it and skip a later tap's transition
+    const skip = browserAnimated && nav.type === "popstate";
     browserAnimated = false;
     if (!document.startViewTransition || skip || nav.willUnload || !nav.from || !nav.to || onScreen || reducedMotion()) return;
     const from = nav.from.url.pathname;
@@ -222,10 +228,10 @@
     if (from === to || nav.to.route.id === "/screen" || to.startsWith("/cast")) return;
     const a = tabOf(from);
     const b = tabOf(to);
-    const back =
-      a >= 0 && b >= 0 && a !== b ? b < a : nav.type === "popstate" ? (nav.delta ?? -1) < 0 : from.startsWith(`${to}/`);
+    const pop = nav.type === "popstate" && (nav.delta ?? -1) < 0;
+    const back = a >= 0 && b >= 0 && a !== b ? b < a : nav.type === "popstate" ? pop : from.startsWith(`${to}/`);
     const root = document.documentElement;
-    root.dataset.nav = back ? "back" : "forward";
+    root.dataset.nav = pop ? "pop" : back ? "back" : "forward";
     const token = ++transitions;
     const morph = morphKey(from, to);
     const named: HTMLElement[] = [];
