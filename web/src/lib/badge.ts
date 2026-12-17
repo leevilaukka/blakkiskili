@@ -1,8 +1,9 @@
 // The installed app's icon badge: how many drinks the evening has had while the estimate is above
 // zero, as a native app's unread count. Off unless chosen in Asetukset (this browser's localStorage),
 // since anyone who sees the phone's home screen sees it. The Badging API works in installed apps on
-// iPhones (iOS 16.4+, which ask for notification permission for it) and on computers; Android's
-// Chrome has none, so it isn't offered there.
+// iPhones (iOS 16.4+, which ask for notification permission for it) and on computers. Android's
+// Chrome has setAppBadge too, but it does nothing there (Android shows only a dot, for
+// notifications), so it isn't offered on Android.
 //
 // Nothing runs while the app is closed: the number is set when the app opens, when a drink is logged
 // or taken back, and when the home page's live estimate changes, and it clears itself at the
@@ -19,7 +20,8 @@ type BadgeNavigator = Navigator & { setAppBadge?: (n?: number) => Promise<void>;
 const nav = () => navigator as BadgeNavigator;
 
 /** The browser can badge the installed app's icon, and this is the installed app. */
-export const badgeSupported = () => typeof navigator !== "undefined" && typeof nav().setAppBadge === "function" && standalone();
+export const badgeSupported = () =>
+  typeof navigator !== "undefined" && typeof nav().setAppBadge === "function" && !/Android/i.test(navigator.userAgent) && standalone();
 
 export function badgeOn(): boolean {
   try {
