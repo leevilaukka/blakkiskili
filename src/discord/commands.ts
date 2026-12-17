@@ -160,11 +160,11 @@ export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
   let source: ChartSource | null = null;
   if (ctx.guildId) {
     const group = await serverGroup(ctx, ctx.guildId);
-    source = groupChartSource(ctx, group.id, group.name);
+    source = groupChartSource(ctx.kili.services, group.id, group.name);
     return withActivity(ctx, group, chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty));
   }
   if (!ctx.kili.profile) return text(D.user404);
-  source = personalChartSource(ctx, ctx.kili.profile);
+  source = personalChartSource(ctx.kili.services, ctx.kili.profile);
   return chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty);
 }
 

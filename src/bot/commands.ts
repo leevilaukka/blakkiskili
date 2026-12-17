@@ -6,6 +6,7 @@ import { sendExport, sendGdprExport, sendHtml, sendView } from "./ui.ts";
 import { InputFile } from "grammy";
 import { buildPermilleChart, type ChartSeries } from "../lib/chart.ts";
 import { svgToPng } from "../lib/render.ts";
+import { chartImage, type ChartSource, groupChartSource, personalChartSource } from "../chartimage.ts";
 import { EBAC_WINDOW_MS } from "../services/drinks.ts";
 import { S, randomDrinkResponse } from "../strings.ts";
 import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
@@ -270,37 +271,13 @@ export function groupStatsText(ctx: MenuCtx, groupId: string, metric: "count" | 
   });
 }
 
-/** The people on a /kuvaaja chart: yourself in private, the chat's members in a group. */
-export interface ChartSource {
-  series: ChartSeries[];
-  name: string;
-  named: boolean; // a group: always show names
-}
+// The chart's people and its picture live in src/chartimage.ts (the website shares it too).
+export { chartImage, type ChartSource, groupChartSource, personalChartSource };
 
 function chartSource(ctx: BotContext, p: Profile | null): ChartSource | null {
-  if (isPrivate(ctx)) return p ? personalChartSource(ctx, p) : null;
-  return groupChartSource(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx));
-}
-
-/** /kuvaaja in private: the account's own line. */
-export function personalChartSource(ctx: MenuCtx, p: Profile): ChartSource {
   const { services } = ctx.kili;
-  const now = services.deps.now();
-  return { series: [{ id: p.id, name: chartLabel(p), body: p, drinks: services.drinks.since(p.id, now - EBAC_WINDOW_MS) }], name: p.name, named: false };
-}
-
-/** /kuvaaja in a group: the members who have drunk lately. */
-export function groupChartSource(ctx: MenuCtx, groupId: string, title: string): ChartSource {
-  const series = ctx.kili.services.groups.historiesOf(groupId).map((m) => ({ id: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks }));
-  return { series, name: title, named: true };
-}
-
-/** One page of the chart as a PNG, or null when there is nothing to draw. */
-export function chartImage(source: ChartSource | null, now: number, page: number) {
-  if (!source) return null;
-  const result = buildPermilleChart({ title: source.name ? `Promillekuvaaja feat. ${source.name}` : "Promillekuvaaja", series: source.series, now, page, named: source.named });
-  if (!result) return null;
-  return { png: svgToPng(result.svg), caption: fmt(S.commands.kuvaaja_title, { name: source.name }), page: result.page, pages: result.pages, label: result.label };
+  if (isPrivate(ctx)) return p ? personalChartSource(services, p) : null;
+  return groupChartSource(services, services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx));
 }
 
 /** Renders one page of the chart with its ‹ › buttons (none when everything fits on one page). */

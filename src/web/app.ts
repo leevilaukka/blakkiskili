@@ -105,6 +105,7 @@ export function createWebApp(opts: WebAppOptions) {
       barcode: new RateLimiter(30, 60_000, now),
       join: new RateLimiter(20, 60_000, now),
       clientError: new RateLimiter(10, 60_000, now),
+      chartImage: new RateLimiter(20, 60_000, now),
     },
   };
 

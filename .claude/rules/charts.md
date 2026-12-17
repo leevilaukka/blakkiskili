@@ -2,6 +2,7 @@
 paths:
   - "src/lib/chart.ts"
   - "src/lib/render.ts"
+  - "src/chartimage.ts"
   - "src/lib/recap.ts"
   - "shared/colors.ts"
   - "web/src/lib/Chart.svelte"
@@ -16,7 +17,7 @@ paths:
 
 ## `/kuvaaja`
 
-- `src/lib/chart.ts` builds the SVG (a pure function), and `src/lib/render.ts` converts it to PNG with resvg. The Docker image needs `font-dejavu` for text. After layout changes, render a sample and look at it.
+- `src/lib/chart.ts` builds the SVG (a pure function), and `src/lib/render.ts` converts it to PNG with resvg. Whose lines and the PNG are `src/chartimage.ts` (no grammY): both bots' /kuvaaja and the website's "Jaa kuvana" (`/api/chart.png`, `/api/groups/:group/chart.png`) use it. The Docker image needs `font-dejavu` for text. After layout changes, render a sample and look at it.
 - Line colours come from `shared/colors.ts`, shared with the website's chart: slots 0-9 are the palette validated with the dataviz skill, later slots are generated (golden-angle hues, held to 3:1 contrast in each mode), and `assignColors` gives each person drawn a distinct slot keyed by account, so `/kuvaaja` and the site agree.
 
 ## `/yhteenveto` (group/server only)

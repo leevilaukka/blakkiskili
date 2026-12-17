@@ -11,6 +11,8 @@ import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import { isScreenPresence, type GroupJoinPreview, type JamPreview } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
+import { chartPicture } from "./drinks.ts";
+import { groupChartSource } from "../../chartimage.ts";
 import { randomBytes } from "node:crypto";
 import { S } from "../../strings.ts";
 import { dateTime, fmt } from "../../lib/format.ts";
@@ -25,7 +27,8 @@ interface Group {
 }
 type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
 
-export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pictures, opts, limits }: Api): Routes {
+export function groupRoutes(api: Api): Routes {
+  const { services, views, live, groupAdmins, groupJoin, pictures, opts, limits } = api;
   const { groups, screens } = services;
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
@@ -142,6 +145,12 @@ export function groupRoutes({ services, views, live, groupAdmins, groupJoin, pic
     },
 
     // The Telegram photo or Discord server icon; under the photos' own rate limit, as a list shows many.
+    // The group's chart as a picture to share: what /kuvaaja sends in its chat, which the members
+    // see on the group page anyway.
+    "/api/groups/:group/chart.png": {
+      GET: member((c, g) => chartPicture(api, c, groupChartSource(services, g.id, g.info.name ?? ""))),
+    },
+
     "/api/groups/:group/photo": {
       GET: signedIn(
         limitByAccount("photo")(async (c) => {

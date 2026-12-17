@@ -12,6 +12,18 @@ import type { Api, Ctx, Routes } from "./context.ts";
 import { user } from "./guards.ts";
 import { toItem } from "./views.ts";
 import { servingDrink } from "./products.ts";
+import { chartImage, personalChartSource, type ChartSource } from "../../chartimage.ts";
+
+/**
+ * A chart as a PNG to share (the home and group pages' share button): what /kuvaaja sends, drawn
+ * for whoever asks and never cached. 404 nothing_to_draw when nobody has drunk lately.
+ */
+export function chartPicture(api: Api, c: Ctx, source: ChartSource): Response {
+  if (api.limits.chartImage.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
+  const image = chartImage(source, api.services.deps.now(), 0);
+  if (!image) return fail(404, "nothing_to_draw");
+  return new Response(image.png, { headers: { "content-type": "image/png", "cache-control": "private, no-store", "content-disposition": 'inline; filename="kuvaaja.png"' } });
+}
 
 const LOG_PAGE = 100;
 /** A session is a run of drinks with pauses under 6 h; this keeps a request from asking for months of samples. */
@@ -65,11 +77,15 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
   }
 }
 
-export function drinkRoutes({ services }: Api): Routes {
+export function drinkRoutes(api: Api): Routes {
+  const { services } = api;
   const { drinks } = services;
 
   return {
     "/api/drinks": { GET: user(logbook), POST: user(logDrink) },
+
+    // The account's own chart as a picture to share.
+    "/api/chart.png": { GET: user((c) => chartPicture(api, c, personalChartSource(services, c.user))) },
 
     // What "repeat" would log (the last drink of any time, not only this session).
     "/api/drinks/last": {

@@ -160,6 +160,8 @@ export interface Api {
     join: RateLimiter;
     /** Browsers' error reports, per client address. */
     clientError: RateLimiter;
+    /** Charts drawn as pictures to share (resvg takes a moment of CPU each), per account. */
+    chartImage: RateLimiter;
   };
 }
 

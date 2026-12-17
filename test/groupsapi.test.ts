@@ -57,6 +57,23 @@ function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; admi
   return { ...w, alice, bob, carol, app, call, json, party, as };
 }
 
+describe("chart pictures to share", () => {
+  test("a group's chart is a PNG for its members only, and one's own needs a drink", async () => {
+    const { call, alice, bob, carol, party } = world();
+    const g = await party();
+    expect((await call("GET", "/api/chart.png", { as: alice })).status).toBe(404); // nothing drunk yet
+    await call("POST", "/api/drinks", { as: alice, body: { kind: "preset", id: "b33a" } });
+    for (const res of [await call("GET", "/api/chart.png", { as: alice }), await call("GET", `/api/groups/${g.id}/chart.png`, { as: bob })]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/png");
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      expect([...new Uint8Array(await res.arrayBuffer()).slice(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+    }
+    expect((await call("GET", `/api/groups/${g.id}/chart.png`, { as: carol })).status).toBe(404);
+    expect((await call("GET", "/api/chart.png")).status).toBe(401);
+  });
+});
+
 describe("groups API", () => {
   test("create, invite, join, list", async () => {
     const { call, json, alice, bob, carol } = world();

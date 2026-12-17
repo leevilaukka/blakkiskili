@@ -9,6 +9,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { session } from "#lib/session.svelte.ts";
+  import ShareChart from "#lib/ShareChart.svelte";
   import Chart from "#lib/Chart.svelte";
   import CountTo from "#lib/CountTo.svelte";
   import Icon from "#lib/Icon.svelte";
@@ -139,6 +140,8 @@
         <section class="card" aria-label="Promillekuvaaja">
           {#if dash.chart.lines.length}
             <Chart data={dash.chart} animate />
+            <!-- not a local account (the server has none of its drinks) nor the Mini App (no share sheet or downloads there) -->
+            {#if !session.local && !session.miniApp}<div class="mt-1 flex justify-end"><ShareChart url="/api/chart.png" title="Promillekuvaaja" /></div>{/if}
           {:else}
             <p class="text-secondary">Ei juomia viimeisen vuorokauden ajalta. Kuvaaja ilmestyy, kun lisäät juoman.</p>
           {/if}
