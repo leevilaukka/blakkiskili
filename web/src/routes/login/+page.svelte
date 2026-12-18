@@ -17,6 +17,7 @@
   let botId = $state(0);
   let providers = $state<LoginProvider[]>([]);
   let localAccounts = $state(false);
+  let discordBot = $state(false);
   // Shown after a passkey sign-in that produced no session, so a first-time visitor isn't left
   // with a silent no-op (there is no way to tell "no passkey here" from a cancelled dialog).
   let passkeyOffer = $state(false);
@@ -181,6 +182,7 @@
       botId = config.botId;
       providers = config.loginProviders;
       localAccounts = config.localAccounts;
+      discordBot = config.discordInvite !== null;
     } catch (e) {
       error = errorText(e);
     }
@@ -255,11 +257,6 @@
             </div>
           {/if}
 
-          <details class="mt-4 text-sm text-secondary">
-            <summary class="cursor-pointer">Eikö Telegram-kirjautuminen toimi?</summary>
-            <p class="mb-0 mt-2">Lähetä botille <code>/web</code>, niin saat kertakäyttöisen kirjautumislinkin.</p>
-          </details>
-
           <div class="mt-6 border-t border-line pt-5">
             <h3 class="mb-2 text-base">Uusi käyttäjä?</h3>
             <p class="text-sm text-secondary">
@@ -272,6 +269,15 @@
               <p class="mb-0 mt-2 text-xs text-secondary">Tiedot tallentuvat vain tähän selaimeen. Ryhmien käyttöön tarvitaan tunnus.</p>
             {/if}
           </div>
+
+          <!-- The bots' /web: a single-use sign-in link, in a private chat (on a Discord server it opens the group's page). -->
+          <details class="mt-5 text-sm text-secondary">
+            <summary class="cursor-pointer">Eikö kirjautuminen onnistu?</summary>
+            <p class="mb-0 mt-2">
+              Lähetä Bläkkiskili-botille <code>/web</code> yksityisviestinä Telegramissa{#if discordBot}{" tai Discordissa"}{/if}, niin saat
+              kertakäyttöisen kirjautumislinkin.
+            </p>
+          </details>
         {/if}
         {#if error}<ErrorToast message={error} />{/if}
       </section>
