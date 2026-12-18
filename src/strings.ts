@@ -39,6 +39,7 @@ export const PLATFORM_NAMES = {
   discord: "Discord",
   google: "Google",
   microsoft: "Microsoft",
+  github: "GitHub",
   passkey: "Pääsyavain",
 } as const;
 
@@ -469,9 +470,11 @@ export const S = {
 
   // The website's sign-in methods in the privacy text, each only when configured (Config.auth).
   privacy_logins: {
-    methods: { telegram: "Telegramilla", discord: "Discordilla", google: "Googlella", microsoft: "Microsoftilla", passkey: "pääsyavaimella" },
+    methods: { telegram: "Telegramilla", discord: "Discordilla", google: "Googlella", microsoft: "Microsoftilla", github: "GitHubilla", passkey: "pääsyavaimella" },
     oidc: " Kun kirjaudut {providers}, palvelu kertoo sivustolle vain tilisi tunnisteen, josta tallennetaan tiiviste (HMAC) kuten Telegram-tunnisteesta. Sähköpostiosoitettasi, nimeäsi tai kuvaasi ei pyydetä eikä tallenneta. {providers_subject} näkee, että kirjauduit Bläkkiskiliin.",
     discord: " Kun kirjaudut Discordilla, Discord palauttaa profiilisi perustietoja. Sivusto käyttää niistä vain tilisi tunnistetta, tallentaa siitä tiivisteen (HMAC) sekä salatun kopion yhteystiedoksi mahdollista myöhempää Discord-yhteydenottoa varten; nimeäsi, kuvaasi tai sähköpostiosoitettasi ei tallenneta. Discord näkee, että kirjauduit Bläkkiskiliin.",
+    github:
+      " Kun kirjaudut GitHubilla, sivusto ei pyydä mitään käyttöoikeuksia, ja GitHub palauttaa julkisen profiilisi tiedot. Sivusto käyttää niistä vain tilisi numerotunnistetta, josta tallennetaan tiiviste (HMAC) kuten Telegram-tunnisteesta; käyttäjänimeäsi, nimeäsi, kuvaasi tai sähköpostiosoitettasi ei tallenneta. GitHub näkee, että kirjauduit Bläkkiskiliin.",
     passkey: " Pääsyavaimesta tallennetaan julkinen avain, sen tunniste sekä luonti- ja käyttöaika. Yksityinen avain pysyy laitteellasi tai salasanojen hallinnassasi.",
     account:
       " Verkkosivulla luodulle tunnukselle tallennetaan valitsemasi nimimerkki salattuna Telegram-nimen sijaan. Ilman {chat_logins} poistovaroitus voidaan lähettää selaimen ilmoituksena vain, jos olet ottanut ilmoitukset käyttöön asetuksista; muuten tällainen tunnus poistetaan ilman varoitusta, kun sitä ei ole käytetty {days} päivään.",

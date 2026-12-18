@@ -40,6 +40,7 @@ const secrets = [
   config.auth.discord?.clientSecret ?? "",
   config.auth.google?.clientSecret ?? "",
   config.auth.microsoft?.clientSecret ?? "",
+  config.auth.github?.clientSecret ?? "",
 ];
 installLogRedaction(secrets);
 if (config.dbPath !== ":memory:") mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });

@@ -17,6 +17,7 @@ export const LOGIN_NAMES: Record<LoginPlatform, string> = {
   discord: "Discord",
   google: "Google",
   microsoft: "Microsoft",
+  github: "GitHub",
   passkey: "Pääsyavain",
 };
 
@@ -43,8 +44,12 @@ export function decodeTelegramResult(data: string): unknown {
   return user;
 }
 
-/** Discord, Google or Microsoft: the server gives the provider's address, and the browser goes there. */
-export async function goToProvider(platform: "discord" | "google" | "microsoft", link: boolean) {
+/** The sign-in methods that leave for the provider's page and come back through the server. */
+export type OAuthProvider = "discord" | "google" | "microsoft" | "github";
+export const isOAuthProvider = (p: string | null | undefined): p is OAuthProvider => p === "discord" || p === "google" || p === "microsoft" || p === "github";
+
+/** Discord, Google, Microsoft or GitHub: the server gives the provider's address, and the browser goes there. */
+export async function goToProvider(platform: OAuthProvider, link: boolean) {
   const { url } = await api.oauthStart(platform, link);
   location.href = url;
 }

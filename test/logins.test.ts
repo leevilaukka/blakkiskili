@@ -18,6 +18,8 @@ const GOOGLE = { clientId: "google-client", clientSecret: "google-secret" };
 const MICROSOFT = { clientId: "ms-client", clientSecret: "ms-secret" };
 const DISCORD = { clientId: "discord-client", clientSecret: "discord-secret" };
 const DISCORD_ID = "1234567890123456789";
+const GITHUB = { clientId: "github-client", clientSecret: "github-secret" };
+const GITHUB_ID = 583231;
 const MS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 // ---------- A fake OpenID provider ----------
@@ -45,6 +47,11 @@ function fakeProvider() {
     discordTokenStatus: 200,
     discordUserStatus: 200,
     discordTokenRequests: [] as URLSearchParams[],
+    githubId: GITHUB_ID as unknown,
+    /** GitHub refuses a code with a 200 and `error` in the body. */
+    githubToken: { access_token: "gho_access", token_type: "bearer", scope: "" } as Record<string, unknown>,
+    githubTokenRequests: [] as URLSearchParams[],
+    githubUserHeaders: [] as Headers[],
   };
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -65,6 +72,16 @@ function fakeProvider() {
     if (url === "https://discord.com/api/v10/users/@me") {
       if (new Headers(init?.headers).get("authorization") !== "Bearer discord-access") return Response.json({ message: "unauthorized" }, { status: 401 });
       return Response.json({ id: state.discordId }, { status: state.discordUserStatus });
+    }
+    if (url === "https://github.com/login/oauth/access_token") {
+      state.githubTokenRequests.push(new URLSearchParams(String(init?.body)));
+      return Response.json(state.githubToken);
+    }
+    if (url === "https://api.github.com/user") {
+      const headers = new Headers(init?.headers);
+      state.githubUserHeaders.push(headers);
+      if (headers.get("authorization") !== "Bearer gho_access") return Response.json({ message: "Bad credentials" }, { status: 401 });
+      return Response.json({ login: "kalle", id: state.githubId, name: "Kalle", email: "kalle@example.com" });
     }
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
@@ -168,7 +185,7 @@ function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, pa
   const w = setup();
   const provider = fakeProvider();
   const alice = w.services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen" }).profile;
-  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth, oidcFetch: provider.fetchFn, discordFetch: provider.fetchFn });
+  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth, oidcFetch: provider.fetchFn, discordFetch: provider.fetchFn, githubFetch: provider.fetchFn });
   apps.push(app);
 
   /** A browser: keeps its cookies, like the real one. */
@@ -209,7 +226,17 @@ function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, pa
       const res = await call("GET", `/api/auth/discord/callback?${callback}`);
       return { res, location: res.headers.get("location"), url, query: q };
     };
-    return { call, jar, viaProvider, viaDiscord, cookie: (name: string) => jar.get(name) };
+    const viaGitHub = async (kind: "start" | "link" = "start", tweak?: (q: URLSearchParams) => void) => {
+      const start = await call("POST", `/api/auth/github/${kind}`, {});
+      expect(start.status).toBe(200);
+      const { url } = (await start.json()) as { url: string };
+      const q = new URL(url).searchParams;
+      const callback = new URLSearchParams({ code: randomBytes(8).toString("hex"), state: q.get("state")! });
+      tweak?.(callback);
+      const res = await call("GET", `/api/auth/github/callback?${callback}`);
+      return { res, location: res.headers.get("location"), url, query: q };
+    };
+    return { call, jar, viaProvider, viaDiscord, viaGitHub, cookie: (name: string) => jar.get(name) };
   };
 
   const googleClaims = (sub: string, over: Record<string, unknown> = {}) => (nonce: string) => ({
@@ -234,19 +261,21 @@ describe("switches (Config.auth)", () => {
   });
   const load = (env: Record<string, string>) => {
     process.env = { ...saved, BOT_TOKEN: "1:x", APP_SECRET: "x".repeat(32), ...env };
-    for (const k of ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "PASSKEYS", ...DISCORD_BOT_ENV]) {
+    for (const k of ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "PASSKEYS", ...DISCORD_BOT_ENV]) {
       if (!(k in env)) delete process.env[k];
     }
     return loadConfig().auth;
   };
 
   test("a provider is on only with both of its variables; one alone stops the start", () => {
-    expect(load({})).toEqual({ discord: undefined, google: undefined, microsoft: undefined, passkeys: false, local: false });
+    expect(load({})).toEqual({ discord: undefined, google: undefined, microsoft: undefined, github: undefined, passkeys: false, local: false });
     expect(load({ DISCORD_CLIENT_ID: "id", DISCORD_CLIENT_SECRET: "s" }).discord).toEqual({ clientId: "id", clientSecret: "s" });
     expect(() => load({ DISCORD_CLIENT_ID: "id" })).toThrow("DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET");
     expect(load({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).google).toEqual({ clientId: "id", clientSecret: "s" });
     expect(() => load({ GOOGLE_CLIENT_ID: "id" })).toThrow("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET");
     expect(() => load({ MICROSOFT_CLIENT_SECRET: "s" })).toThrow("MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET");
+    expect(load({ GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "s" }).github).toEqual({ clientId: "id", clientSecret: "s" });
+    expect(() => load({ GITHUB_CLIENT_ID: "id" })).toThrow("GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET");
     expect(load({ GOOGLE_CLIENT_ID: " ", GOOGLE_CLIENT_SECRET: "" }).google).toBeUndefined();
     expect(load({ PASSKEYS: "true" }).passkeys).toBe(true);
   });
@@ -254,11 +283,12 @@ describe("switches (Config.auth)", () => {
   test("/api/config lists only what is configured; the others' routes don't exist", async () => {
     const off = world({ passkeys: false, local: false }).browser();
     expect(((await (await off.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram"]);
-    for (const path of ["/api/auth/discord/start", "/api/auth/google/start", "/api/auth/microsoft/start", "/api/auth/passkey/login/options", "/api/auth/passkey/signup/options"]) {
+    for (const path of ["/api/auth/discord/start", "/api/auth/google/start", "/api/auth/microsoft/start", "/api/auth/github/start", "/api/auth/passkey/login/options", "/api/auth/passkey/signup/options"]) {
       expect((await off.call("POST", path, {})).status).toBe(404);
     }
     expect((await off.call("GET", "/api/auth/discord/callback?code=x&state=y&iss=https%3A%2F%2Fdiscord.com")).status).toBe(404);
     expect((await off.call("GET", "/api/auth/google/callback?code=x&state=y")).status).toBe(404);
+    expect((await off.call("GET", "/api/auth/github/callback?code=x&state=y")).status).toBe(404);
 
     const some = world({ microsoft: MICROSOFT, passkeys: false, local: false }).browser();
     expect(((await (await some.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "microsoft"]);
@@ -267,6 +297,10 @@ describe("switches (Config.auth)", () => {
     const discord = world({ discord: DISCORD, passkeys: false, local: false }).browser();
     expect(((await (await discord.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "discord"]);
     expect((await discord.call("POST", "/api/auth/discord/start", {})).status).toBe(200);
+
+    const github = world({ github: GITHUB, passkeys: false, local: false }).browser();
+    expect(((await (await github.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "github"]);
+    expect((await github.call("POST", "/api/auth/github/start", {})).status).toBe(200);
 
     const all = world().browser();
     expect(((await (await all.call("GET", "/api/config")).json()) as { loginProviders: string[] }).loginProviders).toEqual(["telegram", "google", "microsoft", "passkey"]);
@@ -303,6 +337,69 @@ describe("switches (Config.auth)", () => {
     const both = docsHtml({ ...web, auth: { google: GOOGLE, microsoft: MICROSOFT, passkeys: false, local: false } }).privacy;
     expect(both).toContain("Kun kirjaudut Googlella tai Microsoftilla");
     expect(both).toContain("Google tai Microsoft näkee");
+    const github = docsHtml({ ...web, auth: { google: GOOGLE, github: GITHUB, passkeys: false, local: false } }).privacy;
+    expect(github).toContain("kirjaudutaan Telegramilla, Googlella, GitHubilla tai botin /web-linkillä");
+    expect(github).toContain("Kun kirjaudut GitHubilla, sivusto ei pyydä mitään käyttöoikeuksia");
+    expect(github).toContain("Ilman Telegram-kirjautumista poistovaroitus");
+    expect(docsHtml({ ...web, auth: { google: GOOGLE, passkeys: false, local: false } }).privacy).not.toContain("GitHub");
+  });
+});
+
+describe("GitHub", () => {
+  test("asks for no scope, uses PKCE and the account picker, and stores only a derived identity", async () => {
+    const w = world({ github: GITHUB, passkeys: false, local: false });
+    const b = w.browser();
+    const signed = await b.viaGitHub();
+    const url = new URL(signed.url);
+    expect(`${url.origin}${url.pathname}`).toBe("https://github.com/login/oauth/authorize");
+    expect(signed.query.get("client_id")).toBe(GITHUB.clientId);
+    expect(signed.query.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/github/callback`);
+    expect(signed.query.has("scope")).toBe(false);
+    expect(signed.query.get("prompt")).toBe("select_account");
+    expect(signed.query.get("code_challenge_method")).toBe("S256");
+    expect(signed.location).toBe("/signup");
+
+    const tokenRequest = w.provider.githubTokenRequests[0]!;
+    expect(tokenRequest.get("client_id")).toBe(GITHUB.clientId);
+    expect(tokenRequest.get("client_secret")).toBe(GITHUB.clientSecret);
+    expect(tokenRequest.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/github/callback`);
+    expect(createHash("sha256").update(tokenRequest.get("code_verifier")!).digest("base64url")).toBe(signed.query.get("code_challenge")!);
+    // GitHub's API refuses requests without a User-Agent.
+    expect(w.provider.githubUserHeaders[0]!.get("user-agent")).toBeTruthy();
+
+    expect(await (await b.call("GET", "/api/auth/signup")).json()).toEqual({ method: "github", name: null });
+    expect((await b.call("POST", "/api/auth/signup", PROFILE)).status).toBe(200);
+    const row = w.db.query("SELECT id, contact_enc FROM identities WHERE platform = 'github'").get() as { id: string; contact_enc: string | null };
+    expect(row.id).toBe(w.services.identities.key({ platform: "github", platformUserId: String(GITHUB_ID) }));
+    expect(row.contact_enc).toBeNull();
+
+    // The same GitHub account again signs in to that account.
+    const again = await w.browser().viaGitHub();
+    expect(again.location).toBe("/login#signedin");
+  });
+
+  test("a refused code, a bad token type or a strange id fails the sign-in", async () => {
+    const w = world({ github: GITHUB, passkeys: false, local: false });
+    w.provider.githubToken = { error: "bad_verification_code", error_description: "The code passed is incorrect or expired." };
+    expect((await w.browser().viaGitHub()).location).toBe("/login#error=provider_failed");
+    w.provider.githubToken = { access_token: "gho_access", token_type: "mac" };
+    expect((await w.browser().viaGitHub()).location).toBe("/login#error=provider_failed");
+    w.provider.githubToken = { access_token: "gho_access", token_type: "bearer" };
+    for (const id of ["583231", 0, -1, 1.5, null]) {
+      w.provider.githubId = id;
+      expect((await w.browser().viaGitHub()).location).toBe("/login#error=provider_failed");
+    }
+    expect(w.db.query("SELECT COUNT(*) AS n FROM identities WHERE platform = 'github'").get()).toEqual({ n: 0 });
+  });
+
+  test("adds GitHub to a signed-in account from Settings", async () => {
+    const w = world({ github: GITHUB, passkeys: false, local: false });
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    expect((await b.viaGitHub("link")).location).toBe("/settings#linked=github");
+    expect(w.services.identities.accountOf(w.services.identities.key({ platform: "github", platformUserId: String(GITHUB_ID) }))).toBe(w.alice.id);
+    const logins = (await (await b.call("GET", "/api/auth/logins")).json()) as { logins: { platform: string; usable: boolean }[] };
+    expect(logins.logins.find((l) => l.platform === "github")?.usable).toBe(true);
   });
 });
 
@@ -751,5 +848,5 @@ describe("FlowStore", () => {
 });
 
 test("every login platform has a name for the bot's Yhdistetyt palvelut", () => {
-  for (const p of ["telegram", "discord", "google", "microsoft", "passkey"] as const) expect(PLATFORM_NAMES[p]).toBeTruthy();
+  for (const p of ["telegram", "discord", "google", "microsoft", "github", "passkey"] as const) expect(PLATFORM_NAMES[p]).toBeTruthy();
 });

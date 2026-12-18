@@ -24,7 +24,7 @@
   let hasLoaded = false;
 
   const KINDS: Record<AdminProduct["kind"], string> = { olut: "Olut", viini: "Viini", kuohu: "Kuohuviini", vakeva: "Väkevä", muu: "Muu" };
-  const PLATFORMS: Record<string, string> = { telegram: "Telegram", discord: "Discord", google: "Google", microsoft: "Microsoft", passkey: "Passkey" };
+  const PLATFORMS: Record<string, string> = { telegram: "Telegram", discord: "Discord", google: "Google", microsoft: "Microsoft", github: "GitHub", passkey: "Passkey" };
   const SCOPES: Record<RestrictionScope, string> = { all: "Koko palvelu", products: "Tuotteiden lisääminen ja muokkaus", reports: "Virheilmoitukset" };
   const DURATIONS: { hours: number | null; label: string }[] = [
     { hours: 1, label: "1 tunti" },

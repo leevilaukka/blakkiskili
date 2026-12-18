@@ -31,6 +31,7 @@ import { passkeyRoutes } from "./api/passkeys.ts";
 import { FlowStore } from "./authflows.ts";
 import { OidcClient, type OidcPlatform } from "./oidc.ts";
 import { DiscordClient } from "./discord.ts";
+import { GitHubClient } from "./github.ts";
 import type { OAuthPlatform } from "./api/context.ts";
 import type { LoginProvider } from "../../shared/api.ts";
 import { MINUTE_MS } from "../lib/units.ts";
@@ -61,12 +62,13 @@ export function createWebApp(opts: WebAppOptions) {
   const pictures = new GroupPictures(services, opts.groupPhotos ?? new GroupPhotos({ botToken: opts.botToken }), opts.guildIcons);
   const views = createViews(services, now, (groupId) => pictures.has(groupId), (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
   const auth = opts.auth ?? { passkeys: false, local: false };
-  const oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient>> = {};
+  const oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient | GitHubClient>> = {};
   if (auth.discord) oauth.discord = new DiscordClient(auth.discord, `${opts.origin}/api/auth/discord/callback`, opts.discordFetch);
   for (const platform of ["google", "microsoft"] as const) {
     const client = auth[platform];
     if (client) oauth[platform] = new OidcClient(platform, client, `${opts.origin}/api/auth/${platform}/callback`, now, opts.oidcFetch);
   }
+  if (auth.github) oauth.github = new GitHubClient(auth.github, `${opts.origin}/api/auth/github/callback`, opts.githubFetch);
   const providers: LoginProvider[] = ["telegram", ...(Object.keys(oauth) as OAuthPlatform[]), ...(auth.passkeys ? (["passkey"] as const) : [])];
   const adminIdentities = new Set([
     ...(opts.adminIds ?? []).map((id) => services.identities.key({ platform: "telegram", platformUserId: id })),

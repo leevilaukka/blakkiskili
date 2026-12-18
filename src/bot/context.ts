@@ -95,7 +95,13 @@ export function webPrivacyText(config: Config) {
   const t = S.privacy_logins;
   const auth = config.auth ?? { passkeys: false, local: false };
   const oidc = (["google", "microsoft"] as const).filter((p) => auth[p]);
-  const methods = [t.methods.telegram, ...(auth.discord ? [t.methods.discord] : []), ...oidc.map((p) => t.methods[p]), ...(auth.passkeys ? [t.methods.passkey] : [])];
+  const methods = [
+    t.methods.telegram,
+    ...(auth.discord ? [t.methods.discord] : []),
+    ...oidc.map((p) => t.methods[p]),
+    ...(auth.github ? [t.methods.github] : []),
+    ...(auth.passkeys ? [t.methods.passkey] : []),
+  ];
   // "Telegramilla, Googlella" + " tai botin /web-linkillä" in the text itself.
   let logins = "";
   if (oidc.length) {
@@ -105,8 +111,9 @@ export function webPrivacyText(config: Config) {
     });
   }
   if (auth.discord) logins += t.discord;
+  if (auth.github) logins += t.github;
   if (auth.passkeys) logins += t.passkey;
-  if (oidc.length || auth.discord || auth.passkeys) {
+  if (oidc.length || auth.discord || auth.github || auth.passkeys) {
     const days = config.inactivity.deleteAfterDays;
     // The Discord bot DMs the warning to a Discord login; Discord sign-in alone can't.
     const chat_logins = config.discord ? t.chat_logins.both : t.chat_logins.telegram;

@@ -6,7 +6,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/announcements.ts";
   import Icon from "#lib/Icon.svelte";
-  import { decodeTelegramResult, goToProvider, goToTelegram, passkeysSupported, signInWithPasskey } from "#lib/logins.ts";
+  import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
   import { lastLogin, noteLoginStart, rememberLogin } from "#lib/lastlogin.ts";
@@ -22,9 +22,10 @@
   let passkeyOffer = $state(false);
   // Moving this device's local account online ("Siirrä verkkoon" in Settings).
   const moving = isMoving();
-  const oauth = $derived(providers.filter((p): p is "discord" | "google" | "microsoft" => p === "discord" || p === "google" || p === "microsoft"));
+  const oauth = $derived(providers.filter(isOAuthProvider));
   const passkeys = $derived(providers.includes("passkey") && passkeysSupported());
-  const oauthName = (p: "discord" | "google" | "microsoft") => (p === "discord" ? "Discordilla" : p === "google" ? "Googlella" : "Microsoftilla");
+  const OAUTH_NAMES: Record<OAuthProvider, string> = { discord: "Discordilla", google: "Googlella", microsoft: "Microsoftilla", github: "GitHubilla" };
+  const oauthName = (p: OAuthProvider) => OAUTH_NAMES[p];
   const oauthList = $derived.by(() => {
     const names = oauth.map(oauthName);
     if (!names.length) return "";
@@ -81,7 +82,7 @@
     }
   }
 
-  async function withProvider(platform: "discord" | "google" | "microsoft") {
+  async function withProvider(platform: OAuthProvider) {
     working = true;
     error = "";
     try {

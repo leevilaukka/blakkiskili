@@ -20,14 +20,14 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
  */
 export const SHARED_RESULT_PREFIX = "share-";
 
-export const PLATFORMS = ["telegram", "discord", "google", "microsoft", "passkey"] as const;
+export const PLATFORMS = ["telegram", "discord", "google", "microsoft", "github", "passkey"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const isPlatform = (s: string): s is Platform => (PLATFORMS as readonly string[]).includes(s);
 
 /** Platforms with a bot that can message the person; only their identities keep a contact. */
 export const CHAT_PLATFORMS: readonly Platform[] = ["telegram", "discord"];
 /** The website's sign-in methods besides Telegram. */
-export const WEB_PLATFORMS = ["discord", "google", "microsoft", "passkey"] as const satisfies readonly Platform[];
+export const WEB_PLATFORMS = ["discord", "google", "microsoft", "github", "passkey"] as const satisfies readonly Platform[];
 export type WebPlatform = (typeof WEB_PLATFORMS)[number];
 
 export interface Crypto {

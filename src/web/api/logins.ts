@@ -1,6 +1,6 @@
 // Sign-in methods besides Telegram, and the logins of an account.
 //
-//   Google / Microsoft (only when configured, see Config.auth; otherwise the routes don't exist):
+//   Discord / Google / Microsoft / GitHub (only when configured, see Config.auth; otherwise the routes don't exist):
 //     POST /api/auth/<p>/start      → { url }: the provider's page; the browser goes there
 //     POST /api/auth/<p>/link       → the same, to add the login to the signed-in account
 //     GET  /api/auth/<p>/callback   ← the provider sends the browser back here; we redirect to

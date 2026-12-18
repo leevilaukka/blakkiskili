@@ -1,7 +1,7 @@
 // The sign-in method last used in this browser, shown first on /login ("Viimeksi käytetty").
 // Kept in this browser's localStorage only, never sent anywhere.
 //
-// Telegram and passkeys finish on /login, so they are known there. Discord, Google and Microsoft
+// Telegram and passkeys finish on /login, so they are known there. Discord, Google, Microsoft and GitHub
 // leave for the provider's page and come back as /login#signedin (or to /signup for a login with
 // no account), which doesn't say which one: the choice waits in sessionStorage until then.
 
@@ -9,7 +9,7 @@ import type { LoginProvider } from "../../../shared/api.ts";
 
 const KEY = "kili-last-login";
 const PENDING = "kili-login-pending";
-const PROVIDERS: readonly LoginProvider[] = ["telegram", "discord", "google", "microsoft", "passkey"];
+const PROVIDERS: readonly LoginProvider[] = ["telegram", "discord", "google", "microsoft", "github", "passkey"];
 const isProvider = (v: unknown): v is LoginProvider => PROVIDERS.includes(v as LoginProvider);
 
 export function lastLogin(): LoginProvider | null {

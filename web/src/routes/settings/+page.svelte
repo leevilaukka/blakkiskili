@@ -13,7 +13,7 @@
   import { logout } from "#lib/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
   import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
-  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
+  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import { moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
@@ -165,7 +165,7 @@
     const linked = params.get("linked");
     const failed = params.get("error");
     const telegram = params.get("tgAuthResult");
-    if (linked === "discord" || linked === "google" || linked === "microsoft") loginMessage = `${LOGIN_NAMES[linked]} lisätty. Voit nyt kirjautua myös sillä.`;
+    if (isOAuthProvider(linked)) loginMessage = `${LOGIN_NAMES[linked]} lisätty. Voit nyt kirjautua myös sillä.`;
     if (failed) loginError = errorText(new ApiError(0, failed));
     if (telegram !== null) {
       let data: unknown;

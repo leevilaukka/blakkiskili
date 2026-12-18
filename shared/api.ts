@@ -84,7 +84,7 @@ export interface AnnouncementRun {
 }
 
 /** Ways to sign in to the website; the server lists the ones it has configured (Config.loginProviders). */
-export type LoginProvider = "telegram" | "discord" | "google" | "microsoft" | "passkey";
+export type LoginProvider = "telegram" | "discord" | "google" | "microsoft" | "github" | "passkey";
 /** Every kind of login an account can have: the sign-in methods, plus chat platforms without one. */
 export type LoginPlatform = LoginProvider;
 

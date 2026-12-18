@@ -53,6 +53,7 @@ export interface Config {
     discord?: OAuthClient; // DISCORD_CLIENT_ID + DISCORD_CLIENT_SECRET
     google?: OAuthClient; // GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET
     microsoft?: OAuthClient; // MICROSOFT_CLIENT_ID + MICROSOFT_CLIENT_SECRET
+    github?: OAuthClient; // GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET
     passkeys: boolean; // PASSKEYS
     /**
      * LOCAL_ACCOUNTS: the website can be used without an account, data kept only in the browser
@@ -263,6 +264,7 @@ export function loadConfig(): Config {
       discord: oauthClient("DISCORD"),
       google: oauthClient("GOOGLE"),
       microsoft: oauthClient("MICROSOFT"),
+      github: oauthClient("GITHUB"),
       passkeys: isOn("PASSKEYS"),
       local: isOn("LOCAL_ACCOUNTS"),
     },

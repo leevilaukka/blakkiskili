@@ -10,6 +10,7 @@ import type { LoginProvider } from "../../../shared/api.ts";
 import type { FlowStore } from "../authflows.ts";
 import type { OidcClient, OidcPlatform } from "../oidc.ts";
 import type { DiscordClient } from "../discord.ts";
+import type { GitHubClient } from "../github.ts";
 import type { RateLimiter } from "../../bot/ratelimit.ts";
 import type { InlineQueryResult } from "grammy/types";
 import type { Profile } from "../../services/accounts.ts";
@@ -74,6 +75,8 @@ export interface WebAppOptions {
   oidcFetch?: typeof fetch;
   /** Discord OAuth and API endpoints; tests pass a fake. */
   discordFetch?: typeof fetch;
+  /** GitHub OAuth and API endpoints; tests pass a fake. */
+  githubFetch?: typeof fetch;
   /** The background of link preview cards (og-background.jpg, api/og.ts); plain red without it. */
   ogBackground?: Uint8Array;
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
@@ -101,7 +104,7 @@ export interface WebAppOptions {
   live?: { tickMs?: number; minGapMs?: number; maxTotal?: number; maxPerOwner?: number };
 }
 
-export type OAuthPlatform = OidcPlatform | "discord";
+export type OAuthPlatform = OidcPlatform | "discord" | "github";
 
 /** An OAuth sign-in on its way (see api/logins.ts). `link`: adding it to a signed-in account. */
 export interface OAuthFlow {
@@ -143,7 +146,7 @@ export interface Api {
   auth: {
     /** Configured sign-in methods, Telegram first (Config.loginProviders). */
     providers: LoginProvider[];
-    oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient>>;
+    oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient | GitHubClient>>;
     /** LOCAL_ACCOUNTS: signed-out visitors may search the catalogue (local accounts). */
     local: boolean;
     /** Passkeys' relying party id: the site's host name. */
