@@ -11,6 +11,7 @@ import {
 } from "@simplewebauthn/browser";
 import type { LoginPlatform } from "../../../shared/api.ts";
 import { api, ApiError } from "./api.ts";
+import type { IconName } from "./Icon.svelte";
 
 export const LOGIN_NAMES: Record<LoginPlatform, string> = {
   telegram: "Telegram",
@@ -19,6 +20,16 @@ export const LOGIN_NAMES: Record<LoginPlatform, string> = {
   microsoft: "Microsoft",
   github: "GitHub",
   passkey: "Pääsyavain",
+};
+
+/** Each login's logo (Icon.svelte); a passkey is a key. */
+export const LOGIN_ICONS: Record<LoginPlatform, IconName> = {
+  telegram: "telegram",
+  discord: "discord",
+  google: "google",
+  microsoft: "microsoft",
+  github: "github",
+  passkey: "key",
 };
 
 /**

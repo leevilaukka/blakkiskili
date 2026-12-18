@@ -13,7 +13,7 @@
   import { logout } from "#lib/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
   import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
-  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
+  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import { moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
@@ -492,7 +492,7 @@
       <ul class="my-3 grid gap-2 p-0">
         {#each logins.logins as l (l.platform)}
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line px-3 py-2">
-            <strong>{LOGIN_NAMES[l.platform]}</strong>
+            <strong class="inline-flex items-center gap-2"><Icon name={LOGIN_ICONS[l.platform]} /> {LOGIN_NAMES[l.platform]}</strong>
             {#if l.current}<span class="text-sm text-secondary">tämä selain</span>{/if}
             {#if !l.usable}<span class="text-sm text-secondary">ei käytössä sivustolla nyt</span>{/if}
             <span class="text-sm text-secondary">lisätty {date(l.createdAt)}</span>
@@ -520,7 +520,7 @@
         <div class="flex flex-wrap gap-2.5">
           {#each addable as p (p)}
             <button class="btn" disabled={loginBusy || (p === "telegram" && !botId)} onclick={() => addLogin(p)}>
-              {#if p === "passkey"}<Icon name="key" /> Lisää pääsyavain{:else}<Icon name="plus" /> Lisää {LOGIN_NAMES[p]}{/if}
+              <Icon name={LOGIN_ICONS[p]} /> {#if p === "passkey"}Lisää pääsyavain{:else}Lisää {LOGIN_NAMES[p]}{/if}
             </button>
           {/each}
         </div>

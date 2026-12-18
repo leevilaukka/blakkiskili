@@ -6,7 +6,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/announcements.ts";
   import Icon from "#lib/Icon.svelte";
-  import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
+  import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
   import { lastLogin, noteLoginStart, rememberLogin } from "#lib/lastlogin.ts";
@@ -26,16 +26,13 @@
   const passkeys = $derived(providers.includes("passkey") && passkeysSupported());
   const OAUTH_NAMES: Record<OAuthProvider, string> = { discord: "Discordilla", google: "Googlella", microsoft: "Microsoftilla", github: "GitHubilla" };
   const oauthName = (p: OAuthProvider) => OAUTH_NAMES[p];
-  const oauthList = $derived.by(() => {
-    const names = oauth.map(oauthName);
-    if (!names.length) return "";
-    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} tai ${names.at(-1)}`;
-  });
   // The method this browser signed in with last time goes first, apart from the rest.
   let last = $state<LoginProvider | null>(null);
   const options = $derived<LoginProvider[]>(["telegram", ...oauth, ...(passkeys ? (["passkey"] as const) : [])]);
   const recent = $derived(last && options.includes(last) ? last : null);
-  const others = $derived(options.filter((p) => p !== recent));
+  // One method full width (the one used last time, else Telegram), the rest two to a row under it.
+  const first = $derived(recent ?? "telegram");
+  const others = $derived(options.filter((p) => p !== first));
 
   /** `method`: the one used (`null`: the bot's /web link); left out, the one noted before a redirect. */
   async function done(method?: LoginProvider | null) {
@@ -190,13 +187,14 @@
   });
 </script>
 
-{#snippet option(p: LoginProvider, primary: boolean)}
+{#snippet option(p: LoginProvider, primary: boolean, wide = false)}
+  {@const cls = ["btn justify-center", primary && "btn-primary", wide && "col-span-2"]}
   {#if p === "telegram"}
-    <button class={["btn justify-center", primary && "btn-primary"]} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}><Icon name="telegram" /> Telegramilla</button>
+    <button class={cls} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}><Icon name={LOGIN_ICONS[p]} /> Telegramilla</button>
   {:else if p === "passkey"}
-    <button class={["btn justify-center", primary && "btn-primary"]} onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
+    <button class={cls} onclick={withPasskey}><Icon name={LOGIN_ICONS[p]} /> Pääsyavaimella</button>
   {:else}
-    <button class={["btn justify-center", primary && "btn-primary"]} onclick={() => withProvider(p)}><Icon name={p} /> {oauthName(p)}</button>
+    <button class={cls} onclick={() => withProvider(p)}><Icon name={LOGIN_ICONS[p]} /> {oauthName(p)}</button>
   {/if}
 {/snippet}
 
@@ -233,16 +231,20 @@
           <h2 class="mb-4 mt-0">Kirjaudu sisään tai luo tunnus</h2>
           {#if recent}
             <p class="mb-2 mt-0 text-sm font-semibold text-secondary">Viimeksi käytetty</p>
-            <div class="grid">{@render option(recent, true)}</div>
-            {#if others.length}
-              <p class="mb-2 mt-5 text-sm font-semibold text-secondary">Muut tavat</p>
-            {/if}
           {/if}
-          <div class="grid gap-2.5">
-            {#each others as p (p)}
-              {@render option(p, !recent && p === "telegram")}
-            {/each}
-          </div>
+          <div class="grid">{@render option(first, true)}</div>
+          {#if others.length}
+            <p
+              class="my-4 flex items-center gap-3 text-sm text-secondary before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+              {recent ? "tai muulla tavalla" : "tai"}
+            </p>
+            <!-- An odd one out at the end takes the whole row. -->
+            <div class="grid grid-cols-2 gap-2.5">
+              {#each others as p, i (p)}
+                {@render option(p, false, others.length % 2 === 1 && i === others.length - 1)}
+              {/each}
+            </div>
+          {/if}
 
           {#if passkeyOffer}
             <div class="notice mt-3">
@@ -261,11 +263,9 @@
           <div class="mt-6 border-t border-line pt-5">
             <h3 class="mb-2 text-base">Uusi käyttäjä?</h3>
             <p class="text-sm text-secondary">
-              {#if botUsername}
-                <a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Luo tunnus Telegram-botissa</a>
-              {:else}
-                Luo tunnus Telegram-botissa
-              {/if}{#if oauthList || passkeys}{" tai luo tunnus täällä "}{oauthList}{#if oauthList && passkeys}{" tai "}{/if}{#if passkeys}<a href="/signup?passkey">pääsyavaimella</a>{/if}.{/if}
+              Kun kirjaudut palvelulla ensimmäistä kertaa, pääset luomaan tunnuksen. Tunnuksen voi luoda myös
+              {#if botUsername}<a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Telegram-botissa</a>{:else}Telegram-botissa{/if}{#if passkeys}
+                {" tai "}<a href="/signup?passkey">pääsyavaimella</a>{/if}.
             </p>
             {#if localAccounts && !session.local && !moving}
               <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> Käytä ilman tunnusta</a>
