@@ -40,7 +40,34 @@ export interface ChartInput {
   /** A past night instead of the last 24 h (/yhteenveto): drawn up to `to` (≤ now), no forecast or
    * "nyt" marker, and the legend gives each person's peak instead of their current value. */
   range?: { from: number; to: number };
+  /** The chart's words; Finnish (FINNISH_LABELS) by default. */
+  labels?: ChartLabels;
 }
+
+/** The words on the chart (the bots pass them in the reader's language, src/chartimage.ts). */
+export interface ChartLabels {
+  all: string;
+  axisPermilles: string;
+  axisTime: string;
+  now: string;
+  forecast: string;
+  /** Under the title: when the chart was drawn. */
+  subtitle(date: string, time: string): string;
+  /** Under the title of a past night: its span, each end from at(). */
+  subtitleRange(from: string, to: string): string;
+  at(date: string, time: string): string;
+}
+
+export const FINNISH_LABELS: ChartLabels = {
+  all: "Kaikki",
+  axisPermilles: "Promillet",
+  axisTime: "Aika",
+  now: "nyt",
+  forecast: "ennuste",
+  subtitle: (date, time) => `Arvioitu veren alkoholipitoisuus · ${date} klo ${time}`,
+  subtitleRange: (from, to) => `Arvioitu veren alkoholipitoisuus ${from} – ${to} · luvut ovat huippuja`,
+  at: (date, time) => `${date} klo ${time}`,
+};
 
 export interface ChartResult {
   svg: string;
@@ -156,9 +183,10 @@ export function buildChartData(series: readonly ChartSeries[], now: number, hist
 
 /** The line under the title: when the chart was drawn, or which night it shows. */
 function subtitle(input: ChartInput, end: number): string {
-  if (!input.range) return `Arvioitu veren alkoholipitoisuus · ${longDate(end)} klo ${hhmm(end)}`;
+  const l = input.labels ?? FINNISH_LABELS;
+  if (!input.range) return l.subtitle(longDate(end), hhmm(end));
   const { from } = input.range;
-  return `Arvioitu veren alkoholipitoisuus ${shortDate(from)} klo ${hhmm(from)} – ${shortDate(end)} klo ${hhmm(end)} · luvut ovat huippuja`;
+  return l.subtitleRange(l.at(shortDate(from), hhmm(from)), l.at(shortDate(end), hhmm(end)));
 }
 
 function niceStep(max: number): number {
@@ -197,7 +225,8 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
   const overview = hasOverview && page === 0;
   const group = page - (hasOverview ? 1 : 0);
   const shown = overview ? sampled : sampled.slice(group * CHART_PAGE_SIZE, (group + 1) * CHART_PAGE_SIZE);
-  const label = !hasOverview ? "" : overview ? "Kaikki" : `${group + 1}/${groups}`;
+  const words = input.labels ?? FINNISH_LABELS;
+  const label = !hasOverview ? "" : overview ? words.all : `${group + 1}/${groups}`;
   const title = !hasOverview || overview ? truncate(input.title, 60) : `${truncate(input.title, 52)} (${label})`;
   // Slots are assigned over everyone drawn, not per page, so the overview, the pages and the
   // website's chart all give a person the same colour.
@@ -255,7 +284,7 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
   if (!range) {
     out.push(
       `<rect x="${f(nowX)}" y="${plotTop}" width="${f(plotRight - nowX)}" height="${plotBottom - plotTop}" fill="${WASH}" opacity="0.7"/>`,
-      `<text x="${f(plotRight - 6)}" y="${plotTop + 16}" font-size="12" fill="${INK.muted}" text-anchor="end">ennuste</text>`,
+      `<text x="${f(plotRight - 6)}" y="${plotTop + 16}" font-size="12" fill="${INK.muted}" text-anchor="end">${esc(words.forecast)}</text>`,
     );
   }
 
@@ -269,8 +298,8 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
   }
   const midY = (plotTop + plotBottom) / 2;
   out.push(
-    `<text x="${PAD - 6}" y="${f(midY)}" font-size="13" fill="${INK.muted}" text-anchor="middle" transform="rotate(-90 ${PAD - 6} ${f(midY)})">Promillet</text>`,
-    `<text x="${f((plotLeft + plotRight) / 2)}" y="${plotBottom + 50}" font-size="13" fill="${INK.muted}" text-anchor="middle">Aika</text>`,
+    `<text x="${PAD - 6}" y="${f(midY)}" font-size="13" fill="${INK.muted}" text-anchor="middle" transform="rotate(-90 ${PAD - 6} ${f(midY)})">${esc(words.axisPermilles)}</text>`,
+    `<text x="${f((plotLeft + plotRight) / 2)}" y="${plotBottom + 50}" font-size="13" fill="${INK.muted}" text-anchor="middle">${esc(words.axisTime)}</text>`,
   );
 
   // X labels (Helsinki hours)
@@ -286,7 +315,7 @@ export function buildPermilleChart(input: ChartInput): ChartResult | null {
   if (!range) {
     out.push(
       `<line x1="${f(nowX)}" x2="${f(nowX)}" y1="${plotTop}" y2="${plotBottom}" stroke="${INK.muted}" stroke-width="1"/>`,
-      `<text x="${f(nowX)}" y="${plotTop - 8}" font-size="12" fill="${INK.secondary}" text-anchor="middle">nyt</text>`,
+      `<text x="${f(nowX)}" y="${plotTop - 8}" font-size="12" fill="${INK.secondary}" text-anchor="middle">${esc(words.now)}</text>`,
     );
   }
 

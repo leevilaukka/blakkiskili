@@ -862,6 +862,11 @@ describe("Discord: command registration", () => {
     for (const c of plain.filter((c) => c.type === 1) as any[]) {
       expect(c.name).toMatch(/^[-_\p{Ll}\p{N}]{1,32}$/u);
       expect(c.description.length).toBeLessThanOrEqual(100);
+      // Finnish by default, English for English clients, for the options too.
+      expect(c.description_localizations["en-US"].length).toBeLessThanOrEqual(100);
+      expect(c.description_localizations["en-GB"]).toBe(c.description_localizations["en-US"]);
+      expect(c.description).not.toBe(c.description_localizations["en-US"]);
+      for (const o of c.options ?? []) expect(o).toMatchObject({ description: expect.any(String), description_localizations: { "en-US": expect.any(String) } });
       expect((c.options ?? []).length).toBeLessThanOrEqual(25);
       // Without DISCORD_USER_INSTALL: servers that have the app, and its DM.
       expect(c.integration_types).toEqual([0]);
@@ -870,7 +875,9 @@ describe("Discord: command registration", () => {
     expect(plain.some((c) => c.type === 4)).toBe(false);
     // The member's apps menu item: a user command, servers with the app only, no description.
     const member = plain.filter((c) => c.type === 2) as any[];
-    expect(member).toEqual([{ name: "Promillet", type: 2, integration_types: [0], contexts: [0] }]);
+    expect(member).toEqual([
+      { name: "Promillet", name_localizations: { "en-US": "Permilles", "en-GB": "Permilles" }, type: 2, integration_types: [0], contexts: [0] },
+    ]);
 
     // Installed to an account too: everything but the server's group commands, also in group DMs.
     const user = commandPayload({ ...h.config, discord: { ...h.config.discord!, userInstall: true } }) as any[];
@@ -1057,5 +1064,45 @@ describe("Discord: the application's emojis", () => {
     } finally {
       useAppEmojis([]);
     }
+  });
+});
+
+describe("Discord: English", () => {
+  test("a person whose Discord is in English gets English, privately; public answers on a server stay Finnish", async () => {
+    const h = await harness();
+    const en = { locale: "en-US" };
+    const form = await h.send("91", { type: 2, ...en, data: { name: "tunnus", type: 1, options: [] } });
+    expect(form.answer.type).toBe(9);
+    expect(JSON.stringify(form.answer.data)).toContain("Terms of use");
+    const done = await h.send("91", {
+      type: 5,
+      ...en,
+      data: {
+        custom_id: "f:r",
+        components: [
+          { type: 18, component: { type: 4, custom_id: "weight", value: "80" } },
+          { type: 18, component: { type: 4, custom_id: "height", value: "180" } },
+          { type: 18, component: { type: 21, custom_id: "gender", value: "m" } },
+          { type: 18, component: { type: 23, custom_id: "terms", value: true } },
+        ],
+        resolved: { attachments: {} },
+      },
+    });
+    expect(done.text).toContain("Your account was created");
+    const p = h.services.accounts.byIdentity(h.services.identities.key({ platform: "discord", platformUserId: "91" }))!;
+    expect(p.locale).toBe("en");
+
+    // The account's language holds even when Discord says nothing about it.
+    expect((await h.command("91", "kalja033")).text).toContain("Tonight's drinks have about");
+    expect((await h.command("91", "promillet")).text).toContain("You'll be sober in");
+    // Ephemeral on a server: still the person's own language.
+    const privately = await h.command("91", "kalja033", [], {});
+    expect(privately.answer).toEqual({ type: 5, data: { flags: 64 } });
+    expect(privately.text).toContain("Tonight's drinks have about");
+    expect((await h.command("91", "moro", [], {})).text).toContain("Testipalvelin");
+    const listing = await h.command("91", "promillet", [], {});
+    expect(listing.answer).toEqual({ type: 5, data: { flags: 0 } });
+    expect(listing.text).toContain("rippitaso");
+    expect((await h.command("91", "komennot")).text).toContain("Commands");
   });
 });

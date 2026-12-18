@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from "#lib/i18n.svelte.ts";
   // The manifest's share target: an invite link, an Alko or Alkometriikka product link, a barcode
   // number, some words or a photo of a barcode shared to the installed app (Android's share sheet).
   // The service worker turns the post into ?title=&text=&url= here, and a photo into kuva=1 with the
@@ -49,26 +50,26 @@
   });
 </script>
 
-<svelte:head><title>Jaettu · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.pages.share.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   {#if photoEan === undefined}
-    <p class="text-secondary animate-fade-in-late">Luetaan viivakoodia…</p>
+    <p class="text-secondary animate-fade-in-late">{T.pages.share.reading}</p>
   {:else if shared}
     <p class="text-secondary animate-fade-in-late">Avataan…</p>
   {:else if photo === "1"}
-    <h1>Kuvasta ei löytynyt viivakoodia</h1>
-    <p class="text-secondary">Ota kuva niin, että viivakoodi on terävänä ja kokonaan kuvassa, tai hae juoma itse.</p>
-    <a class="btn btn-primary" href="/log"><Icon name="plus" /> Lisää juoma</a>
+    <h1>{T.pages.share.no_barcode}</h1>
+    <p class="text-secondary">{T.pages.share.no_barcode_text}</p>
+    <a class="btn btn-primary" href="/log"><Icon name="plus" /> {T.pages.share.add}</a>
   {:else if photo === "lost"}
-    <h1>Kuva ei tullut perille</h1>
-    <p class="text-secondary">Sovellus ei ollut vielä valmis ottamaan kuvaa vastaan. Jaa kuva uudelleen tai hae juoma itse.</p>
-    <a class="btn btn-primary" href="/log"><Icon name="plus" /> Lisää juoma</a>
+    <h1>{T.pages.share.no_photo}</h1>
+    <p class="text-secondary">{T.pages.share.no_photo_text}</p>
+    <a class="btn btn-primary" href="/log"><Icon name="plus" /> {T.pages.share.add}</a>
   {:else}
-    <h1>Ei tunnistettu</h1>
+    <h1>{T.pages.share.unknown}</h1>
     <p class="text-secondary">
-      Jaetussa ei ollut Bläkkiskilin kutsulinkkiä, Alkon tai Alkometriikan tuotesivun linkkiä, viivakoodin numeroa eikä tuotteen nimeä. Voit hakea juoman itse.
+      {T.pages.share.unknown_text}
     </p>
-    <a class="btn btn-primary" href="/log"><Icon name="plus" /> Lisää juoma</a>
+    <a class="btn btn-primary" href="/log"><Icon name="plus" /> {T.pages.share.add}</a>
   {/if}
 </main>

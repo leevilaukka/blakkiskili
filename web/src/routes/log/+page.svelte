@@ -1,11 +1,12 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
-  import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, ProductItem } from "../../../../shared/api.ts";
+  import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, PresetItem, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
@@ -50,16 +51,16 @@
 
   // When the drink was had: now, some time ago, or a chosen moment (for forgotten drinks).
   let when = $state("0");
-  const AGO = [
-    { minutes: 0, label: "Nyt" },
-    { minutes: 30, label: "30 min sitten" },
-    { minutes: 60, label: "1 h sitten" },
-    { minutes: 120, label: "2 h sitten" },
-    { minutes: 180, label: "3 h sitten" },
-    { minutes: 360, label: "6 h sitten" },
-    { minutes: 720, label: "12 h sitten" },
-    { minutes: 1440, label: "Eilen tähän aikaan" },
-  ];
+  const AGO = $derived([
+    { minutes: 0, label: T.log.ago.now },
+    { minutes: 30, label: T.log.ago.min30 },
+    { minutes: 60, label: T.log.ago.h1 },
+    { minutes: 120, label: T.log.ago.h2 },
+    { minutes: 180, label: T.log.ago.h3 },
+    { minutes: 360, label: T.log.ago.h6 },
+    { minutes: 720, label: T.log.ago.h12 },
+    { minutes: 1440, label: T.log.ago.yesterday },
+  ]);
   const WEEK_MS = 7 * 24 * 3_600_000;
   let customDay = $state("");
   let customClock = $state("");
@@ -95,13 +96,10 @@
 
   // Ready drinks and Oma juoma: on phones one tab at a time, side by side in a row a finger can
   // swipe; wider screens show them all.
-  const TABS = [
-    { id: "miedot", title: "Miedot" },
-    { id: "viinit", title: "Viinit" },
-    { id: "shotit", title: "Shotit" },
-    { id: "oma", title: "Oma" },
-  ] as const;
+  const TABS = $derived((["miedot", "viinit", "shotit", "oma"] as const).map((id) => ({ id, title: T.log.tabs[id] })));
   let tab = $state(0);
+  /** A preset's name in the site's language (the few named in words have an English one). */
+  const presetLabel = (p: PresetItem) => (lang.current === "en" && p.nameEn) || p.name;
   /** The tab bar's breakpoint (max-[40rem]): only there are the panels a row of tabs. */
   const narrow = () => matchMedia("(width < 40rem)").matches;
   /** The space (px) between the panels in the row, wider than the frame's padding so a neighbour never peeks in. */
@@ -215,7 +213,7 @@
   async function repeatFromShortcut() {
     replaceState("/log", page.state);
     await loadLast();
-    if (last === null) return void showNote("Ei vielä toistettavaa juomaa: lisää ensin yksi.", { error: true });
+    if (last === null) return void showNote(T.log.nothing_to_repeat, { error: true });
     await log({ kind: "repeat" }, last?.description ?? "Toista");
   }
 
@@ -249,7 +247,7 @@
     void api.favorites().then(takeFavorites, () => {});
     try {
       config = keep("config", await api.config());
-      if (sharedEan && (session.local || !config.barcodes)) error = "Viivakoodilla haku toimii vain tunnuksella, kun Alkon tuotteet ovat käytössä.";
+      if (sharedEan && (session.local || !config.barcodes)) error = T.log.barcode_needs_account;
       else if (sharedEan) requestAnimationFrame(() => document.getElementById("viivakoodi")?.scrollIntoView({ block: "start" }));
       if (config.catalogue) await search();
     } catch (e) {
@@ -269,7 +267,7 @@
   async function log(drink: LogDrinkRequest, label: string) {
     const at = chosenTime();
     if (at === null) {
-      error = "Valitse aika, joka on enintään viikon takaa eikä tulevaisuudessa.";
+      error = T.log.bad_time;
       return;
     }
     busy = true;
@@ -277,17 +275,17 @@
     // In the note above the tab bar, not at the top of the page: the drink was likely tapped
     // further down, and without a sign people tapped it again. Shown on the tap, as a phone's own
     // apps do; the answer then settles it.
-    const when = at === undefined ? "" : ` (${new Date(at).toLocaleString("fi-FI", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`;
-    const note = pendingNote(`Lisätty: ${label}${when}`);
+    const when = at === undefined ? "" : ` (${new Date(at).toLocaleString(intlLocale(), { weekday: "short", hour: "2-digit", minute: "2-digit" })})`;
+    const note = pendingNote(fill(T.parts.note.added, { drink: label + when }));
     haptic("success");
     try {
       const result = await logDrink(at === undefined ? drink : { ...drink, at }, label);
       if (result.queued) {
-        settleNote(note, `Tallennettu, lähtee kun yhteys palaa: ${label}${when}`, { undo: true, queued: { key: result.queued.key, label } });
+        settleNote(note, fill(T.parts.note.queued, { drink: label + when }), { undo: true, queued: { key: result.queued.key, label } });
         return;
       }
       const added = result.drink;
-      settleNote(note, `Lisätty: ${added.description}${when}`, { undo: true });
+      settleNote(note, fill(T.parts.note.added, { drink: added.description + when }), { undo: true });
       last = keep("lastDrink", added);
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "log" })); // the tab bar's quick drinks
       if (config?.catalogue && drink.kind === "product") await search(); // recents move to the top
@@ -327,7 +325,7 @@
         replay(star, "animate-pop");
         if (star) sparkle(star);
       }
-      showNote(r.result === "added" ? `Lisätty suosikkeihin: ${last.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku.`, {
+      showNote(r.result === "added" ? fill(T.log.pin_added, { drink: last.description }) : r.result === "exists" ? T.log.pin_exists : fill(T.log.favorites_full, { max: r.max }), {
         error: r.result === "full",
       });
     } catch (e) {
@@ -339,7 +337,7 @@
 
   /** A favourite held (or right-clicked): taking it off, as its ✕ does. */
   async function askUnpin(f: FavoriteItem) {
-    if (await ask({ text: `Poistetaanko ${f.description} suosikeista?`, ok: "Poista suosikeista", danger: true })) await unpin(f);
+    if (await ask({ text: fill(T.log.unpin_ask, { drink: f.description }), ok: T.log.unpin_ok, danger: true })) await unpin(f);
   }
 
   async function unpin(f: FavoriteItem) {
@@ -348,7 +346,7 @@
     try {
       takeFavorites(await api.unpinFavorite(f.id));
       haptic("light");
-      showNote(`Poistettu suosikeista: ${f.description}`);
+      showNote(fill(T.log.unpinned, { drink: f.description }));
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -361,44 +359,44 @@
     const c = Number(cl.replace(",", "."));
     const p = Number(percent.replace(",", "."));
     if (!(c > 0) || !(p > 0)) {
-      error = "Tarkista määrä ja prosentti.";
+      error = T.log.bad_amount;
       return;
     }
-    log({ kind: "custom", cl: c, percent: p }, `Oma juoma - ${c}cl ${p}%`);
+    log({ kind: "custom", cl: c, percent: p }, fill(T.log.custom_label, { cl: c, percent: p }));
   }
 </script>
 
-<svelte:head><title>Juo · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.log.title} · Bläkkiskili</title></svelte:head>
 
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
   <div class="mb-5 max-[40rem]:mb-3">
-    <h1 use:largeTitle>Lisää juoma</h1>
+    <h1 use:largeTitle={T.log.heading}>{T.log.heading}</h1>
     <!-- Phones: hidden, so the first screen holds drinks, not instructions. -->
-    <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">Valitse suosikki tai valmis juoma, hae Alkon valikoimasta nimellä tai viivakoodilla, tai kirjoita oma. Juoma merkitään valitsemaasi aikaan, oletuksena tähän hetkeen.</p>
+    <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">{T.log.intro}</p>
   </div>
 
   <!-- Phones: one row (narrower select, Toista takes what is left, the star and Kumoa as icons), unless the date fields are open. -->
   <div class={["flex items-end gap-2", when === "custom" ? "flex-wrap" : "flex-wrap max-[40rem]:flex-nowrap"]}>
-    <label class="grid w-[12.5rem] shrink-0 gap-1.25 max-[40rem]:w-[7.5rem]">Milloin
+    <label class="grid w-[12.5rem] shrink-0 gap-1.25 max-[40rem]:w-[7.5rem]">{T.log.when}
       <select bind:value={when} onchange={startCustom}>
         {#each AGO as a (a.minutes)}<option value={String(a.minutes)}>{a.label}</option>{/each}
-        <option value="custom">Valitse aika…</option>
+        <option value="custom">{T.log.pick_time}</option>
       </select>
     </label>
     {#if when === "custom"}
       <div class="grid w-[17rem] gap-1.25">
-        <span>Päivä ja aika</span>
+        <span>{T.log.day_and_time}</span>
         <div class="grid grid-cols-[1fr_5.5rem] gap-1.5">
-          <TextField kind="date" bind:value={customDay} min={weekAgo} max={today} label="Päivä (pp.kk.vvvv)" />
-          <TextField kind="time" bind:value={customClock} label="Kellonaika (tt.mm)" />
+          <TextField kind="date" bind:value={customDay} min={weekAgo} max={today} label={T.log.day_label} />
+          <TextField kind="time" bind:value={customClock} label={T.log.time_label} />
         </div>
       </div>
     {/if}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" }, last?.description ?? "Toista")} title={last ? `Toista: ${last.description}` : undefined}>
-      <Icon name="repeat" /> <span class="truncate">{last ? `Toista: ${last.description}` : "Toista viimeisin"}</span>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" }, last?.description ?? T.log.repeat)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
+      <Icon name="repeat" /> <span class="truncate">{last ? fill(T.log.repeat_drink, { drink: last.description }) : T.log.repeat_last}</span>
     </button>
     <!-- The latest drink to the favourites, or off them when it is there already. -->
     <button
@@ -406,12 +404,12 @@
       disabled={busy || !last || (!lastFavorite && favorites.length >= maxFavorites)}
       onclick={toggleLast}
       aria-pressed={last ? !!lastFavorite : undefined}
-      aria-label={lastFavorite ? `Poista suosikeista: ${lastFavorite.description}` : last ? `Lisää suosikiksi: ${last.description}` : "Lisää viimeisin suosikiksi"}
-      title={lastFavorite ? "Suosikeissa (poista)" : favorites.length >= maxFavorites ? `Suosikkeja voi olla enintään ${maxFavorites}` : "Lisää viimeisin suosikiksi"}
+      aria-label={lastFavorite ? fill(T.log.unpin_drink, { drink: lastFavorite.description }) : last ? fill(T.log.pin_drink, { drink: last.description }) : T.log.pin_last}
+      title={lastFavorite ? T.log.pinned : favorites.length >= maxFavorites ? fill(T.log.max_favorites, { max: maxFavorites }) : T.log.pin_last}
     >
       {#if lastFavorite}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
     </button>
-    <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label="Kumoa viimeisin" title="Kumoa viimeisin"><Icon name="undo" /> <span class="max-[40rem]:hidden">Kumoa viimeisin</span></button>
+    <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label={T.log.undo_last} title={T.log.undo_last}><Icon name="undo" /> <span class="max-[40rem]:hidden">{T.log.undo_last}</span></button>
   </div>
 
   <!-- What was logged shows in the note above the tab bar (#lib/DrinkNote.svelte, in the layout). -->
@@ -421,8 +419,8 @@
     <!-- a product shared to the app: first, ready to log -->
     <section class="card card-panel mt-4" aria-labelledby="shared-heading">
       <div class="flex items-center justify-between gap-2">
-        <h2 id="shared-heading" class="m-0">Jaettu tuote</h2>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick={() => (shared = null)} aria-label="Sulje" title="Sulje"><Icon name="x" /></button>
+        <h2 id="shared-heading" class="m-0">{T.log.shared}</h2>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick={() => (shared = null)} aria-label={T.parts.close} title={T.parts.close}><Icon name="x" /></button>
       </div>
       <div class="mt-3"><ProductCard product={shared} {busy} onLog={(serving) => log({ kind: "product", productId: shared!.id, serving }, productLabel(shared!, serving))} /></div>
     </section>
@@ -430,7 +428,7 @@
 
   <!-- Phones leave it out until there is one: the star above is how they start. -->
   <section class={["card card-panel mt-4", !favorites.length && "max-[40rem]:hidden"]}>
-    <h2>Suosikit</h2>
+    <h2>{T.log.favorites}</h2>
     {#if favorites.length}
       <!-- Phones: two to a row, the name over its amount; holding one takes it off (its ✕ stays for screen readers). -->
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
@@ -440,30 +438,30 @@
             <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
               <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>
             </button>
-            <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => unpin(f)} aria-label="Poista suosikeista: {f.description}" title="Poista suosikeista">
+            <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => unpin(f)} aria-label={fill(T.log.unpin_drink, { drink: f.description })} title={T.log.unpin}>
               <Icon name="x" />
             </button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="mb-0 text-secondary">Pikavalintoja: yksi napautus kirjaa saman juoman uudestaan (enintään {maxFavorites}). Lisää viimeisin juoma tähdellä ylhäältä tai suosikki päiväkirjasta.</p>
+      <p class="mb-0 text-secondary">{fill(T.log.favorites_hint, { max: maxFavorites })}</p>
     {/if}
   </section>
 
   {#if config?.catalogue}
     <!-- First after favourites: finding a drink by name is the common case. -->
     <section class={["card card-panel mt-4", !kept && "animate-fade-in"]}>
-      <h2>Hae Alkon tuotteista</h2>
+      <h2>{T.log.search_heading}</h2>
       <div class="flex items-center gap-2">
         <div class="relative flex min-w-0 flex-1 items-center">
           <Icon name="search" class="pointer-events-none absolute left-2.75 text-muted" />
-          <label class="sr-only" for="q">Hae juomaa</label>
-          <input id="q" class="pl-8.75" type="search" placeholder="Esim. karhu, jaloviina, prosecco" bind:value={query} oninput={onInput} autocomplete="off" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
+          <label class="sr-only" for="q">{T.log.search_label}</label>
+          <input id="q" class="pl-8.75" type="search" placeholder={T.log.search_placeholder} bind:value={query} oninput={onInput} autocomplete="off" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
         </div>
         <!-- Barcodes can add products for everyone and use a shared lookup quota: accounts only. -->
         {#if config.barcodes && !session.local}
-          <button class={["btn btn-icon shrink-0", scanning && "btn-primary"]} onclick={toggleScan} aria-expanded={scanning} aria-controls="viivakoodi" aria-label="Lue viivakoodi" title="Lue viivakoodi"><Icon name="camera" /></button>
+          <button class={["btn btn-icon shrink-0", scanning && "btn-primary"]} onclick={toggleScan} aria-expanded={scanning} aria-controls="viivakoodi" aria-label={T.log.scan} title={T.log.scan}><Icon name="camera" /></button>
         {/if}
       </div>
       {#if scanning && config.barcodes && !session.local}
@@ -473,7 +471,7 @@
       {/if}
       {#if products.length}
         {@const recentOnly = !query.trim()}
-        {#if recentOnly}<p class="mt-3 mb-1.5 text-sm text-secondary">Viimeksi juomasi</p>{/if}
+        {#if recentOnly}<p class="mt-3 mb-1.5 text-sm text-secondary">{T.log.recent}</p>{/if}
         <ul class={["rounded-sm border border-line bg-surface-1", !recentOnly && "mt-3"]}>
           {#each products as p, i (p.id)}
             <li class={["border-t border-line-soft px-3.5 py-3 first:border-t-0", recentOnly && !allRecent && i >= RECENT_ON_PHONE && "max-[40rem]:hidden"]}>
@@ -482,17 +480,17 @@
           {/each}
         </ul>
         {#if recentOnly && !allRecent && products.length > RECENT_ON_PHONE}
-          <button class="btn btn-ghost btn-sm mt-1.5 min-[40rem]:hidden" onclick={() => (allRecent = true)}>Näytä kaikki ({products.length})</button>
+          <button class="btn btn-ghost btn-sm mt-1.5 min-[40rem]:hidden" onclick={() => (allRecent = true)}>{fill(T.log.show_all, { n: products.length })}</button>
         {/if}
       {:else if query.trim()}
-        <p class="mb-0 text-secondary">Ei tuloksia.</p>
+        <p class="mb-0 text-secondary">{T.log.no_results}</p>
       {/if}
     </section>
   {/if}
 
   <!-- Oma juoma works without the config; the ready drinks fill in when it comes. -->
   <section class="card card-panel mt-4" aria-labelledby="juomat-heading">
-    <h2 id="juomat-heading" class="max-[40rem]:sr-only">Valmiit juomat</h2>
+    <h2 id="juomat-heading" class="max-[40rem]:sr-only">{T.log.ready_drinks}</h2>
     <!-- Phones: one kind at a time; the underline slides with the row, and with a finger pulling it. -->
     <div class="relative -mt-1 mb-3 grid grid-cols-4 border-b border-line min-[40rem]:hidden" role="tablist" aria-labelledby="juomat-heading">
       {#each TABS as t, i (t.id)}
@@ -536,19 +534,19 @@
             class={["max-[40rem]:w-full max-[40rem]:shrink-0", i > 0 && "min-[40rem]:mt-5", tab !== i && !swiping && !gliding && "max-[40rem]:invisible"]}
             bind:offsetHeight={heights[i]}
           >
-            <h3 class="mt-0 mb-2 max-[40rem]:hidden">{t.id === "oma" ? "Oma juoma" : t.title}</h3>
+            <h3 class="mt-0 mb-2 max-[40rem]:hidden">{t.id === "oma" ? T.log.custom : t.title}</h3>
             {#if t.id === "oma"}
               <form class="grid grid-cols-[1fr_1fr_auto] items-end gap-3 max-[30rem]:grid-cols-2" onsubmit={custom}>
-                <label class="grid gap-1.25">Määrä (cl)<input type="text" inputmode="decimal" bind:value={cl} placeholder="33" required /></label>
-                <label class="grid gap-1.25">Alkoholia (%)<input type="text" inputmode="decimal" bind:value={percent} placeholder="5,1" required /></label>
-                <button class="btn btn-primary max-[30rem]:col-span-full" disabled={busy} type="submit"><Icon name="plus" /> Lisää</button>
+                <label class="grid gap-1.25">{T.log.amount}<input type="text" inputmode="decimal" bind:value={cl} placeholder="33" required /></label>
+                <label class="grid gap-1.25">{T.log.abv}<input type="text" inputmode="decimal" bind:value={percent} placeholder={T.log.abv_placeholder} required /></label>
+                <button class="btn btn-primary max-[30rem]:col-span-full" disabled={busy} type="submit"><Icon name="plus" /> {T.log.add}</button>
               </form>
             {:else}
               <!-- phones: two columns down to 360px wide; wider screens keep three, so a drink fits on one line -->
               <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 max-[40rem]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
                 {#each config?.presets.filter((p) => p.category === t.id) ?? [] as p (p.id)}
-                  <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id }, p.name)}>
-                    <span>{p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} ann.</span>
+                  <button class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id }, presetLabel(p))}>
+                    <span>{presetLabel(p)}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(p.standardDrinks) })}</span>
                   </button>
                 {/each}
               </div>

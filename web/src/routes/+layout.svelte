@@ -6,6 +6,7 @@
   import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
+  import { fill, lang, setLocale, T } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/Icon.svelte";
   import DrinkNote from "#lib/DrinkNote.svelte";
   import JuoTab from "#lib/JuoTab.svelte";
@@ -23,6 +24,7 @@
   import { applyTheme } from "#lib/theme.ts";
   import Suspended from "#lib/Suspended.svelte";
   import Toasts from "#lib/Toasts.svelte";
+  import { showError } from "#lib/toasts.svelte.ts";
   import { forgetAll } from "#lib/cache.ts";
   import ConfirmSheet from "#lib/ConfirmSheet.svelte";
   import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -77,16 +79,21 @@
 
   // The logo is the way home, as on Alkometriikka; these are the header buttons after it. Phones get
   // them as a tab bar at the bottom instead (see `tabs`), and sign out in Settings.
-  const nav: { href: string; label: string; icon: IconName }[] = [
-    { href: "/log", label: "Juo", icon: "plus" },
-    { href: "/logbook", label: "Päiväkirja", icon: "book" },
-    { href: "/groups", label: "Ryhmät", icon: "users" },
-    { href: "/settings", label: "Asetukset", icon: "settings" },
-  ];
+  const nav: { href: string; label: string; icon: IconName }[] = $derived([
+    { href: "/log", label: T.layout.nav.log, icon: "plus" },
+    { href: "/logbook", label: T.layout.nav.logbook, icon: "book" },
+    { href: "/groups", label: T.layout.nav.groups, icon: "users" },
+    { href: "/settings", label: T.layout.nav.settings, icon: "settings" },
+  ]);
+  // The account's language is the site's (the bots use it too); a local account keeps this browser's.
+  $effect(() => {
+    const l = session.me?.locale;
+    if (l && l !== untrack(() => lang.current)) setLocale(l);
+  });
   // An admin has suspended the account: only its data, signing out and the texts (Suspended.svelte).
   const suspension = $derived(session.me?.restrictions.find((r) => r.scope === "all") ?? null);
   // Only for admins (ADMIN_IDS); the API answers 404 to everyone else anyway.
-  const links = $derived(suspension ? [] : session.me?.admin ? [...nav, { href: "/admin", label: "Ylläpito", icon: "shield" as IconName }] : nav);
+  const links = $derived(suspension ? [] : session.me?.admin ? [...nav, { href: "/admin", label: T.layout.nav.admin, icon: "shield" as IconName }] : nav);
   const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
   // Holding the logo or a link here shows no text selection or iOS's link preview, as in an app's bar.
   // It stays at the top as an app's bar does, the page showing through it blurred; its bottom line
@@ -151,7 +158,7 @@
   // Keyboard shortcuts on a computer, as a desktop app has: 1-5 the pages in the order of the bar
   // on screen (wide: the logo, then the header's buttons; narrow: the tab bar), N Juo, / the page's
   // search field (#q). Not while typing, with a modifier, or over a dialog.
-  const HEADER_ORDER = ["/", ...nav.map((n) => n.href)];
+  const HEADER_ORDER = ["/", "/log", "/logbook", "/groups", "/settings"]; // the logo, then `nav`
   const narrow = () => matchMedia("(width < 40rem)").matches; // the tab bar's breakpoint (max-[40rem])
   const shortcutOf = (href: string, order: readonly string[]): string | undefined => {
     const i = order.indexOf(href);
@@ -168,7 +175,7 @@
     if (e.key === "?") {
       e.preventDefault();
       // the pages' numbers as they are now (the bar on screen decides, as for the keys themselves)
-      const label = (href: string) => (href === "/" ? "Etusivu" : (nav.find((n) => n.href === href)?.label ?? href));
+      const label = (href: string) => (href === "/" ? T.layout.nav.home : (nav.find((n) => n.href === href)?.label ?? href));
       helpPages = (narrow() ? TAB_PATHS : HEADER_ORDER).map((href, i) => ({ key: String(i + 1), label: label(href) }));
       helpOpen = true;
       return;
@@ -329,7 +336,7 @@
           // No account yet: the server holds a sign-up for this Telegram login (routes/tg sends
           // them to /signup).
           if (e instanceof ApiError && e.code === "not_registered") session.miniAppSignup = true;
-          else session.notice = `Automaattinen kirjautuminen ei onnistunut: ${errorText(e)}`;
+          else session.notice = fill(T.layout.auto_sign_in_failed, { error: errorText(e) });
         }
       }
     }
@@ -348,6 +355,10 @@
         // Only a 401 means signed out. A 5xx or 429 (the bot restarting, Cloudflare's 502) must not
         // send a signed-in person to the sign-in page as if they had been logged out.
         session.offline = !(e instanceof ApiError && e.status === 401);
+        // Signed in here last time and not signed out here (that clears the flag): the session
+        // ended on the server (expired, signed out everywhere), so say so. A browser that never
+        // signed in just gets the sign-in page.
+        if (!session.offline && wasSignedIn) showError(errorText(e));
       }
     }
     if (session.me) {
@@ -362,8 +373,11 @@
 
   // Signed out (first load, expired session or logout): the only page is the sign-in. The Mini
   // App's entry page (routes/tg) decides that itself: the sign-up, or a pikakutsu's own page.
+  // Until the redirect lands no page is drawn: one mounted for that tick would ask the API for its
+  // data, get a 401 and show a never-signed-in visitor "Istunto on päättynyt".
+  const toLogin = $derived(session.ready && !session.me && !onLogin && !onScreen && !onDocs && !session.offline && page.route.id !== "/tg");
   $effect(() => {
-    if (session.ready && !session.me && !onLogin && !onScreen && !onDocs && !session.offline && page.route.id !== "/tg") {
+    if (toLogin) {
       rememberReturn(page.url.pathname + page.url.search); // with what was shared to /share
       goto("/login", { replaceState: true });
     }
@@ -393,7 +407,7 @@
   // Phones: five tabs with Juo raised in the middle as the main action. Ylläpito stays in the header
   // (as an icon) so that Juo can stay centred; a suspended account gets no tabs.
   const tab = (href: string) => nav.find((n) => n.href === href)!;
-  const tabs = $derived(links.length ? [{ href: "/", label: "Etusivu", icon: "home" as IconName }, tab("/logbook"), tab("/log"), tab("/groups"), tab("/settings")] : []);
+  const tabs = $derived(links.length ? [{ href: "/", label: T.layout.nav.home, icon: "home" as IconName }, tab("/logbook"), tab("/log"), tab("/groups"), tab("/settings")] : []);
   const currentTab = (href: string) => (href === "/" ? page.url.pathname === "/" : current(href));
   /** Where the bar's marker sits (the tabs are equal fifths); none on Juo, whose circle lights up instead. */
   const markerAt = $derived(tabs.findIndex((t) => t.href !== "/log" && currentTab(t.href)));
@@ -440,10 +454,10 @@
 
 {#if (session.me || loadingFrame) && !onScreen}
   <header class={header} data-titlebar bind:clientHeight={headerHeight}>
-    {@render brand("/", "Bläkkiskili, etusivu")}
+    {@render brand("/", T.layout.brand_home)}
     <!-- phones: the links are the bottom tab bar, so this keeps only Ylläpito, or sign-out for a
          suspended account; with neither it goes, so screen readers don't list an empty menu -->
-    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && !session.me?.admin && "max-[40rem]:hidden"]} aria-label="Päävalikko">
+    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && !session.me?.admin && "max-[40rem]:hidden"]} aria-label={T.layout.main_menu}>
       {#each links as item (item.href)}
         <!-- Ylläpito isn't one of the phones' tabs, so it stays here as an icon. -->
         <a
@@ -461,7 +475,7 @@
            the Mini App would sign in again on its next launch.
            Phones sign out in Settings, except a suspended account, which has no tab bar or Settings. -->
       {#if !session.local && !session.miniApp}
-        <button class={[navButton, links.length > 0 && "max-[40rem]:hidden"]} onclick={logout} aria-label="Kirjaudu ulos" title="Kirjaudu ulos">
+        <button class={[navButton, links.length > 0 && "max-[40rem]:hidden"]} onclick={logout} aria-label={T.layout.sign_out} title={T.layout.sign_out}>
           <Icon name="logout" />
         </button>
       {/if}
@@ -472,9 +486,9 @@
 {#if session.ready && !session.me && onDocs}
   <!-- Signed out on a public text: the way back to the sign-in. -->
   <header class={header} data-titlebar>
-    {@render brand("/login", "Bläkkiskili, kirjautuminen")}
-    <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label="Päävalikko">
-      <a class={navButton} href="/login"><span class="max-[40rem]:hidden">Kirjaudu</span><Icon name="login" /></a>
+    {@render brand("/login", T.layout.brand_login)}
+    <nav class="flex items-center gap-2 max-[40rem]:gap-1.5" aria-label={T.layout.main_menu}>
+      <a class={navButton} href="/login"><span class="max-[40rem]:hidden">{T.layout.sign_in}</span><Icon name="login" /></a>
     </nav>
   </header>
 {/if}
@@ -482,18 +496,18 @@
 {#if session.notice}
   <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem]" role="status">
     <span>{session.notice}</span>
-    <button class="btn btn-ghost btn-sm ml-auto" onclick={() => (session.notice = "")} aria-label="Sulje"><Icon name="x" /></button>
+    <button class="btn btn-ghost btn-sm ml-auto" onclick={() => (session.notice = "")} aria-label={T.layout.close}><Icon name="x" /></button>
   </div>
 {/if}
 
 {#if !onScreen && session.announcements.length > 0}
-  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] items-start" role="region" aria-label="Tiedotteet">
+  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] items-start" role="region" aria-label={T.layout.announcements}>
     <div class="min-w-0 flex-1 space-y-1">
       {#each session.announcements as announcement (announcement.id)}
         <p class="whitespace-pre-line">{#each announcement.runs as run, i (i)}{#if run.href}<a href={run.href} rel="noopener">{run.text}</a>{:else if run.code}<code>{run.text}</code>{:else if run.bold && run.italic}<b><i>{run.text}</i></b>{:else if run.bold}<b>{run.text}</b>{:else if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}</p>
       {/each}
     </div>
-    <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label="Sulje tiedotteet"><Icon name="x" /></button>
+    <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label={T.layout.close_announcements}><Icon name="x" /></button>
   </div>
 {/if}
 
@@ -501,7 +515,7 @@
 {#if offlineNotice}
   <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] animate-fade-in [&_svg]:shrink-0" role="status">
     <Icon name="cloud-off" />
-    <span>Ei yhteyttä. Juomat tallentuvat silti ja lähtevät, kun yhteys palaa.</span>
+    <span>{T.layout.offline}</span>
   </div>
 {/if}
 {#if !onScreen && outbox.waiting.length > 0}
@@ -509,9 +523,9 @@
   <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">
     <Icon name="cloud-off" />
     <span>
-      {outbox.waiting.length === 1 ? "Yksi juoma odottaa" : `${outbox.waiting.length} juomaa odottaa`} yhteyttä: {outbox.waiting.map((d) => d.label).join(", ")}. Ne lähtevät itsestään kirjausaikoineen, mutta eivät vielä näy arviossa.
+      {T.layout.waiting(outbox.waiting.length)} {fill(T.layout.waiting_rest, { drinks: outbox.waiting.map((d) => d.label).join(", ") })}
     </span>
-    <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush("manual")}>Lähetä nyt</button>
+    <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush("manual")}>{T.layout.send_now}</button>
   </div>
 {/if}
 
@@ -528,29 +542,31 @@
 {#if !session.ready && loadingFrame}
   <!-- the frame is up: the page's place holds grey blocks until it can be drawn -->
   <div class="page grid animate-fade-in-late content-start gap-4" role="status">
-    <span class="sr-only">Ladataan…</span>
+    <span class="sr-only">{T.layout.loading}</span>
     <div class="h-24 rounded-md bg-surface-2" aria-hidden="true"></div>
     <div class="h-64 rounded-md bg-surface-2" aria-hidden="true"></div>
     <div class="h-16 rounded-md bg-surface-2" aria-hidden="true"></div>
   </div>
 {:else if !session.ready}
-  <p class="page animate-fade-in-late text-secondary">Ladataan…</p>
+  <p class="page animate-fade-in-late text-secondary">{T.layout.loading}</p>
 {:else if session.offline && !session.me && !onLogin && !onScreen && !onDocs}
-  <p class="page text-danger">Yhteys palvelimeen ei toimi. Päivitä sivu hetken päästä.</p>
+  <p class="page text-danger">{T.layout.server_down}</p>
 {:else if suspension && !onDocs && !onScreen && !onLogin}
   <Suspended restriction={suspension} />
+{:else if toLogin}
+  <!-- on the way to the sign-in page (the effect above): no page, so none asks the API -->
 {:else}
   {@render children()}
 {/if}
 
 {#if !onScreen && session.ready}
   <footer class="mx-auto flex w-[calc(100%-2rem)] max-w-[74rem] flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line-soft pt-5 pb-6 text-xs text-muted [&_a]:text-inherit">
-    <span>Promillet ovat laskennallisia arvioita, eivät mittaustulos.</span>
+    <span>{T.layout.disclaimer}</span>
     <span class="flex flex-wrap gap-x-6 gap-y-1">
-      <a href="/help">Ohje</a>
-      <a href="/terms">Käyttöehdot</a>
-      <a href="/privacy">Yksityisyys</a>
-      <span>Tuotetiedot: <a href="https://alkometriikka.fi" rel="noopener">Alkometriikka</a></span>
+      <a href="/help">{T.layout.help}</a>
+      <a href="/terms">{T.layout.terms}</a>
+      <a href="/privacy">{T.layout.privacy}</a>
+      <span>{T.layout.product_data} <a href="https://alkometriikka.fi" rel="noopener">Alkometriikka</a></span>
     </span>
   </footer>
 {/if}
@@ -564,7 +580,7 @@
   <!-- No text selection, link preview or long-press menu on the tabs; hidden while the keyboard is up. -->
   <nav
     class="fixed inset-x-0 bottom-0 z-20 hidden pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] select-none [-webkit-touch-callout:none] before:absolute before:inset-0 before:-z-1 before:border-t before:border-line before:bg-surface-1 max-[40rem]:flex keyboard:invisible navigating:[view-transition-name:tab-bar]"
-    aria-label="Päävalikko"
+    aria-label={T.layout.main_menu}
     oncontextmenu={(e) => e.preventDefault()}
   >
     <!-- A short line on the bar's top edge over the current tab, sliding (with the spring) to the

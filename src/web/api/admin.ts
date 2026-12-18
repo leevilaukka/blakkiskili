@@ -2,6 +2,7 @@
 // add good ones (no limit on adding), and restricting accounts that misbehave
 // (src/services/restrictions.ts).
 
+import { withLocale } from "../../i18n.ts";
 import { PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../../services/customproducts.ts";
 import type { Services } from "../../services/index.ts";
 import { isRestrictionScope, RESTRICTION_MAX_MS } from "../../services/restrictions.ts";
@@ -79,7 +80,9 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         if (!adder) return fail(404, "not_found");
         // Newly verified: they hear it from the bot, so they know they can add more.
         const changed = customProducts.setTrusted(adder.accountId, trusted);
-        const notified = changed && trusted ? ((await opts.messageAccount?.(adder.accountId, S.custom.verified_user)) ?? false) : false;
+        // In the person's language (the website itself is Finnish).
+        const message = withLocale(services.accounts.localeOf(adder.accountId), () => S.custom.verified_user);
+        const notified = changed && trusted ? ((await opts.messageAccount?.(adder.accountId, message)) ?? false) : false;
         return json({ ok: true, notified });
       }),
     },
@@ -114,7 +117,8 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         const until = hours === null ? null : now() + hours * 3600_000;
         restrictions.set(id, scope, until);
         console.log(`Admin restricted an account: ${scope}, ${hours === null ? "until lifted" : `${hours} h`}`);
-        const notified = (await opts.messageAccount?.(id, restrictionText({ scope, until, createdAt: now() }))) ?? false;
+        const message = withLocale(services.accounts.localeOf(id), () => restrictionText({ scope, until, createdAt: now() }));
+        const notified = (await opts.messageAccount?.(id, message)) ?? false;
         return json({ ok: true, notified, account: toAdminAccount(id) });
       }),
     },

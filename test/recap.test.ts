@@ -65,6 +65,9 @@ describe("/yhteenveto's night", () => {
   test("/kalja033 and /kalja05 count as the menu's preset of the same beer", () => {
     expect(drinkName("/kalja033")).toBe("🍺 33cl 4.7%");
     expect(drinkName("/kalja05")).toBe("🍺 50cl 4.7%");
+    // English accounts' presets count as the Finnish ones.
+    expect(drinkName("Cider 33cl 4.7%")).toBe("Siideri 33cl 4.7%");
+    expect(drinkName("Long drink 33cl 5.3%")).toBe("Lonkero 33cl 5.3%");
     // The same beer, not just the same name.
     for (const [shortcut, preset] of [[KALJA033, "b33a"], [KALJA05, "b50"]] as const) {
       expect(findPreset(preset)).toMatchObject({ mg: shortcut.mg, kcal: shortcut.kcal });

@@ -23,8 +23,9 @@ export interface BacAlgorithm {
   version: string;
   /** Shown to users. */
   name: string;
-  /** What it is, in a sentence (Finnish, for the website). */
+  /** What it is, in a sentence, for the website (Finnish, and English in `descriptionEn`). */
   description: string;
+  descriptionEn: string;
   /** How far before a moment it looks for drinks; with none there, there is nothing to compare. */
   windowMs: number;
   /**
@@ -50,6 +51,7 @@ export const BLAKKISVUOHI_V1: BacAlgorithm = {
   version: "1",
   name: "Bläkkisvuohi",
   description: "Alkuperäisen Bläkkisvuohen laskenta (Widmarkin kaava imeytymisellä), kuten Bläkkiskilin omat arviot.",
+  descriptionEn: "The original Bläkkisvuohi calculation (the Widmark formula with absorption), as Bläkkiskili's own estimates.",
   windowMs: 3 * DAY_MS,
   estimate: (body, drinks, at) => calculateEbac(body, drinksBefore(drinks, at, 3 * DAY_MS), at).permilles,
 };

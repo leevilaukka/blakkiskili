@@ -6,6 +6,7 @@
 // at all for a while, twice as long each time, until they have been quiet for a day. Also in
 // memory only; lasting restrictions are an admin's (src/services/restrictions.ts).
 
+import { platformLocale, withLocale } from "../i18n.ts";
 import type { MiddlewareFn } from "grammy";
 import type { BotContext } from "./context.ts";
 import { fmt } from "../lib/format.ts";
@@ -106,8 +107,6 @@ export class RateLimiter {
   }
 }
 
-const NOTICE = "Hidasta vähän! 🐐 Liikaa viestejä lyhyessä ajassa, yritä hetken päästä uudelleen.";
-
 /** The cooldown notice, with its length in whole minutes (no markup: callback answers are plain text). */
 export const cooldownText = (ms: number) => fmt(S.restricted.cooldown, { minutes: Math.max(1, Math.ceil(ms / 60_000)) });
 
@@ -119,7 +118,10 @@ export function rateLimit(limiter: RateLimiter): MiddlewareFn<BotContext> {
     const verdict = limiter.hit(id);
     if (verdict === "ok") return next();
     if (verdict === "warn" || verdict === "cooldown") {
-      const text = verdict === "cooldown" ? cooldownText(limiter.cooldownLeft(id)) : NOTICE;
+      // Before the account is read (floods are dropped early), so in the platform's language.
+      const text = withLocale(platformLocale(ctx.from?.language_code), () =>
+        verdict === "cooldown" ? cooldownText(limiter.cooldownLeft(id)) : S.restricted.flood,
+      );
       if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text }).catch(() => {});
       else if (ctx.chat?.type === "private") await ctx.reply(text).catch(() => {});
     } else if (ctx.callbackQuery) {

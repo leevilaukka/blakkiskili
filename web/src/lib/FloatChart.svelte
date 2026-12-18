@@ -10,6 +10,7 @@
   // used for something else. Only where the browser can (Chromium on computers); it closes with
   // the page, whose data it shows.
   import { mount, onDestroy, unmount, untrack } from "svelte";
+  import { T } from "#lib/i18n.svelte.ts";
   import type { ChartData } from "../../../shared/api.ts";
   import FloatView from "./FloatView.svelte";
   import Icon from "./Icon.svelte";
@@ -51,8 +52,8 @@
 </script>
 
 {#if supported}
-  <button class="btn btn-ghost btn-sm" onclick={toggle} aria-pressed={win !== null} title="Näyttää kuvaajan pienessä ikkunassa muiden ikkunoiden päällä.">
+  <button class="btn btn-ghost btn-sm" onclick={toggle} aria-pressed={win !== null} title={T.parts.float.hint}>
     <Icon name="float" />
-    {win ? "Sulje ikkuna" : "Kelluva ikkuna"}
+    {win ? T.parts.float.close : T.parts.float.open}
   </button>
 {/if}

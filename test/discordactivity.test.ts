@@ -326,6 +326,13 @@ describe("Discord Activity: logging drinks", () => {
     for (const item of [state.last, ...state.favorites]) expect(item).not.toHaveProperty("productId");
   });
 
+  test("drinks are named in the holder's language, as the bot names them", async () => {
+    const w = await opened();
+    w.services.accounts.setLocale(w.carl.id, "en");
+    expect((await w.call("POST", "", { kind: "preset", id: "lonk" })).body.drink.description).toBe("Long drink 33cl 5.3%");
+    expect((await w.call("POST", "", { kind: "custom", cl: 4, percent: 40 })).body.drink.description).toBe("Custom drink - 4cl 40%");
+  });
+
   test("the sign-in is in the holder's export, and deleting the account unlinks it", async () => {
     const w = await opened();
     const gdpr = JSON.parse(w.services.accounts.exportGdpr(w.carl.id)!.json);

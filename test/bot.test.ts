@@ -6,6 +6,8 @@ import type { Update } from "grammy/types";
 import { ALLOWED_UPDATES, createBot } from "../src/bot/index.ts";
 import { privacyHtml } from "../src/bot/context.ts";
 import { RateLimiter } from "../src/bot/ratelimit.ts";
+import { PersonalMenus } from "../src/bot/personalmenus.ts";
+import { commandMenus } from "../src/bot/commands.ts";
 import type { Announcement } from "../src/announcements.ts";
 import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
@@ -56,9 +58,12 @@ function harness(
   products?: Products,
   overrides: Partial<Config> = {},
   barcodes?: { service: Barcodes; io: BarcodeIO },
+  /** People's own "/" menus on (personalmenus.ts); off by default, as their calls would show in every test. */
+  withMenus = false,
 ) {
   const env = setup(undefined, announcements, products, barcodes?.service);
-  const bot = createBot({ ...config, ...overrides }, env.services, { limiter, feedbackGraceMs: 20, barcodeIO: barcodes?.io });
+  const menus = withMenus ? new PersonalMenus(() => bot.api, { ...config, ...overrides }) : undefined;
+  const bot: ReturnType<typeof createBot> = createBot({ ...config, ...overrides }, env.services, { limiter, feedbackGraceMs: 20, barcodeIO: barcodes?.io, menus });
   bot.botInfo = {
     id: 42, is_bot: true, first_name: "Kili", username: "kili_test_bot",
     can_join_groups: true, can_read_all_group_messages: false, supports_inline_queries: false,
@@ -94,7 +99,9 @@ function harness(
   };
 
   let updateId = 0;
-  const user = (id: number, username: string) => ({ id, is_bot: false, first_name: username, username });
+  // Telegram's language of each user (language_code); none by default.
+  const languages = new Map<number, string>();
+  const user = (id: number, username: string) => ({ id, is_bot: false, first_name: username, username, language_code: languages.get(id) });
   const chatOf = (id: number, group?: string) =>
     group ? { id, type: "supergroup" as const, title: group } : { id, type: "private" as const, first_name: "x" };
 
@@ -213,6 +220,7 @@ function harness(
   return {
     ...env, bot, calls, send, press, sendDocument, sendPhoto, inlineQuery, chooseInline, sendViaBot, account, leaveChat, memberChange, chatMembers,
     setTelegramDown: (down: boolean) => (telegramDown = down),
+    setLanguage: (id: number, code: string) => languages.set(id, code),
   };
 }
 
@@ -1527,5 +1535,126 @@ describe("restrictions", () => {
     expect(replies.slice(4)).toEqual(["", ""]);
     t += 600_000;
     expect(textOf(await h.send(A, "/help"))).toContain("/start");
+  });
+});
+
+describe("English", () => {
+  test("the bot speaks English to someone whose Telegram is in English, and Finnish in groups", async () => {
+    const h = harness();
+    const A = 9001;
+    h.setLanguage(A, "en-GB");
+    const group = { id: -900, title: "Crew" };
+
+    const start = await h.send(A, "/start");
+    expect(textOf(start)).toContain("Bläkkiskili helps you and your friends");
+    expect(buttonsOf(start).map((b) => b.text)).toContain("🌟 Create account");
+
+    // Registration in English, and the account keeps the language.
+    expect(textOf(await h.press(A, "m:r"))).toContain("Start by entering your weight");
+    expect(textOf(await h.send(A, "eighty"))).toContain("Enter your weight again");
+    await h.send(A, "80");
+    const sex = await h.send(A, "180");
+    expect(buttonsOf(sex).map((b) => b.text)).toEqual(["Male", "Female", "« Back"]);
+    expect(textOf(await h.press(A, "m:r:g:m"))).toContain("<b>Terms of use</b>");
+    expect(textOf(await h.press(A, "m:r:t:y"))).toContain("Hi user9001! Your account was created");
+    const uid = h.account(A);
+    expect(h.services.accounts.get(uid)!.locale).toBe("en");
+
+    const ciders = await h.press(A, "m:jc:miedot");
+    expect(buttonsOf(ciders)).toContainEqual({ text: "Long drink 33cl 5.3%", callback_data: "m:d:lonk" });
+    expect(buttonsOf(ciders)).toContainEqual({ text: "Cider 33cl 4.7%", callback_data: "m:d:sid" });
+    expect(textOf(await h.press(A, "m:d:sid"))).toContain("Drink saved: Cider 33cl 4.7%");
+    expect(h.services.drinks.last(uid)?.description).toBe("Cider 33cl 4.7%");
+    const drank = await h.press(A, "m:d:b50");
+    expect(textOf(drank)).toContain("Drink saved: 🍺 50cl 4.7%\nTonight's drinks have about <b>370</b> kcal.");
+    expect(textOf(await h.send(A, "/komennot"))).toContain("<b>Commands</b>\n\n/start - Bläkkiskili menu");
+    expect(textOf(await h.send(A, "/promillet"))).toContain("You'll be sober in");
+
+    // In a group everyone reads the answer: Finnish.
+    expect(textOf(await h.send(A, "/moro", group))).toContain("Rippaa rauhassa kera Crew -kavereiden.");
+    expect(textOf(await h.send(A, "/promillet", group))).toContain("-käyttäjien rippitaso");
+
+    // The account's choice wins over Telegram's language, both ways.
+    h.setLanguage(A, "fi");
+    expect(textOf(await h.send(A, "/start"))).toContain("Your blood has");
+    const settings = await h.press(A, "m:a");
+    expect(buttonsOf(settings)).toContainEqual({ text: "🌐 Kieli · Language", callback_data: "m:kl" });
+    const picker = await h.press(A, "m:kl");
+    expect(buttonsOf(picker).map((b) => b.text)).toEqual(["🇫🇮 Suomi", "✅ 🇬🇧 English", "« Back"]);
+    const switched = await h.press(A, "m:kl:fi");
+    expect(textOf(switched)).toContain("Kieli vaihdettu: suomi.\n\nAsetuksista voit");
+    expect(h.services.accounts.get(uid)!.locale).toBe("fi");
+    h.setLanguage(A, "en");
+    expect(textOf(await h.send(A, "/start"))).toContain("Veressäsi on");
+  });
+
+  test("the chat's own command menu follows a language that differs from Telegram's", async () => {
+    const h = harness(undefined, [], undefined, {}, undefined, true);
+    const A = 9003;
+    h.setLanguage(A, "en");
+    const menuCalls = async (run: () => Promise<unknown>) => {
+      const before = h.calls.length;
+      await run();
+      await Bun.sleep(0); // set in the background after the update
+      return h.calls.slice(before).filter((c) => c.method.endsWith("MyCommands"));
+    };
+    const chat = { scope: { type: "chat", chat_id: A } };
+
+    // No account yet: any list of the chat's own is taken away, once this run.
+    expect(await menuCalls(() => h.send(A, "/start"))).toEqual([{ method: "deleteMyCommands", payload: chat }]);
+    expect(await menuCalls(() => h.send(A, "/start"))).toEqual([]);
+    await h.press(A, "m:r");
+    await h.send(A, "80");
+    await h.send(A, "180");
+    await h.press(A, "m:r:g:m");
+    // Registered in English on English Telegram: the language list is right, nothing to do.
+    expect(await menuCalls(() => h.press(A, "m:r:t:y"))).toEqual([]);
+
+    // Finnish chosen with Telegram in English: the chat gets the Finnish list, once.
+    const fi = await menuCalls(() => h.press(A, "m:kl:fi"));
+    expect(fi).toHaveLength(1);
+    expect(fi[0]).toMatchObject({ method: "setMyCommands", payload: chat });
+    expect(fi[0]!.payload.commands).toEqual(commandMenus(config, "fi").private);
+    expect(await menuCalls(() => h.send(A, "/start"))).toEqual([]);
+
+    // Back to English: the chat's own list goes, and the language list shows again.
+    expect(await menuCalls(() => h.press(A, "m:kl:en"))).toEqual([{ method: "deleteMyCommands", payload: chat }]);
+  });
+
+  test("before registering, the language can be picked on the start screen, and the account keeps it", async () => {
+    const h = harness();
+    const A = 9002; // no language from Telegram: Finnish
+    const start = await h.send(A, "/start");
+    expect(textOf(start)).toContain("Luo tunnus");
+    expect(buttonsOf(start)).toContainEqual({ text: "🌐 Kieli · Language", callback_data: "m:kl" });
+    const picked = await h.press(A, "m:kl:en");
+    expect(textOf(picked)).toContain("Language changed: English.");
+    expect(textOf(picked)).toContain("Create account");
+    expect(textOf(await h.send(A, "/start"))).toContain("Create account"); // remembered
+    await registerUser(h, A);
+    expect(h.services.accounts.get(h.account(A))!.locale).toBe("en");
+  });
+
+  test("a restriction notice comes in the account's language", async () => {
+    const h = harness();
+    const A = 9003;
+    h.setLanguage(A, "en");
+    await registerUser(h, A);
+    const uid = h.account(A);
+    h.services.restrictions.set(uid, "products", null);
+    await h.press(A, "m:j");
+    const blocked = await h.press(A, "m:bn:4006381333931");
+    expect(textOf(blocked)).toContain("An admin has blocked you from adding and editing products until further notice.");
+  });
+
+  test("the English chart: its words, and the caption", async () => {
+    const h = harness();
+    const A = 9004;
+    h.setLanguage(A, "en");
+    await registerUser(h, A);
+    await h.press(A, "m:d:b50");
+    const chart = await h.send(A, "/kuvaaja");
+    const photo = chart.find((c) => c.method === "sendPhoto")!;
+    expect(photo.payload.caption).toBe("Permille chart feat. user9004");
   });
 });

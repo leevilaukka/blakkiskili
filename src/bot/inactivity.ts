@@ -1,5 +1,6 @@
 // Periodic job: warn inactive users by private message or Web Push, then delete their accounts.
 
+import { withLocale } from "../i18n.ts";
 import type { Api } from "grammy";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
@@ -36,21 +37,25 @@ export async function runInactivityJob(
   const result: JobResult = { warned: 0, undeliverable: 0, failed: 0, deleted: 0 };
   if (policy.deleteAfterDays <= 0) return result;
 
-  const text = fmt(S.inactivity_warning, retentionParams(config));
-  const pushMessage: PushMessage = {
-    title: S.inactivity_push_title,
-    body: fmt(S.inactivity_push_body, retentionParams(config)),
-    url: "/settings",
-    tag: "inactivity",
-    // Opening any page keeps the account (the site's use resets the clock); the data is in Asetukset.
-    actions: [
-      { action: "keep", title: S.inactivity_push_keep, url: "/" },
-      { action: "data", title: S.inactivity_push_data, url: "/settings#tietosi" },
-    ],
-  };
+  // In the account's language (src/i18n.ts).
+  const messages = (accountId: string) =>
+    withLocale(services.accounts.localeOf(accountId), () => {
+      const push: PushMessage = {
+        title: S.inactivity_push_title,
+        body: fmt(S.inactivity_push_body, retentionParams(config)),
+        url: "/settings",
+        tag: "inactivity",
+        // Opening any page keeps the account (the site's use resets the clock); the data is in Asetukset.
+        actions: [
+          { action: "keep", title: S.inactivity_push_keep, url: "/" },
+          { action: "data", title: S.inactivity_push_data, url: "/settings#tietosi" },
+        ],
+      };
+      return { telegram: fmt(S.inactivity_warning, retentionParams(config)), push };
+    });
 
   for (const target of services.inactivity.dueForWarning(policy)) {
-    const outcome = await notifyAccount({ api, services, push, discord }, target.userId, { telegram: text, push: pushMessage });
+    const outcome = await notifyAccount({ api, services, push, discord }, target.userId, messages(target.userId));
     if (outcome.telegramAttempted) await sleep(SEND_INTERVAL_MS);
 
     if (outcome.status === "ok") {

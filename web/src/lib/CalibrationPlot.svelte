@@ -18,6 +18,7 @@
   // shows its numbers on hover, tap or the arrow keys; the measurement list on the page is the
   // table view. Above zero on the time chart the estimate was higher (the page's caption says so).
   import { seriesColor } from "../../../shared/colors.ts";
+  import { intlLocale, T } from "#lib/i18n.svelte.ts";
   import { permille } from "./format.ts";
   import { bounceOut, cubicOut } from "svelte/easing";
   import { reducedMotion } from "./motion.ts";
@@ -76,7 +77,7 @@
   const yTicks = $derived(
     Array.from({ length: Math.round((extent.y1 - extent.y0) / extent.step) + 1 }, (_, i) => +(extent.y0 + i * extent.step).toFixed(3)),
   );
-  const dateLabel = (ms: number) => new Date(ms).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", year: "2-digit" });
+  const dateLabel = (ms: number) => new Date(ms).toLocaleDateString(intlLocale(), { day: "numeric", month: "numeric", year: "2-digit" });
   const xTicks = $derived.by(() => {
     if (kind === "scatter") return yTicks.map((v) => ({ v, label: permille(v) }));
     const { x0, x1 } = xRange;
@@ -116,7 +117,7 @@
   const ring = "stroke-surface-1 stroke-2";
   // A fixed order, so the legend reads the same on both charts.
   const phases = $derived((["absorption", "elimination", null] as const).filter((ph) => points.some((p) => p.phase === ph)));
-  const phaseName = { absorption: "Imeytymässä", elimination: "Palamassa", none: "Arvio 0" } as const;
+  const phaseName = $derived({ absorption: T.calibrate.absorbing, elimination: T.calibrate.burning, none: T.calibrate.zero });
 </script>
 
 <figure class="m-0 min-w-0 series" style:--c-light={light} style:--c-dark={dark}>
@@ -142,7 +143,7 @@
       width={W}
       height={H}
       role="group"
-      aria-label="{label}. {points.length === 1 ? "1 mittaus" : `${points.length} mittausta`}. Nuolinäppäimillä voit selata mittauksia."
+      aria-label="{label}. {T.calibrate.readings(points.length)}. {T.calibrate.plot_keys}"
       tabindex="0"
       onpointermove={pick}
       onpointerup={pick}

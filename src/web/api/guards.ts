@@ -12,6 +12,7 @@
 //   - Admin: see Api.isAdmin.
 
 import type { ScreenAccess } from "../../services/screens.ts";
+import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { fail } from "../http.ts";
 import type { Api, Ctx, Handler } from "./context.ts";
 
@@ -94,7 +95,8 @@ export const user: Guard = (h) => {
       if (!suspendedOk && c.api.services.restrictions.blocking(p.id, "all")) return fail(403, "suspended");
       c.user = p;
       c.admin = c.api.isAdmin(c.session);
-      return h(c);
+      // What the server words itself (fallback names, announcements) follows the account's language.
+      return withLocale(p.locale ?? DEFAULT_LOCALE, () => h(c));
     }),
   );
 };

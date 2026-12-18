@@ -18,6 +18,7 @@
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
+  import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
 
   // A drink added slides into the list and one taken back folds away (only changes: the first
@@ -117,7 +118,7 @@
   }
 </script>
 
-<svelte:head><title>Etusivu · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.home.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   {#if error}<ErrorToast message={error} />{/if}
@@ -128,47 +129,49 @@
         <!-- Alkometriikka's highlight card: brand-4 with white text, the same in light and dark -->
         <section class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-sm border border-brand-2 bg-brand-4 px-6 pt-5 pb-6 text-white" aria-live="polite">
           <div>
-            <h1 class="m-0 text-lg font-medium tracking-normal text-white/80">Promilleja arviolta</h1>
+            <h1 class="m-0 text-lg font-medium tracking-normal text-white/80">{T.home.estimate}</h1>
             <p class="mt-0.5 mb-0 text-[clamp(3.6rem,16vw,5.5rem)] leading-none font-bold tracking-tighter tabular-nums">
               <!-- counts to each new estimate in step with the chart; screen readers get the value once -->
               <span class="sr-only">{permille(dash.permille)}</span><span aria-hidden="true"><CountTo value={dash.permille} format={permille} /></span><span class="ml-[0.12em] text-[0.42em] tracking-normal text-white/80">‰</span>
             </p>
             <p class="mt-2 mb-0 text-lg text-white/85">
-              {#if dash.soberAt}Selvä {dayClock(dash.soberAt, dash.now)}{:else}Ei alkoholia veressä{/if}
+              {#if dash.soberAt}{fill(T.home.sober_at, { when: dayClock(dash.soberAt, dash.now) })}{:else}{T.home.no_alcohol}{/if}
             </p>
             {#if dash.calibration}
               <p class="mt-1 mb-0 text-sm text-white/80">
-                <a class="text-inherit" href="/calibrate">Oma kalibroitu malli</a>: alkoholi ×{dash.calibration.doseFactor.toLocaleString("fi-FI", { maximumFractionDigits: 3 })},
-                palaminen {dash.calibration.eliminationRate.toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ‰/h
+                <a class="text-inherit" href="/calibrate">{T.home.model}</a>{fill(T.home.model_rest, {
+                  dose: dash.calibration.doseFactor.toLocaleString(intlLocale(), { maximumFractionDigits: 3 }),
+                  rate: dash.calibration.eliminationRate.toLocaleString(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
+                })}
               </p>
             {/if}
           </div>
           <a class="btn border-white bg-white px-4.5 py-2.5 text-lg font-bold text-brand-4 hover:bg-[#f3f4f6] max-[30rem]:flex-[1_1_100%]" href="/log"
-            ><Icon name="plus" /> Lisää juoma</a
+            ><Icon name="plus" /> {T.home.add_drink}</a
           >
         </section>
 
-        <section class="card" aria-label="Promillekuvaaja">
+        <section class="card" aria-label={T.home.chart}>
           {#if dash.chart.lines.length}
             <Chart data={dash.chart} animate />
             <!-- sharing: not a local account (the server has none of its drinks); in the Mini App through Telegram (8.0+), and no floating window there -->
             {#if !session.miniApp || canSendPrepared()}
               <div class="mt-1 flex flex-wrap justify-end gap-1">
-                {#if !session.miniApp}<FloatChart data={dash.chart} title="Promillet arviolta" />{/if}
-                {#if !session.local}<ShareChart url="/api/chart.png" title="Promillekuvaaja" />{/if}
+                {#if !session.miniApp}<FloatChart data={dash.chart} title={T.home.chart_float} />{/if}
+                {#if !session.local}<ShareChart url="/api/chart.png" title={T.home.chart} />{/if}
               </div>
             {/if}
           {:else}
-            <p class="text-secondary">Ei juomia viimeisen vuorokauden ajalta. Kuvaaja ilmestyy, kun lisäät juoman.</p>
+            <p class="text-secondary">{T.home.no_drinks_day}</p>
           {/if}
         </section>
       </div>
 
       <section class="grid min-w-0 gap-2.5" aria-labelledby="tonight">
-        <h2 id="tonight">Tämä ilta</h2>
+        <h2 id="tonight">{T.home.tonight}</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
-          <Stat label="Annoksia" value={dash.session.standardDrinks} format={decimal1} />
-          <Stat label="Energia" value={dash.session.kcal} format={wholeKcal} unit="kcal" sub={dash.session.unknownKcal ? `+ ${dash.session.unknownKcal} ilman tietoa` : undefined} />
+          <Stat label={T.home.standard_drinks} value={dash.session.standardDrinks} format={decimal1} />
+          <Stat label={T.home.energy} value={dash.session.kcal} format={wholeKcal} unit="kcal" sub={dash.session.unknownKcal ? fill(T.home.unknown_kcal, { n: dash.session.unknownKcal }) : undefined} />
         </div>
 
         <div class="card px-4 py-1">
@@ -183,21 +186,21 @@
                 >
                   <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                   <span class="wrap-anywhere">{d.description}</span>
-                  <span class="whitespace-nowrap text-secondary tabular-nums">{decimal1(d.standardDrinks)} ann.</span>
-                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d.id)} aria-label="Poista {d.description}" title="Poista">
+                  <span class="whitespace-nowrap text-secondary tabular-nums">{fill(T.home.std_short, { n: decimal1(d.standardDrinks) })}</span>
+                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d.id)} aria-label={fill(T.home.delete_drink, { drink: d.description })} title={T.home.delete}>
                     <Icon name="trash" />
                   </button>
                 </li>
               {/each}
             </ul>
           {:else}
-            <p class="my-3 text-secondary">Ei juomia tänä iltana.</p>
+            <p class="my-3 text-secondary">{T.home.no_drinks_tonight}</p>
           {/if}
         </div>
-        <a class="inline-flex items-center gap-0.75 justify-self-end" href="/logbook">Kaikki juomat päiväkirjassa <Icon name="chevron-right" /></a>
+        <a class="inline-flex items-center gap-0.75 justify-self-end" href="/logbook">{T.home.all_drinks} <Icon name="chevron-right" /></a>
       </section>
     </div>
   {:else if !error}
-    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
   {/if}
 </main>

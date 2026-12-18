@@ -6,9 +6,9 @@
   import { api } from "#lib/api.ts";
   import { CAST_NAMESPACE, loadScript, type CastScreenMessage } from "#lib/cast.ts";
   import Icon from "#lib/Icon.svelte";
+  import { fill, T } from "#lib/i18n.svelte.ts";
 
   const SDK = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
-  const UNSUPPORTED = "Tämä selain ei voi lähettää näytölle. Käytä Chromea tietokoneella tai Android-puhelimella, tai avaa näyttölinkki suoraan näytön selaimessa.";
 
   let status = $state<"loading" | "ready" | "casting" | "unavailable">("loading");
   let message = $state("");
@@ -35,13 +35,13 @@
     (async () => {
       const config = await api.config().catch(() => null);
       if (gone) return;
-      if (!config) return unavailable("Yhteys palvelimeen ei toimi. Päivitä sivu hetken päästä.");
-      if (!config.castAppId) return unavailable("Näytölle lähettäminen ei ole käytössä.");
+      if (!config) return unavailable(T.screen.cast_send.no_server);
+      if (!config.castAppId) return unavailable(T.screen.cast_receiver.off);
       w.__onGCastApiAvailable = (available: boolean) => {
         clearTimeout(timer);
         if (gone) return;
         // also when the framework script itself failed to load
-        if (!available || !w.cast?.framework) return unavailable(UNSUPPORTED);
+        if (!available || !w.cast?.framework) return unavailable(T.screen.cast_send.unsupported);
         context = w.cast.framework.CastContext.getInstance();
         context.setOptions({ receiverApplicationId: config.castAppId, autoJoinPolicy: w.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
         context.addEventListener(w.cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (e: { sessionState: string }) => {
@@ -50,8 +50,8 @@
         status = "ready";
       };
       // Browsers without Cast may never call back.
-      timer = setTimeout(() => unavailable(UNSUPPORTED), 10_000);
-      loadScript(SDK, () => unavailable(UNSUPPORTED));
+      timer = setTimeout(() => unavailable(T.screen.cast_send.unsupported), 10_000);
+      loadScript(SDK, () => unavailable(T.screen.cast_send.unsupported));
     })();
     return () => {
       gone = true;
@@ -71,7 +71,7 @@
       device = cast.getCastDevice().friendlyName;
       status = "casting";
     } catch (e) {
-      if (e !== "cancel") message = "Lähetys ei onnistunut: näyttöä ei löytynyt tai yhteys katkesi.";
+      if (e !== "cancel") message = T.screen.cast_send.failed;
     } finally {
       busy = false;
     }
@@ -84,28 +84,28 @@
 </script>
 
 <svelte:head>
-  <title>Lähetä näytölle · Bläkkiskili</title>
+  <title>{T.screen.cast_send.title} · Bläkkiskili</title>
   <meta name="referrer" content="no-referrer" />
 </svelte:head>
 
 <main class="page">
   <section class="card card-panel mx-auto grid max-w-[28rem] gap-3">
-    <h1 class="flex items-center gap-2 text-xl"><Icon name="cast" /> Lähetä näytölle</h1>
+    <h1 class="flex items-center gap-2 text-xl"><Icon name="cast" /> {T.screen.cast_send.title}</h1>
     {#if status === "unavailable"}
       <p class="m-0" role="alert">{message}</p>
     {:else if status === "loading"}
-      <p class="m-0 animate-fade-in-late text-secondary">Ladataan…</p>
+      <p class="m-0 animate-fade-in-late text-secondary">{T.layout.loading}</p>
     {:else if status === "casting"}
-      <p class="m-0" role="status">Näytetään: {device}. Voit sulkea tämän sivun, näyttö jatkaa itsestään. Lähetys päättyy, kun linkki vanhenee tai kaikki ovat olleet tunnin ajan nollassa.</p>
-      <button class="btn" onclick={stop}><Icon name="x" /> Lopeta lähetys</button>
+      <p class="m-0" role="status">{fill(T.screen.cast_send.showing, { device })}</p>
+      <button class="btn" onclick={stop}><Icon name="x" /> {T.screen.cast_send.stop}</button>
     {:else if hasToken}
-      <p class="m-0 text-secondary">Valitse tv tai näyttö. Sen katsojat näkevät näyttölinkin nimet ja promillet.</p>
-      <button class="btn btn-primary" disabled={busy} onclick={send}><Icon name="cast" /> Valitse näyttö</button>
+      <p class="m-0 text-secondary">{T.screen.cast_send.choose_text}</p>
+      <button class="btn btn-primary" disabled={busy} onclick={send}><Icon name="cast" /> {T.screen.cast_send.choose}</button>
       {#if message}<ErrorToast message={message} />{/if}
     {:else}
-      <p class="m-0">Näyttölinkki puuttuu. Aloita lähetys uudelleen ryhmän sivulta.</p>
+      <p class="m-0">{T.screen.cast_send.no_link}</p>
     {/if}
     <!-- a full page load: Google's script must not follow into the rest of the site -->
-    <a class="btn btn-ghost" href="/groups" data-sveltekit-reload>Takaisin ryhmiin</a>
+    <a class="btn btn-ghost" href="/groups" data-sveltekit-reload>{T.screen.cast_send.back}</a>
   </section>
 </main>

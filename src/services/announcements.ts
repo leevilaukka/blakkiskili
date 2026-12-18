@@ -1,3 +1,4 @@
+import type { Locale } from "../i18n.ts";
 import type { Announcement } from "../announcements.ts";
 import type { Profile } from "./accounts.ts";
 import type { Deps } from "./index.ts";
@@ -7,9 +8,14 @@ export interface DatedAnnouncement {
   id: number;
   publishedAt: number;
   text: string;
+  /** The English text, for those whose bot speaks English (src/i18n.ts); null: the Finnish one for everyone. */
+  textEn: string | null;
   showOnWeb: boolean;
   push: boolean;
 }
+
+/** An announcement's text in `locale`: the English one when there is one, else the Finnish. */
+export const announcementIn = (a: Pick<DatedAnnouncement, "text" | "textEn">, locale: Locale) => (locale === "en" && a.textEn ? a.textEn : a.text);
 
 export class Announcements {
   private readonly list: DatedAnnouncement[];
@@ -22,7 +28,7 @@ export class Announcements {
       .map((a) => {
         const publishedAt = Date.parse(a.publishedAt);
         if (!Number.isFinite(publishedAt)) throw new Error(`Bad announcement date: ${a.publishedAt}`);
-        return { id: publishedAt, publishedAt, text: a.text, showOnWeb: a.showOnWeb !== false, push: a.push === true };
+        return { id: publishedAt, publishedAt, text: a.text, textEn: a.textEn ?? null, showOnWeb: a.showOnWeb !== false, push: a.push === true };
       })
       .sort((a, b) => a.publishedAt - b.publishedAt);
     const ids = new Set<number>();

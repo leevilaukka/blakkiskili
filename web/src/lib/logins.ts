@@ -9,18 +9,20 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
+import { T } from "./i18n.svelte.ts";
 import type { LoginPlatform } from "../../../shared/api.ts";
 import { api, ApiError } from "./api.ts";
 import type { IconName } from "./Icon.svelte";
 
-export const LOGIN_NAMES: Record<LoginPlatform, string> = {
+const LOGIN_NAMES: Record<Exclude<LoginPlatform, "passkey">, string> = {
   telegram: "Telegram",
   discord: "Discord",
   google: "Google",
   microsoft: "Microsoft",
   github: "GitHub",
-  passkey: "Pääsyavain",
 };
+/** A sign-in method's name (a passkey's in the site's language). */
+export const loginName = (p: LoginPlatform): string => (p === "passkey" ? T.parts.passkey : LOGIN_NAMES[p]);
 
 /** Each login's logo (Icon.svelte); a passkey is a key. */
 export const LOGIN_ICONS: Record<LoginPlatform, IconName> = {

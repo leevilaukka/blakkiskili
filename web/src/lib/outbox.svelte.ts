@@ -15,6 +15,7 @@
  * effect reruns whenever it changes: that is how the layout once called flush in a loop.
  */
 import type { DrinkItem, LogDrinkRequest } from "../../../shared/api.ts";
+import { fill, T } from "./i18n.svelte.ts";
 import { api, ApiError, errorText } from "./api.ts";
 import { showNote } from "./drinknote.svelte.ts";
 import { ANSWER_MS, createCourier, OUTBOX_LOCK, type Trigger } from "./outbox-core.ts";
@@ -98,9 +99,9 @@ const courier = createCourier({
   },
   // 401: signed out meanwhile; 429 and 5xx: try later. Anything else the server won't take (a week old, a favourite since removed…).
   classify: (e) => (lostConnection(e) || (e instanceof ApiError && (e.status === 401 || e.status === 429 || e.status >= 500)) ? "retry" : "refused"),
-  refused: (d, e) => showError(`${d.label} jäi kirjaamatta: ${errorText(e)}`),
+  refused: (d, e) => showError(fill(T.parts.outbox.refused, { drink: d.label, error: errorText(e) })),
   delivered: (sent) => {
-    showNote(sent === 1 ? "Odottanut juoma lähetetty." : `${sent} odottanutta juomaa lähetetty.`);
+    showNote(T.parts.outbox.sent(sent));
     window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "outbox" }));
   },
   sending: (on) => {

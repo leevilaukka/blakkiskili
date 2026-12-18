@@ -12,6 +12,7 @@
   // Holding the row still (HOLD_MS, or the browser's own long press, or a right click) opens its
   // menu (`onmenu`), as a phone's own lists do; the row then shows no text selection or callout.
   import type { Snippet } from "svelte";
+  import { T } from "#lib/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   import { haptic } from "./miniapp.ts";
 
@@ -181,7 +182,7 @@
       </span>
     {:else}
       <button data-swipe-action class="flex w-(--reveal) flex-col items-center justify-center gap-0.5 text-sm font-bold [&_svg]:size-[1.3rem]" inert={!open} aria-label={deleteLabel} onclick={ondelete}>
-        <Icon name="trash" /> Poista
+        <Icon name="trash" /> {T.parts.delete}
       </button>
     {/if}
   </div>

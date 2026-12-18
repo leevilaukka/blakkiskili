@@ -6,6 +6,7 @@ import { ALGORITHMS } from "../../lib/bac.ts";
 import { BREATH_RATIO, parseObservation, type ObservationError } from "../../lib/calibration.ts";
 import { MAX_OBSERVATIONS } from "../../services/calibration.ts";
 import { RESEARCH_COLLECTING, RESEARCH_CONSENT_VERSION } from "../../services/research.ts";
+import { currentLocale } from "../../i18n.ts";
 import { S } from "../../strings.ts";
 import type { CalibrationView, ResearchConsentView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
@@ -34,7 +35,7 @@ export function calibrationRoutes({ services }: Api): Routes {
       now: now(),
       observations,
       summary: calibration.summary(observations),
-      algorithms: ALGORITHMS.map((a) => ({ id: a.id, version: a.version, name: a.name, description: a.description })),
+      algorithms: ALGORITHMS.map((a) => ({ id: a.id, version: a.version, name: a.name, description: currentLocale() === "en" ? a.descriptionEn : a.description })),
       breathRatio: BREATH_RATIO,
       max: MAX_OBSERVATIONS,
       research: researchView(userId),

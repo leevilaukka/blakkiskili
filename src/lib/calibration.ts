@@ -97,13 +97,14 @@ export function parseObservation(raw: Record<string, unknown>, now: number): Obs
 /**
  * A reading typed in a chat: "0,45", "0.45‰", "0,45 promillea", "0,045 %", "0,21 mg/l", each
  * optionally followed by the time it was taken ("klo 23.10" or "23:10"). ‰ when no unit is given.
+ * The English words work too ("0.45 permille", "0.045 percent", "at 23:10").
  * Null when it doesn't look like one; the value's range is checked by parseObservation.
  */
 export function parseReadingText(text: string): { value: number; unit: BacUnit; clock: { hour: number; minute: number } | null } | null {
-  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(‰|promillea?|%|prosenttia|mg\s*\/\s*l)?(?:\s+(?:klo\s*)?(\d{1,2})[.:](\d{2}))?\s*$/i.exec(text);
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(‰|promillea?|permille|%|prosenttia|percent|mg\s*\/\s*l)?(?:\s+(?:(?:klo|at)\s*)?(\d{1,2})[.:](\d{2}))?\s*$/i.exec(text);
   if (!m) return null;
   const unitText = (m[2] ?? "‰").toLowerCase();
-  const unit: BacUnit = unitText.startsWith("mg") ? "mg_l" : unitText === "%" || unitText === "prosenttia" ? "percent" : "permille";
+  const unit: BacUnit = unitText.startsWith("mg") ? "mg_l" : unitText === "%" || unitText === "prosenttia" || unitText === "percent" ? "percent" : "permille";
   const hour = m[3] === undefined ? null : Number(m[3]);
   const minute = Number(m[4] ?? 0);
   if (hour !== null && (hour > 23 || minute > 59)) return null;

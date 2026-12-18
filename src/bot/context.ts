@@ -7,6 +7,7 @@ import type { ImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
 import { fmt, raw } from "../lib/format.ts";
 import { PLATFORM_NAMES, S } from "../strings.ts";
+import { LOCALES, withLocale, type Locale } from "../i18n.ts";
 
 export interface KiliFlavor {
   /**
@@ -19,6 +20,11 @@ export interface KiliFlavor {
   config: Config;
   /** What the menus need from the chat platform the update came from (Telegram or Discord). */
   platform: PlatformHooks;
+  /**
+   * The language the update is handled in (src/i18n.ts, set with withLocale around the handling);
+   * for code that runs outside it, such as the error handler.
+   */
+  locale: Locale;
 }
 
 /**
@@ -106,8 +112,8 @@ export function webPrivacyText(config: Config) {
   let logins = "";
   if (oidc.length) {
     logins += fmt(t.oidc, {
-      providers: oidc.map((p) => t.methods[p]).join(" tai "),
-      providers_subject: oidc.map((p) => PLATFORM_NAMES[p]).join(" tai "),
+      providers: oidc.map((p) => t.methods[p]).join(t.or),
+      providers_subject: oidc.map((p) => PLATFORM_NAMES[p]).join(t.or),
     });
   }
   if (auth.discord) logins += t.discord;
@@ -187,21 +193,26 @@ export function docsHtml(config: Config): Record<"help" | "terms" | "privacy", s
   const { help } = S;
   const extras = contactExtras(config);
   const faq = [
-    ["Juominen", help.faq.juominen.text],
-    ["Ryhmät", help.faq.ryhmat.text + (config.web.enabled ? help.faq.ryhmat.web : "")],
-    ["Koodi", fmt(help.faq.koodi.text, extras)],
+    [help.faq.juominen.title, help.faq.juominen.text],
+    [help.faq.ryhmat.title, help.faq.ryhmat.text + (config.web.enabled ? help.faq.ryhmat.web : "")],
+    [help.faq.koodi.title, fmt(help.faq.koodi.text, extras)],
   ] as const;
   return {
     help: [
       help.web_note,
-      `<h2>Yleistä</h2>\n${help.general.text}`,
-      ...faq.map(([title, text]) => `<h2>FAQ: ${title}</h2>\n${text}`),
-      `<h2>Tietoa</h2>\n${fmt(S.about, extras).replace(/\n+Käyttöehdot: \/terms\s*$/, "")}`,
+      `<h2>${help.general.button}</h2>\n${help.general.text}`,
+      ...faq.map(([title, text]) => `<h2>${title}</h2>\n${text}`),
+      // The about text ends with a pointer to /terms, which the site links in its own footer.
+      `<h2>${help.about_title}</h2>\n${fmt(S.about, extras).replace(/\n+[^\n]*: \/terms\s*$/, "")}`,
     ].join("\n\n"),
-    terms: termsHtml(config).replace(/^<b>Käyttöehdot<\/b>\n+/, ""),
+    terms: termsHtml(config).replace(/^<b>[^<]*<\/b>\n+/, ""),
     privacy: privacyHtml(config),
   };
 }
+
+/** docsHtml in each language, for the website's pages. */
+export const docsByLocale = (config: Config): Record<Locale, Record<"help" | "terms" | "privacy", string>> =>
+  Object.fromEntries(LOCALES.map((l) => [l, withLocale(l, () => docsHtml(config))])) as Record<Locale, ReturnType<typeof docsHtml>>;
 
 /** The reply to one imported CSV file. */
 export function importResultText(r: ImportResult): string {
@@ -218,7 +229,7 @@ export function importResultText(r: ImportResult): string {
 
 /** Terms of service with the configured retention policy. */
 export function termsHtml(config: Config): string {
-  return fmt(S.terms, { retention: retentionText(config), where: config.web.enabled ? fmt(" ja verkkosivulla {url}", { url: `${config.web.origin}/terms` }) : "" });
+  return fmt(S.terms, { retention: retentionText(config), where: config.web.enabled ? fmt(S.terms_where, { url: `${config.web.origin}/terms` }) : "" });
 }
 
 /**
@@ -230,9 +241,7 @@ export function versionText(config: Config): string {
   const v = config.version;
   if (!v) return "";
   const short = v.commit.slice(0, 7);
-  return v.url
-    ? fmt(' Versio: <a href="{url}">{short}</a>.', { url: v.url, short })
-    : fmt(" Versio: <code>{short}</code>.", { short });
+  return v.url ? fmt(S.contact.version_link, { url: v.url, short }) : fmt(S.contact.version_code, { short });
 }
 
 export function contactExtras(config: Config) {
@@ -240,14 +249,8 @@ export function contactExtras(config: Config) {
   const handle = config.maintainerTelegram ? `@${config.maintainerTelegram}` : undefined;
   const who = name && handle ? fmt("{name} ({handle})", { name, handle }) : fmt("{x}", { x: name ?? handle ?? "" });
   return {
-    source: raw(config.sourceUrl ? fmt(" Lähdekoodi: {url}.", { url: config.sourceUrl }) : ""),
+    source: raw(config.sourceUrl ? fmt(S.contact.source, { url: config.sourceUrl }) : ""),
     version: raw(versionText(config)),
-    maintainer: raw(
-      !who
-        ? ""
-        : handle
-          ? `\n\nYlläpitäjä: ${who}. Kysymykset, ideat ja bugiraportit voi lähettää suoraan Telegramissa.`
-          : `\n\nYlläpitäjä: ${who}.`,
-    ),
+    maintainer: raw(!who ? "" : fmt(handle ? S.contact.maintainer_telegram : S.contact.maintainer, { who: raw(who) })),
   };
 }

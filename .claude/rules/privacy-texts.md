@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/strings.ts"
+  - "src/strings.en.ts"
   - "src/bot/context.ts"
   - "src/web/api/docs.ts"
   - "web/src/lib/DocPage.svelte"
@@ -20,6 +21,10 @@ Update the privacy texts in `src/strings.ts` when you change data retention, the
 - who can do what in web groups, joining from the website, the popular drinks groups see in `/yhteenveto`;
 - the website's sign-in providers (`webPrivacyText` follows `Api.auth.providers`), browser error reports, app-usage counting;
 - restrictions (no reason stored, ended rows pruned), Calibrate and the personal model's history (`S.privacy_calibration`), research consent.
+
+## English
+
+The same texts exist in English (`src/strings.en.ts`, `languages.md`), for the bots and the site's help, terms and privacy pages: change both. The English terms say the Finnish version is the one that applies.
 
 ## Structure
 

@@ -17,7 +17,7 @@ Bläkkiskili is a Bun + TypeScript project based on the original [BläkkisVuohi]
 - `/kuvaaja`: a chart image of everyone's estimated ‰ over the last hours plus a 12 h forecast, in a group or for yourself.
 - `/yhteenveto`: the group's night for the morning after (noon to noon, Helsinki time): the night's chart, total drinks, the busiest hour and the most popular drinks.
 - `/mittaus 0,45`: a breathalyzer reading next to the estimate (see Calibration below).
-- **Inline mode** (`@blakkiskilibot karhu`) searches the Alko catalogue as you type.
+- **Inline mode** (`@blakkiskili_bot karhu`) searches the Alko catalogue as you type.
 - Shortcuts kept from the old bot: `/juoma`, `/kalja033`, `/kalja05`, `/jalkikellotus`, `/laatta`, `/tunnus`, `/whoami`.
 - `/data` exports the old bot's CSV format, `/tiedot` everything stored as a zip, and `/tuo` imports CSVs from the old bot or from this one.
 - `/moro` from someone without an account offers registration and joins the chat once it's done.
@@ -55,6 +55,7 @@ A SvelteKit single-page app (`web/`) served by the bot's own process (`src/web/`
 - **Barcodes**: a barcode number or photo (Telegram), `/viivakoodi` (Discord) or the camera (website) opens the product. The catalogue's EAN column is checked first, then products added by users, then Alkometriikka's API Worker (`ALKOMETRIIKKA_API_URL`), which asks Alko. Only the barcode number is sent; photos are decoded locally (zxing-wasm on the server, `BarcodeDetector` or zxing-wasm in the browser) and not stored. For barcodes Alko doesn't know (grocery-store beers and the like), any user can add the product (kind, name, size, ABV, optional kcal). It is stored only in our database, opens for everyone who scans the barcode, can be edited by its adder and admins, and others can report errors in it.
 - **Energy (kcal):** catalogue drinks use Alko's *Energia kcal/100 ml*, presets a typical value (the median of comparable Alko products, see [`src/lib/catalog.ts`](src/lib/catalog.ts)). Custom drinks and drinks imported from the old bot have none. The current evening's total (drinks with no pause of 6 h or more) and each period's total say how many drinks had no data.
 - **Calibration:** breathalyzer readings next to the estimate at the same moment, with statistics on how the estimate compares. With enough readings from at least two evenings, an opt-in **personal model** fits two numbers (a dose factor and the burn rate) to them; it takes effect only from the moment it is chosen. Readings are never shown to groups, screens or admins.
+- **Languages:** the bots and the website speak Finnish or English: Telegram's, Discord's or the browser's language at first, changeable in the settings (the account keeps one language for both). Groups and public server messages are always Finnish.
 - **Notifications** (announcements, inactivity warnings, admin messages) try Telegram, then a Discord DM, then Web Push.
 - **Admins** (`ADMIN_IDS`): `/admin_stats` in the bots, and on the website `/admin`: numbers, user-added products and their error reports, verifying product adders, and restricting accounts.
 
@@ -179,6 +180,7 @@ src/bot/              Telegram bot (grammY): menu nodes and typed-input flows sh
 src/discord/          Discord bot: interactions, embeds and modals over the shared menus
 src/web/              website server: static files and headers, JSON API (api/*.ts), sign-in, live streams, link previews
 src/strings.ts        all user-facing texts (Finnish, Telegram HTML), incl. help, terms and privacy
+src/strings.en.ts     the English texts (same keys); src/i18n.ts picks the language per update or request
 shared/               types and code shared with the website (API types, chart colours, startapp links)
 web/                  the website (SvelteKit SPA): pages, Mini App, Activity, Cast receiver, local accounts
 scripts/              Discord command registration, calibration simulation, web demo, VAPID keys

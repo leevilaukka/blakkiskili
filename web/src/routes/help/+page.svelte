@@ -2,4 +2,4 @@
   import DocPage from "#lib/DocPage.svelte";
 </script>
 
-<DocPage page="help" title="Ohje" />
+<DocPage page="help" />

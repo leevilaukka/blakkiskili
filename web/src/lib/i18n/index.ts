@@ -1,0 +1,23 @@
+// Every area of the website's texts. Add a new area module here.
+
+import auth from "./auth.ts";
+import calibrate from "./calibrate.ts";
+import common from "./common.ts";
+import errors from "./errors.ts";
+import group from "./group.ts";
+import groups from "./groups.ts";
+import home from "./home.ts";
+import install from "./install.ts";
+import layout from "./layout.ts";
+import log from "./log.ts";
+import logbook from "./logbook.ts";
+import pages from "./pages.ts";
+import parts from "./parts.ts";
+import products from "./products.ts";
+import screen from "./screen.ts";
+import settings from "./settings.ts";
+
+export const AREAS = { auth, calibrate, common, errors, group, groups, home, install, layout, log, logbook, pages, parts, products, screen, settings };
+
+/** The texts of every area in one language. */
+export type Texts = { [A in keyof typeof AREAS]: (typeof AREAS)[A]["fi"] };

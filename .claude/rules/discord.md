@@ -36,7 +36,8 @@ It shares the Telegram bot's logic, not its code paths: menu nodes run through `
 
 ## Commands
 
-- Commands are `DISCORD_COMMANDS` in `src/discord/commands.ts` (Finnish names; `commandPayload` builds the registration).
+- Commands are `DISCORD_COMMANDS` in `src/discord/commands.ts` (Finnish names, English descriptions with Finnish `description_localizations`; `commandPayload` builds the registration).
+- Each interaction runs in the person's language, public answers on a server in Finnish (`localeFor` in `bot.ts`, `languages.md`).
 - With `DISCORD_USER_INSTALL` the non-`guildOnly` commands are also user-installable (`commandPayload`): `ctx.guildId` is set only where the server installed the app (`guildOf`, from `authorizing_integration_owners`), so elsewhere a server is like a DM and never a group.
 - *Promillet* in a member's apps menu (`MEMBER_COMMAND`, a user command, `memberPermillesText`) shows that member's listing line only to the asker; keep it to what `/promillet` shows.
 - Registering commands keeps an Entry Point command Discord already has (`DiscordApi.putCommands`), since a bulk overwrite may not remove it.

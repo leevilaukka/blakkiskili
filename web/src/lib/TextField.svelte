@@ -1,9 +1,10 @@
 <script lang="ts">
   import { dayAndTime, readDate, readTime, showDate, showTime } from "#lib/fidate.ts";
   import Icon from "#lib/Icon.svelte";
+  import { intlLocale, lang, T } from "#lib/i18n.svelte.ts";
 
-  // A date or a time typed in Finnish format; dates also have a calendar (Monday first, Finnish
-  // names), because the browser's own picker follows the browser's language. `value` is an ISO day
+  // A date or a time typed in the site's language's format; dates also have a calendar (Monday
+  // first, the site's language), because the browser's own picker follows the browser's language. `value` is an ISO day
   // or "HH:MM" ("" while empty); `min` and `max` are ISO days and only apply to dates.
   let {
     kind,
@@ -22,7 +23,7 @@
   $effect(() => {
     if (value !== shown) {
       shown = value;
-      text = kind === "date" ? showDate(value) : showTime(value);
+      text = kind === "date" ? showDate(value, lang.current) : showTime(value, lang.current);
       invalid = false;
     }
   });
@@ -30,7 +31,7 @@
   function set(iso: string) {
     shown = iso;
     value = iso;
-    text = kind === "date" ? showDate(iso) : showTime(iso);
+    text = kind === "date" ? showDate(iso, lang.current) : showTime(iso, lang.current);
     invalid = false;
     onchange?.(iso);
   }
@@ -45,8 +46,7 @@
 
   // ---- calendar ----
   const pad = (n: number) => String(n).padStart(2, "0");
-  const WEEKDAYS = ["Ma", "Ti", "Ke", "To", "Pe", "La", "Su"];
-  const monthName = new Intl.DateTimeFormat("fi-FI", { month: "long", year: "numeric" });
+  const monthName = $derived(new Intl.DateTimeFormat(intlLocale(), { month: "long", year: "numeric" }));
   let open = $state(false);
   let year = $state(0);
   let month = $state(0); // 0-11
@@ -96,7 +96,7 @@
   <input
     type="text"
     inputmode="numeric"
-    placeholder={kind === "date" ? "pp.kk.vvvv" : "tt.mm"}
+    placeholder={kind === "date" ? T.common.field.date_placeholder : T.common.field.time_placeholder}
     autocomplete="off"
     aria-label={label}
     aria-invalid={invalid}
@@ -109,7 +109,7 @@
     <button
       type="button"
       class="absolute inset-y-0 right-0 grid w-[2.4rem] place-items-center bg-transparent text-secondary hover:text-fg"
-      aria-label="Avaa kalenteri"
+      aria-label={T.common.field.open_calendar}
       aria-expanded={open}
       onclick={toggle}><Icon name="calendar" /></button
     >
@@ -117,15 +117,15 @@
       <div
         class="absolute top-[calc(100%+0.3rem)] left-0 z-20 w-[17rem] max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface-1 p-2.5 shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
         role="dialog"
-        aria-label="Kalenteri"
+        aria-label={T.common.field.calendar}
       >
         <div class="mb-1.5 flex items-center justify-between capitalize">
-          <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Edellinen kuukausi" disabled={prevOut} onclick={() => step(-1)}><Icon name="chevronLeft" /></button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={T.common.field.prev_month} disabled={prevOut} onclick={() => step(-1)}><Icon name="chevronLeft" /></button>
           <strong>{monthName.format(new Date(year, month, 1))}</strong>
-          <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Seuraava kuukausi" disabled={nextOut} onclick={() => step(1)}><Icon name="chevronRight" /></button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={T.common.field.next_month} disabled={nextOut} onclick={() => step(1)}><Icon name="chevronRight" /></button>
         </div>
         <div class="grid grid-cols-7 gap-[2px] text-center">
-          {#each WEEKDAYS as w}<span class="py-0.75 text-[0.8rem] text-muted">{w}</span>{/each}
+          {#each T.common.field.weekdays as w}<span class="py-0.75 text-[0.8rem] text-muted">{w}</span>{/each}
           {#each cells as iso}
             {#if iso}
               <button
@@ -145,8 +145,8 @@
           {/each}
         </div>
         <div class="mt-2 flex justify-between">
-          <button type="button" class="btn btn-sm" disabled={isOut(today)} onclick={() => pick(today)}>Tänään</button>
-          {#if value}<button type="button" class="btn btn-ghost btn-sm" onclick={() => pick("")}>Tyhjennä</button>{/if}
+          <button type="button" class="btn btn-sm" disabled={isOut(today)} onclick={() => pick(today)}>{T.common.field.today}</button>
+          {#if value}<button type="button" class="btn btn-ghost btn-sm" onclick={() => pick("")}>{T.common.field.clear}</button>{/if}
         </div>
       </div>
     {/if}

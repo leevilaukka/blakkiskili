@@ -1,0 +1,43 @@
+---
+paths:
+  - "src/i18n.ts"
+  - "src/strings.ts"
+  - "src/strings.en.ts"
+  - "src/bot/language.ts"
+  - "test/i18n.test.ts"
+  - "test/web-i18n.test.ts"
+  - "web/src/lib/i18n.svelte.ts"
+  - "web/src/lib/i18n/**"
+---
+
+# Languages: Finnish and English
+
+The bots, the website, the Mini App, the Discord Activity and the Cast receiver speak Finnish and English.
+
+## The bots' texts
+
+- `S`, `D` and `PLATFORM_NAMES` (`src/strings.ts`) are `localized({ fi, en })` proxies (`src/i18n.ts`): each read picks the table of the language in force. The Finnish table (`FI`, `D_FI`) is the source and defines the type (`Strings = Widen<typeof FI>`); the English one is `src/strings.en.ts`, which must have every key. `STRINGS`/`DISCORD_STRINGS` give a fixed language's table.
+- Read `S.x` when the text is built, never into a module-level constant: that would freeze Finnish. A text one language needs to recognise in both (e.g. late entries' description in `recentUnique`) uses `LOCALES.map(l => STRINGS[l]…)`.
+- `test/i18n.test.ts` checks both tables have the same keys, placeholders, tags and line counts, that every text is valid Telegram HTML, and that English has no Finnish letters outside its allow list. Add a text to both files.
+- Command descriptions: `fi`/`en` on `CommandDef` and `description`/`en` on Discord commands and options. Finnish is the default list on both, so existing users saw no change: Telegram's `language_code: "en"` and Discord's `en-US`/`en-GB` get English (`publishCommandMenus`, `describedIn`; `test/commandmenus.test.ts`). Other languages get Finnish though the bots answer them in English. On Telegram a person whose account language differs from what their Telegram language shows gets their private chat's own list (`src/bot/personalmenus.ts`: after each private update, and at once when chosen on the site through `WebAppOptions.telegramMenu`; in memory per run, so the first update of a run sets or removes it once). The privacy text says so. Command names stay Finnish on both; the *Promillet* member command gets English `name_localizations`.
+- Chart images take their words from `chartLabels()` (`src/chartimage.ts`); `src/lib/chart.ts` defaults to Finnish.
+- Drink descriptions are stored in the language they were logged in. The presets named in words have `nameEn` (`presetName` in `src/lib/catalog.ts`; `PresetItem.nameEn` for the site), and the Finnish group recap counts them as the Finnish ones (`FINNISH_PRESET_NAMES` in `SHORTCUT_NAMES`, `src/lib/recap.ts`). A custom drink is `S.juo.oma.description`; a local account names both the same way (`logDrink`'s `locale` in `web/src/lib/local/core.ts`).
+- Announcements may carry `textEn`; without it everyone gets the Finnish `text` (`announcementIn`).
+- Calibrate's algorithm descriptions have `descriptionEn` (`src/lib/bac.ts`).
+
+## Which language (server)
+
+- Each update runs inside `withLocale(locale, …)` (AsyncLocalStorage): Telegram's middleware in `src/bot/index.ts`, Discord's `handle` in `src/discord/bot.ts` (and the queued command task, re-entered with the same language).
+- In a group everyone reads the answer, so it is Finnish (`DEFAULT_LOCALE`): any Telegram chat that isn't private, a public answer on a Discord server (`isPublic`), a press on a public message there.
+- Otherwise `personalLocale`: the account's `users.locale` (migration 36; set at registration and from *Asetukset → Kieli*, node `kl`, or the site's Settings), then a choice made before registering (in memory for a day, `rememberLanguage`), then the platform's language (`language_code`, Discord `locale`: Finnish or missing → Finnish, anything else → English).
+- The website's signed-in requests run in the account's language (the `user` guard in `src/web/api/guards.ts`), and so do the Activity's drink requests (`activitydrinks.ts`): a preset logged there is saved by its name in it, and `S` read there (research consent text) comes in it.
+- Outside that (jobs) it is Finnish unless you wrap the work in `withLocale(accounts.localeOf(id), …)`, as notifications to one account do (inactivity warnings, announcements, admin restriction and verification notices). Admin alerts are always Finnish.
+- Help, terms and privacy: the bots send them in the person's language; the site asks `/api/docs/:page?lang=fi|en` (`docsByLocale` in `src/bot/context.ts` builds both). The English terms say the Finnish version is the one that applies.
+
+## The website's texts
+
+- `T.area.key` from `#lib/i18n.svelte.ts`, reactive: read it in markup or `$derived`, never into a constant at the top of a script (it would not follow a switch). `fill(text, { name })` fills `{name}`; `around(text, "name")` splits a text at one placeholder so markup or a value goes between (use it instead of putting a user's value into `{@html}`). `intlLocale()` is the locale for `Intl` and `toLocale*String` (`fi-FI`, `en-GB`); `#lib/format.ts` and `#lib/fidate.ts` already follow it.
+- The texts are per area in `web/src/lib/i18n/<area>.ts`, `export default messages(fi, en)`, listed in `i18n/index.ts`: Finnish defines the shape, English must match (the type checker). Plurals are functions `(n: number) => string`. Keys ending `_html` hold our own markup only and go to `{@html}`.
+- `test/web-i18n.test.ts` checks both languages have the same keys, placeholders, list lengths and function arities, that markup is only in `_html` keys with the same tags, and that English has no ä/ö outside its allow list.
+- Which language: signed in, the account's `Me.locale` (the layout applies it; Settings → Kieli · Language saves it with `PATCH /api/me`); signed out, this browser's choice (`kili-lang` in localStorage, the sign-in page's switch) or its languages (`browserLocale`: the first that is Finnish or English, otherwise English). A sign-up sends the language on screen (`SignupRequest.locale`). `<html lang>` follows it. Local accounts have no `locale` and keep the browser's.
+- Stay Finnish: the admin pages and `admin-export.ts`, link previews and `app.html`'s meta (`link-previews.md`), the manifest (its name, description and shortcuts are one static file), names the server makes for screens ("Nimetön n", "Ryhmä"), Alko's product data and drinks people added.

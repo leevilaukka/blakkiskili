@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
-import { docsHtml } from "../src/bot/context.ts";
+import { docsByLocale } from "../src/bot/context.ts";
 import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { findPreset } from "../src/lib/catalog.ts";
@@ -60,13 +60,14 @@ function world(
     messageAccount?: (accountId: string, html: string) => Promise<boolean>;
     prepareMessage?: WebAppOptions["prepareMessage"];
     uploadPhoto?: WebAppOptions["uploadPhoto"];
+    telegramMenu?: WebAppOptions["telegramMenu"];
     botMiniApp?: () => boolean;
   } = {},
 ) {
   const w = setup(undefined, [], extra.products, extra.barcodes);
   const alice = w.services.accounts.register(tg(1), { name: "alice", fullName: "Alice A", weight: 70, height: 170, gender: "nainen" }).profile;
   const bob = w.services.accounts.register(tg(2), { name: "bob", weight: 90, height: 185, gender: "mies" }).profile;
-  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, photos: extra.photos, adminIds: extra.adminIds, notifyAdmins: extra.notifyAdmins, messageAccount: extra.messageAccount, prepareMessage: extra.prepareMessage, uploadPhoto: extra.uploadPhoto, botMiniApp: extra.botMiniApp, docs: docsHtml(testConfig()) });
+  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, photos: extra.photos, adminIds: extra.adminIds, notifyAdmins: extra.notifyAdmins, messageAccount: extra.messageAccount, prepareMessage: extra.prepareMessage, uploadPhoto: extra.uploadPhoto, telegramMenu: extra.telegramMenu, botMiniApp: extra.botMiniApp, docs: docsByLocale(testConfig()) });
   apps.push(app);
   apps.push(app);
   const cookieOf = (accountId: string, identityId: string | null = null) =>
@@ -886,6 +887,65 @@ describe("API: dashboard and profile", () => {
     for (const body of [{ weight: "80" }, { weight: 19 }, { gender: "x" }, { chartName: "other" }]) {
       expect((await call("PATCH", "/api/me", { cookie, body })).status).toBe(422);
     }
+  });
+});
+
+describe("API: language", () => {
+  test("the account's language is changed through /api/me and its requests run in it", async () => {
+    const { call, services, alice, cookieOf } = world();
+    const cookie = cookieOf(alice.id);
+    expect(await (await call("GET", "/api/me", { cookie })).json()).toMatchObject({ locale: "fi" });
+    expect(await (await call("PATCH", "/api/me", { cookie, body: { locale: "en" } })).json()).toMatchObject({ locale: "en" });
+    expect(services.accounts.get(alice.id)!.locale).toBe("en");
+    expect((await call("PATCH", "/api/me", { cookie, body: { locale: "sv" } })).status).toBe(422);
+
+    // A preset and a custom drink are saved by their names in the account's language, as the bots save them.
+    await call("POST", "/api/drinks", { cookie, body: { kind: "preset", id: "sid" } });
+    expect(services.drinks.last(alice.id)!.description).toBe("Cider 33cl 4.7%");
+    await call("POST", "/api/drinks", { cookie, body: { kind: "custom", cl: 4, percent: 40 } });
+    expect(services.drinks.last(alice.id)!.description).toBe("Custom drink - 4cl 40%");
+    // The calibration page's texts from the server too.
+    const view = (await (await call("GET", "/api/calibration", { cookie })).json()) as any;
+    expect(view.algorithms[0].description).toMatch(/^The original/);
+    expect(view.research.text.join(" ").replace(/Bläkkiskili/g, "")).not.toMatch(/[äö]/);
+  });
+
+  test("a language chosen on the site reaches the bot's menu in the person's Telegram chat", async () => {
+    const menus: [number, string][] = [];
+    const { call, alice, bob, cookieOf, services } = world({ telegramMenu: async (id, locale) => void menus.push([id, locale]) });
+    await call("PATCH", "/api/me", { cookie: cookieOf(alice.id), body: { locale: "en" } });
+    await call("PATCH", "/api/me", { cookie: cookieOf(alice.id), body: { weight: 71 } }); // no language: nothing to do
+    // Without a Telegram login there is no chat to set it in.
+    services.identities.link(bob.id, { platform: "github", platformUserId: "9" });
+    services.identities.unlink(bob.id, "telegram");
+    await call("PATCH", "/api/me", { cookie: cookieOf(bob.id), body: { locale: "en" } });
+    expect(menus).toEqual([[1, "en"]]);
+  });
+
+  test("the help, terms and privacy pages come in English with ?lang=en, Finnish otherwise", async () => {
+    const { call } = world();
+    const blocks = async (url: string) => ((await (await call("GET", url)).json()) as { blocks: { inline: { text: string }[] }[] }).blocks;
+    const first = (b: { inline: { text: string }[] }[]) => b[0]!.inline[0]!.text;
+    expect(first(await blocks("/api/docs/privacy?lang=en"))).toBe("Controller");
+    expect(first(await blocks("/api/docs/privacy"))).toBe("Rekisterinpitäjä");
+    expect(first(await blocks("/api/docs/privacy?lang=xx"))).toBe("Rekisterinpitäjä");
+    for (const page of ["help", "terms", "privacy"]) {
+      const text = (await blocks(`/api/docs/${page}?lang=en`)).flatMap((b) => b.inline.map((i) => i.text)).join("");
+      expect(text).not.toMatch(/[<>{}]/);
+      expect(text).not.toMatch(/\b(ja|tai|että|kun|joka|voit)\b/); // no Finnish left in the English pages
+    }
+  });
+
+  test("a sign-up from the website keeps the language it was made in", async () => {
+    const { call, clock, services } = world();
+    const now = Math.floor(clock.now / 1000);
+    const user = JSON.stringify({ id: 556, first_name: "Jane", username: "jane" });
+    const launch = await call("POST", "/api/auth/telegram/miniapp", { body: { initData: initData({ user, auth_date: now }) } });
+    const ticket = launch.headers.getSetCookie().find((c) => c.startsWith("__Host-kili-signup="))!.split(";")[0]!;
+    const body = { weight: 60, height: 165, gender: "nainen", acceptTerms: true, locale: "en" };
+    expect((await call("POST", "/api/auth/signup", { cookie: ticket, body })).status).toBe(200);
+    const accountId = services.identities.accountOf(services.identities.key(tg(556)))!;
+    expect(services.accounts.get(accountId)!.locale).toBe("en");
   });
 });
 

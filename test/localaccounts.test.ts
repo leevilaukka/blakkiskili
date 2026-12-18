@@ -92,6 +92,11 @@ describe("the local account computes what the server would", () => {
     expect(same.createdAt).toBe(t + 1); // the same drink in the same millisecond is nudged, as on the server
     await expect(core.logDrink(data, { kind: "custom", cl: 0, percent: 5 }, t, noServing)).rejects.toMatchObject({ code: "invalid_amount" });
     await expect(core.logDrink(data, { kind: "preset", id: "b33a", at: t - 8 * 24 * HOUR_MS }, t, noServing)).rejects.toMatchObject({ code: "invalid_time" });
+    // In English, as the server names them for an English account.
+    const other = core.newLocalData({ name: "jane", weight: 60, height: 165, gender: "nainen" }, t);
+    expect((await core.logDrink(other, { kind: "preset", id: "sid" }, t, noServing, "en")).description).toBe("Cider 33cl 4.7%");
+    expect((await core.logDrink(other, { kind: "custom", cl: 4, percent: 40 }, t, noServing, "en")).description).toBe("Custom drink - 4cl 40%");
+    expect((await core.logDrink(other, { kind: "custom", cl: 4, percent: 40 }, t, noServing)).description).toBe("Oma juoma - 4cl 40%");
     const product = await core.logDrink(data, { kind: "product", productId: "123", serving: "x" }, t, async () => ({ description: "Tuote 0,33 l", alcoholMg: 13000, kcal: 140, productId: "123" }));
     expect(product).toMatchObject({ description: "Tuote 0,33 l", productId: "123", kcal: 140 });
     expect(core.pinFavorite(data, beer.id, t).result).toBe("added");

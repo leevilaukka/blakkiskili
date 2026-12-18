@@ -17,6 +17,7 @@ Each area's details are in `.claude/rules/`. A rule file loads by itself when yo
 | File | Area |
 | --- | --- |
 | `telegram-bot.md` | menu nodes, concurrency, notifications, announcements, `/moro` |
+| `languages.md` | Finnish and English: the bots' `S`/`D` tables, the site's `T`, which language an update or page gets |
 | `discord.md` | the Discord bot: interactions, Components V2, modals, servers as groups |
 | `discord-activity.md` | the Discord Activity (voice-channel screen) |
 | `telegram-miniapp.md` | the Telegram Mini App and `startapp` links |
@@ -44,6 +45,7 @@ Each area's details are in `.claude/rules/`. A rule file loads by itself when yo
 - Services (`src/services/`) take derived keys (HMACs), never raw Telegram IDs, except where the legacy sha256 format is needed for import and export, and an `IdentityRef` where a login is created or linked (it derives the key and stores the encrypted contact). They must not import grammY.
 - Accounts vs logins: `profile.id` is the account (drinks, groups, body data). `ctx.kili.identityId` is the Telegram login (`identities` table, see `src/services/identities.ts`), and pending typed input is keyed by it, never by `profile.id`. Create accounts with `accounts.register(ref, …)`; `upsert` alone makes an account no login can reach.
 - Both bots share logic, not code paths: menu nodes and typed-input steps (`src/bot/menu.ts`, `src/bot/flows.ts`) run on `MenuCtx`, and command texts are the `*Text` functions in `src/bot/commands.ts`. A change there reaches Telegram and Discord; keep grammY-specific code out of them.
+- Everything speaks Finnish and English. Bot texts go in both `src/strings.ts` and `src/strings.en.ts`, the website's in both halves of its area in `web/src/lib/i18n/`; `S`/`D`/`T` are read when a text is built, never kept in a module-level constant (`languages.md`).
 - All messages use `parse_mode: "HTML"`. Build text with `fmt()` from `src/lib/format.ts`, which escapes values. Use `raw()` only for HTML you built yourself.
 - Use `ctx.kili.services.deps.now()` for time, not `Date.now()`, so tests can control the clock.
 - Telegram updates are handled concurrently, one user's in order: never block on slow I/O, and never assume two handlers of the same user overlap (`telegram-bot.md`).

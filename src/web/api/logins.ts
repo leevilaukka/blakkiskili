@@ -21,6 +21,7 @@
 // provider sends the browser back. Accounts are never merged, and an email address never links
 // anything: see Identities.link.
 
+import { DEFAULT_LOCALE, isLocale } from "../../i18n.ts";
 import { isGender, isValidHeight, isValidWeight, webName, type NewProfile } from "../../services/accounts.ts";
 import { isPlatform, type Platform } from "../../lib/ids.ts";
 import type { LoginPlatform, LoginsView } from "../../../shared/api.ts";
@@ -52,7 +53,9 @@ export function readSignup(
   if (!(typeof weight === "number" && isValidWeight(weight))) return { error: "invalid_weight" };
   if (!(typeof height === "number" && isValidHeight(height))) return { error: "invalid_height" };
   if (!(typeof gender === "string" && isGender(gender))) return { error: "invalid_gender" };
-  return { profile: { name, ...(names?.fullName ? { fullName: names.fullName } : {}), weight, height, gender } };
+  // The site's language at sign-up becomes the account's (bots and site); Finnish when not given.
+  const locale = isLocale(data.locale) ? data.locale : DEFAULT_LOCALE;
+  return { profile: { name, ...(names?.fullName ? { fullName: names.fullName } : {}), weight, height, gender, locale } };
 }
 
 export function loginRoutes(api: Api): Routes {

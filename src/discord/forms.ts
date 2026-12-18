@@ -39,10 +39,10 @@ interface Form {
   submit?: (ctx: DiscordCtx, submitted: Submitted) => Promise<View> | View;
 }
 
-const F = D.forms;
-
 /** The modal a button opens instead of asking for a typed message; null for ordinary buttons. */
 export function formFor(ctx: DiscordCtx, data: string): Form | null {
+  // Read per call: D answers in the interaction's language.
+  const F = D.forms;
   const { node, arg } = routeNode(data);
   const p = ctx.kili.profile;
   // Nodes that need an account render their "register first" view instead.

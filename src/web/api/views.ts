@@ -5,6 +5,8 @@ import { estimateFor, paramsAt } from "../../lib/bac.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { emojiFor, isAlkoProductId, type CatalogDrink } from "../../lib/servings.ts";
 import { HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
+import { DEFAULT_LOCALE } from "../../i18n.ts";
+import { S } from "../../strings.ts";
 import { chartLabel, type Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
 import { canInvite, canMakeScreens, canManage, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
@@ -29,6 +31,7 @@ export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions
   telegram,
   restrictions: restrictions.map(({ scope, until }) => ({ scope, until })),
   outboxTag: outboxTag(p.id),
+  locale: p.locale ?? DEFAULT_LOCALE,
 });
 
 /** Me.outboxTag: the account's id is itself derived from APP_SECRET, so its labelled hash tells nothing more. */
@@ -107,7 +110,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
 
   const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence, role = services.groups.roleOf(info.id, p.id) ?? "member"): GroupSummary => ({
     id: info.id,
-    name: info.name ?? (info.kind === "discord" ? "Discord-palvelin" : "Telegram-ryhmä"),
+    name: info.name ?? (info.kind === "discord" ? S.site.discord_server : S.site.telegram_group),
     kind: info.kind,
     memberCount: info.memberCount,
     isOwner: role === "owner",
@@ -162,7 +165,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     return {
       code: jam.code,
       expiresAt: jam.expiresAt,
-      startedBy: starter ? chartLabel(starter) : "Entinen jäsen",
+      startedBy: starter ? chartLabel(starter) : S.site.former_member,
       canEnd: canManage(role) || jam.startedBy === accountId,
     };
   }

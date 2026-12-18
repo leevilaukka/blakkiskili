@@ -7,6 +7,7 @@
   import { closePopup, install, installMethod, promptInstall, separateStorage } from "#lib/install.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
   import { dimBars } from "#lib/theme.ts";
+  import { T } from "#lib/i18n.svelte.ts";
   import type { AppInstallMethod } from "../../../shared/api.ts";
 
   let dialog = $state<HTMLDialogElement>();
@@ -27,14 +28,14 @@
     }
   });
 
-  const STEPS: Partial<Record<AppInstallMethod, { art: InstallArtKind; text: string }[]>> = {
+  const STEPS: Partial<Record<AppInstallMethod, { art: InstallArtKind; text: keyof typeof T.install.steps }[]>> = {
     ios: [
-      { art: "ios-share", text: "Napauta Safarissa osoiterivin vieressä ⋯ ja valitse Jaa. Vanhemmissa iOS-versioissa Jaa-painike on suoraan alapalkissa." },
-      { art: "ios-add", text: "Valitse Lisää Koti-valikkoon. Vieritä tarvittaessa alaspäin." },
-      { art: "ios-confirm", text: "Napauta Lisää. Bläkkiskili on nyt aloitusnäytölläsi." },
+      { art: "ios-share", text: "ios_share" },
+      { art: "ios-add", text: "ios_add" },
+      { art: "ios-confirm", text: "ios_confirm" },
     ],
-    menu: [{ art: "menu", text: "Avaa selaimen valikko ⋮ ja valitse Lisää aloitusnäytölle tai Asenna. Napauta sitten Lisää." }],
-    mac: [{ art: "mac", text: "Valitse valikkoriviltä Arkisto → Lisää Dockiin ja sitten Lisää. Bläkkiskili aukeaa Dockista omaan ikkunaansa." }],
+    menu: [{ art: "menu", text: "menu" }],
+    mac: [{ art: "mac", text: "mac" }],
   };
   const steps = $derived(method ? (STEPS[method] ?? []) : []);
   const desktop = $derived(method === "mac" || (method === "prompt" && !matchMedia("(pointer: coarse)").matches));
@@ -64,18 +65,18 @@
       <InstallArt kind="hero" class={["mx-auto", (STEPS[method]?.length ?? 0) > 1 ? "max-w-[15rem]" : "max-w-[24rem]"]} />
     </div>
     <div class="px-5 pt-4 pb-[calc(1.25rem+var(--inset-bottom))]">
-      <h2 id="install-title" class="mt-0 mb-2">Asenna Bläkkiskili sovellukseksi</h2>
+      <h2 id="install-title" class="mt-0 mb-2">{T.install.title}</h2>
       <ul class="my-3 grid gap-1.5 p-0 [&_svg]:mt-0.5 [&_svg]:text-positive">
         {#if desktop}
-          <li class="flex gap-2"><Icon name="check" /> Aukeaa omaan ikkunaansa Dockista tai tehtäväpalkista, ilman selaimen välilehtiä.</li>
+          <li class="flex gap-2"><Icon name="check" /> {T.install.own_window}</li>
         {:else}
-          <li class="flex gap-2"><Icon name="check" /> Aukeaa aloitusnäytöltä yhdellä napautuksella, koko näytölle ilman selaimen palkkeja.</li>
+          <li class="flex gap-2"><Icon name="check" /> {T.install.one_tap}</li>
         {/if}
         {#if method === "prompt"}
           <!-- the manifest's shortcuts: Android and Chromium on computers show them -->
-          <li class="flex gap-2"><Icon name="check" /> {desktop ? "Kuvakkeen valikosta (hiiren oikea painike)" : "Kun pidät kuvaketta pohjassa,"} pääset suoraan lisäämään juoman, päiväkirjaan tai ryhmiin.</li>
+          <li class="flex gap-2"><Icon name="check" /> {desktop ? T.install.shortcuts_desktop : T.install.shortcuts_touch}</li>
         {/if}
-        <li class="flex gap-2"><Icon name="check" /> Ei sovelluskauppaa eikä latausta: sovellus on tämä sama sivusto ja päivittyy itsestään.</li>
+        <li class="flex gap-2"><Icon name="check" /> {T.install.no_store}</li>
       </ul>
 
       {#if steps.length}
@@ -85,7 +86,7 @@
               <div class="rounded-md border border-line-soft bg-surface-2 p-2"><InstallArt kind={step.art} class="mx-auto max-w-[22rem]" /></div>
               <p class="m-0 flex gap-2.5">
                 {#if steps.length > 1}<span class="grid size-6 flex-none place-items-center rounded-full bg-brand-4 text-sm font-bold text-white">{i + 1}</span>{/if}
-                <span>{step.text}</span>
+                <span>{T.install.steps[step.text]}</span>
               </p>
             </li>
           {/each}
@@ -95,20 +96,20 @@
       {#if method === "ios" && separateStorage()}
         <p class="notice text-sm">
           {#if session.local}
-            Asennettu sovellus ei näe tämän Safarin tietoja: tällä laitteella olevat juomasi eivät siirry sinne. Siirrä ne ensin verkkoon Asetuksissa.
+            {T.install.separate_local}
           {:else}
-            Sovellus aukeaa ensimmäisellä kerralla kirjautumattomana: kirjaudu siinä kerran samalla tavalla kuin täällä.
+            {T.install.separate}
           {/if}
         </p>
       {/if}
 
       <div class="mt-4 flex flex-wrap items-center gap-2.5">
         {#if method === "prompt"}
-          <button class="btn btn-primary" disabled={busy || !install.prompt} onclick={installNow}><Icon name="download" /> Asenna</button>
+          <button class="btn btn-primary" disabled={busy || !install.prompt} onclick={installNow}><Icon name="download" /> {T.install.install}</button>
         {:else}
-          <button class="btn btn-primary" onclick={() => closePopup("done")}><Icon name="check" /> Selvä</button>
+          <button class="btn btn-primary" onclick={() => closePopup("done")}><Icon name="check" /> {T.install.ok}</button>
         {/if}
-        <button class="btn btn-ghost" onclick={() => closePopup("later")}>{install.open === "settings" ? "Sulje" : "Ei nyt"}</button>
+        <button class="btn btn-ghost" onclick={() => closePopup("later")}>{install.open === "settings" ? T.install.close : T.install.not_now}</button>
       </div>
     </div>
   {/if}

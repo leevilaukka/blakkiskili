@@ -51,7 +51,15 @@ export interface Me {
    * a local account, which queues nothing.
    */
   outboxTag?: string;
+  /**
+   * The account's language, for the bots and the site alike (PATCH /api/me sets it). None for a
+   * local account, whose language is this browser's choice.
+   */
+  locale?: Locale;
 }
+
+/** The languages of the bots and the site. */
+export type Locale = "fi" | "en";
 
 export interface MeRestriction {
   scope: RestrictionScope;
@@ -149,6 +157,8 @@ export interface SignupRequest {
   height: number;
   gender: Gender;
   acceptTerms: true;
+  /** The site's language, which becomes the account's; Finnish when left out. */
+  locale?: Locale;
   /** Signing up with a passkey: the browser's answer to /api/auth/passkey/signup/options. */
   passkey?: unknown;
 }
@@ -224,6 +234,8 @@ export interface ProductItem {
 export interface PresetItem {
   id: string;
   name: string;
+  /** The English name of a preset named in words ("Cider 33cl 4.7%"). */
+  nameEn?: string;
   standardDrinks: number;
   kcal: number;
   category: "miedot" | "viinit" | "shotit";

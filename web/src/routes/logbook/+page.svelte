@@ -1,5 +1,6 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { drinksKey } from "#lib/prefetch.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
@@ -31,14 +32,9 @@
   // The filters live in the address (?range=&from=&to=&q=), so a view can be bookmarked and
   // survives a reload. Days are the browser's: the API takes plain timestamps.
 
-  const RANGES = [
-    { id: "7", label: "7 päivää" },
-    { id: "30", label: "30 päivää" },
-    { id: "365", label: "Vuosi" },
-    { id: "all", label: "Kaikki" },
-    { id: "custom", label: "Oma väli" },
-  ] as const;
-  type Range = (typeof RANGES)[number]["id"];
+  const RANGE_IDS = ["7", "30", "365", "all", "custom"] as const;
+  type Range = (typeof RANGE_IDS)[number];
+  const RANGES = $derived(RANGE_IDS.map((id) => ({ id, label: T.logbook.ranges[id] })));
   const DEFAULT_RANGE: Range = "30"; // also logbookDefault in #lib/prefetch.ts
   /** A pause this long starts a new session, as on the front page (SESSION_GAP_MS). */
   const SESSION_GAP_MS = 6 * 3_600_000;
@@ -73,7 +69,7 @@
     if (range !== "custom") return { ...base, from: addDays(today, 1 - Number(range)) };
     const from = parseDay(fromDay);
     const to = parseDay(toDay);
-    if (from !== undefined && to !== undefined && from > to) return "Alkupäivä on loppupäivän jälkeen.";
+    if (from !== undefined && to !== undefined && from > to) return T.logbook.from_after_to;
     return { ...base, from, to: to === undefined ? undefined : addDays(to, 1) };
   });
 
@@ -198,13 +194,13 @@
       if (pinned) {
         favorites = keep("favorites", (await api.unpinFavorite(pinned.id)).favorites);
         haptic("light");
-        notice = `Poistettu suosikeista: ${pinned.description}`;
+        notice = fill(T.logbook.unpinned, { drink: pinned.description });
         return;
       }
       const r = await api.pinFavorite(d.id);
       favorites = keep("favorites", r.favorites);
       notice =
-        r.result === "added" ? `Lisätty suosikkeihin: ${d.description}` : r.result === "exists" ? "Tämä on jo suosikeissa." : `Suosikkeja voi olla enintään ${r.max}. Poista ensin joku Juo-sivulla.`;
+        r.result === "added" ? fill(T.logbook.pin_added, { drink: d.description }) : r.result === "exists" ? T.logbook.pin_exists : fill(T.logbook.favorites_full, { max: r.max });
       if (r.result === "added") {
         haptic("success");
         await tick(); // its star is the filled one now
@@ -237,15 +233,15 @@
     menu = null;
     busy = true;
     error = "";
-    const note = pendingNote(`Lisätty: ${d.description}`);
+    const note = pendingNote(fill(T.parts.note.added, { drink: d.description }));
     haptic("success");
     try {
       const result = await logDrink({ kind: "again", drinkId: d.id }, d.description);
       if (result.queued) {
-        settleNote(note, `Tallennettu, lähtee kun yhteys palaa: ${d.description}`, { undo: true, queued: { key: result.queued.key, label: d.description } });
+        settleNote(note, fill(T.parts.note.queued, { drink: d.description }), { undo: true, queued: { key: result.queued.key, label: d.description } });
         return;
       }
-      settleNote(note, `Lisätty: ${result.drink.description}`, { undo: true });
+      settleNote(note, fill(T.parts.note.added, { drink: result.drink.description }), { undo: true });
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "logbook" }));
       await load(filter);
     } catch (e) {
@@ -259,7 +255,7 @@
 
   /** A swipe's Poista was asked already (the row had to be opened on it first). */
   async function remove(d: DrinkItem, asked = false) {
-    if (!asked && !(await ask({ text: `Poistetaanko ${d.description} (${dateLabel(d.createdAt)} klo ${clock(d.createdAt)})?`, ok: "Poista", danger: true }))) return;
+    if (!asked && !(await ask({ text: fill(T.logbook.delete_ask, { drink: d.description, when: fill(T.logbook.when, { date: dateLabel(d.createdAt), time: clock(d.createdAt) }) }), ok: T.logbook.delete, danger: true }))) return;
     haptic("light");
     busy = true;
     removing = d.id;
@@ -327,25 +323,24 @@
   function dateLabel(ms: number) {
     const d = new Date(ms);
     const sameYear = d.getFullYear() === new Date().getFullYear();
-    return d.toLocaleDateString("fi-FI", { weekday: "short", day: "numeric", month: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+    return d.toLocaleDateString(intlLocale(), { weekday: "short", day: "numeric", month: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
   }
-  const count = (n: number) => (n === 1 ? "1 juoma" : `${n} juomaa`);
 </script>
 
-<svelte:head><title>Päiväkirja · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.logbook.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
     <div class="mb-5">
-      <h1 use:largeTitle>Juomapäiväkirja</h1>
-      <p class="mt-1.5 mb-0 text-lg text-secondary">Kaikki merkitsemäsi juomat illoittain. Rajaa ajan tai juoman nimen mukaan.</p>
+      <h1 use:largeTitle={T.logbook.heading}>{T.logbook.heading}</h1>
+      <p class="mt-1.5 mb-0 text-lg text-secondary">{T.logbook.intro}</p>
       {#if !session.local}
-        <p class="mt-2 mb-0"><a href="/calibrate">Alkometrimittaukset ja vertailu arvioon (kalibrointi) →</a></p>
+        <p class="mt-2 mb-0"><a href="/calibrate">{T.logbook.calibration}</a></p>
       {/if}
     </div>
 
-    <section class="card card-panel grid gap-3" aria-label="Rajaukset">
-      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Aikaväli">
+    <section class="card card-panel grid gap-3" aria-label={T.logbook.filters}>
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label={T.logbook.range}>
         {#each RANGES as r (r.id)}
           <button
             class="btn btn-sm aria-pressed:border-brand-4 aria-pressed:bg-brand-4 aria-pressed:font-bold aria-pressed:text-white"
@@ -356,18 +351,18 @@
       </div>
       {#if range === "custom"}
         <div class="grid grid-cols-2 gap-3">
-          <label class="grid gap-1.25">Alkaen
-            <TextField kind="date" value={fromDay} max={toDay || undefined} label="Alkaen (pp.kk.vvvv)" onchange={(v) => setParams({ from: v || undefined })} />
+          <label class="grid gap-1.25">{T.logbook.from}
+            <TextField kind="date" value={fromDay} max={toDay || undefined} label={T.logbook.from_label} onchange={(v) => setParams({ from: v || undefined })} />
           </label>
-          <label class="grid gap-1.25">Asti
-            <TextField kind="date" value={toDay} min={fromDay || undefined} label="Asti (pp.kk.vvvv)" onchange={(v) => setParams({ to: v || undefined })} />
+          <label class="grid gap-1.25">{T.logbook.to}
+            <TextField kind="date" value={toDay} min={fromDay || undefined} label={T.logbook.to_label} onchange={(v) => setParams({ to: v || undefined })} />
           </label>
         </div>
       {/if}
       <div class="relative flex items-center">
         <Icon name="search" class="pointer-events-none absolute left-2.75 text-muted" />
-        <label class="sr-only" for="q">Hae juoman nimellä</label>
-        <input id="q" class="pl-8.75" type="search" placeholder="Hae juoman nimellä, esim. karhu" bind:value={search} oninput={onSearch} autocomplete="off" maxlength="80" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
+        <label class="sr-only" for="q">{T.logbook.search_label}</label>
+        <input id="q" class="pl-8.75" type="search" placeholder={T.logbook.search_placeholder} bind:value={search} oninput={onSearch} autocomplete="off" maxlength="80" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown={blurOnEnter} />
       </div>
     </section>
 
@@ -376,10 +371,10 @@
 
     {#if totals}
       <div class={["my-4 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5", !kept && "animate-fade-in"]} aria-live="polite">
-        <Stat label="Juomia" value={totals.count} format={whole} />
-        <Stat label="Annoksia" value={totals.standardDrinks} format={decimal1} sub={totals.sessions > 1 ? `${decimal1(totals.standardDrinks / totals.sessions)} / kerta` : undefined} />
-        <Stat label="Juomakertoja" value={totals.sessions} format={whole} />
-        <Stat label="Energia" value={totals.kcal} format={whole} unit="kcal" sub={totals.unknownKcal ? `+ ${totals.unknownKcal} ilman tietoa` : undefined} />
+        <Stat label={T.logbook.drinks} value={totals.count} format={whole} />
+        <Stat label={T.logbook.standard_drinks} value={totals.standardDrinks} format={decimal1} sub={totals.sessions > 1 ? fill(T.logbook.per_session, { n: decimal1(totals.standardDrinks / totals.sessions) }) : undefined} />
+        <Stat label={T.logbook.sessions} value={totals.sessions} format={whole} />
+        <Stat label={T.logbook.energy} value={totals.kcal} format={whole} unit="kcal" sub={totals.unknownKcal ? fill(T.logbook.unknown_kcal, { n: totals.unknownKcal }) : undefined} />
       </div>
     {/if}
 
@@ -392,10 +387,10 @@
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
             <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}
-              <span class="ml-1.5 font-medium text-secondary tabular-nums">klo {clock(s.start)}{#if s.end !== s.start}–{clock(s.end)}{/if}</span>
+              <span class="ml-1.5 font-medium text-secondary tabular-nums">{fill(T.logbook.at, { time: clock(s.start) + (s.end !== s.start ? `–${clock(s.end)}` : "") })}</span>
             </h2>
             <span class="whitespace-nowrap text-secondary tabular-nums">
-              {[count(s.drinks.length), `${decimal1(s.standardDrinks)} ann.`, s.kcal ? `${s.kcal} kcal` : ""].filter(Boolean).join(" · ")}
+              {[T.logbook.count(s.drinks.length), fill(T.logbook.std_short, { n: decimal1(s.standardDrinks) }), s.kcal ? `${s.kcal} kcal` : ""].filter(Boolean).join(" · ")}
             </span>
           </header>
           <ul>
@@ -403,23 +398,23 @@
               {@const pinned = favoriteOf(d, favorites)}
               <!-- edge to edge of the card, so what a swipe uncovers fills the width -->
               <li class="-mx-4" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
-                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel="Poista {d.description}" onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)} onmenu={() => (menu = d)}>
+                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel={fill(T.logbook.delete_drink, { drink: d.description })} onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)} onmenu={() => (menu = d)}>
                 <div data-drink={d.id} class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5">
                 <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                 <span class="wrap-anywhere">{d.description}</span>
-                <span class="whitespace-nowrap text-secondary tabular-nums">{decimal1(d.standardDrinks)} ann.</span>
+                <span class="whitespace-nowrap text-secondary tabular-nums">{fill(T.logbook.std_short, { n: decimal1(d.standardDrinks) })}</span>
                 <button
                   class="btn btn-ghost btn-sm btn-icon"
                   data-star
                   disabled={busy}
                   onclick={(e) => toggleFavorite(d, e.currentTarget)}
                   aria-pressed={!!pinned}
-                  aria-label={pinned ? `Poista suosikeista: ${d.description}` : `Lisää suosikiksi: ${d.description}`}
-                  title={pinned ? "Suosikeissa (poista)" : "Lisää suosikiksi"}
+                  aria-label={fill(pinned ? T.logbook.unpin_drink : T.logbook.pin_drink, { drink: d.description })}
+                  title={pinned ? T.logbook.pinned : T.logbook.pin}
                 >
                   {#if pinned}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
                 </button>
-                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d)} aria-label="Poista {d.description}" title="Poista">
+                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d)} aria-label={fill(T.logbook.delete_drink, { drink: d.description })} title={T.logbook.delete}>
                   <Icon name="trash" />
                 </button>
                 </div>
@@ -428,31 +423,31 @@
             {/each}
           </ul>
           <details class="border-t border-line-soft pt-2 pb-3" ontoggle={(e) => openChart(s, e.currentTarget.open)}>
-            <summary class="cursor-pointer font-semibold">Promillekäyrä</summary>
+            <summary class="cursor-pointer font-semibold">{T.logbook.chart}</summary>
             {#if charts[s.key] === "loading" || charts[s.key] === undefined}
-              <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+              <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
             {:else if charts[s.key] === null}
-              <p class="text-danger">Käyrää ei voitu ladata.</p>
+              <p class="text-danger">{T.logbook.chart_failed}</p>
             {:else if (charts[s.key] as ChartData).lines.length}
-              <p class="my-1.5 text-[0.9rem] text-secondary">Arvio nykyisillä paino- ja pituustiedoillasi.</p>
+              <p class="my-1.5 text-[0.9rem] text-secondary">{T.logbook.chart_note}</p>
               <Chart data={charts[s.key] as ChartData} legend={false} />
             {:else}
-              <p class="text-secondary">Arvio ei nouse tällä kerralla mitattavaksi.</p>
+              <p class="text-secondary">{T.logbook.chart_flat}</p>
             {/if}
           </details>
         </section>
       {:else}
         {#if totals}
           <p class="my-2 text-secondary">
-            {#if q}Ei juomia haulla ”{q}” tällä aikavälillä.{:else}Ei juomia tällä aikavälillä.{/if}
+            {#if q}{fill(T.logbook.none_search, { q })}{:else}{T.logbook.none}{/if}
           </p>
         {:else if loading}
-          <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+          <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
         {/if}
       {/each}
 
       {#if next}
-        <button class="btn justify-self-center" disabled={loadingMore} onclick={more}>{loadingMore ? "Ladataan…" : "Näytä vanhemmat"}</button>
+        <button class="btn justify-self-center" disabled={loadingMore} onclick={more}>{loadingMore ? T.layout.loading : T.logbook.older}</button>
       {/if}
     </div>
   </div>
@@ -464,10 +459,10 @@
     {@const pinned = favoriteOf(d, favorites)}
     <div class="px-5 pt-3 pb-5 min-[40rem]:pt-5">
       <p id="drink-menu-title" class="m-0 text-lg font-bold wrap-anywhere">{d.description}</p>
-      <p class="m-0 text-secondary">{dateLabel(d.createdAt)} klo {clock(d.createdAt)} · {decimal1(d.standardDrinks)} annosta</p>
+      <p class="m-0 text-secondary">{fill(T.logbook.when, { date: dateLabel(d.createdAt), time: clock(d.createdAt) })} · {fill(T.logbook.std_long, { n: decimal1(d.standardDrinks) })}</p>
       <!-- full-width rows on phones, as the systems' own action sheets; Peruuta last -->
       <div class="mt-4 grid gap-2">
-        <button class="btn btn-primary justify-start" disabled={busy} onclick={() => again(d)}><Icon name="repeat" /> Juo sama uudelleen</button>
+        <button class="btn btn-primary justify-start" disabled={busy} onclick={() => again(d)}><Icon name="repeat" /> {T.logbook.again}</button>
         <button
           class="btn justify-start"
           disabled={busy}
@@ -476,7 +471,7 @@
             void toggleFavorite(d, rowOf(d));
           }}
         >
-          {#if pinned}<Icon name="star-filled" class="text-star" /> Poista suosikeista{:else}<Icon name="star" /> Lisää suosikiksi{/if}
+          {#if pinned}<Icon name="star-filled" class="text-star" /> {T.logbook.unpin}{:else}<Icon name="star" /> {T.logbook.pin}{/if}
         </button>
         <button
           class="btn btn-danger justify-start"
@@ -486,9 +481,9 @@
             void remove(d);
           }}
         >
-          <Icon name="trash" /> Poista
+          <Icon name="trash" /> {T.logbook.delete}
         </button>
-        <button class="btn" onclick={() => (menu = null)}>Peruuta</button>
+        <button class="btn" onclick={() => (menu = null)}>{T.parts.cancel}</button>
       </div>
     </div>
   {/if}

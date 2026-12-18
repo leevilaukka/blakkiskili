@@ -5,6 +5,7 @@ import type { ErrorReporter } from "../../ops/errors.ts";
 import type { SourceMaps } from "../sourcemaps.ts";
 import type { BunRequest, Server } from "bun";
 import type { Config } from "../../config.ts";
+import type { Locale } from "../../i18n.ts";
 import type { IdentityRef } from "../../services/identities.ts";
 import type { LoginProvider } from "../../../shared/api.ts";
 import type { FlowStore } from "../authflows.ts";
@@ -43,6 +44,11 @@ export interface WebAppOptions {
    * null when Telegram refused (they never started the bot, or blocked it). Absent without the bot.
    */
   uploadPhoto?: (telegramUserId: number, png: Uint8Array) => Promise<string | null>;
+  /**
+   * A language chosen on the site, for the "/" menu of the person's private chat with the bot
+   * (src/bot/personalmenus.ts). Absent without the bot.
+   */
+  telegramMenu?: (telegramUserId: number, locale: Locale) => Promise<void>;
   /** Public origin, e.g. "https://kili.example.com" (no trailing slash). */
   origin: string;
   /** Alko's product photos, fetched by the server (see photos.ts); tests pass a fake fetch. */
@@ -67,8 +73,8 @@ export interface WebAppOptions {
   sourceMaps?: SourceMaps;
   /** Sends a Telegram HTML message to an account, in private (an adder was verified). False if it couldn't. Never throws. */
   messageAccount?: (accountId: string, html: string) => Promise<boolean>;
-  /** The help, terms and privacy texts as Telegram HTML (bot/context.ts docsHtml), shown at /help, /terms and /privacy. */
-  docs?: Record<string, string>;
+  /** The help, terms and privacy texts as Telegram HTML in each language (bot/context.ts docsByLocale), shown at /help, /terms and /privacy. */
+  docs?: Record<Locale, Record<string, string>>;
   /** Sign-in methods besides Telegram (Config.auth); none when left out. */
   auth?: Config["auth"];
   /** Google and Microsoft OIDC endpoints; tests pass a fake. */

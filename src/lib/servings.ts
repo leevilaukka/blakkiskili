@@ -255,8 +255,6 @@ export function resolveServing(drink: CatalogDrink, key: string): Serving | unde
   return "serving" in r ? r.serving : undefined;
 }
 
-/** "0.9 annosta" */
-export const standardDrinksText = (s: Serving) => `${s.standardDrinks.toFixed(1)} annosta`;
 
 /** "24,90 €" */
 export const euros = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;

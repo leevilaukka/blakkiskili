@@ -19,6 +19,7 @@ import type {
   DrinkItem,
   DocBlock,
   DocPage,
+  Locale,
   DrinkLog,
   Favorites,
   ImportOutcome,
@@ -51,6 +52,7 @@ import type {
 import { localApi } from "./local/backend.ts";
 import { LocalError } from "./local/core.ts";
 import { session } from "./session.svelte.ts";
+import { T } from "./i18n.svelte.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -99,14 +101,14 @@ let config: Promise<Config> | null = null;
 
 const server = {
   config: () => (config ??= request<Config>("GET", "/api/config").catch((e) => ((config = null), Promise.reject(e)))),
-  docs: (page: DocPage) => request<{ blocks: DocBlock[] }>("GET", `/api/docs/${page}`),
+  docs: (page: DocPage, locale: Locale) => request<{ blocks: DocBlock[] }>("GET", `/api/docs/${page}?lang=${locale}`),
   favorites: () => request<Favorites>("GET", "/api/favorites"),
   pinFavorite: (drinkId: number) => request<Favorites>("POST", "/api/favorites", { drinkId }),
   unpinFavorite: (id: number) => request<Favorites>("DELETE", `/api/favorites/${id}`),
   importFile: (text: string) => postText<ImportOutcome>("/api/account/import", text),
   deleteAccount: () => request<{ ok: true }>("DELETE", "/api/account", { confirm: true }),
   me: () => request<Me>("GET", "/api/me"),
-  patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender">>) => request<Me>("PATCH", "/api/me", changes),
+  patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender" | "locale">>) => request<Me>("PATCH", "/api/me", changes),
   dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
   products: (q: string) => request<{ products: ProductItem[] }>("GET", `/api/products?q=${encodeURIComponent(q)}`),
   /** One drink by its number (a shared link, routes/share). */
@@ -262,93 +264,8 @@ function withLocal<T extends Record<string, Fn>>(calls: T): T {
 
 export const api = withLocal(server);
 
-/** Finnish texts for the error codes the API returns. */
+/** The text for an error code the API returns, in the site's language. */
 export function errorText(e: unknown): string {
   const code = e instanceof ApiError ? e.code : "network";
-  const texts: Record<string, string> = {
-    unauthorized: "Istunto on päättynyt. Kirjaudu uudelleen.",
-    rate_limited: "Liian monta pyyntöä, yritä hetken päästä uudelleen.",
-    invalid_amount: "Tarkista määrä ja prosentti.",
-    too_much: "Alkoholin määrä on liian suuri. Tarkista numerot.",
-    unknown_preset: "Tuntematon juoma.",
-    unknown_product: "Tuotetta ei löytynyt.",
-    nothing_to_undo: "Ei peruttavaa juomaa.",
-    nothing_to_repeat: "Ei aiempaa juomaa toistettavaksi.",
-    invalid_weight: "Paino ei kelpaa.",
-    invalid_height: "Pituus ei kelpaa.",
-    not_registered: "Tällä Telegram-tilillä ei ole tunnusta. Luo tunnus ensin botissa (/start).",
-    invalid_link: "Linkki on vanhentunut tai jo käytetty. Lähetä botille /web saadaksesi uuden.",
-    bad_signature: "Telegram-kirjautumista ei voitu vahvistaa.",
-    expired: "Kirjautuminen vanheni. Yritä uudelleen.",
-    invalid_name: "Nimi ei kelpaa (1–40 merkkiä).",
-    too_many_groups: "Sinulla on jo liian monta ryhmää.",
-    too_many_screens: "Tällä on jo liian monta näyttölinkkiä. Peru joku niistä ensin.",
-    too_many_streams: "Liian monta avointa välilehteä.",
-    invalid_invite: "Kutsu on vanhentunut tai väärä. Pyydä uusi kutsulinkki.",
-    already_member: "Olet jo tässä ryhmässä.",
-    group_full: "Ryhmä on täynnä.",
-    not_owner: "Vain ryhmän perustaja voi tehdä tämän.",
-    not_admin: "Vain ryhmän perustaja tai ylläpitäjä voi tehdä tämän.",
-    not_inviter: "Pikakutsuja ja näyttölinkkejä voivat luoda ryhmän perustaja, ylläpitäjät ja kutsujat.",
-    telegram_group: "Telegram-ryhmää hallitaan Telegramissa.",
-    use_leave: "Poistu ryhmästä omalla painikkeella.",
-    invalid_screen: "Näyttölinkki on vanhentunut tai peruttu.",
-    not_found: "Ei löytynyt.",
-    invalid_barcode: "Viivakoodi ei kelpaa. Tarkista numerot.",
-    barcode_rate_limited: "Viivakoodeja on haettu juuri paljon. Kokeile hetken päästä uudelleen.",
-    barcode_unavailable: "Viivakoodin haku ei onnistunut juuri nyt. Kokeile myöhemmin uudelleen.",
-    barcodes_off: "Viivakoodit eivät ole käytössä.",
-    invalid_kind: "Valitse, mikä juoma on kyseessä.",
-    invalid_product_name: "Nimen pitää olla 1–60 merkkiä.",
-    invalid_size: "Koon pitää olla 1 cl – 5 l.",
-    invalid_abv: "Alkoholiprosentin pitää olla 1–99 %.",
-    invalid_kcal: "Energian pitää olla 0–999 kcal / 100 ml, tai jätä kenttä tyhjäksi.",
-    no_serving: "Tästä ei saa järkevän kokoista annosta. Tarkista koko ja prosentti.",
-    in_catalogue: "Viivakoodi löytyy Alkon valikoimasta, joten sille ei voi lisätä omaa tuotetta.",
-    not_allowed: "Vain tuotteen lisääjä tai ylläpitäjä voi muuttaa sitä.",
-    too_many_products: "Olet lisännyt jo niin monta tuotetta, ettei enempää voi lisätä. Ylläpitäjät voivat vahvistaa tunnuksesi, jolloin rajaa ei ole.",
-    products_full: "Tuotteita on lisätty jo niin paljon, ettei uusia voi lisätä juuri nyt. Kerro ylläpitäjille.",
-    invalid_report: "Kirjoita viesti, enintään 300 merkkiä.",
-    too_many_reports: "Sinulla on jo monta käsittelemätöntä ilmoitusta. Kokeile uudelleen, kun ylläpitäjät ovat käsitelleet niitä.",
-    suspended: "Ylläpitäjä on estänyt tunnuksesi käytön.",
-    products_restricted: "Ylläpitäjä on estänyt sinulta tuotteiden lisäämisen ja muokkaamisen.",
-    reports_restricted: "Ylläpitäjä on estänyt sinulta virheilmoitusten lähettämisen.",
-    invalid_login: "Anna Telegram-käyttäjän numero tai discord:numero.",
-    admin: "Ylläpitäjän tunnusta ei voi rajoittaa.",
-    invalid_time: "Ajan pitää olla enintään viikon takaa, eikä tulevaisuudessa.",
-    no_telegram: "Tälle tunnukselle ei löydy Telegram-kirjautumista, jota tietojen lataus ja tuonti tarvitsevat.",
-    // Sign-in, sign-up and logins
-    cancelled: "Kirjautuminen keskeytettiin.",
-    invalid_state: "Kirjautuminen vanheni tai aloitettiin toisessa selaimessa. Yritä uudelleen.",
-    provider_failed: "Kirjautumista ei voitu vahvistaa. Yritä uudelleen.",
-    no_signup: "Tunnuksen luominen vanheni. Kirjaudu uudelleen.",
-    terms_not_accepted: "Hyväksy käyttöehdot luodaksesi tunnuksen.",
-    invalid_user_name: "Nimimerkin pitää olla 2–32 merkkiä, eikä se voi alkaa @-merkillä.",
-    invalid_gender: "Valitse sukupuoli.",
-    telegram_name: "Nimesi tulee Telegramista, ja botti pitää sen ajan tasalla.",
-    current_login: "Tällä selaimella on kirjauduttu tällä tavalla. Kirjaudu ensin toisella tavalla, jos haluat poistaa sen.",
-    last_login: "Tunnukseen pitää jäädä ainakin yksi toimiva kirjautumistapa.",
-    already_linked: "Tämä kirjautumistapa on jo tunnuksessasi.",
-    has_account: "Tällä kirjautumisella on jo oma tunnus. Tunnuksia ei voi yhdistää.",
-    platform_taken: "Tunnukseen on jo lisätty toinen samanlainen kirjautuminen. Poista se ensin.",
-    passkey_expired: "Pääsyavaimen pyyntö vanheni. Yritä uudelleen.",
-    passkey_failed: "Pääsyavainta ei voitu vahvistaa.",
-    passkey_exists: "Tämä pääsyavain on jo käytössä.",
-    unknown_passkey: "Tuntematon pääsyavain. Se on ehkä poistettu tunnuksesta.",
-    too_many_passkeys: "Tunnuksella on jo enimmäismäärä pääsyavaimia.",
-    passkey_unsupported: "Tämä selain ei tue pääsyavaimia.",
-    invalid_jam: "Pikakutsu on päättynyt tai linkki on väärä. Pyydä uusi linkki.",
-    local_only: "Tämä tarvitsee verkkotunnuksen. Voit siirtää tietosi verkkoon asetuksista.",
-    local_unavailable: "Tämä selain ei salli tietojen tallentamista laitteelle (esim. yksityinen selaus).",
-    invalid_value: "Lukema ei kelpaa. Tarkista yksikkö ja numero.",
-    invalid_unit: "Valitse yksikkö.",
-    invalid_device: "Alkometrin valmistajan ja mallin pitää olla enintään 60 merkkiä.",
-    invalid_notes: "Muistiinpanot voivat olla enintään 500 merkkiä.",
-    too_many_measurements: "Mittauksia on jo enimmäismäärä. Poista vanhoja ensin.",
-    calibration_not_ready: "Omaa mallia ei voi nyt ottaa käyttöön. Katso syy Kalibrointi-sivulta.",
-    consent_outdated: "Teksti on muuttunut. Lataa sivu uudelleen ja lue se ennen hyväksymistä.",
-    too_big: "Tiedosto on liian suuri.",
-    network: "Yhteys palvelimeen ei toimi.",
-  };
-  return texts[code] ?? "Jokin meni pieleen. Yritä uudelleen.";
+  return T.errors.codes[code] ?? T.errors.other;
 }

@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { T } from "#lib/i18n.svelte.ts";
   import { api, ApiError, errorText, responseError } from "./api.ts";
   import { saveBlob, saveFile } from "./download.ts";
   import { canSendPrepared, haptic, sendPreparedMessage } from "./miniapp.ts";
@@ -34,27 +35,26 @@
     }
   }
 
-  const NOTHING = "Kuvaajassa ei ole nyt mitään jaettavaa.";
 
   async function shareInTelegram() {
     try {
       sendPreparedMessage((await api.prepareChartShare(url.replace(/chart\.png$/, "chart/share"))).id);
       return;
     } catch (e) {
-      if (e instanceof ApiError && e.code === "nothing_to_draw") return showError(NOTHING);
+      if (e instanceof ApiError && e.code === "nothing_to_draw") return showError(T.parts.share.nothing);
       if (e instanceof ApiError && e.code === "rate_limited") throw e;
     }
-    await saveFile(url, "kuvaaja.png");
+    await saveFile(url, T.parts.share.file);
   }
 
   async function draw(): Promise<File | null> {
     const res = await fetch(url, { credentials: "same-origin" });
     if (res.status === 404) {
-      showError(NOTHING);
+      showError(T.parts.share.nothing);
       return null;
     }
     if (!res.ok) throw await responseError(res);
-    return new File([await res.blob()], "kuvaaja.png", { type: "image/png" });
+    return new File([await res.blob()], T.parts.share.file, { type: "image/png" });
   }
 
   async function send(file: File) {
@@ -74,5 +74,5 @@
 </script>
 
 <button class="btn btn-ghost btn-sm" disabled={busy} onclick={share}>
-  <Icon name="share" />{ready ? "Kuva valmis: jaa" : busy ? "Piirretään…" : "Jaa kuvana"}
+  <Icon name="share" />{ready ? T.parts.share.ready : busy ? T.parts.share.drawing : T.parts.share.share}
 </button>

@@ -3,11 +3,13 @@
 // neither the bots nor the website banner repeat it. Transient failures are retried next run.
 // Accounts no channel can reach keep it unseen, for the banner or their next use of a bot.
 
+import { currentLocale, withLocale } from "../i18n.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import type { Services } from "../services/index.ts";
 import { S } from "../strings.ts";
 import { announcementText } from "../web/announcements.ts";
 import { notifyAccount, type NotifyDeps } from "./notify.ts";
+import { announcementIn } from "../services/announcements.ts";
 
 const SEND_INTERVAL_MS = 50;
 
@@ -39,10 +41,15 @@ export async function runAnnouncementJob(
     result.accounts += 1;
 
     for (const [index, a] of due.entries()) {
-      const outcome = await notifyAccount(deps, accountId, {
-        telegram: fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) }),
-        push: { title: S.announcement_push_title, body: announcementText(a.text), url: "/", tag: `announcement-${a.id}` },
+      // In the account's language, with the English text when the announcement has one.
+      const message = withLocale(services.accounts.localeOf(accountId), () => {
+        const text = announcementIn(a, currentLocale());
+        return {
+          telegram: fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(text) }),
+          push: { title: S.announcement_push_title, body: announcementText(text), url: "/", tag: `announcement-${a.id}` },
+        };
       });
+      const outcome = await notifyAccount(deps, accountId, message);
       await sleep(SEND_INTERVAL_MS);
       if (outcome.status === "ok") {
         services.announcements.markSeen(accountId, [a.id]);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
+  import { fill, lang, setLocale, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { LoginProvider } from "../../../../shared/api.ts";
@@ -25,8 +26,7 @@
   const moving = isMoving();
   const oauth = $derived(providers.filter(isOAuthProvider));
   const passkeys = $derived(providers.includes("passkey") && passkeysSupported());
-  const OAUTH_NAMES: Record<OAuthProvider, string> = { discord: "Discordilla", google: "Googlella", microsoft: "Microsoftilla", github: "GitHubilla" };
-  const oauthName = (p: OAuthProvider) => OAUTH_NAMES[p];
+  const oauthName = (p: OAuthProvider) => T.auth.with_oauth[p];
   // The method this browser signed in with last time goes first, apart from the rest.
   let last = $state<LoginProvider | null>(null);
   const options = $derived<LoginProvider[]>(["telegram", ...oauth, ...(passkeys ? (["passkey"] as const) : [])]);
@@ -45,7 +45,7 @@
       const moved = await finishMove();
       if (moved) session.notice = moved;
     } catch (e) {
-      session.notice = `Tietojen siirto ei onnistunut: ${errorText(e)} Yritä uudelleen asetuksista.`;
+      session.notice = fill(T.auth.move_failed, { error: errorText(e) });
     }
     // An invite link opened while signed out is waiting in sessionStorage (see /join).
     let pending: string | null = null;
@@ -139,7 +139,7 @@
       try {
         user = decodeTelegramResult(telegram);
       } catch {
-        error = "Telegram-kirjautuminen keskeytyi. Yritä uudelleen.";
+        error = T.auth.telegram_cancelled;
         return false;
       }
       withTelegram(user);
@@ -192,15 +192,15 @@
 {#snippet option(p: LoginProvider, primary: boolean, wide = false)}
   {@const cls = ["btn justify-center", primary && "btn-primary", wide && "col-span-2"]}
   {#if p === "telegram"}
-    <button class={cls} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}><Icon name={LOGIN_ICONS[p]} /> Telegramilla</button>
+    <button class={cls} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}><Icon name={LOGIN_ICONS[p]} /> {T.auth.with_telegram}</button>
   {:else if p === "passkey"}
-    <button class={cls} onclick={withPasskey}><Icon name={LOGIN_ICONS[p]} /> Pääsyavaimella</button>
+    <button class={cls} onclick={withPasskey}><Icon name={LOGIN_ICONS[p]} /> {T.auth.with_passkey}</button>
   {:else}
     <button class={cls} onclick={() => withProvider(p)}><Icon name={LOGIN_ICONS[p]} /> {oauthName(p)}</button>
   {/if}
 {/snippet}
 
-<svelte:head><title>Kirjaudu · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.auth.title} · Bläkkiskili</title></svelte:head>
 <svelte:window onhashchange={onHashChange} />
 <svelte:document onvisibilitychange={onVisible} />
 
@@ -213,32 +213,32 @@
           Bläkkiskili
         </h1>
         <p class="mx-auto mt-3 max-w-[34rem] text-lg text-secondary min-[52rem]:mx-0">
-          Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.
+          {T.auth.tagline}
         </p>
       </section>
 
       <section class="card card-panel p-5 sm:p-7">
         {#if working}
-          <p role="status">Kirjaudutaan…</p>
+          <p role="status">{T.auth.signing_in}</p>
         {:else}
           {#if moving}
             <div class="notice mb-5">
               <div>
-                <p class="mt-0">Kirjaudu tai luo tunnus siirtääksesi tämän laitteen juomat ja suosikit.</p>
-                <a href="/settings" onclick={() => setMoving(false)}>Peru siirto</a>
+                <p class="mt-0">{T.auth.moving}</p>
+                <a href="/settings" onclick={() => setMoving(false)}>{T.auth.cancel_move}</a>
               </div>
             </div>
           {/if}
 
-          <h2 class="mb-4 mt-0">Kirjaudu sisään tai luo tunnus</h2>
+          <h2 class="mb-4 mt-0">{T.auth.heading}</h2>
           {#if recent}
-            <p class="mb-2 mt-0 text-sm font-semibold text-secondary">Viimeksi käytetty</p>
+            <p class="mb-2 mt-0 text-sm font-semibold text-secondary">{T.auth.recent}</p>
           {/if}
           <div class="grid">{@render option(first, true)}</div>
           {#if others.length}
             <p
               class="my-4 flex items-center gap-3 text-sm text-secondary before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-              {recent ? "tai muulla tavalla" : "tai"}
+              {recent ? T.auth.or_other : T.auth.or}
             </p>
             <!-- An odd one out at the end takes the whole row. -->
             <div class="grid grid-cols-2 gap-2.5">
@@ -251,31 +251,29 @@
           {#if passkeyOffer}
             <div class="notice mt-3">
               <div>
-                <p class="mt-0">Eikö sinulla ole vielä pääsyavainta?</p>
-                <a href="/signup?passkey"><Icon name="key" /> Luo tunnus pääsyavaimella</a>
+                <p class="mt-0">{T.auth.no_passkey}</p>
+                <a href="/signup?passkey"><Icon name="key" /> {T.auth.passkey_signup}</a>
               </div>
             </div>
           {/if}
 
           <div class="mt-6 border-t border-line pt-5">
-            <h3 class="mb-2 text-base">Uusi käyttäjä?</h3>
+            <h3 class="mb-2 text-base">{T.auth.new_user}</h3>
             <p class="text-sm text-secondary">
-              Kun kirjaudut palvelulla ensimmäistä kertaa, pääset luomaan tunnuksen. Tunnuksen voi luoda myös
-              {#if botUsername}<a href="https://t.me/{botUsername}" target="_blank" rel="noopener">Telegram-botissa</a>{:else}Telegram-botissa{/if}{#if passkeys}
-                {" tai "}<a href="/signup?passkey">pääsyavaimella</a>{/if}.
+              {T.auth.new_user_text}
+              {#if botUsername}<a href="https://t.me/{botUsername}" target="_blank" rel="noopener">{T.auth.in_bot}</a>{:else}{T.auth.in_bot}{/if}{#if passkeys}{T.auth.or_passkey_before}<a href="/signup?passkey">{T.auth.or_passkey}</a>{/if}.
             </p>
             {#if localAccounts && !session.local && !moving}
-              <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> Käytä ilman tunnusta</a>
-              <p class="mb-0 mt-2 text-xs text-secondary">Tiedot tallentuvat vain tähän selaimeen. Ryhmien käyttöön tarvitaan tunnus.</p>
+              <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> {T.auth.local}</a>
+              <p class="mb-0 mt-2 text-xs text-secondary">{T.auth.local_note}</p>
             {/if}
           </div>
 
           <!-- The bots' /web: a single-use sign-in link, in a private chat (on a Discord server it opens the group's page). -->
           <details class="mt-5 text-sm text-secondary">
-            <summary class="cursor-pointer">Eikö kirjautuminen onnistu?</summary>
+            <summary class="cursor-pointer">{T.auth.trouble}</summary>
             <p class="mb-0 mt-2">
-              Lähetä Bläkkiskili-botille <code>/web</code> yksityisviestinä Telegramissa{#if discordBot}{" tai Discordissa"}{/if}, niin saat
-              kertakäyttöisen kirjautumislinkin.
+              {@html discordBot ? T.auth.trouble_discord_html : T.auth.trouble_html}
             </p>
           </details>
         {/if}
@@ -284,18 +282,19 @@
     </div>
 
     <section class="card card-panel p-5 sm:p-7" aria-labelledby="overview-title">
-      <h2 id="overview-title" class="mt-0 mb-3 text-xl">Mikä ihmeen Bläkkiskili?</h2>
+      <h2 id="overview-title" class="mt-0 mb-3 text-xl">{T.auth.overview}</h2>
       <p class="mt-0 text-secondary">
-        Bläkkiskili arvioi veren alkoholipitoisuutta kirjaamistasi juomista.
+        {T.auth.overview_text}
       </p>
       <ul class="m-0 grid gap-2 pl-5 text-secondary list-disc sm:grid-cols-2">
-        <li>Kirjaa juomat pikavalinnoilla, haulla tai viivakoodilla.</li>
-        <li>Seuraa illan annoksia, energiaa ja promillekäyrää.</li>
-        <li>Tee ryhmä ja seuraa yhteistä promillekäyrää livenä.</li>
-        <li>Käytä samalla tunnuksella selaimessa ja Telegram-botissa.</li>
+        {#each T.auth.points as point}<li>{point}</li>{/each}
       </ul>
       <p class="mb-0 mt-4 text-sm text-secondary">
-        Arviot ovat vain arvioita, eivät tarkkoja mittaustuloksia. Lue lisää <a href="/help">ohjeista</a>.
+        {T.auth.estimates} <a href="/help">{T.auth.help}</a>.
+      </p>
+      <!-- Signed out, the site follows the browser's languages; this switches it (remembered here). -->
+      <p class="mb-0 mt-3 text-sm">
+        <button class="btn btn-ghost btn-sm" lang={lang.current === "fi" ? "en" : "fi"} onclick={() => setLocale(lang.current === "fi" ? "en" : "fi")}>🌐 {T.auth.other_language}</button>
       </p>
     </section>
   </div>

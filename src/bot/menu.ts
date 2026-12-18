@@ -6,12 +6,14 @@
 import type { BotContext, MenuCtx } from "./context.ts";
 import { contactExtras, privacyPages, privacySummaryHtml, retentionText, termsHtml, webPrivacyText } from "./context.ts";
 import { back, btn, editView, type View } from "./ui.ts";
-import { PLATFORM_NAMES, S, randomDrinkResponse } from "../strings.ts";
+import { PLATFORM_NAMES, S, STRINGS, randomDrinkResponse } from "../strings.ts";
+import { currentLocale, isLocale, LOCALES, switchLocale, type Locale } from "../i18n.ts";
+import { rememberLanguage } from "./language.ts";
 import { formatLinkCode, LINK_CODE_TTL_MS } from "../services/identities.ts";
 import { isPlatform } from "../lib/ids.ts";
 import { MINI_APP_PATH } from "../web/static.ts";
 import { normalizeEan } from "../lib/ean.ts";
-import { CATALOG, findPreset, type DrinkCategory } from "../lib/catalog.ts";
+import { CATALOG, findPreset, presetName, type DrinkCategory } from "../lib/catalog.ts";
 import { dateTime, drinkList, fmt, hoursMinutes, num, raw } from "../lib/format.ts";
 import { alcoholMgFromClPercent, DAY_MS, HOUR_MS, MINUTE_MS, roundTo, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import type { Profile } from "../services/accounts.ts";
@@ -34,7 +36,6 @@ import {
   resolveServing,
   servingDescription,
   splitAmount,
-  standardDrinksText,
   type CatalogDrink,
   type Serving,
 } from "../lib/servings.ts";
@@ -60,8 +61,8 @@ function header(title: string, profile?: Profile | null, ctx?: MenuCtx): string 
   return h;
 }
 
-/** "1 450": rounded to 10 kcal, since it's an estimate. */
-const kcalText = (kcal: number) => (Math.round(kcal / 10) * 10).toLocaleString("fi-FI");
+/** "1 450" ("1,450" in English): rounded to 10 kcal, since it's an estimate. */
+const kcalText = (kcal: number) => (Math.round(kcal / 10) * 10).toLocaleString(currentLocale() === "en" ? "en-GB" : "fi-FI");
 
 /** S.energy.unknown when some drinks have no energy data. */
 const unknownEnergy = (e: Energy) => raw(e.unknown > 0 ? fmt(S.energy.unknown, { count: e.unknown }) : "");
@@ -104,7 +105,7 @@ export function startView(ctx: MenuCtx, notice = ""): View {
       text: header(S.start.title) + prefix + S.start.on_select_nonuser,
       keyboard: [
         [btn(S.register.button, "r"), btn(S.import.button, "i")],
-        [btn(S.help.button, "h")],
+        [btn(S.help.button, "h"), btn(S.language.button, "kl")],
       ],
     };
   }
@@ -141,7 +142,8 @@ export function startView(ctx: MenuCtx, notice = ""): View {
 export function juoView(ctx: MenuCtx, profile: Profile, body: string = S.juo.on_select): View {
   const { drinks } = ctx.kili.services;
   const lastHour = drinks.since(profile.id, ctx.kili.services.deps.now() - HOUR_MS);
-  const latest = drinks.recentUnique(profile.id, 2, S.juo.late.drink_name);
+  // Late entries are stored under the name of the language they were made in.
+  const latest = drinks.recentUnique(profile.id, 2, LOCALES.map((l) => STRINGS[l].juo.late.drink_name));
   const favorites = ctx.kili.services.favorites.list(profile.id);
   const cat = (c: DrinkCategory["id"]) => btn(S.juo[c].button, `jc:${c}`);
   return {
@@ -178,6 +180,9 @@ function productButtonText(d: CatalogDrink, amount?: Serving): string {
   const one = amount ?? (d.servings.length === 1 ? d.servings[0] : undefined);
   return `${emojiFor(d.product)} ${d.name} · ${one ? one.label : `${d.product.abv} %`}`;
 }
+
+/** "0.9 annosta": a serving's standard drinks. */
+export const standardDrinksText = (s: Serving) => fmt(S.standard_drinks, { n: s.standardDrinks.toFixed(1) });
 
 export const servingButtonText = (s: Serving) =>
   [s.label, standardDrinksText(s), s.kcal === null ? null : `${s.kcal} kcal`].filter(Boolean).join(" · ");
@@ -481,7 +486,7 @@ function drankView(ctx: MenuCtx, profile: Profile, drinkName: string): View {
 }
 
 function categoryView(category: DrinkCategory): View {
-  const buttons = category.presets.map((p) => btn(p.name, `d:${p.id}`));
+  const buttons = category.presets.map((p) => btn(presetName(p, currentLocale()), `d:${p.id}`));
   const rows = [];
   for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
   return {
@@ -558,6 +563,7 @@ function settingsView(ctx: MenuCtx, notice = ""): View {
     text: header(S.asetukset.title) + (notice ? notice + "\n\n" : "") + S.asetukset.on_select,
     keyboard: [
       [btn(S.asetukset.muokkaa.button, "am")],
+      [btn(S.language.button, "kl")],
       ...(ctx.kili.config.web.enabled ? [[btn(S.asetukset.nimettomyys.button, "an")]] : []),
       ...(ctx.kili.config.accountLinking ? [[btn(S.asetukset.linkit.button, "al")]] : []),
       [btn(S.asetukset.data.button, "ax")],
@@ -602,6 +608,18 @@ function linksView(ctx: MenuCtx, p: Profile, notice = ""): View {
   return {
     text: header(S.asetukset.title) + (notice ? notice + "\n\n" : "") + fmt(S.asetukset.linkit.on_select, { list: raw(list) }),
     keyboard: [[btn(S.asetukset.linkit.create, "alc")], ...unlink, back("a")],
+  };
+}
+
+// ---------- Language ----------
+
+/** Kieli · Language: the bots' language for this person (src/i18n.ts), the current one ticked. */
+function languageView(ctx: MenuCtx, notice = ""): View {
+  const now = currentLocale();
+  const choice = (l: Locale) => btn(l === now ? S.language.current.replace("{name}", S.language.names[l]) : S.language.names[l], `kl:${l}`);
+  return {
+    text: header(S.language.title) + (notice ? notice + "\n\n" : "") + S.language.on_select,
+    keyboard: [LOCALES.map(choice), back(ctx.kili.profile ? "a" : "s")],
   };
 }
 
@@ -654,8 +672,9 @@ const NODES: Record<string, Handler> = {
   d: withProfile((ctx, p, arg) => {
     const preset = findPreset(arg ?? "");
     if (!preset) return juoView(ctx, p);
-    ctx.kili.services.drinks.add(p.id, preset.mg, preset.name, { kcal: preset.kcal });
-    return drankView(ctx, p, preset.name);
+    const name = presetName(preset, currentLocale());
+    ctx.kili.services.drinks.add(p.id, preset.mg, name, { kcal: preset.kcal });
+    return drankView(ctx, p, name);
   }),
   jl: withProfile((ctx, p, arg) => {
     const source = ctx.kili.services.drinks.get(p.id, Number(arg));
@@ -914,6 +933,19 @@ const NODES: Record<string, Handler> = {
     text: header(S.asetukset.title) + S.asetukset.poista.double_confirm,
     keyboard: [[btn(S.no, "a"), btn(S.yes, "ad2")]],
   })),
+  // Kieli · Language: stored in the account; before there is one, remembered until registration.
+  kl: (ctx, arg) => {
+    const { profile, identityId, services } = ctx.kili;
+    if (!isLocale(arg)) return languageView(ctx);
+    if (profile) services.accounts.setLocale(profile.id, arg);
+    else if (identityId) rememberLanguage(identityId, arg, services.deps.now());
+    // The rest of this update (the view below included) is in the new language.
+    switchLocale(arg);
+    ctx.kili.locale = arg;
+    if (profile) ctx.kili.profile = { ...profile, locale: arg };
+    return profile ? settingsView(ctx, S.language.changed) : startView(ctx, S.language.changed);
+  },
+
   ad2: withProfile((ctx, p) => {
     ctx.kili.services.accounts.delete(p.id);
     ctx.kili.profile = null;
@@ -951,6 +983,8 @@ const NODES: Record<string, Handler> = {
       weight: state.weight,
       height: state.height,
       gender: state.gender,
+      // The language the registration was done in (the platform's, or the one picked).
+      locale: currentLocale(),
     });
     ctx.kili.profile = profile;
     const done = created ? fmt(S.register.created, { name }) : S.register.updated;

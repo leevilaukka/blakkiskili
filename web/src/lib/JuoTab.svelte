@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { fadeIn } from "./fadein.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -218,7 +219,7 @@
     busy = true;
     const label = c.description.replace(/^Toista: /, "");
     // Shown and ticked on the release, before the server answers; the answer settles the note.
-    const note = pendingNote(`Lisätty: ${label}`);
+    const note = pendingNote(fill(T.parts.note.added, { drink: label }));
     haptic("success");
     // The button squashes and springs back with a tick in place of the "+".
     done = true;
@@ -228,10 +229,10 @@
     try {
       const result = await logDrink(c.drink, label);
       if (result.queued) {
-        settleNote(note, `Tallennettu, lähtee kun yhteys palaa: ${result.queued.label}`, { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
+        settleNote(note, fill(T.parts.note.queued, { drink: result.queued.label }), { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
         return;
       }
-      settleNote(note, `Lisätty: ${result.drink.description}`, { undo: true });
+      settleNote(note, fill(T.parts.note.added, { drink: result.drink.description }), { undo: true });
       last = result.drink;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
     } catch (e) {
@@ -274,7 +275,7 @@
       {/each}
     </svg></span
   >
-  <span class="max-w-full truncate">Juo</span>
+  <span class="max-w-full truncate">{T.parts.juo.tab}</span>
 </button>
 
 {#if open}
@@ -290,12 +291,12 @@
         style:animation-delay="120ms"
       >
         {#if !choices.length}
-          Ei vielä pikavalintoja. Lisää suosikkeja Lisää juoma -sivulla.
+          {T.parts.juo.no_choices}
         {:else if pointed}
           <b class="block truncate">{pointed.description}</b>
-          <span class="text-sm text-secondary">{decimal1(pointed.standardDrinks)} ann. · päästä irti</span>
+          <span class="text-sm text-secondary">{fill(T.parts.juo.let_go, { n: decimal1(pointed.standardDrinks) })}</span>
         {:else}
-          Liu'uta juomaan ja päästä irti
+          {T.parts.juo.slide}
         {/if}
       </p>
     </div>

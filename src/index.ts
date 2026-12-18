@@ -8,6 +8,7 @@ import { openDatabase } from "./db/index.ts";
 import { createCrypto } from "./lib/ids.ts";
 import { createServices } from "./services/index.ts";
 import { ALLOWED_UPDATES, createBot, publishCommandMenus } from "./bot/index.ts";
+import { PersonalMenus } from "./bot/personalmenus.ts";
 import { runAnnouncementJob } from "./bot/announcements.ts";
 import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
@@ -79,7 +80,9 @@ const toAdmins = async (html: string) => {
 };
 // Errors nothing else handled, in the bots and the website, reach the admins too (ops/errors.ts).
 const errors = new ErrorReporter({ send: (html) => toAdmins(html), secrets, version: config.version?.commit.slice(0, 7) });
-const bot = createBot(config, services, { notifyAdmins: toAdmins, errors });
+// People's own "/" menus, followed by the bot and by a language chosen on the website.
+const menus = new PersonalMenus(() => bot.api, config);
+const bot = createBot(config, services, { notifyAdmins: toAdmins, errors, menus });
 toTelegramAdmins = (html) => notifyAdmins(bot.api, config.adminIds, html);
 const discordBot = discordApi ? createDiscordBot(config, services, { api: discordApi, notifyAdmins: toAdmins, errors }) : undefined;
 const crashNews = crashLog.start();
@@ -197,6 +200,7 @@ if (config.web.enabled) {
           return null;
         }
       },
+      telegramMenu: (userId, locale) => menus.chosen(userId, locale),
       notifyAdmins: toAdmins,
       errors,
       // Telegram first, then a Discord DM.

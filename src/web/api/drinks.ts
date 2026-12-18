@@ -1,6 +1,9 @@
 // Logging drinks, the logbook, undo and delete.
 
-import { findPreset } from "../../lib/catalog.ts";
+import { findPreset, presetName } from "../../lib/catalog.ts";
+import { currentLocale } from "../../i18n.ts";
+import { plainText } from "../../chartimage.ts";
+import { S } from "../../strings.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../lib/units.ts";
 import { chartLabel } from "../../services/accounts.ts";
@@ -41,7 +44,8 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
     case "preset": {
       const preset = typeof r.id === "string" ? findPreset(r.id) : undefined;
       if (!preset) return fail(404, "unknown_preset");
-      return drinks.add(id, preset.mg, preset.name, { at, kcal: preset.kcal });
+      // In the account's language, as the bots store it (the request runs in it, guards.ts).
+      return drinks.add(id, preset.mg, presetName(preset, currentLocale()), { at, kcal: preset.kcal });
     }
     case "product": {
       const s = typeof r.productId === "string" && typeof r.serving === "string" ? servingDrink(services, r.productId, r.serving) : null;
@@ -57,7 +61,7 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
       }
       const mg = alcoholMgFromClPercent(cl, percent);
       if (isAlcoholAmountOutOfLimits(mg)) return fail(422, "too_much");
-      return drinks.add(id, mg, `Oma juoma - ${cl}cl ${percent}%`, { at });
+      return drinks.add(id, mg, plainText(S.juo.oma.description, { cl: String(cl), vol: String(percent) }), { at });
     }
     case "repeat": {
       const last = drinks.last(id);

@@ -17,6 +17,7 @@
   import { api, ApiError } from "#lib/api.ts";
   import Chart from "#lib/Chart.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import { flip } from "svelte/animate";
   import { fade } from "svelte/transition";
   import CountTo from "#lib/CountTo.svelte";
@@ -52,19 +53,7 @@
   const slots = $derived(slotsByName(view?.chart.lines ?? []));
   const boardIsLegend = $derived(showBoard && boardRows.length > 0 && boardRows.every((m) => slots.has(m.name)));
 
-  const PROBLEMS: Record<string, { title: string; text: string }> = {
-    no_group: {
-      title: "Palvelimella ei ole vielä ryhmää",
-      text: "Ryhmä syntyy, kun joku sanoo palvelimella /moro. Sen jälkeen aktiviteetti näyttää liittyneiden promillet.",
-    },
-    not_in_activity: { title: "Et ole tässä aktiviteetissa", text: "Liity äänikanavan aktiviteettiin ja avaa se uudelleen." },
-    too_many_screens: { title: "Liian monta katsojaa", text: "Ryhmän kuvaajaa katsoo jo niin moni, ettei uusia mahdu. Yritä myöhemmin uudelleen." },
-    off: { title: "Aktiviteetti ei ole käytössä", text: "Tällä palvelimella ei ole Discord-bottia käytössä." },
-    outside: { title: "Avaa Discordissa", text: "Tämä sivu toimii vain Discordin äänikanavan aktiviteettina." },
-    denied: { title: "Kirjautuminen peruttiin", text: "Bläkkiskili tarvitsee Discord-tunnuksesi tunnisteen tarkistaakseen, että olet tässä aktiviteetissa. Avaa aktiviteetti uudelleen." },
-    ended: { title: "Kuvaaja on päättynyt", text: "Aktiviteetti on päättynyt. Avaa se uudelleen." },
-    network: { title: "Yhteys ei toimi", text: "Bläkkiskiliin ei saatu yhteyttä. Avaa aktiviteetti hetken päästä uudelleen." },
-  };
+  const PROBLEMS: Record<string, { title: string; text: string }> = $derived(T.screen.activity.problems);
 
   onMount(() => {
     let stopWatch: (() => void) | undefined;
@@ -168,7 +157,7 @@
 </svelte:head>
 
 {#snippet addButton(extra: string)}
-  <button type="button" class={["btn btn-primary", extra]} onclick={() => (adding = true)}><Icon name="plus" /> Lisää juoma</button>
+  <button type="button" class={["btn btn-primary", extra]} onclick={() => (adding = true)}><Icon name="plus" /> {T.screen.activity.add}</button>
 {/snippet}
 
 <main class={["flex h-screen min-h-0 flex-col overflow-hidden", small ? "gap-1 p-1.5" : "gap-3 p-[clamp(0.75rem,2vw,1.5rem)]"]}>
@@ -178,7 +167,7 @@
       <p class="text-secondary">{problem.text}</p>
     </div>
   {:else if !view}
-    <p class="m-auto text-secondary">{status === "reconnecting" ? "Yhteys katkesi, yritetään uudelleen…" : "Ladataan…"}</p>
+    <p class="m-auto text-secondary">{status === "reconnecting" ? T.screen.activity.reconnecting : T.layout.loading}</p>
   {:else}
     {#if !small}
       <header class="flex items-center justify-between gap-3">
@@ -188,11 +177,11 @@
             {view.title}
           </h1>
           <p class="m-0 text-secondary">
-            Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}
+            {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
           </p>
         </div>
         <div class="flex flex-none gap-2">
-          {#if invite}<button type="button" class="btn" onclick={invite}><Icon name="users" /> Kutsu</button>{/if}
+          {#if invite}<button type="button" class="btn" onclick={invite}><Icon name="users" /> {T.screen.activity.invite}</button>{/if}
           {#if canAdd}{@render addButton("flex-none")}{/if}
         </div>
       </header>
@@ -202,12 +191,12 @@
         {#if view.chart.lines.length}
           <Chart data={view.chart} big legend={!small && !boardIsLegend} fill animate />
         {:else}
-          <p class="flex h-full items-center justify-center text-center text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
+          <p class="flex h-full items-center justify-center text-center text-secondary">{T.screen.no_drinks}</p>
         {/if}
       </section>
       {#if showBoard}
         {#if boardRows.length}
-          <ol class="grid max-h-full gap-1 self-start overflow-hidden" aria-label="Tilanne">
+          <ol class="grid max-h-full gap-1 self-start overflow-hidden" aria-label={T.screen.board}>
             {#each boardRows as m, i (m.name)}
               <li
                 class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-1.5 text-[1.15rem] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
@@ -220,13 +209,13 @@
                 <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
                 <span class="grid justify-items-end leading-tight">
                   <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
-                  <span class="text-[0.65em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> ann.</span>
+                  <span class="text-[0.65em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> {T.screen.std}</span>
                 </span>
               </li>
             {/each}
           </ol>
         {:else}
-          <p class="m-0 self-start text-secondary">Kenelläkään ei ole nyt promilleja.</p>
+          <p class="m-0 self-start text-secondary">{T.screen.nobody}</p>
         {/if}
       {/if}
     </div>
@@ -235,7 +224,7 @@
     {/if}
     {#if !small}
       <footer class="text-xs text-secondary">
-        Nimet ja promillet näkyvät kaikille tämän kanavan aktiviteetissa. Nimettömäksi pääsee komennolla <code>/nimeton</code>. Promillet ovat laskennallisia arvioita.
+        {@html T.screen.activity.footer_html}
       </footer>
     {/if}
   {/if}

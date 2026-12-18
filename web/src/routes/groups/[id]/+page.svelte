@@ -1,6 +1,7 @@
 <script lang="ts">
   import FloatChart from "#lib/FloatChart.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -26,7 +27,6 @@
   import { session } from "#lib/session.svelte.ts";
   import { canSendPrepared, postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
 
-  const KIND_LABEL = { telegram: "Telegram-ryhmä", discord: "Discord-palvelin", web: "Verkkoryhmä" } as const;
 
   const id = page.params.id!;
   // Back on the page: the group as last seen at once, until the stream's first update replaces it.
@@ -148,7 +148,7 @@
       offer = null;
       connect();
     } catch {
-      error = "Liittyminen ei onnistunut. Kokeile hetken päästä uudelleen.";
+      error = T.group.join_failed;
     } finally {
       busy = false;
     }
@@ -162,7 +162,7 @@
       copied = true;
       setTimeout(() => (copied = false), 2000);
     } catch {
-      error = "Kopiointi ei onnistunut. Valitse linkki ja kopioi se käsin.";
+      error = T.group.copy_failed;
     }
   }
 
@@ -174,21 +174,21 @@
     if (morning.getTime() - d.getTime() < 60 * 60 * 1000) morning.setDate(morning.getDate() + 1);
     return (morning.getTime() - d.getTime()) / 3_600_000;
   }
-  const JAM_LENGTHS = [
-    { label: "Aamuun asti", hours: () => untilMorning() },
-    { label: "3 tuntia", hours: () => 3 },
-    { label: "Vuorokauden", hours: () => 24 },
-    { label: "Viikon", hours: () => 7 * 24 },
-  ];
+  const JAM_LENGTHS = $derived([
+    { label: T.group.jam_lengths.morning, hours: () => untilMorning() },
+    { label: T.group.jam_lengths.h3, hours: () => 3 },
+    { label: T.group.jam_lengths.day, hours: () => 24 },
+    { label: T.group.jam_lengths.week, hours: () => 7 * 24 },
+  ]);
   let jamLength = $state(0);
   const jamUrl = $derived(view?.jam ? `${origin()}/liity/${view.jam.code}` : "");
-  const jamText = $derived(view ? `Liity ryhmään ${view.group.name} Bläkkiskilissä: ${jamUrl}` : "");
+  const jamText = $derived(view ? fill(T.group.join_text, { group: view.group.name, url: jamUrl }) : "");
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   // Without the device's share sheet (desktop browsers, Android's webview), "Jaa" offers these.
   const shareTargets = $derived([
     { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(jamText)}` },
-    { label: "Sähköposti", href: `mailto:?${new URLSearchParams({ subject: `Liity ryhmään ${view?.group.name ?? ""}`, body: jamText }).toString().replaceAll("+", "%20")}` },
-    { label: "Tekstiviesti", href: `sms:?&body=${encodeURIComponent(jamText)}` },
+    { label: T.group.email, href: `mailto:?${new URLSearchParams({ subject: fill(T.group.join_subject, { group: view?.group.name ?? "" }), body: jamText }).toString().replaceAll("+", "%20")}` },
+    { label: T.group.sms, href: `sms:?&body=${encodeURIComponent(jamText)}` },
   ]);
 
   // Only in Telegram's Mini App: the bot prepares the invite as a message (the site's invite card
@@ -201,12 +201,12 @@
         return;
       } catch {}
     }
-    postEvent("web_app_open_tg_link", { path_full: `/share/url?${new URLSearchParams({ url: jamUrl, text: `Liity ryhmään ${view?.group.name ?? ""} Bläkkiskilissä` })}` });
+    postEvent("web_app_open_tg_link", { path_full: `/share/url?${new URLSearchParams({ url: jamUrl, text: fill(T.group.join_telegram, { group: view?.group.name ?? "" }) })}` });
   }
 
   const startJam = () => run(async () => (view = await api.startJam(id, JAM_LENGTHS[jamLength]!.hours())));
   const endJam = async () => {
-    if (!(await ask({ text: "Perutaanko pikakutsu? Linkillä ei voi enää liittyä. Jo liittyneet pysyvät ryhmässä.", ok: "Peru pikakutsu", danger: true }))) return;
+    if (!(await ask({ text: T.group.end_ask, ok: T.group.end_ok, danger: true }))) return;
     void run(async () => (view = await api.endJam(id)));
   };
   async function shareJam() {
@@ -236,14 +236,10 @@
     return run(async () => (view = await api.renameGroup(id, rename)));
   };
   const setScreen = (screen: ScreenPresence) => run(async () => (view = await api.setScreenPresence(id, screen)));
-  const SCREEN_CHOICES: { value: ScreenPresence; label: string }[] = [
-    { value: "name", label: "Nimellä" },
-    { value: "anonymous", label: "Nimettömänä (Nimetön 1, 2, …)" },
-    { value: "absent", label: "En lainkaan" },
-  ];
-  const SCREEN_TAGS: Record<ScreenPresence, string | null> = { name: null, anonymous: "nimetön näytöillä", absent: "ei näytöillä" };
+  const SCREEN_CHOICES = $derived((["name", "anonymous", "absent"] as const).map((value: ScreenPresence) => ({ value, label: T.group.presences[value] })));
+  const SCREEN_TAGS = $derived<Record<ScreenPresence, string | null>>({ name: null, ...T.group.screen_tags });
   const remove = async (ref: string, name: string) => {
-    if (!(await ask({ text: `Poistetaanko ${name} ryhmästä?`, ok: "Poista ryhmästä", danger: true }))) return;
+    if (!(await ask({ text: fill(T.group.remove_ask, { name }), ok: T.group.remove_member, danger: true }))) return;
     return run(async () => {
       await api.removeMember(id, ref);
       editing = null;
@@ -252,12 +248,8 @@
   };
 
   // ---------- Roles (web groups) ----------
-  const ROLE_TAGS: Record<GroupRole, string | null> = { owner: "perustaja", admin: "ylläpitäjä", inviter: "kutsuja", member: null };
-  const ROLE_CHOICES: { value: AssignableRole; label: string; hint: string }[] = [
-    { value: "member", label: "Jäsen", hint: "näkee ryhmän" },
-    { value: "inviter", label: "Kutsuja", hint: "voi luoda pikakutsuja ja näyttölinkkejä" },
-    { value: "admin", label: "Ylläpitäjä", hint: "voi myös nimetä ryhmän, poistaa jäseniä ja antaa kutsujan roolin" },
-  ];
+  const ROLE_TAGS = $derived<Record<GroupRole, string | null>>({ ...T.group.role_tags, member: null });
+  const ROLE_CHOICES = $derived((["member", "inviter", "admin"] as const).map((value: AssignableRole) => ({ value, ...T.group.roles[value] })));
   /** The owner or an admin of a web group. */
   const manages = $derived(view?.group.kind === "web" && (view.group.role === "owner" || view.group.role === "admin"));
   /** The owner manages everyone else; an admin manages members and inviters. */
@@ -276,20 +268,20 @@
   }
 
   const leave = async () => {
-    if (!(await ask({ text: "Poistutaanko ryhmästä?", ok: "Poistu", danger: true }))) return;
+    if (!(await ask({ text: T.group.leave_ask, ok: T.group.leave_ok, danger: true }))) return;
     if (await run(() => api.leaveGroup(id))) gone();
   };
   const destroy = async () => {
-    if (!(await ask({ text: "Poistetaanko ryhmä kaikilta? Tätä ei voi perua.", ok: "Poista ryhmä", danger: true }))) return;
+    if (!(await ask({ text: T.group.delete_ask, ok: T.group.delete, danger: true }))) return;
     if (await run(() => api.deleteGroup(id))) gone();
   };
 </script>
 
-<svelte:head><title>{view?.group.name ?? "Ryhmä"} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{view?.group.name ?? T.group.group} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
-  <nav class="mb-3.5 flex items-center gap-1.5 text-base text-secondary" aria-label="Murupolku">
-    <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-fg hover:underline" href="/groups"><Icon name="users" /> Ryhmät</a>
+  <nav class="mb-3.5 flex items-center gap-1.5 text-base text-secondary" aria-label={T.group.breadcrumb}>
+    <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-fg hover:underline" href="/groups"><Icon name="users" /> {T.groups.title}</a>
     {#if view || listed}<Icon name="chevron-right" /><span class="text-fg" aria-current="page">{(view?.group ?? listed)?.name}</span>{/if}
   </nav>
   {#if error}<ErrorToast message={error} />{/if}
@@ -297,20 +289,20 @@
   {#if offer}
     <section class="card card-panel mx-auto mt-6 max-w-[30rem] text-center">
       <div class="mx-auto mb-3 w-fit"><GroupAvatar group={offer} large /></div>
-      <p class="m-0 text-secondary">{KIND_LABEL[offer.kind]}</p>
-      <h1 class="my-1.5 wrap-anywhere">{offer.name ?? KIND_LABEL[offer.kind]}</h1>
+      <p class="m-0 text-secondary">{T.group.kinds[offer.kind]}</p>
+      <h1 class="my-1.5 wrap-anywhere">{offer.name ?? T.group.kinds[offer.kind]}</h1>
       <p class="mt-3 mb-4 text-sm text-secondary">
-        {offer.kind === "telegram" ? "Telegram" : "Discord"} kertoo, että olet tässä ryhmässä, mutta et ole vielä liittynyt siihen Bläkkiskilissä. Liittyneenä näette toistenne promillearviot ja juotujen annosten määrät.
+        {fill(T.group.offer, { platform: offer.kind === "telegram" ? "Telegram" : "Discord" })}
       </p>
-      <button class="btn btn-primary w-full justify-center" disabled={busy} onclick={joinHere}><Icon name="plus" /> Liity ryhmään</button>
+      <button class="btn btn-primary w-full justify-center" disabled={busy} onclick={joinHere}><Icon name="plus" /> {T.group.join}</button>
     </section>
   {:else if notFound}
     <section class="card mx-auto mt-6 max-w-[30rem]">
-      <h1>Ryhmää ei löytynyt</h1>
+      <h1>{T.group.not_found}</h1>
       <p class="text-secondary">
-        Ryhmää ei ole, et ole kirjautunut tilille, jolla pääsisit siihen, tai siihen ei voi liittyä tältä sivulta. Telegram-ryhmään ja Discord-palvelimelle liitytään sanomalla ryhmässä <code>/moro</code>.
+        {@html T.group.not_found_html}
       </p>
-      <a class="btn" href="/groups">Omiin ryhmiin</a>
+      <a class="btn" href="/groups">{T.group.own_groups}</a>
     </section>
   {:else if view || listed}
     {@const group = view?.group ?? listed!}
@@ -318,16 +310,16 @@
       {#if group.photo}<GroupAvatar {group} large />{/if}
       <div class="min-w-0">
         <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
-        <p class="mt-1.5 mb-0 text-lg text-secondary">{group.memberCount} jäsentä · {KIND_LABEL[group.kind]}{#if view} · päivittyy automaattisesti ({clock(view.now)}){/if}</p>
+        <p class="mt-1.5 mb-0 text-lg text-secondary">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}{#if view} · {fill(T.group.updates, { time: clock(view.now) })}{/if}</p>
       </div>
     </div>
 
     {#if !view}
-      {#if !error}<p class="animate-fade-in-late text-secondary">Ladataan…</p>{/if}
+      {#if !error}<p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>{/if}
     {:else}
     <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
-        <section class="card" aria-label="Ryhmän promillekuvaaja">
+        <section class="card" aria-label={T.group.chart}>
           {#if view.chart.lines.length}
             <Chart data={view.chart} animate />
             {#if !session.miniApp || canSendPrepared()}
@@ -337,14 +329,14 @@
               </div>
             {/if}
           {:else}
-            <p class="text-secondary">Kukaan ei ole juonut viimeisen vuorokauden aikana.</p>
+            <p class="text-secondary">{T.group.nobody}</p>
           {/if}
         </section>
 
         <section class="card">
-          <h2>Jäsenet</h2>
+          <h2>{T.group.members}</h2>
           {#if view.members.length > MEMBERS_SHOWN + 2}
-            <input class="mb-2" type="search" bind:value={query} placeholder="Hae jäsentä" aria-label="Hae jäsentä" />
+            <input class="mb-2" type="search" bind:value={query} placeholder={T.group.search_member} aria-label={T.group.search_member} />
           {/if}
           <ul>
             {#each shownMembers as m (m.ref)}
@@ -356,42 +348,42 @@
                 in:fly={{ y: -18, duration: rowMs() * 1.3, easing: backOut }}
               >
                 <span class="wrap-anywhere"
-                  >{m.name}{#if m.isMe} <span class={tag}>sinä</span>{/if}{#if ROLE_TAGS[m.role]} <span class={tag}>{ROLE_TAGS[m.role]}</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]}
+                  >{m.name}{#if m.isMe} <span class={tag}>{T.group.you}</span>{/if}{#if ROLE_TAGS[m.role]} <span class={tag}>{ROLE_TAGS[m.role]}</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]}
                     <span class={tag}>{SCREEN_TAGS[view.group.screen]}</span>{/if}</span
                 >
                 <span class="text-right font-bold whitespace-nowrap tabular-nums"><CountTo value={m.permille} format={permille} />‰</span>
-                <span class="text-right whitespace-nowrap text-secondary tabular-nums">{decimal1(m.standardDrinks12h)} ann. / 12 h</span>
+                <span class="text-right whitespace-nowrap text-secondary tabular-nums">{fill(T.group.std_12h, { n: decimal1(m.standardDrinks12h) })}</span>
                 {#if canEdit(m)}
                   <button
                     class="btn btn-ghost btn-sm btn-icon"
                     disabled={busy}
                     onclick={() => (editing = editing === m.ref ? null : m.ref)}
                     aria-expanded={editing === m.ref}
-                    aria-label="Muokkaa jäsentä {m.name}"
-                    title="Rooli ja poistaminen"><Icon name="edit" /></button
+                    aria-label={fill(T.group.edit_member, { name: m.name })}
+                    title={T.group.edit_title}><Icon name="edit" /></button
                   >
                 {:else}
                   <span></span>
                 {/if}
                 {#if editing === m.ref && canEdit(m)}
                   <div class="col-span-full flex flex-wrap items-end gap-3 rounded-sm bg-surface-1 p-3">
-                    <label class="grid min-w-[12rem] flex-1 gap-1.25">Rooli
+                    <label class="grid min-w-[12rem] flex-1 gap-1.25">{T.group.role}
                       <select value={m.role} disabled={busy} onchange={(e) => setRole(m.ref, e.currentTarget.value as AssignableRole)}>
                         {#each roleChoices as c (c.value)}<option value={c.value}>{c.label} – {c.hint}</option>{/each}
                       </select>
                     </label>
-                    <button class="btn btn-danger btn-sm" disabled={busy} onclick={() => remove(m.ref, m.name)}><Icon name="trash" /> Poista ryhmästä</button>
+                    <button class="btn btn-danger btn-sm" disabled={busy} onclick={() => remove(m.ref, m.name)}><Icon name="trash" /> {T.group.remove_member}</button>
                   </div>
                 {/if}
               </li>
             {/each}
           </ul>
           {#if query.trim() && !shownMembers.length}
-            <p class="text-secondary">Ei hakutuloksia.</p>
+            <p class="text-secondary">{T.group.no_matches}</p>
           {/if}
           {#if !query.trim() && view.members.length > MEMBERS_SHOWN + 2}
             <button class="btn btn-ghost btn-sm mt-2" onclick={() => (allMembers = !allMembers)}>
-              {allMembers ? "Näytä vähemmän" : `Näytä kaikki (${view.members.length})`}
+              {allMembers ? T.group.show_less : fill(T.group.show_all, { n: view.members.length })}
             </button>
           {/if}
         </section>
@@ -400,25 +392,25 @@
       <div class="grid min-w-0 gap-4">
         {#if view.group.kind === "web"}
           <section class="card card-panel">
-            <h2 class="flex items-center gap-2"><Icon name="link" /> Pikakutsu</h2>
+            <h2 class="flex items-center gap-2"><Icon name="link" /> {T.group.jam}</h2>
             {#if !view.canInvite}
-              <p class="text-secondary">Pikakutsuja voivat luoda ryhmän perustaja, ylläpitäjät ja kutsujat. Pyydä heiltä linkki, jos haluat kutsua jonkun.</p>
+              <p class="text-secondary">{T.group.jam_not_allowed}</p>
             {:else if view.jam}
               <p class="text-secondary">
-                Linkillä tai QR-koodilla pääsee ryhmään (tunnuksen voi luoda samalla). {view.jam.startedBy} loi kutsun, ja se on voimassa {dayClock(view.jam.expiresAt, view.now)} asti.
+                {fill(T.group.jam_info, { who: view.jam.startedBy, until: dayClock(view.jam.expiresAt, view.now) })}
               </p>
-              <div class="mx-auto my-4 max-w-[15rem]"><QrCode text={jamUrl} label="QR-koodi ryhmään liittymiseen" /></div>
+              <div class="mx-auto my-4 max-w-[15rem]"><QrCode text={jamUrl} label={T.group.jam_qr} /></div>
               <div class="flex gap-2">
-                <input type="text" readonly value={jamUrl} onfocus={(e) => e.currentTarget.select()} aria-label="Kutsulinkki" />
-                <button class="btn" onclick={() => copy(jamUrl)}><Icon name={copied ? "check" : "copy"} /> {copied ? "Kopioitu" : "Kopioi"}</button>
+                <input type="text" readonly value={jamUrl} onfocus={(e) => e.currentTarget.select()} aria-label={T.group.invite_link} />
+                <button class="btn" onclick={() => copy(jamUrl)}><Icon name={copied ? "check" : "copy"} /> {copied ? T.group.copied : T.group.copy}</button>
               </div>
               <div class="mt-3 flex flex-wrap gap-2">
-                {#if session.miniApp}<button class="btn btn-primary" onclick={shareToTelegram}><Icon name="send" /> Jaa Telegramiin</button>{/if}
+                {#if session.miniApp}<button class="btn btn-primary" onclick={shareToTelegram}><Icon name="send" /> {T.group.share_telegram}</button>{/if}
                 {#if canShare}
-                  <button class={["btn", !session.miniApp && "btn-primary"]} onclick={shareJam}><Icon name="send" /> Jaa</button>
+                  <button class={["btn", !session.miniApp && "btn-primary"]} onclick={shareJam}><Icon name="send" /> {T.group.share}</button>
                 {:else}
                   <details class="relative">
-                    <summary class={["btn list-none [&::-webkit-details-marker]:hidden", !session.miniApp && "btn-primary"]}><Icon name="send" /> Jaa</summary>
+                    <summary class={["btn list-none [&::-webkit-details-marker]:hidden", !session.miniApp && "btn-primary"]}><Icon name="send" /> {T.group.share}</summary>
                     <div class="card absolute left-0 z-10 mt-1 grid min-w-[11rem] gap-1 p-1.5">
                       {#each shareTargets as t (t.label)}
                         <a class="btn btn-ghost justify-start" href={t.href} target="_blank" rel="noopener">{t.label}</a>
@@ -426,55 +418,52 @@
                     </div>
                   </details>
                 {/if}
-                {#if view.jam.canEnd}<button class="btn btn-ghost ml-auto" disabled={busy} onclick={endJam}><Icon name="x" /> Peru kutsu</button>{/if}
+                {#if view.jam.canEnd}<button class="btn btn-ghost ml-auto" disabled={busy} onclick={endJam}><Icon name="x" /> {T.group.end_jam}</button>{/if}
               </div>
             {:else}
               <p class="text-secondary">
-                Luo pikakutsu, niin saat linkin ja QR-koodin, joilla kaverit pääsevät ryhmään parilla napautuksella (tunnuksen voi luoda samalla). Kutsu päättyy itsestään, ja liittyneet pysyvät ryhmässä.
+                {T.group.jam_intro}
               </p>
               <div class="mt-3 flex flex-wrap items-end gap-3">
-                <label class="grid gap-1.25">Voimassa
+                <label class="grid gap-1.25">{T.group.valid}
                   <select bind:value={jamLength}>
                     {#each JAM_LENGTHS as l, i (l.label)}<option value={i}>{l.label}</option>{/each}
                   </select>
                 </label>
-                <button class="btn btn-primary" disabled={busy} onclick={startJam}><Icon name="plus" /> Luo pikakutsu</button>
+                <button class="btn btn-primary" disabled={busy} onclick={startJam}><Icon name="plus" /> {T.group.start_jam}</button>
               </div>
             {/if}
           </section>
         {/if}
 
         <section class="card card-panel">
-          <h2 class="flex items-center gap-2"><Icon name="monitor" /> Näytä ruudulla</h2>
+          <h2 class="flex items-center gap-2"><Icon name="monitor" /> {T.group.screen}</h2>
           {#if !view.canMakeScreens}
             <p class="text-secondary">
-              Ryhmän voi näyttää tv:ssä tai muulla yhteisellä näytöllä näyttölinkillä. Niitä voivat luoda ryhmän perustaja, ylläpitäjät ja kutsujat.
+              {T.group.screen_not_allowed}
             </p>
           {:else}
             <p class="text-secondary">
-              Luo linkki, jonka voi avata ilman kirjautumista esimerkiksi tv:ssä tai muulla yhteisellä näytöllä. Linkin haltija näkee ryhmän jäsenten nimet ja promillet, joten jaa se vain näytölle.
+              {T.group.screen_intro}
             </p>
             <div class="mt-3 flex flex-wrap items-end gap-3">
-              <label class="grid min-w-[9rem] gap-1.25 max-[480px]:flex-[1_1_100%]">Voimassa
+              <label class="grid min-w-[9rem] gap-1.25 max-[480px]:flex-[1_1_100%]">{T.group.valid}
                 <select bind:value={hours}>
-                  <option value="6">6 tuntia</option>
-                  <option value="24">24 tuntia</option>
-                  <option value="72">3 päivää</option>
-                  <option value="168">7 päivää</option>
+                  {#each ["6", "24", "72", "168"] as const as h (h)}<option value={h}>{T.group.screen_lengths[h]}</option>{/each}
                 </select>
               </label>
               <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
-                <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> Luo näyttölinkki</button>
+                <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> {T.group.make_screen}</button>
                 {#if castOffered}
-                <button class="btn" disabled={busy} onclick={castNow} title="Luo linkin ja lähettää sen suoraan tv:hen tai muulle näytölle.">
-                  <Icon name="cast" /> Lähetä näytölle
+                <button class="btn" disabled={busy} onclick={castNow} title={T.group.cast_title}>
+                  <Icon name="cast" /> {T.group.cast}
                 </button>
                 {/if}
               </div>
             </div>
 
             {#if fresh?.kind === "screen"}
-              {@render freshLink("Linkki näkyy vain nyt. Kopioi se ja avaa näytöllä:", "Näyttölinkki", fresh.url)}
+              {@render freshLink(T.group.fresh_intro, T.group.screen_link, fresh.url)}
             {/if}
           {/if}
 
@@ -482,9 +471,9 @@
             <ul class="mt-3">
               {#each view.screens as s (s.ref)}
                 <li class="flex items-center justify-between gap-2 border-t border-line py-1.5">
-                  <span class="min-w-0 wrap-anywhere">Näyttölinkki · {s.mine ? "oma" : (s.createdBy ?? "entinen jäsen")} · voimassa {dayClock(s.expiresAt, view.now)}</span>
+                  <span class="min-w-0 wrap-anywhere">{fill(T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
                   {#if s.mine || manages || view.isTelegramAdmin}
-                    <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>Peru</button>
+                    <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>{T.group.revoke}</button>
                   {/if}
                 </li>
               {/each}
@@ -492,14 +481,14 @@
           {/if}
 
           <fieldset class="mt-4">
-            <legend class="mb-1">Näyn tämän ryhmän näytöillä</legend>
+            <legend class="mb-1">{T.group.presence}</legend>
             {#each SCREEN_CHOICES as c (c.value)}
               <label class="flex items-center gap-2.5 py-1.25">
                 <input type="radio" name="screen" value={c.value} checked={view.group.screen === c.value} disabled={busy} onchange={() => setScreen(c.value)} />
                 {c.label}
               </label>
             {/each}
-            <p class="mt-1 text-sm text-secondary">Ryhmän jäsenet näkevät sinut täällä joka tapauksessa. Valinnasta ei kerrota muille.</p>
+            <p class="mt-1 text-sm text-secondary">{T.group.presence_note}</p>
           </fieldset>
         </section>
 
@@ -507,26 +496,26 @@
         {#if manages}
           <section class="card card-panel">
             <form class="grid gap-1.25" onsubmit={saveName}>
-              <label for="rn">Ryhmän nimi</label>
+              <label for="rn">{T.group.name}</label>
               <div class="flex gap-2">
                 <input id="rn" type="text" bind:value={rename} maxlength="40" required />
-                <button class="btn" disabled={busy} type="submit">Nimeä uudelleen</button>
+                <button class="btn" disabled={busy} type="submit">{T.group.rename}</button>
               </div>
             </form>
           </section>
         {/if}
 
         <section class="flex flex-wrap justify-end gap-2">
-          <button class="btn" disabled={busy} onclick={leave}><Icon name="door" /> Poistu ryhmästä</button>
+          <button class="btn" disabled={busy} onclick={leave}><Icon name="door" /> {T.group.leave}</button>
           {#if view.group.kind === "web" && view.group.isOwner}
-            <button class="btn btn-danger" disabled={busy} onclick={destroy}><Icon name="trash" /> Poista ryhmä</button>
+            <button class="btn btn-danger" disabled={busy} onclick={destroy}><Icon name="trash" /> {T.group.delete}</button>
           {/if}
         </section>
       </div>
     </div>
     {/if}
   {:else if !error}
-    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
   {/if}
 </main>
 
@@ -535,8 +524,8 @@
     <p class="m-0">{intro}</p>
     <input class="w-full" type="text" readonly value={url} onfocus={(e) => e.currentTarget.select()} aria-label={label} />
     <div class="flex gap-2 *:flex-1">
-      <button class="btn" onclick={() => copy(url)}><Icon name={copied ? "check" : "copy"} /> {copied ? "Kopioitu" : "Kopioi"}</button>
-      <a class="btn" href={url} target="_blank" rel="noopener"><Icon name="external-link" /> Avaa uuteen välilehteen</a>
+      <button class="btn" onclick={() => copy(url)}><Icon name={copied ? "check" : "copy"} /> {copied ? T.group.copied : T.group.copy}</button>
+      <a class="btn" href={url} target="_blank" rel="noopener"><Icon name="external-link" /> {T.group.new_tab}</a>
     </div>
   </div>
 {/snippet}

@@ -84,7 +84,7 @@ describe("drinks", () => {
       services.drinks.add(uid, 1000, d);
       clock.now += 1000;
     }
-    expect(services.drinks.recentUnique(uid, 2, "Jälkikellotus").map((d) => d.description)).toEqual(["beer", "wine"]);
+    expect(services.drinks.recentUnique(uid, 2, ["Jälkikellotus", "Late entry"]).map((d) => d.description)).toEqual(["beer", "wine"]);
   });
 
   test("ebac reacts to drinks", () => {

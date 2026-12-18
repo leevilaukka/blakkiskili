@@ -1,5 +1,7 @@
 <script lang="ts">
   import { ask } from "#lib/confirm.svelte.ts";
+  import { plainNumber } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   // A barcode, and what it leads to: the same answers as the bot's barcodeView (src/bot/menu.ts).
   import type { BarcodeResult, CustomProductItem, LogDrinkRequest } from "../../../shared/api.ts";
@@ -15,14 +17,7 @@
   // `log`'s label names the drink in the note if it has to wait for a connection (#lib/outbox.svelte.ts).
   let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest, label: string) => Promise<void>; code?: string | null } = $props();
 
-  const KIND_NAMES: Record<CustomProductItem["kind"], string> = {
-    olut: "Olut, siideri tai lonkero",
-    viini: "Viini",
-    kuohu: "Kuohuviini",
-    vakeva: "Väkevä",
-    muu: "Muu",
-  };
-  const num = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+  const num = (n: number) => plainNumber(Math.round(n * 100) / 100);
 
   let ean = $state<string | null>(null);
   let result = $state<BarcodeResult | null>(null);
@@ -77,7 +72,7 @@
     try {
       await api.reportCustomProduct(c.ean, reportText.trim());
       closeReport();
-      notice = "Kiitos! Ilmoitus lähetettiin ylläpitäjille.";
+      notice = T.products.panel.reported;
     } catch (err) {
       reportError = errorText(err);
     } finally {
@@ -93,15 +88,15 @@
     const created = result?.status !== "found";
     result = r;
     editing = false;
-    notice = created ? "Tuote tallennettu. Viivakoodi avaa sen nyt kaikille." : "Tuote päivitetty.";
+    notice = created ? T.products.panel.saved_new : T.products.panel.saved;
   }
 
   async function remove(c: CustomProductItem) {
-    if (!(await ask({ text: `Poistetaanko viivakoodin ${c.ean} tuote ${c.name} kaikilta? Jo merkityt juomat säilyvät.`, ok: "Poista", danger: true }))) return;
+    if (!(await ask({ text: fill(T.products.panel.delete_ask, { ean: c.ean, name: c.name }), ok: T.products.panel.delete_ok, danger: true }))) return;
     try {
       await api.deleteCustomProduct(c.ean);
       result = { status: "unknown", ean: c.ean };
-      notice = "Tuote poistettu.";
+      notice = T.products.panel.deleted;
     } catch (e) {
       error = errorText(e);
     }
@@ -110,14 +105,14 @@
 
 {#if ean === null}
   <BarcodeScanner onCode={lookup} disabled={busy} />
-  <p class="mt-3 mb-0 text-sm text-secondary">Kuva luetaan selaimessasi. Palvelimelle lähetetään vain viivakoodin numero.</p>
+  <p class="mt-3 mb-0 text-sm text-secondary">{T.products.panel.photo_note}</p>
 {:else}
   <div class="grid gap-3" aria-live="polite">
     {#if loading}
-      <p class="m-0 text-secondary">Haetaan viivakoodia <code>{ean}</code>…</p>
+      <p class="m-0 text-secondary">{T.products.panel.looking_up} <code>{ean}</code>…</p>
     {:else if error}
       <ErrorToast message={error} />
-      <button class="btn btn-sm" onclick={() => ean && lookup(ean)}><Icon name="repeat" /> Yritä uudelleen</button>
+      <button class="btn btn-sm" onclick={() => ean && lookup(ean)}><Icon name="repeat" /> {T.products.panel.retry}</button>
     {:else if result}
       {#if notice}<p class="notice"><Icon name="check" /> {notice}</p>{/if}
       {#if editing}
@@ -126,56 +121,56 @@
         {@const custom = result.custom}
         {@const product = result.product}
         <p class="m-0">
-          Viivakoodi <code>{result.ean}</code> kuuluu tälle {custom ? "käyttäjien lisäämälle tuotteelle" : "tuotteelle"}.
+          {T.products.panel.barcode} <code>{result.ean}</code> {custom ? T.products.panel.belongs_custom : T.products.panel.belongs}
         </p>
         <ProductCard {product} {busy} onLog={(serving) => log({ kind: "product", productId: product.id, serving }, `${product.name} ${product.servings.find((v) => v.key === serving)?.label ?? ""}`.trim())}>
           {#if custom}
             <p class="m-0 text-sm text-secondary">
-              {KIND_NAMES[custom.kind]}{#if custom.kcal100 !== null}{" · "}{num(custom.kcal100)} kcal / 100 ml{/if}<br />
-              <span>Käyttäjän lisäämä tuote, ei Alkon valikoimassa.</span>
+              {T.products.kinds[custom.kind]}{#if custom.kcal100 !== null}{" · "}{num(custom.kcal100)} kcal / 100 ml{/if}<br />
+              <span>{T.products.panel.user_added}</span>
             </p>
           {/if}
         </ProductCard>
         {#if custom?.canEdit}
           <div class="flex flex-wrap gap-1.5">
-            <button class="btn btn-sm" onclick={() => (editing = true)}><Icon name="edit" /> Muokkaa tuotetta</button>
-            <button class="btn btn-sm btn-danger" onclick={() => remove(custom)}><Icon name="trash" /> Poista tuote</button>
+            <button class="btn btn-sm" onclick={() => (editing = true)}><Icon name="edit" /> {T.products.panel.edit}</button>
+            <button class="btn btn-sm btn-danger" onclick={() => remove(custom)}><Icon name="trash" /> {T.products.panel.delete}</button>
           </div>
         {:else if custom && reporting}
           <form class="grid gap-2.5" onsubmit={(e) => sendReport(e, custom)}>
             <label class="grid gap-1.25"
-              >Mikä tuotteessa on vialla?
+              >{T.products.panel.report_label}
               <!-- svelte-ignore a11y_autofocus -->
-              <input type="text" bind:value={reportText} maxlength="300" placeholder="Esim. prosentti on 5,5 eikä 4,5" required autofocus />
+              <input type="text" bind:value={reportText} maxlength="300" placeholder={T.products.panel.report_placeholder} required autofocus />
             </label>
             {#if reportError}<ErrorToast message={reportError} />{/if}
             <div class="flex flex-wrap gap-1.5">
-              <button class="btn btn-sm btn-primary" type="submit" disabled={sending || !reportText.trim()}><Icon name="send" /> Lähetä</button>
-              <button class="btn btn-sm btn-ghost" type="button" disabled={sending} onclick={closeReport}>Peruuta</button>
+              <button class="btn btn-sm btn-primary" type="submit" disabled={sending || !reportText.trim()}><Icon name="send" /> {T.products.panel.send}</button>
+              <button class="btn btn-sm btn-ghost" type="button" disabled={sending} onclick={closeReport}>{T.products.panel.cancel}</button>
             </div>
-            <p class="m-0 text-sm text-secondary">Viesti menee ylläpitäjille, jotka korjaavat tuotteen. He eivät näe, kuka ilmoitti.</p>
+            <p class="m-0 text-sm text-secondary">{T.products.panel.report_note}</p>
           </form>
         {:else if custom}
           <div class="flex flex-wrap gap-1.5">
-            <button class="btn btn-sm btn-ghost" onclick={() => ((reporting = true), (notice = ""))}><Icon name="flag" /> Ilmoita virheestä</button>
+            <button class="btn btn-sm btn-ghost" onclick={() => ((reporting = true), (notice = ""))}><Icon name="flag" /> {T.products.panel.report}</button>
           </div>
         {/if}
       {:else if result.status === "alcohol_free"}
-        <p class="m-0">Viivakoodi <code>{result.ean}</code> kuuluu tuotteelle <b>{result.name}</b>, mutta se on alkoholiton (alle 1 %), joten sitä ei voi merkitä juomaksi.</p>
+        <p class="m-0">{T.products.panel.barcode} <code>{result.ean}</code> {fill(T.products.panel.alcohol_free, { name: result.name })}</p>
       {:else}
         <p class="m-0">
           {#if result.status === "gone"}
-            Viivakoodi <code>{result.ean}</code> kuuluu tuotteelle, jota ei enää löydy Alkon valikoimasta. Jos tuotetta myydään muualla, voit lisätä sen itse.
+            {T.products.panel.barcode} <code>{result.ean}</code> {T.products.panel.gone}
           {:else}
-            Alko ei tunne viivakoodia <code>{result.ean}</code>. Voit hakea tuotetta nimellä, tai jos se on esimerkiksi kaupan tuote, lisätä sen itse.
+            {T.products.panel.unknown_before} <code>{result.ean}</code>{T.products.panel.unknown_after}
           {/if}
         </p>
-        <button class="btn btn-primary" onclick={() => (editing = true)}><Icon name="plus" /> Lisää tuote</button>
+        <button class="btn btn-primary" onclick={() => (editing = true)}><Icon name="plus" /> {T.products.panel.add}</button>
       {/if}
     {/if}
     {#if !editing && !loading}
       <div class="border-t border-line-soft pt-3">
-        <button class="btn" onclick={reset}><Icon name="camera" /> Lue toinen viivakoodi</button>
+        <button class="btn" onclick={reset}><Icon name="camera" /> {T.products.panel.another}</button>
       </div>
     {/if}
   </div>

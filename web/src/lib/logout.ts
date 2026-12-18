@@ -1,4 +1,5 @@
 import { goto } from "$app/navigation";
+import { T } from "./i18n.svelte.ts";
 import { api } from "#lib/api.ts";
 import { session, takeReturn } from "#lib/session.svelte.ts";
 import { clearBadge } from "#lib/badge.ts";
@@ -15,8 +16,7 @@ export async function logout() {
   if (outbox.waiting.length) await flush("manual");
   const left = outbox.waiting.length;
   if (left) {
-    const text = `${left === 1 ? "Yksi juoma odottaa" : `${left} juomaa odottaa`} vielä yhteyttä. Jos kirjaudut ulos nyt, ${left === 1 ? "se poistetaan" : "ne poistetaan"} tältä laitteelta eikä ${left === 1 ? "sitä" : "niitä"} kirjata.`;
-    if (!(await ask({ text, ok: "Kirjaudu ulos", danger: true }))) return;
+    if (!(await ask({ text: T.parts.logout.waiting(left), ok: T.parts.logout.ok, danger: true }))) return;
   }
   await forgetOutbox();
   clearBadge();

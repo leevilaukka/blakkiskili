@@ -3,6 +3,7 @@
 // screen links, data import…) answer "local_only" there instead.
 
 import type { LogDrinkRequest, Me, ServingDrink } from "../../../../shared/api.ts";
+import { lang } from "#lib/i18n.svelte.ts";
 import * as core from "./core.ts";
 import { clearLocal, loadLocal, mutate } from "./store.ts";
 
@@ -17,7 +18,7 @@ export function localApi(serving: (productId: string, key: string) => Promise<Se
     me: async () => core.me(await read()),
     patchMe: (changes: Partial<Pick<Me, "name" | "weight" | "height" | "gender">>) => mutate((d) => core.updateProfile(d, changes)),
     dashboard: async () => core.dashboard(await read(), now()),
-    log: (r: LogDrinkRequest) => mutate(async (d) => core.toItem(await core.logDrink(d, r, now(), serving))),
+    log: (r: LogDrinkRequest) => mutate(async (d) => core.toItem(await core.logDrink(d, r, now(), serving, lang.current))),
     drinks: async (f: core.LogFilter) => core.logbook(await read(), f),
     sessionChart: async (from: number, to: number) => core.sessionChart(await read(), from, to, now()),
     lastDrink: async () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -66,11 +67,11 @@
   // In the Mini App, Telegram's own QR reader: a pikakutsu's or a screen's code (the group's page) opens here.
   const scannable = $derived(session.miniApp && canScanQr()); // session.miniApp: the layout may start the Mini App after this page
   async function scan() {
-    const text = await scanQr("Lue pikakutsun tai näytön QR-koodi");
+    const text = await scanQr(T.groups.scan_prompt);
     if (text === null) return;
     const path = ownPath(text.trim());
     if (path) void goto(path);
-    else error = "Koodi ei ole Bläkkiskilin linkki.";
+    else error = T.groups.not_ours;
   }
   /** The site's page a read code points to: one of our addresses, or the bot's t.me startapp link. */
   function ownPath(text: string): string | null {
@@ -101,31 +102,30 @@
   }
 </script>
 
-<svelte:head><title>Ryhmät · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.groups.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
   <div class="mb-5">
-    <h1 use:largeTitle>Ryhmät</h1>
-    <p class="mt-1.5 mb-0 text-lg text-secondary">Ryhmässä näet muiden promillet samassa kuvaajassa, ja näyttölinkillä ne saa myös esimerkiksi tv:hen.</p>
+    <h1 use:largeTitle={T.groups.title}>{T.groups.title}</h1>
+    <p class="mt-1.5 mb-0 text-lg text-secondary">{T.groups.intro}</p>
   </div>
   {#if session.local}
     <!-- Groups show people's promilles to each other, so they live on the server. -->
     <section class="card card-panel">
-      <h2>Ryhmät tarvitsevat tunnuksen</h2>
+      <h2>{T.groups.local_title}</h2>
       <p class="text-secondary">
-        Käytät Bläkkiskiliä ilman tunnusta, joten tietosi ovat vain tällä laitteella. Ryhmässä muut näkevät promillesi, joten se vaatii tunnuksen.
-        Kun siirrät tietosi verkkoon, juomasi ja suosikkisi tulevat mukana.
+        {T.groups.local_text}
       </p>
-      <button class="btn btn-primary" onclick={startMove}><Icon name="upload" /> Siirrä tiedot verkkoon</button>
+      <button class="btn btn-primary" onclick={startMove}><Icon name="upload" /> {T.groups.move_online}</button>
     </section>
   {:else}
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if groups === null}
-    <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
   {:else if groups.length === 0}
-    <p class={["card text-secondary", !kept && "animate-fade-in"]}>Et ole vielä missään ryhmässä. Luo ryhmä tai liity kutsulinkillä. Telegram-ryhmät ilmestyvät tänne, kun sanot ryhmässä /moro tai avaat ryhmän sivun, esimerkiksi näytön QR-koodilla.</p>
+    <p class={["card text-secondary", !kept && "animate-fade-in"]}>{T.groups.none}</p>
   {:else}
     <ul class={["mb-6 grid gap-2", !kept && "animate-fade-in"]}>
       {#each groups as g (g.id)}
@@ -137,7 +137,7 @@
             <GroupAvatar group={g} />
             <span class="grid min-w-0 flex-1 gap-0.5">
               <span class="w-fit text-lg font-bold wrap-anywhere text-fg" data-morph="name" data-morph-key={g.id}>{g.name}</span>
-              <span>{g.memberCount} jäsentä · {g.kind === "telegram" ? "Telegram" : g.kind === "discord" ? "Discord" : "Verkkoryhmä"}{g.role === "owner" ? " · perustaja" : g.role === "admin" ? " · ylläpitäjä" : g.role === "inviter" ? " · kutsuja" : ""}</span>
+              <span>{T.groups.members(g.memberCount)} · {T.groups.kinds[g.kind]}{g.role !== "member" ? ` · ${T.groups.roles[g.role]}` : ""}</span>
             </span>
             <Icon name="chevron-right" />
           </a>
@@ -148,23 +148,23 @@
 
   <div class="grid gap-4 min-[46rem]:grid-cols-2">
     <section class="card card-panel">
-      <h2>Luo ryhmä</h2>
+      <h2>{T.groups.create}</h2>
       <form class="flex gap-2" onsubmit={create}>
-        <label class="sr-only" for="gname">Ryhmän nimi</label>
-        <input id="gname" type="text" bind:value={name} maxlength="40" placeholder="Esim. Mökkiviikonloppu" required />
-        <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="plus" /> Luo</button>
+        <label class="sr-only" for="gname">{T.groups.name_label}</label>
+        <input id="gname" type="text" bind:value={name} maxlength="40" placeholder={T.groups.name_placeholder} required />
+        <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="plus" /> {T.groups.create_button}</button>
       </form>
     </section>
 
     <section class="card card-panel">
-      <h2>Liity kutsulla</h2>
+      <h2>{T.groups.join}</h2>
       <form class="flex gap-2" onsubmit={join}>
-        <label class="sr-only" for="invite">Kutsulinkki tai koodi</label>
-        <input id="invite" type="text" bind:value={invite} placeholder="Liitä kutsulinkki tai koodi" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
-        <button class="btn" disabled={busy} type="submit">Liity</button>
+        <label class="sr-only" for="invite">{T.groups.invite_label}</label>
+        <input id="invite" type="text" bind:value={invite} placeholder={T.groups.invite_placeholder} required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        <button class="btn" disabled={busy} type="submit">{T.groups.join_button}</button>
       </form>
       {#if scannable}
-        <button class="btn mt-3" disabled={busy} onclick={scan}><Icon name="camera" /> Lue QR-koodi</button>
+        <button class="btn mt-3" disabled={busy} onclick={scan}><Icon name="camera" /> {T.groups.scan}</button>
       {/if}
     </section>
   </div>
@@ -172,21 +172,21 @@
 
   {#if telegramInvite || discordInvite}
     <section class="card card-panel mt-4">
-      <h2>Lisää botti ryhmään</h2>
-      <p class="text-secondary">Lisää Bläkkiskili omaan ryhmääsi tai palvelimellesi. Kun joku sanoo siellä <code>/moro</code>, siitä tulee ryhmä myös tänne.</p>
+      <h2>{T.groups.add_bot}</h2>
+      <p class="text-secondary">{@html T.groups.add_bot_html}</p>
       <div class="flex flex-wrap gap-2">
         {#if telegramInvite}
-          <a class="btn" href={telegramInvite} target="_blank" rel="noopener"><Icon name="send" /> Lisää Telegramiin</a>
+          <a class="btn" href={telegramInvite} target="_blank" rel="noopener"><Icon name="send" /> {T.groups.add_telegram}</a>
         {/if}
         {#if discordInvite}
-          <a class="btn" href={discordInvite} target="_blank" rel="noopener"><Icon name="discord" /> Lisää Discordiin</a>
+          <a class="btn" href={discordInvite} target="_blank" rel="noopener"><Icon name="discord" /> {T.groups.add_discord}</a>
         {/if}
       </div>
       {#if discordUserInstall}
         <p class="mt-3 text-secondary">
-          Discordissa voit lisätä Bläkkiskilin myös omaan tiliisi. Silloin omat komentosi, kuten <code>/juoma</code> ja <code>/promillet</code>, toimivat kaikilla palvelimilla ja ryhmäkeskusteluissa, ja vastaukset näkyvät vain sinulle.
+          {@html T.groups.user_install_html}
         </p>
-        <a class="btn" href={discordUserInstall} target="_blank" rel="noopener"><Icon name="discord" /> Lisää omaan Discord-tiliin</a>
+        <a class="btn" href={discordUserInstall} target="_blank" rel="noopener"><Icon name="discord" /> {T.groups.add_own_discord}</a>
       {/if}
     </section>
   {/if}

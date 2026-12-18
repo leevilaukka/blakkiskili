@@ -9,6 +9,7 @@
   import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";
   import { clock } from "#lib/format.ts";
+  import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
 
   const SDK = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
@@ -22,6 +23,8 @@
   const SHIFTS = [[0, 0], [-16, -12], [16, -12], [16, 12], [-16, 12]] as const;
   const FLIP_MINUTES = 7;
 
+  /** The anonymity note, with the site's address put in as text. */
+  const anonymous = $derived(around(T.screen.cast_receiver.anonymous_html, "host"));
   let view = $state<ScreenView | null>(null);
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
   let minutes = $state(0);
@@ -93,7 +96,7 @@
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
-<svelte:head><title>{view?.title ?? "Näyttö"} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{view?.title ?? T.screen.screen} · Bläkkiskili</title></svelte:head>
 
 <!-- Over the whole screen: on TVs Google's SDK adds a media controls overlay to the page, which our
      policy leaves unstyled, as plain text under the picture. -->
@@ -110,20 +113,20 @@
         {view.title}
       </h1>
       <p class="mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-secondary">
-        Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}
+        {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
     </header>
     <section class="min-h-0 flex-1">
       {#if view.chart.lines.length}
         <Chart data={view.chart} big legend fill {scale} mouseIdle animate />
       {:else}
-        <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
+        <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
       {/if}
     </section>
     <footer class={["text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
-      Promillet ovat laskennallisia arvioita.
+      {T.screen.estimates}
       {#if view.kind === "group"}
-        Nimettömäksi pääsee lähettämällä botille yksityisviestinä <code>/nimeton</code> tai ryhmän sivulla ({host}).
+        {@html anonymous[0]}{host}{@html anonymous[1]}
       {/if}
     </footer>
   {:else}
@@ -132,12 +135,12 @@
       <h1 class="mt-4 tracking-normal">Bläkkiskili</h1>
       <p class="text-secondary">
         {status === "ended"
-          ? "Näyttölinkki on päättynyt."
+          ? T.screen.cast_receiver.ended
           : status === "failed"
-            ? "Näytölle lähettäminen ei ole käytössä."
+            ? T.screen.cast_receiver.off
             : status === "reconnecting"
-              ? "Yhteys palvelimeen ei toimi, yritetään uudelleen…"
-              : "Odotetaan näytettävää…"}
+              ? T.screen.reconnecting
+              : T.screen.cast_receiver.waiting}
       </p>
     </div>
   {/if}

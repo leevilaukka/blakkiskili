@@ -596,6 +596,14 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE drinks ADD COLUMN client_key TEXT;
   CREATE UNIQUE INDEX drinks_client_key ON drinks (user_id, client_key) WHERE client_key IS NOT NULL;
   `,
+
+  /* 36: the bots' language */ `
+  -- The language the bots use with the account (src/i18n.ts). NULL: not chosen, so each platform's
+  -- own language decides (Telegram's language_code, Discord's locale). Accounts from before English
+  -- keep Finnish, so nobody's bot changes language by itself.
+  ALTER TABLE users ADD COLUMN locale TEXT CHECK (locale IN ('fi', 'en'));
+  UPDATE users SET locale = 'fi';
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

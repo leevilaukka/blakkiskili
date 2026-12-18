@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
+  import { T } from "#lib/i18n.svelte.ts";
   // Three ways to give a barcode: the camera (read live), a photo, or the digits typed. Images
   // are read in the browser (#lib/barcode.ts); only the number is handed on.
   import { onDestroy, tick } from "svelte";
@@ -34,10 +35,10 @@
   function cameraError(e: unknown): string {
     const name = e instanceof DOMException ? e.name : "";
     if (name === "NotAllowedError" || name === "SecurityError")
-      return "Kameran käyttö estettiin. Salli kamera selaimen asetuksista, tai valitse kuva tai kirjoita numerot.";
-    if (name === "NotFoundError" || name === "OverconstrainedError") return "Kameraa ei löytynyt. Valitse kuva tai kirjoita numerot.";
-    if (name === "NotReadableError") return "Kamera on toisen sovelluksen käytössä.";
-    return "Kameraa ei saatu auki. Valitse kuva tai kirjoita numerot.";
+      return T.products.scanner.blocked;
+    if (name === "NotFoundError" || name === "OverconstrainedError") return T.products.scanner.no_camera;
+    if (name === "NotReadableError") return T.products.scanner.busy;
+    return T.products.scanner.failed;
   }
 
   const SIZE = { width: { ideal: 1280 }, height: { ideal: 720 } };
@@ -139,7 +140,7 @@
         console.error("Barcode decoder failed:", e);
         if (gen === generation) {
           stop();
-          error = "Viivakoodin lukija ei käynnistynyt. Kirjoita numerot.";
+          error = T.products.scanner.no_reader;
         }
         return;
       }
@@ -164,10 +165,10 @@
     try {
       const code = await readPhoto(file);
       if (code) onCode(code);
-      else error = "Kuvasta ei löytynyt viivakoodia. Kokeile lähempää ja tasaisessa valossa, tai kirjoita numerot.";
+      else error = T.products.scanner.not_in_photo;
     } catch (e) {
       console.error("Barcode photo failed:", e);
-      error = "Kuvan lukeminen epäonnistui. Kirjoita viivakoodin numerot.";
+      error = T.products.scanner.photo_failed;
     } finally {
       reading = false;
       if (fileInput) fileInput.value = ""; // the same photo can be picked again
@@ -202,27 +203,27 @@
     <!-- svelte-ignore a11y_media_has_caption -->
     <video class="block size-full object-cover" bind:this={video} muted playsinline></video>
     <div class="absolute inset-x-[12%] top-1/2 h-[2px] bg-brand-1 shadow-[0_0_0_1px_rgb(255_255_255/40%)]" aria-hidden="true"></div>
-    <p class="absolute inset-x-0 bottom-0 m-0 bg-black/45 p-1.5 text-center text-sm text-white">Osoita kameralla viivakoodia</p>
+    <p class="absolute inset-x-0 bottom-0 m-0 bg-black/45 p-1.5 text-center text-sm text-white">{T.products.scanner.aim}</p>
   </div>
 {/if}
 
 <div class="flex flex-wrap gap-2">
   {#if active}
-    <button class="btn" onclick={stop}><Icon name="x" /> Sulje kamera</button>
-    {#if cameras.length > 1}<button class="btn" onclick={switchCamera}><Icon name="repeat" /> Vaihda kameraa</button>{/if}
+    <button class="btn" onclick={stop}><Icon name="x" /> {T.products.scanner.close}</button>
+    {#if cameras.length > 1}<button class="btn" onclick={switchCamera}><Icon name="repeat" /> {T.products.scanner.switch}</button>{/if}
   {:else if hasCamera}
-    <button class="btn btn-primary" disabled={disabled || starting} onclick={() => start()}><Icon name="camera" /> {starting ? "Avataan kameraa…" : "Avaa kamera"}</button>
+    <button class="btn btn-primary" disabled={disabled || starting} onclick={() => start()}><Icon name="camera" /> {starting ? T.products.scanner.opening : T.products.scanner.open}</button>
   {/if}
   <button class="btn" disabled={disabled || reading} onclick={() => fileInput?.click()}>
-    <Icon name="image" /> {reading ? "Luetaan kuvaa…" : "Valitse kuva"}
+    <Icon name="image" /> {reading ? T.products.scanner.reading : T.products.scanner.photo}
   </button>
   <input class="sr-only" type="file" accept="image/*" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={photo} />
 </div>
 
 <form class="mt-3 flex gap-2" onsubmit={submit}>
-  <label class="sr-only" for="ean">Viivakoodin numerot</label>
-  <input id="ean" class="min-w-0 flex-1" type="text" inputmode="numeric" autocomplete="off" placeholder="Tai kirjoita viivakoodin numerot" bind:value={typed} maxlength="20" />
-  <button class="btn" type="submit" disabled={disabled || !typed.trim()}><Icon name="search" /> Hae</button>
+  <label class="sr-only" for="ean">{T.products.scanner.digits}</label>
+  <input id="ean" class="min-w-0 flex-1" type="text" inputmode="numeric" autocomplete="off" placeholder={T.products.scanner.digits_placeholder} bind:value={typed} maxlength="20" />
+  <button class="btn" type="submit" disabled={disabled || !typed.trim()}><Icon name="search" /> {T.products.scanner.search}</button>
 </form>
 
 {#if error}<ErrorToast message={error} />{/if}

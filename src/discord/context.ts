@@ -8,6 +8,7 @@ import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
 import { S } from "../strings.ts";
 import { D } from "../strings.ts";
+import { currentLocale } from "../i18n.ts";
 import type { DiscordApi, DiscordMessage } from "./api.ts";
 import { htmlMessage } from "./components.ts";
 import type { GuildMembers } from "./groups.ts";
@@ -99,6 +100,8 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
       profile,
       services,
       config,
+      // Built inside the interaction's withLocale (bot.ts localeFor).
+      locale: currentLocale(),
       platform: {
         ref,
         names,

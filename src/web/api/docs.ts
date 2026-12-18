@@ -3,6 +3,7 @@
 // draw them themselves, so no HTML ever reaches the browser.
 
 import type { DocBlock, DocPage, Inline } from "../../../shared/api.ts";
+import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from "../../i18n.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 
@@ -64,13 +65,17 @@ export function docBlocks(html: string): DocBlock[] {
 }
 
 export function docsRoutes({ opts }: Api): Routes {
-  const pages = Object.fromEntries(Object.entries(opts.docs ?? {}).map(([name, html]) => [name, docBlocks(html)]));
+  const pages = Object.fromEntries(
+    LOCALES.map((l) => [l, Object.fromEntries(Object.entries(opts.docs?.[l] ?? {}).map(([name, html]) => [name, docBlocks(html)]))]),
+  ) as Record<Locale, Record<string, DocBlock[]>>;
   return {
-    // Public: people should be able to read these before they sign in.
+    // Public: people should be able to read these before they sign in. ?lang=en for English.
     "/api/docs/:page": {
       GET: (c) => {
         const page = c.param("page", /^[a-z]{1,16}$/) as DocPage | null;
-        const blocks = page && Object.hasOwn(pages, page) ? pages[page] : undefined;
+        const lang = c.url.searchParams.get("lang");
+        const inLang = pages[isLocale(lang) ? lang : DEFAULT_LOCALE];
+        const blocks = page && Object.hasOwn(inLang, page) ? inLang[page] : undefined;
         return blocks ? json({ blocks }) : fail(404, "not_found");
       },
     },

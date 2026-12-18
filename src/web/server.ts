@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { docsHtml } from "../bot/context.ts";
+import { docsByLocale } from "../bot/context.ts";
 import { describeError } from "../lib/redact.ts";
 import { sharePost } from "./sharepost.ts";
 import { SourceMaps } from "./sourcemaps.ts";
@@ -22,6 +22,7 @@ export interface WebServerOptions {
   botMiniApp?: WebAppOptions["botMiniApp"];
   prepareMessage?: WebAppOptions["prepareMessage"];
   uploadPhoto?: WebAppOptions["uploadPhoto"];
+  telegramMenu?: WebAppOptions["telegramMenu"];
   /** Telegram messages to the admins (see WebAppOptions.notifyAdmins). */
   notifyAdmins?: (html: string) => Promise<void>;
   /** See WebAppOptions.errors. */
@@ -80,7 +81,7 @@ function readOgBackground(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, uploadPhoto, notifyAdmins, errors, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, uploadPhoto, telegramMenu, notifyAdmins, errors, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -88,6 +89,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     botMiniApp,
     prepareMessage,
     uploadPhoto,
+    telegramMenu,
     origin: config.web.origin,
     adminIds: config.adminIds,
     adminDiscordIds: config.adminDiscordIds,
@@ -100,7 +102,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     errors,
     sourceMaps: new SourceMaps(config.web.distDir),
     messageAccount,
-    docs: docsHtml(config),
+    docs: docsByLocale(config),
     auth: config.auth,
     ogBackground: readOgBackground(config.web.distDir),
     pushPublicKey,

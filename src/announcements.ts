@@ -15,6 +15,11 @@
 export interface Announcement {
   publishedAt: string; // ISO 8601 with offset, unique
   text: string;
+  /**
+   * The same in English, for those whose bot speaks English (src/i18n.ts). Optional: without it they
+   * get the Finnish text under an English heading. The website's banner is always the Finnish text.
+   */
+  textEn?: string;
   /** Show it as a banner on the website too (default true). The bot still sends it either way. */
   showOnWeb?: boolean;
   /** Send it at publish time too, without waiting for the next use (default false; for bigger news only). */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -73,46 +74,46 @@
   }
 </script>
 
-<svelte:head><title>Pikakutsu · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.pages.jam.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   <div class="mx-auto max-w-[30rem] pt-6">
     {#if preview}
       <section class="card card-panel text-center">
         <span class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-brand-4 text-white [&_svg]:size-7" aria-hidden="true"><Icon name="users" /></span>
-        <p class="m-0 text-secondary">{preview.startedBy} kutsuu sinut ryhmään</p>
+        <p class="m-0 text-secondary">{fill(T.pages.jam.invites, { name: preview.startedBy })}</p>
         <h1 class="my-1.5 wrap-anywhere">{preview.groupName}</h1>
-        <p class="m-0 text-secondary">{preview.memberCount} jäsentä · kutsu voimassa {dayClock(preview.expiresAt, Date.now())} asti</p>
-        <p class="mt-3 mb-0 text-sm text-secondary">Ryhmässä näette toistenne promillearviot ja juotujen annosten määrät.</p>
+        <p class="m-0 text-secondary">{T.pages.jam.members(preview.memberCount)} · {fill(T.pages.jam.valid, { until: dayClock(preview.expiresAt, Date.now()) })}</p>
+        <p class="mt-3 mb-0 text-sm text-secondary">{T.pages.jam.shared}</p>
       </section>
 
       {#if preview.member}
         <div class="mt-4 grid">
-          <a class="btn btn-primary justify-center" href="/groups/{preview.groupId}">Olet jo ryhmässä: avaa se</a>
+          <a class="btn btn-primary justify-center" href="/groups/{preview.groupId}">{T.pages.jam.member}</a>
         </div>
       {:else if signedIn}
         <div class="mt-4 grid">
-          <button class="btn btn-primary justify-center" disabled={busy} onclick={join}><Icon name="plus" /> Liity ryhmään</button>
+          <button class="btn btn-primary justify-center" disabled={busy} onclick={join}><Icon name="plus" /> {T.pages.jam.join}</button>
         </div>
       {:else}
         <section class="card card-panel mt-4">
-          <h2 class="mt-0">Liity tunnuksella</h2>
+          <h2 class="mt-0">{T.pages.jam.with_account}</h2>
           <p class="text-secondary">
             {#if session.local}
-              Ryhmät tarvitsevat tunnuksen. Kirjaudu tai luo tunnus, niin tämän laitteen juomat siirretään siihen ja pääset liittymään.
+              {T.pages.jam.needs_account_local}
             {:else}
-              Ryhmät tarvitsevat tunnuksen. Kirjaudu tai luo tunnus, niin palaat tähän liittymään.
+              {T.pages.jam.needs_account}
             {/if}
           </p>
-          <button class="btn btn-primary w-full justify-center" onclick={signInFirst}><Icon name="login" /> Kirjaudu tai luo tunnus</button>
+          <button class="btn btn-primary w-full justify-center" onclick={signInFirst}><Icon name="login" /> {T.pages.jam.sign_in}</button>
         </section>
       {/if}
     {:else if !error}
-      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
     {/if}
     {#if error}
       <ErrorToast message={error} />
-      <a class="btn" href="/">Etusivulle</a>
+      <a class="btn" href="/">{T.pages.jam.home}</a>
     {/if}
   </div>
 </main>

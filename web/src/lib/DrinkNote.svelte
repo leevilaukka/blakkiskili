@@ -1,5 +1,6 @@
 <script lang="ts">
   import { backIn, backOut } from "svelte/easing";
+  import { T } from "#lib/i18n.svelte.ts";
   import { fly } from "svelte/transition";
   import { drinkNote, hideNote, undoLast } from "./drinknote.svelte.ts";
   import Icon from "./Icon.svelte";
@@ -114,7 +115,7 @@
       >
         {#if !drinkNote.current.error}<Icon name="check" />{/if}
         <span class="min-w-0 truncate">{drinkNote.current.text}</span>
-        {#if drinkNote.current.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={drinkNote.busy || drinkNote.current.pending} onclick={undoLast} aria-keyshortcuts="Control+Z Meta+Z" title="Kumoa (Ctrl+Z)"><Icon name="undo" /> Kumoa</button>{/if}
+        {#if drinkNote.current.undo}<button class="btn btn-sm ml-auto shrink-0" disabled={drinkNote.busy || drinkNote.current.pending} onclick={undoLast} aria-keyshortcuts="Control+Z Meta+Z" title={T.parts.note.undo_title}><Icon name="undo" /> {T.parts.note.undo}</button>{/if}
       </p>
     {/key}
   {/if}

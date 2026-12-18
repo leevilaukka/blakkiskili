@@ -42,6 +42,7 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
             c.presets.map((pr) => ({
               id: pr.id,
               name: pr.name,
+              ...(pr.nameEn ? { nameEn: pr.nameEn } : {}),
               standardDrinks: toStandardDrinks(pr.mg / 1000),
               kcal: pr.kcal,
               category: c.id as "miedot" | "viinit" | "shotit",

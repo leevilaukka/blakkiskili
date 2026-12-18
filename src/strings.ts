@@ -1,7 +1,13 @@
-// User-facing texts (Finnish), ported from the original app/strings.js and converted to
-// Telegram HTML. Placeholders are filled with fmt(), which escapes values.
+// User-facing texts, ported from the original app/strings.js and converted to Telegram HTML.
+// Placeholders are filled with fmt(), which escapes values. Finnish (FI) is the source; English
+// (strings.en.ts) must have the same keys and placeholders, which the type checker and
+// test/i18n.test.ts enforce. S, D and PLATFORM_NAMES answer in the language of the update being
+// handled (src/i18n.ts), so read them when the text is needed, never at module load.
 // Texts about the operator, privacy and code were rewritten for v2: review them before launch.
 // Copyright (C) 2017 Joonas Ulmanen, GPL-3.0-or-later; ported and modified November 2026.
+
+import { localized } from "./i18n.ts";
+import { EN, D_EN, PLATFORM_NAMES_EN } from "./strings.en.ts";
 
 export const E = {
   beers: "🍻",
@@ -34,7 +40,7 @@ export const E = {
   web: "🌐",
 } as const;
 
-export const PLATFORM_NAMES = {
+const PLATFORM_NAMES_FI = {
   telegram: "Telegram",
   discord: "Discord",
   google: "Google",
@@ -43,29 +49,41 @@ export const PLATFORM_NAMES = {
   passkey: "Pääsyavain",
 } as const;
 
-export const DRINK_RESPONSES = [
-  "Bäää.",
-  "Uuteen nousuun.",
-  "Muista juoda vettä!",
-  "Aamu alkaa A:lla.",
-  "Muista juoda vettä!",
-  "Juo viinaa, viina on hyvää.",
-  "Meno on meno.",
-  "Lörs lärä, viinaa!",
-  "Muista juoda vettä!",
-  "Bäätöntä menoa!",
-  "Loers laerae, booze!",
-  "Remember to drink water!",
-  "To the new rise.",
-  "Go is go.",
-  "Morning begins with A",
-  "Drink booze, booze is good.",
-];
+/** Strings of the same shape as `T`, any text: the type of a translation. */
+export type Widen<T> = T extends string
+  ? string
+  : T extends (...args: infer A) => infer R
+    ? (...args: A) => Widen<R>
+    : T extends readonly (infer U)[]
+      ? readonly Widen<U>[]
+      : { readonly [K in keyof T]: Widen<T[K]> };
 
-export const randomDrinkResponse = () =>
-  DRINK_RESPONSES[Math.floor(Math.random() * DRINK_RESPONSES.length)]!;
+export type PlatformNames = Widen<typeof PLATFORM_NAMES_FI>;
+export const PLATFORM_NAMES: PlatformNames = localized({ fi: PLATFORM_NAMES_FI, en: PLATFORM_NAMES_EN });
 
-export const S = {
+export const randomDrinkResponse = () => S.drink_responses[Math.floor(Math.random() * S.drink_responses.length)]!;
+
+const FI = {
+  // The replies to a logged drink (randomDrinkResponse); the original's, English ones included.
+  drink_responses: [
+    "Bäää.",
+    "Uuteen nousuun.",
+    "Muista juoda vettä!",
+    "Aamu alkaa A:lla.",
+    "Muista juoda vettä!",
+    "Juo viinaa, viina on hyvää.",
+    "Meno on meno.",
+    "Lörs lärä, viinaa!",
+    "Muista juoda vettä!",
+    "Bäätöntä menoa!",
+    "Loers laerae, booze!",
+    "Remember to drink water!",
+    "To the new rise.",
+    "Go is go.",
+    "Morning begins with A",
+    "Drink booze, booze is good.",
+  ],
+
   // A pikakutsu shared from the Mini App as a prepared message (POST /api/groups/:group/jam/share):
   // the site's invite card as its link preview, and a button that opens it in the Mini App.
   jam_share: {
@@ -78,6 +96,60 @@ export const S = {
   back: "« Takaisin",
   male: "Mies",
   female: "Nainen",
+  /** "0.9 annosta": a serving's standard drinks (product buttons, inline results). */
+  standard_drinks: "{n} annosta",
+
+  /** Names the website's API gives when there is none of its own. */
+  site: {
+    discord_server: "Discord-palvelin",
+    telegram_group: "Telegram-ryhmä",
+    former_member: "Entinen jäsen",
+  },
+
+  // Settings → the bots' language (src/i18n.ts). The button and the prompt are in both languages,
+  // so whoever doesn't read the current one finds theirs; the names are each in their own.
+  language: {
+    button: "🌐 Kieli · Language",
+    title: "Kieli · Language",
+    on_select:
+      "Valitse kieli, jolla vastaan sinulle. Ryhmissä puhun aina suomea.\n\nChoose the language I use with you. In groups I always speak Finnish.",
+    names: { fi: "🇫🇮 Suomi", en: "🇬🇧 English" },
+    current: "✅ {name}",
+    changed: "Kieli vaihdettu: suomi.",
+  },
+
+  // The /kuvaaja and /yhteenveto chart (src/lib/chart.ts labels, src/chartimage.ts).
+  chart: {
+    title: "Promillekuvaaja",
+    title_of: "Promillekuvaaja feat. {name}",
+    night_title: "{Weekday}-ilta feat. {name}",
+    prev: "‹ Edellinen",
+    next: "Seuraava ›",
+    all: "Kaikki",
+    axis_permilles: "Promillet",
+    axis_time: "Aika",
+    now: "nyt",
+    forecast: "ennuste",
+    subtitle: "Arvioitu veren alkoholipitoisuus · {date} klo {time}",
+    subtitle_range: "Arvioitu veren alkoholipitoisuus {from} – {to} · luvut ovat huippuja",
+    at: "{date} klo {time}",
+  },
+
+  // Link texts of /web.
+  links: {
+    open_site: "Avaa Bläkkiskili",
+    open_group: "Avaa ryhmän sivu",
+    here: "täällä",
+  },
+
+  // The sentences /about and the help texts end with (contactExtras, versionText in src/bot/context.ts).
+  contact: {
+    source: " Lähdekoodi: {url}.",
+    version_link: ' Versio: <a href="{url}">{short}</a>.',
+    version_code: " Versio: <code>{short}</code>.",
+    maintainer: "\n\nYlläpitäjä: {who}.",
+    maintainer_telegram: "\n\nYlläpitäjä: {who}. Kysymykset, ideat ja bugiraportit voi lähettää suoraan Telegramissa.",
+  },
 
   short_permilles: "<b>Nyt:</b> {permilles}‰ - <b>30min:</b> {permilles30Min}‰",
   long_permilles:
@@ -107,6 +179,8 @@ export const S = {
     help_button: "ℹ Ohjeet ja tietosuoja",
     /** Flooding again and again (RateLimiter's cooldown): no answers for a while. */
     cooldown: "Hidasta vähän! 🐐 Liikaa viestejä toistuvasti, joten vastaan taas noin {minutes} min päästä.",
+    /** Too many messages at once (src/bot/ratelimit.ts), the first time. */
+    flood: "Hidasta vähän! 🐐 Liikaa viestejä lyhyessä ajassa, yritä hetken päästä uudelleen.",
   },
 
   start: {
@@ -294,7 +368,7 @@ export const S = {
   asetukset: {
     button: E.gear + " Asetukset",
     title: "Asetukset",
-    on_select: "Asetuksista voit muokata tunnustasi, ladata tietosi tai poistaa tunnuksesi.",
+    on_select: "Asetuksista voit muokata tunnustasi, valita kielen, ladata tietosi tai poistaa tunnuksesi.",
     muokkaa: {
       button: E.person + " Muokkaa tunnusta",
       on_select:
@@ -419,11 +493,13 @@ export const S = {
     // First paragraph of the website's help page: the texts are the bot's.
     web_note:
       "Tämä ohje on sama kuin botin Help-valikossa. Komennot, kuten /data tai /nimeton, ovat Telegramin komentoja: verkkosivulla samat toiminnot löytyvät Juo-, Päiväkirja-, Ryhmät- ja Asetukset-sivuilta.",
+    /** The website's /help: the heading of the about text. */
+    about_title: "Tietoa",
     general: {
       button: "Yleistä",
       title: "Help: Yleistä",
       text:
-        "Bläkkiskili auttaa arvioimaan alkoholin määrää veressä eli promilleja. Botille tilastoidaan juomia sitä mukaa, kun niitä juodaan, ja botti laskee juoduista juomista promillet, palamisen huomioon ottaen. Lisäksi botin voi lisätä ryhmään ryhmätilastoja varten.\n\n<b>Käyttö</b>\n\nBotin käyttäminen on yksinkertaista. Juodut juomat tilastoidaan /start-valikosta (tai pikakomennoilla, ks. /komennot) ja botti laskee promillemäärän heti. Botin käyttö <b>vaatii tunnuksen</b> luomisen, jotta promillejen arviointi olisi mahdollisimman tarkkaa.\n\n<b>Juoman haku</b>\n\nJuoma löytyy Alkon valikoimasta nimellä (Juo-valikon Hae Alkosta) tai viivakoodilla: lähetä minulle kuva tuotteen viivakoodista tai kirjoita viivakoodin numerot.",
+        "Bläkkiskili auttaa arvioimaan alkoholin määrää veressä eli promilleja. Botille tilastoidaan juomia sitä mukaa, kun niitä juodaan, ja botti laskee juoduista juomista promillet, palamisen huomioon ottaen. Lisäksi botin voi lisätä ryhmään ryhmätilastoja varten.\n\n<b>Käyttö</b>\n\nBotin käyttäminen on yksinkertaista. Juodut juomat tilastoidaan /start-valikosta (tai pikakomennoilla, ks. /komennot) ja botti laskee promillemäärän heti. Botin käyttö <b>vaatii tunnuksen</b> luomisen, jotta promillejen arviointi olisi mahdollisimman tarkkaa.\n\n<b>Juoman haku</b>\n\nJuoma löytyy Alkon valikoimasta nimellä (Juo-valikon Hae Alkosta) tai viivakoodilla: lähetä minulle kuva tuotteen viivakoodista tai kirjoita viivakoodin numerot.\n\n<b>Kieli</b>\n\nBotin kielen voi vaihtaa englanniksi asetuksista (Asetukset → 🌐 Kieli · Language). Ryhmissä botti puhuu aina suomea, koska viestit ovat siellä kaikille.",
     },
     faq: {
       button: "FAQ",
@@ -464,7 +540,7 @@ export const S = {
       command_usage:
         "\n\n<b>Botin komentotilastot</b>\nKomennoista tilastoidaan vain nimi ja käyttökertojen määrä, ei käyttäjää, ryhmää, komennolle annettuja tietoja tai viestin sisältöä. Samoin valmiista tuotehauista (lähetetty hakusana tai valittu hakutulos) ja viivakoodihauista lasketaan päiväkohtaiset määrät sen mukaan, missä haku tehtiin ja mikä sen lopputulos oli, mutta ei hakusanaa, viivakoodia tai käyttäjää.",
       text:
-        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Mitä tietoja kerätään?</b>\n- Telegramiin määritelty nimimerkki ja koko nimi (salattuna)\n- Tiiviste (HMAC) Telegram-tilisi ja muiden tunnukseen yhdistämiesi palveluiden tunnisteista, sekä tunnisteet salattuna viestien lähettämistä varten\n- Paino, pituus ja sukupuoli (salattuna)\n- Juomien alkoholimäärät, nimet ja ajat, arvioitu energiamäärä (kun se tiedetään) ja Alkon tuotteille tuotenumero\n- Suosikkijuomat (nimi, alkoholimäärä, energia ja mahdollinen tuotenumero)\n- Viivakoodihaussa Alkometriikalle (ja sen kautta Alkolle) lähetetään vain viivakoodin numero. Kuvia ei tallenneta\n- Jos lisäät viivakoodille tuotteen, jota Alko ei tunne, sen tiedot (viivakoodi, nimi, koko, vahvuus, energia) näkyvät kaikille, eikä niitä lähetetä Alkometriikalle. Tunnukseesi tallennetaan, että lisäsit sen, jotta voit muokata sitä. Ylläpitäjät näkevät lisääjän nimen ja voivat vahvistaa tunnuksen, jolloin lisäyksiä ei rajoiteta. Tuote jää muiden käyttöön, vaikka tunnuksesi poistetaan\n- Virheilmoitus käyttäjän lisäämästä tuotteesta tallennetaan tunnukseesi liitettynä, kunnes ylläpitäjä käsittelee sen. Ylläpitäjät näkevät viestin ja tuotteen, mutta eivät ilmoittajaa\n- Jos ylläpitäjä rajoittaa tunnuksesi käyttöä väärinkäytön takia, tunnukseesi tallennetaan, mitä rajoitus koskee ja milloin se päättyy (syytä ei tallenneta). Tieto poistetaan, kun rajoitus päättyy\n- Tiivisteet ryhmiesi tunnisteista sekä ryhmien nimet salattuna (Telegram-ryhmän otsikko, kun sanot ryhmässä /moro)\n\nRyhmien viestejä, puhelinnumeroa tai muita tietoja ei tallenneta.\n\n<b>Peruste ja säilytys</b>\nAlkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi. Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n\n<b>Voinko saada tai poistaa tietoni?</b>\nKyllä. /tiedot tai Asetukset → Lataa kaikki tiedot antaa kaikki tallennetut tietosi JSON-tiedostona zip-paketissa. /data on vanhan Bläkkisvuohen kanssa yhteensopiva CSV-vienti. Asetukset → Poista tunnus poistaa kaiken sinuun liittyvän tiedon heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Varmuuskopiot ja sijainti</b>\nPalvelin on Suomessa (UpCloud, Helsinki). Salatut varmuuskopiot ovat Cloudflaren EU-tallennustilassa (R2), ja poistetut tiedot häviävät niistäkin noin kolmessa kuukaudessa.",
+        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Mitä tietoja kerätään?</b>\n- Telegramiin määritelty nimimerkki ja koko nimi (salattuna)\n- Tiiviste (HMAC) Telegram-tilisi ja muiden tunnukseen yhdistämiesi palveluiden tunnisteista, sekä tunnisteet salattuna viestien lähettämistä varten\n- Paino, pituus ja sukupuoli (salattuna)\n- Kieli, jolla botti ja sivusto puhuvat sinulle (suomi tai englanti): aluksi Telegramin, Discordin tai selaimen kielen mukaan, ja sen voi vaihtaa asetuksista. Jos se poikkeaa Telegramisi kielestä, botti asettaa keskustelullesi Telegramissa komentolistan tällä kielellä\n- Juomien alkoholimäärät, nimet ja ajat, arvioitu energiamäärä (kun se tiedetään) ja Alkon tuotteille tuotenumero\n- Suosikkijuomat (nimi, alkoholimäärä, energia ja mahdollinen tuotenumero)\n- Viivakoodihaussa Alkometriikalle (ja sen kautta Alkolle) lähetetään vain viivakoodin numero. Kuvia ei tallenneta\n- Jos lisäät viivakoodille tuotteen, jota Alko ei tunne, sen tiedot (viivakoodi, nimi, koko, vahvuus, energia) näkyvät kaikille, eikä niitä lähetetä Alkometriikalle. Tunnukseesi tallennetaan, että lisäsit sen, jotta voit muokata sitä. Ylläpitäjät näkevät lisääjän nimen ja voivat vahvistaa tunnuksen, jolloin lisäyksiä ei rajoiteta. Tuote jää muiden käyttöön, vaikka tunnuksesi poistetaan\n- Virheilmoitus käyttäjän lisäämästä tuotteesta tallennetaan tunnukseesi liitettynä, kunnes ylläpitäjä käsittelee sen. Ylläpitäjät näkevät viestin ja tuotteen, mutta eivät ilmoittajaa\n- Jos ylläpitäjä rajoittaa tunnuksesi käyttöä väärinkäytön takia, tunnukseesi tallennetaan, mitä rajoitus koskee ja milloin se päättyy (syytä ei tallenneta). Tieto poistetaan, kun rajoitus päättyy\n- Tiivisteet ryhmiesi tunnisteista sekä ryhmien nimet salattuna (Telegram-ryhmän otsikko, kun sanot ryhmässä /moro)\n\nRyhmien viestejä, puhelinnumeroa tai muita tietoja ei tallenneta.\n\n<b>Peruste ja säilytys</b>\nAlkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi. Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n\n<b>Voinko saada tai poistaa tietoni?</b>\nKyllä. /tiedot tai Asetukset → Lataa kaikki tiedot antaa kaikki tallennetut tietosi JSON-tiedostona zip-paketissa. /data on vanhan Bläkkisvuohen kanssa yhteensopiva CSV-vienti. Asetukset → Poista tunnus poistaa kaiken sinuun liittyvän tiedon heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Varmuuskopiot ja sijainti</b>\nPalvelin on Suomessa (UpCloud, Helsinki). Salatut varmuuskopiot ovat Cloudflaren EU-tallennustilassa (R2), ja poistetut tiedot häviävät niistäkin noin kolmessa kuukaudessa.",
     },
   },
 
@@ -478,6 +554,8 @@ export const S = {
     passkey: " Pääsyavaimesta tallennetaan julkinen avain, sen tunniste sekä luonti- ja käyttöaika. Yksityinen avain pysyy laitteellasi tai salasanojen hallinnassasi.",
     account:
       " Verkkosivulla luodulle tunnukselle tallennetaan valitsemasi nimimerkki salattuna Telegram-nimen sijaan. Ilman {chat_logins} poistovaroitus voidaan lähettää selaimen ilmoituksena vain, jos olet ottanut ilmoitukset käyttöön asetuksista; muuten tällainen tunnus poistetaan ilman varoitusta, kun sitä ei ole käytetty {days} päivään.",
+    /** Joins the sign-in methods' names ("Googlella tai Microsoftilla"). */
+    or: " tai ",
     // {chat_logins}: the logins the warning can also reach by private message.
     chat_logins: { telegram: "Telegram-kirjautumista", both: "Telegram- tai Discord-kirjautumista" },
     account_forever: " Verkkosivulla luodulle tunnukselle tallennetaan valitsemasi nimimerkki salattuna Telegram-nimen sijaan.",
@@ -506,7 +584,7 @@ export const S = {
 
   // Added to the privacy text when the website is on.
   privacy_web:
-    "\n\n<b>Verkkosivu</b>\nVerkkosivulle kirjaudutaan {methods} tai botin /web-linkillä.{logins} Kun avaat sivuston Telegramissa botin sovelluksena (Mini App), kirjautuminen on automaattinen: Telegram antaa sivulle allekirjoitettuina Telegram-tilisi perustiedot (tunniste, nimi, käyttäjänimi ja kieli), joista kirjautumiseen käytetään vain tunnistetta. Jos luot tunnuksen sovelluksessa, siihen tallennetaan Telegram-nimimerkkisi ja koko nimesi salattuina kuten botissa; muuta näistä tiedoista ei tallenneta. Sovelluksessa tiedostot (esimerkiksi tietojesi lataus) ladataan Telegramin kautta: palvelin pitää tiedoston muistissa enintään viisi minuuttia satunnaisen linkin takana, jonka Telegram hakee. Kun jaat kuvaajan Telegramiin sovelluksessa, botti lähettää kuvan Telegramille yksityiskeskusteluusi, poistaa sen sieltä heti ja valmistelee siitä viestin, jonka Telegram lähettää valitsemaasi keskusteluun. QR-koodin voi sovelluksessa lukea Telegramin omalla lukijalla: Telegram antaa sivulle vain koodin tekstin. Kirjautumisesta tallennetaan istunto: satunnainen tunniste tiivistettynä, joka vanhenee 30 päivässä, jos sivustoa ei käytä. IP-osoitteita ei tallenneta levylle. Sivusto toimii Cloudflaren kautta, joka näkee liikenteen (esimerkiksi IP-osoitteesi) ja voi pitää siitä lokia. Sivusto käyttää vain kirjautumiseen tarvittavaa evästettä, ei seurantaa eikä mainoksia. Viimeksi käyttämäsi kirjautumistapa pidetään vain selaimesi tallennustilassa, jotta se näytetään kirjautumissivulla ensimmäisenä. Jos asennat sivuston sovellukseksi (puhelimen aloitusnäytölle tai tietokoneelle), istuntoosi merkitään, milloin se viimeksi avattiin sovelluksena: ylläpito näkee siitä vain, kuinka moni tunnus käyttää asennettua sovellusta. Merkintä poistuu istunnon mukana. Asennuskehotteen näyttökerrat, valinnat ja asennukset lasketaan päiväkohtaisina määrinä ilman tietoa käyttäjästä. Se, minä päivinä olet käyttänyt sivustoa, ja milloin olet sulkenut kehotteen, pidetään vain selaimesi omassa tallennustilassa kehotteen ajoittamista varten, eikä sitä lähetetä palvelimelle. Jos juomaa ei saada lähetettyä, koska yhteys puuttuu, se odottaa selaimesi tallennustilassa (juoma, kirjausaika ja satunnainen tunniste) ja lähetetään, kun yhteys palaa; tunniste tallennetaan juoman mukana, jotta samaa juomaa ei kirjata kahdesti. Odottavat juomat lähetetään vain samalle tunnukselle, ja ne poistetaan laitteelta, kun kirjaudut ulos tai poistat tunnuksen. Jos otat asetuksista käyttöön juomien määrän asennetun sovelluksen kuvakkeessa, illan juomien määrä näkyy laitteesi aloitusnäytöllä kaikille, jotka sen näkevät; valinta pidetään vain selaimesi tallennustilassa. Alkon tuotekuvat sekä Telegram-ryhmien kuvat ja Discord-palvelimien kuvakkeet haetaan sivuston palvelimen kautta, joten selaimesi ei ota niitä varten yhteyttä Alkoon, Telegramiin tai Discordiin. Kuvia ei tallenneta levylle. Viivakoodin lukija käyttää kameraa tai kuvaa vain selaimessasi: palvelimelle lähetetään pelkkä viivakoodin numero. Kun jaat asennettuun sovellukseen Alkon tai Alkometriikan tuotelinkin, viivakoodin, kuvan viivakoodista tai tekstiä, se luetaan selaimessasi: palvelimelle lähetetään vain tuotenumero, viivakoodin numero tai hakusana, kuten hakiessa itse. Jaettu kuva odottaa lukemista vain laitteellasi ja poistetaan heti luettuna; jos sovellus ei ollut vielä käynnissä ja jako päätyy palvelimelle, kuvaa ei lueta eikä tallenneta. Jaettu kutsulinkki avaa kutsun sivun samoin kuin linkin avaaminen. Asetuksista voi ottaa käyttöön selaimen ilmoitukset: silloin selaimesi push-palvelun osoite ja salausavaimet tallennetaan salattuina tunnukseesi, jotta sinulle voidaan lähettää varoitus tunnuksen poistamisesta ja Bläkkiskilin tiedotteita. Ilmoitukset kulkevat selaimen push-palvelun kautta, eikä niitä käytetä muuhun; voit poistaa ne käytöstä milloin tahansa. Tiedotteiden lukutila (mitkä tiedotteet olet jo nähnyt) tallennetaan tunnukseesi, jotta kukin tiedote näytetään vain kerran. Jos sivu kohtaa ohjelmavirheen, selaimesi lähettää palvelimelle virheen kuvauksen (virheilmoitus, kohta sivuston ohjelmakoodissa ja sivun tyyppi, ei osoitetta, tunnustasi tai kirjoittamiasi tietoja). Se välitetään ylläpitäjille Telegramissa tai Discordissa vian korjaamiseksi, eikä sitä tallenneta.\n\nRyhmän jäsenet näkevät toistensa kuvaajanimet, promillearviot ja juotujen annosten määrät, ja /yhteenveto näyttää ryhmälle illan useimmin juodut juomat nimeltä (ei sitä, kuka joi mitäkin). Ryhmästä voi luoda <b>näyttölinkin</b> esimerkiksi tv:tä tai muuta yhteistä näyttöä varten (verkossa luodussa ryhmässä sen voivat luoda omistaja, ylläpitäjät ja kutsujat): linkin haltija näkee ryhmän jäsenten nimet ja promillet ilman kirjautumista, kunnes linkki vanhenee (enintään 7 päivässä) tai se perutaan. Linkin voi perua sen luoja, verkossa luodun ryhmän omistaja tai ylläpitäjä tai Telegram-ryhmän ylläpitäjä. Verkkoryhmän omistaja, ylläpitäjät ja kutsujat voivat luoda <b>pikakutsun</b> (muut jäsenet eivät näe sen linkkiä): liittymislinkin, jonka haltija näkee ryhmän nimen, jäsenmäärän ja kutsun luojan nimen (ei, jos tämä näkyy näytöillä nimettömänä tai ei lainkaan), ja pääsee tunnuksellaan liittymään ryhmään, kunnes kutsu päättyy (enintään 7 päivässä) tai sen peruu luoja tai ryhmän omistaja tai ylläpitäjä. Samat tiedot näkyvät linkin esikatselussa, jonka esimerkiksi WhatsApp, Telegram tai Discord hakee, kun linkki jaetaan (Telegram ja Discord hakevat sen omilta palvelimiltaan). Kun jaat pikakutsun Telegramiin botin sovelluksessa (Mini App), botti valmistelee Telegramille kutsuviestin (ryhmän nimi, linkki ja voimassaoloaika), jonka Telegram lähettää valitsemaasi keskusteluun. Pikakutsu päättyy ja sen luojan näyttölinkit perutaan myös, jos häneltä otetaan kutsujan oikeus. Jokainen voi valita näkyvänsä näytöillä nimettömänä tai jättäytyä niiltä kokonaan pois (ryhmän sivulla tai botin yksityisviestissä komennolla /nimeton). Ryhmän sivu ja näyttölinkki näyttävät Telegram-ryhmän kuvan tai Discord-palvelimen kuvakkeen. Telegram-ryhmän kuvaa varten ja siksi, että ylläpitäjät tunnistetaan kysymällä ne Telegramilta, ryhmän Telegram-tunniste tallennetaan salattuna, kun ryhmässä käytetään bottia. Telegram-ryhmään tai Discord-palvelimelle, jonka ryhmä jo on olemassa, voi liittyä myös ryhmän sivulta (esimerkiksi näytön QR-koodista) ilman /moro-komentoa: silloin Telegramilta tai Discordilta kysytään, onko kyseinen kirjautumisesi ryhmässä tai palvelimella, ja vain sen jälkeen sinut lisätään. Kysymykseen liitetään vain ryhmän tai palvelimen tunniste ja oman kirjautumisesi tunniste, eikä vastausta tallenneta. Verkossa luodun ryhmän omistaja voi nimetä jäseniä ylläpitäjiksi ja kutsujiksi, ja ylläpitäjät voivat nimetä kutsujia. Rooli tallennetaan jäsenyyteen, se poistuu jäsenyyden mukana, ja ryhmän jäsenet näkevät toistensa roolit. Omistaja voi poistaa ryhmästä kenet tahansa, ylläpitäjä muut kuin omistajan ja ylläpitäjät. Verkossa luodun ryhmän nimi tallennetaan salattuna.",
+    "\n\n<b>Verkkosivu</b>\nVerkkosivulle kirjaudutaan {methods} tai botin /web-linkillä.{logins} Kun avaat sivuston Telegramissa botin sovelluksena (Mini App), kirjautuminen on automaattinen: Telegram antaa sivulle allekirjoitettuina Telegram-tilisi perustiedot (tunniste, nimi, käyttäjänimi ja kieli), joista kirjautumiseen käytetään vain tunnistetta. Jos luot tunnuksen sovelluksessa, siihen tallennetaan Telegram-nimimerkkisi ja koko nimesi salattuina kuten botissa; muuta näistä tiedoista ei tallenneta. Sovelluksessa tiedostot (esimerkiksi tietojesi lataus) ladataan Telegramin kautta: palvelin pitää tiedoston muistissa enintään viisi minuuttia satunnaisen linkin takana, jonka Telegram hakee. Kun jaat kuvaajan Telegramiin sovelluksessa, botti lähettää kuvan Telegramille yksityiskeskusteluusi, poistaa sen sieltä heti ja valmistelee siitä viestin, jonka Telegram lähettää valitsemaasi keskusteluun. QR-koodin voi sovelluksessa lukea Telegramin omalla lukijalla: Telegram antaa sivulle vain koodin tekstin. Kirjautumisesta tallennetaan istunto: satunnainen tunniste tiivistettynä, joka vanhenee 30 päivässä, jos sivustoa ei käytä. IP-osoitteita ei tallenneta levylle. Sivusto toimii Cloudflaren kautta, joka näkee liikenteen (esimerkiksi IP-osoitteesi) ja voi pitää siitä lokia. Sivusto käyttää vain kirjautumiseen tarvittavaa evästettä, ei seurantaa eikä mainoksia. Viimeksi käyttämäsi kirjautumistapa pidetään vain selaimesi tallennustilassa, jotta se näytetään kirjautumissivulla ensimmäisenä, ja samoin sivuston kieli, jotta sivu aukeaa samalla kielellä ennen kirjautumista. Jos asennat sivuston sovellukseksi (puhelimen aloitusnäytölle tai tietokoneelle), istuntoosi merkitään, milloin se viimeksi avattiin sovelluksena: ylläpito näkee siitä vain, kuinka moni tunnus käyttää asennettua sovellusta. Merkintä poistuu istunnon mukana. Asennuskehotteen näyttökerrat, valinnat ja asennukset lasketaan päiväkohtaisina määrinä ilman tietoa käyttäjästä. Se, minä päivinä olet käyttänyt sivustoa, ja milloin olet sulkenut kehotteen, pidetään vain selaimesi omassa tallennustilassa kehotteen ajoittamista varten, eikä sitä lähetetä palvelimelle. Jos juomaa ei saada lähetettyä, koska yhteys puuttuu, se odottaa selaimesi tallennustilassa (juoma, kirjausaika ja satunnainen tunniste) ja lähetetään, kun yhteys palaa; tunniste tallennetaan juoman mukana, jotta samaa juomaa ei kirjata kahdesti. Odottavat juomat lähetetään vain samalle tunnukselle, ja ne poistetaan laitteelta, kun kirjaudut ulos tai poistat tunnuksen. Jos otat asetuksista käyttöön juomien määrän asennetun sovelluksen kuvakkeessa, illan juomien määrä näkyy laitteesi aloitusnäytöllä kaikille, jotka sen näkevät; valinta pidetään vain selaimesi tallennustilassa. Alkon tuotekuvat sekä Telegram-ryhmien kuvat ja Discord-palvelimien kuvakkeet haetaan sivuston palvelimen kautta, joten selaimesi ei ota niitä varten yhteyttä Alkoon, Telegramiin tai Discordiin. Kuvia ei tallenneta levylle. Viivakoodin lukija käyttää kameraa tai kuvaa vain selaimessasi: palvelimelle lähetetään pelkkä viivakoodin numero. Kun jaat asennettuun sovellukseen Alkon tai Alkometriikan tuotelinkin, viivakoodin, kuvan viivakoodista tai tekstiä, se luetaan selaimessasi: palvelimelle lähetetään vain tuotenumero, viivakoodin numero tai hakusana, kuten hakiessa itse. Jaettu kuva odottaa lukemista vain laitteellasi ja poistetaan heti luettuna; jos sovellus ei ollut vielä käynnissä ja jako päätyy palvelimelle, kuvaa ei lueta eikä tallenneta. Jaettu kutsulinkki avaa kutsun sivun samoin kuin linkin avaaminen. Asetuksista voi ottaa käyttöön selaimen ilmoitukset: silloin selaimesi push-palvelun osoite ja salausavaimet tallennetaan salattuina tunnukseesi, jotta sinulle voidaan lähettää varoitus tunnuksen poistamisesta ja Bläkkiskilin tiedotteita. Ilmoitukset kulkevat selaimen push-palvelun kautta, eikä niitä käytetä muuhun; voit poistaa ne käytöstä milloin tahansa. Tiedotteiden lukutila (mitkä tiedotteet olet jo nähnyt) tallennetaan tunnukseesi, jotta kukin tiedote näytetään vain kerran. Jos sivu kohtaa ohjelmavirheen, selaimesi lähettää palvelimelle virheen kuvauksen (virheilmoitus, kohta sivuston ohjelmakoodissa ja sivun tyyppi, ei osoitetta, tunnustasi tai kirjoittamiasi tietoja). Se välitetään ylläpitäjille Telegramissa tai Discordissa vian korjaamiseksi, eikä sitä tallenneta.\n\nRyhmän jäsenet näkevät toistensa kuvaajanimet, promillearviot ja juotujen annosten määrät, ja /yhteenveto näyttää ryhmälle illan useimmin juodut juomat nimeltä (ei sitä, kuka joi mitäkin). Ryhmästä voi luoda <b>näyttölinkin</b> esimerkiksi tv:tä tai muuta yhteistä näyttöä varten (verkossa luodussa ryhmässä sen voivat luoda omistaja, ylläpitäjät ja kutsujat): linkin haltija näkee ryhmän jäsenten nimet ja promillet ilman kirjautumista, kunnes linkki vanhenee (enintään 7 päivässä) tai se perutaan. Linkin voi perua sen luoja, verkossa luodun ryhmän omistaja tai ylläpitäjä tai Telegram-ryhmän ylläpitäjä. Verkkoryhmän omistaja, ylläpitäjät ja kutsujat voivat luoda <b>pikakutsun</b> (muut jäsenet eivät näe sen linkkiä): liittymislinkin, jonka haltija näkee ryhmän nimen, jäsenmäärän ja kutsun luojan nimen (ei, jos tämä näkyy näytöillä nimettömänä tai ei lainkaan), ja pääsee tunnuksellaan liittymään ryhmään, kunnes kutsu päättyy (enintään 7 päivässä) tai sen peruu luoja tai ryhmän omistaja tai ylläpitäjä. Samat tiedot näkyvät linkin esikatselussa, jonka esimerkiksi WhatsApp, Telegram tai Discord hakee, kun linkki jaetaan (Telegram ja Discord hakevat sen omilta palvelimiltaan). Kun jaat pikakutsun Telegramiin botin sovelluksessa (Mini App), botti valmistelee Telegramille kutsuviestin (ryhmän nimi, linkki ja voimassaoloaika), jonka Telegram lähettää valitsemaasi keskusteluun. Pikakutsu päättyy ja sen luojan näyttölinkit perutaan myös, jos häneltä otetaan kutsujan oikeus. Jokainen voi valita näkyvänsä näytöillä nimettömänä tai jättäytyä niiltä kokonaan pois (ryhmän sivulla tai botin yksityisviestissä komennolla /nimeton). Ryhmän sivu ja näyttölinkki näyttävät Telegram-ryhmän kuvan tai Discord-palvelimen kuvakkeen. Telegram-ryhmän kuvaa varten ja siksi, että ylläpitäjät tunnistetaan kysymällä ne Telegramilta, ryhmän Telegram-tunniste tallennetaan salattuna, kun ryhmässä käytetään bottia. Telegram-ryhmään tai Discord-palvelimelle, jonka ryhmä jo on olemassa, voi liittyä myös ryhmän sivulta (esimerkiksi näytön QR-koodista) ilman /moro-komentoa: silloin Telegramilta tai Discordilta kysytään, onko kyseinen kirjautumisesi ryhmässä tai palvelimella, ja vain sen jälkeen sinut lisätään. Kysymykseen liitetään vain ryhmän tai palvelimen tunniste ja oman kirjautumisesi tunniste, eikä vastausta tallenneta. Verkossa luodun ryhmän omistaja voi nimetä jäseniä ylläpitäjiksi ja kutsujiksi, ja ylläpitäjät voivat nimetä kutsujia. Rooli tallennetaan jäsenyyteen, se poistuu jäsenyyden mukana, ja ryhmän jäsenet näkevät toistensa roolit. Omistaja voi poistaa ryhmästä kenet tahansa, ylläpitäjä muut kuin omistajan ja ylläpitäjät. Verkossa luodun ryhmän nimi tallennetaan salattuna.",
 
   // Added after the website part when casting is on (CAST_APP_ID; web/src/routes/cast).
   privacy_cast:
@@ -528,6 +606,8 @@ export const S = {
     "Voit perua ilmoittautumisen milloin tahansa tältä sivulta, jolloin tieto siitä poistetaan. Omat mittauksesi pysyvät tunnuksessasi, kunnes poistat ne.",
   ],
 
+  /** {where} of the terms: the website's copy, when the website is on. */
+  terms_where: " ja verkkosivulla {url}",
   terms:
     "<b>Käyttöehdot</b>\n\nNämä ehdot koskevat Bläkkiskilin botteja ja verkkosivua. Käyttämällä Bläkkiskiliä olet hyväksynyt ne. Bläkkiskilin päätarkoitus on arvioida alkoholin määrää kehossa. Bläkkiskilin toiminta voi muuttua tai pysähtyä milloin vain. Sinun täytyy olla yli 18 vuotta käyttääksesi Bläkkiskiliä. Bläkkiskilin kehittäjät tai ylläpitäjät eivät ole vastuussa mistään suorasta tai epäsuorasta haitasta, jota palvelun käyttäminen voi aiheuttaa. Bläkkiskili on ilmainen käyttää.\n\nOminaisuuksien, kuten promillejen arvioimisen, takia Bläkkiskili tallentaa käyttäjistä tietoja ja käyttää niitä laskennassa. Sinuun suoraan linkitettävät tiedot tiivistetään tai salataan ennen tallentamista. Tietoja ei myydä, eikä niitä luovuteta kenellekään omiin tarkoituksiinsa. Palvelun tuottamiseen tarvittavat palveluntarjoajat käsittelevät niitä vain sitä varten: palvelin- ja varmuuskopiopalvelut, verkkosivun liikenteen välittävä Cloudflare sekä Telegram ja Discord, joiden kautta botin viestit kulkevat. Lisäksi tietojasi näkevät ne, joille itse näytät niitä: ryhmiesi jäsenet sekä näyttölinkkien ja Discord-aktiviteetin katsojat. Tarkemmin asiasta kerrotaan yksityisyystiedoissa. Voit ladata tietosi komennolla /tiedot tai Asetukset → Lataa kaikki tiedot ja poistaa ne milloin tahansa asetuksista.{retention}\n\n<b>Jaettu sisältö</b>\nViivakoodeille lisäämäsi tuotteet näkyvät kaikille käyttäjille, ja ne jäävät muiden käyttöön, vaikka poistaisit tunnuksesi. Älä kirjoita tuotteisiin, ryhmien nimiin tai muuhun muille näkyvään tekstiin loukkaavaa sisältöä tai toisten henkilötietoja; ylläpitäjät voivat poistaa tällaisen sisällön. Näyttölinkin tai pikakutsun luoja vastaa siitä, kenelle linkin jakaa: näyttölinkin haltija näkee ryhmän jäsenten nimet ja promillet, ja pikakutsun haltija voi liittyä ryhmään. Peru linkki, jos se päätyy vääriin käsiin.\n\nBläkkiskilin tuottamat arviot ovat arvioita, eikä niihin voi missään tapauksessa täysin luottaa. Arviot tai niiden vertailu alkometrin lukemiin eivät kerro, oletko ajokunnossa tai onko ajaminen turvallista tai laillista. Noudata lakia, kun käytät alkoholia.\n\nNämä käyttöehdot voivat muuttua milloin vain ilman erillistä huomautusta. Uusimmat käyttöehdot voi aina lukea botin /terms-komennolla{where}.",
 
@@ -565,6 +645,8 @@ export const S = {
     annokset_group: "<b>{chat_title}</b> -käyttäjien rippitaso:\nKäyttäjä...annoksia (yht. 12h/24h)\n\n{list}",
     annokset_item: "{name}... {standard_drinks}kpl ({std12h}/{std24h})",
     nobody: "Kukaan ei ole juonut. Vielä.",
+    /** /komennot: the heading of the list. */
+    list_title: "<b>Komennot</b>",
     kuvaaja_title: "Promillekuvaaja feat. {name}",
     kuvaaja_empty: "Ei piirrettävää: kukaan ei ole juonut viime aikoina. Vielä.",
     // /yhteenveto (src/lib/recap.ts): a night runs from noon to noon. {Weekday} is capitalised.
@@ -583,6 +665,11 @@ export const S = {
     adopted: "Toin {count} vanhan Bläkkisvuohen jäsentä tämän ryhmän listauksiin.",
     stats_private:
       "Olet {day_count} päivän aikana tuhonnut {grams} grammaa alkoholia, joka vastaa {standard_drinks} annosta. Keskimäärin olet juonut {avg} annosta per päivä.",
+    // /stats and /stats2 in a group: {global} and {unit} of stats_group.
+    stats_global_count: "{n} juomaa",
+    stats_global_grams: "{n} annosta",
+    stats_unit_count: "juomina",
+    stats_unit_grams: "annoksina",
     stats_group:
       "Tilastoja:\n\nRyhmän jäsenet ovat {day_count} päivän aikana tuhonneet {grams} grammaa alkoholia, joka vastaa {standard_drinks} annosta. Keskimäärin on juotu {avg} annosta per päivä. Lisäksi kaikki käyttäjät globaalisti ovat yhteensä tilastoineet {global}. Hienosti.\n\nTop10 tilastot <b>{unit}</b>:\n\n{list}",
     laatta_confirm: "Olet laattaamassa viimeksi juodun juomasi ({name}, {created}). Oletko varma?",
@@ -667,12 +754,21 @@ export const S = {
   },
 } as const;
 
+/** The type of the bots' texts in any language. */
+export type Strings = Widen<typeof FI>;
+
+/** The bots' texts in the language of the update being handled (Finnish outside one). */
+export const S: Strings = localized({ fi: FI, en: EN });
+
 /**
  * The Discord bot's own texts (src/discord/): only what differs from Telegram, e.g. where a text
  * says "privaviestinä" or names a Telegram feature. Everything else uses S, converted from
  * Telegram HTML to Discord markdown. Same markup as S (Telegram HTML).
  */
-export const D = {
+const D_FI = {
+  /** What asDiscord (src/discord/commands.ts) turns into the Discord account in shared texts. */
+  telegram_account: "Telegram-tili",
+  discord_account: "Discord-tili",
   user404: "Luo ensin tunnus komennolla /tunnus (tai valikosta /start → Luo tunnus).",
   terms_required: "Hyväksy ensin käyttöehdot: luo tunnus uudelleen komennolla /tunnus.",
   guild_only: "Käytä tätä komentoa palvelimella.",
@@ -751,3 +847,12 @@ export const D = {
     report: { title: "Ilmoita virheestä", message: "Mikä tuotteessa on vialla?" },
   },
 } as const;
+
+export type DiscordStrings = Widen<typeof D_FI>;
+
+/** The Discord bot's own texts in the language of the interaction being handled. */
+export const D: DiscordStrings = localized({ fi: D_FI, en: D_EN });
+
+/** Both languages' tables, for what must carry every language at once (Discord's command descriptions, tests). */
+export const STRINGS = { fi: FI, en: EN } as const;
+export const DISCORD_STRINGS = { fi: D_FI, en: D_EN } as const;

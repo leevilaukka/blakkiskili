@@ -24,6 +24,7 @@
   import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import QrCode from "#lib/QrCode.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
+  import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { applyTheme as applySiteTheme } from "#lib/theme.ts";
 
   type Theme = "auto" | "dark" | "light";
@@ -199,6 +200,8 @@
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   });
+  /** The anonymity note, with the site's address put in as text. */
+  const anonymous = $derived(around(T.screen.anonymous_html, "host"));
   const subtitle = "mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-secondary";
   const headerButton = "btn flex-none text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
   const themeButton =
@@ -365,7 +368,7 @@
 <svelte:document onfullscreenchange={onFullscreenChange} />
 
 <svelte:head>
-  <title>{view?.title ?? "Näyttö"} · Bläkkiskili</title>
+  <title>{view?.title ?? T.screen.screen} · Bläkkiskili</title>
   <meta name="referrer" content="no-referrer" />
 </svelte:head>
 
@@ -384,11 +387,11 @@
 >
   {#if status === "ended"}
     <div class="m-auto max-w-[30rem] text-center">
-      <h1 class="tracking-normal">Näyttölinkki on päättynyt</h1>
-      <p>Linkki on vanhentunut tai peruttu. Pyydä uusi linkki ryhmästä.</p>
+      <h1 class="tracking-normal">{T.screen.ended_title}</h1>
+      <p>{T.screen.ended_text}</p>
     </div>
   {:else if !view}
-    <p class="text-secondary">{status === "reconnecting" ? "Yhteys palvelimeen ei toimi, yritetään uudelleen…" : "Ladataan…"}</p>
+    <p class="text-secondary">{status === "reconnecting" ? T.screen.reconnecting : T.layout.loading}</p>
   {:else}
     {#if showTitle || !embed}
       <header class="flex items-start justify-between gap-4">
@@ -402,7 +405,7 @@
             {/if}
             {view.title}
           </h1>
-          <p class={subtitle}>Arvioidut promillet · {clock(view.now)}{status === "reconnecting" ? " · yhteys katkesi, yritetään uudelleen…" : ""}</p>
+          <p class={subtitle}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
         </div>
         {#if !embed}
           <!-- presenting: only the board toggle and the way out, and only while the mouse moves;
@@ -416,22 +419,22 @@
           >
             {#if view.members.length > 1}
               <button class={headerButton} aria-expanded={showBoard} aria-controls="board" onclick={toggleBoard}>
-                <Icon name="list" /> {showBoard ? "Piilota tilanne" : "Näytä tilanne"}
+                <Icon name="list" /> {showBoard ? T.screen.hide_board : T.screen.show_board}
               </button>
             {/if}
             {#if presenting}
               <button class={headerButton} onclick={stopPresenting}>
-                <Icon name="minimize" /> Poistu kokoruudusta
+                <Icon name="minimize" /> {T.screen.exit_full}
               </button>
             {:else if castOffered && linkToken}
               <!-- a new tab: only that page may load Google's SDK, and this screen stays -->
-              <a class={headerButton} href={castPage(linkToken)} target="_blank" rel="noopener" title="Näytä kuvaaja Chromecastilla tai muulla näytöllä.">
-                <Icon name="cast" /> Lähetä
+              <a class={headerButton} href={castPage(linkToken)} target="_blank" rel="noopener" title={T.screen.cast_title}>
+                <Icon name="cast" /> {T.screen.cast}
               </a>
             {/if}
             {#if !presenting}
-              <button class={headerButton} onclick={present} title="Piilottaa painikkeet, kunnes hiirtä liikutetaan. Esc tai tuplaklikkaus palauttaa ne.">
-                <Icon name="maximize" /> Koko näyttö
+              <button class={headerButton} onclick={present} title={T.screen.present_title}>
+                <Icon name="maximize" /> {T.screen.present}
               </button>
             {/if}
           </div>
@@ -454,7 +457,7 @@
         {#if view.chart.lines.length}
           <Chart data={view.chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate />
         {:else}
-          <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">Ei juomia viimeisen vuorokauden aikana.</p>
+          <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
         {/if}
       </section>
 
@@ -467,10 +470,10 @@
           {#if !boardRows.length}
             <!-- everyone back at zero: say so, rather than leave the board's column empty -->
             <p class="m-0 self-start border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] text-secondary" id="board">
-              Kenelläkään ei ole nyt promilleja.
+              {T.screen.nobody}
             </p>
           {:else}
-            <ol bind:this={boardEl} class={["grid gap-1", fit && "max-h-full self-start overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:thin]"]} id="board" aria-label="Tilanne">
+            <ol bind:this={boardEl} class={["grid gap-1", fit && "max-h-full self-start overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:thin]"]} id="board" aria-label={T.screen.board}>
               {#each boardRows as m, i (m.name)}
                 <li
                   class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
@@ -484,7 +487,7 @@
                   <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
                   <span class="grid justify-items-end leading-tight">
                     <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
-                    <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> ann.</span>
+                    <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> {T.screen.std}</span>
                   </span>
                 </li>
               {/each}
@@ -499,35 +502,35 @@
   {#if !embed}
     {#if panelOpen && !presenting}
       <section class="grid gap-2.5 rounded-sm border border-line bg-surface-2 px-5 py-4" id="embed-panel" aria-labelledby="embed-title">
-        <h2 class="flex items-center gap-2 text-[1.15rem]" id="embed-title"><Icon name="monitor" /> Upotus OBS:ään tai muuhun lähetysohjelmaan</h2>
+        <h2 class="flex items-center gap-2 text-[1.15rem]" id="embed-title"><Icon name="monitor" /> {T.screen.embed_title}</h2>
         <p class="m-0 text-secondary">
-          Lisää OBS:ssä lähteeksi <strong>Selain</strong> (Browser) ja liitä osoitteeksi alla oleva linkki. Kuvaaja täyttää lähteen koon.
+          {@html T.screen.embed_html}
         </p>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 [&_label]:flex [&_label]:items-center [&_label]:gap-1.75">
-          <label><input type="checkbox" switch bind:checked={opt.title} /> Otsikko</label>
-          <label><input type="checkbox" switch bind:checked={opt.legend} /> Nimet kuvaajan yllä</label>
-          <label><input type="checkbox" switch bind:checked={opt.board} /> Tilanne kuvaajan vieressä</label>
-          {#if opt.board}<label><input type="checkbox" switch bind:checked={opt.scroll} /> Tilanne vierittyy itsestään</label>{/if}
-          {#if view?.groupId}<label><input type="checkbox" switch bind:checked={opt.qr} /> QR-koodi ryhmän sivulle</label>{/if}
-          <label><input type="checkbox" switch bind:checked={opt.transparent} /> Läpinäkyvä tausta</label>
-          <label>Värit
+          <label><input type="checkbox" switch bind:checked={opt.title} /> {T.screen.opt_title}</label>
+          <label><input type="checkbox" switch bind:checked={opt.legend} /> {T.screen.opt_legend}</label>
+          <label><input type="checkbox" switch bind:checked={opt.board} /> {T.screen.opt_board}</label>
+          {#if opt.board}<label><input type="checkbox" switch bind:checked={opt.scroll} /> {T.screen.opt_scroll}</label>{/if}
+          {#if view?.groupId}<label><input type="checkbox" switch bind:checked={opt.qr} /> {T.screen.opt_qr}</label>{/if}
+          <label><input type="checkbox" switch bind:checked={opt.transparent} /> {T.screen.opt_transparent}</label>
+          <label>{T.screen.colours}
             <select class="w-auto" bind:value={opt.theme}>
-              <option value="dark">Tumma</option>
-              <option value="light">Vaalea</option>
-              <option value="auto">Järjestelmän mukaan</option>
+              <option value="dark">{T.screen.dark}</option>
+              <option value="light">{T.screen.light}</option>
+              <option value="auto">{T.screen.system}</option>
             </select>
           </label>
         </div>
         <div class="flex gap-2">
-          <input type="text" readonly value={embedUrl} onfocus={(e) => e.currentTarget.select()} aria-label="Upotuslinkki" />
-          <button class="btn" onclick={copyEmbed}><Icon name={copied ? "check" : "copy"} /> {copied ? "Kopioitu" : "Kopioi"}</button>
-          {#if linkToken}<a class="btn" href={embedUrl} target="_blank" rel="noopener">Esikatsele</a>{/if}
+          <input type="text" readonly value={embedUrl} onfocus={(e) => e.currentTarget.select()} aria-label={T.screen.embed_link} />
+          <button class="btn" onclick={copyEmbed}><Icon name={copied ? "check" : "copy"} /> {copied ? T.group.copied : T.group.copy}</button>
+          {#if linkToken}<a class="btn" href={embedUrl} target="_blank" rel="noopener">{T.screen.preview}</a>{/if}
         </div>
         {#if linkToken}
-          <p class="m-0 text-[0.9rem] text-secondary">Linkissä on näyttölinkin avain: jaa se vain lähetysohjelmaan.</p>
+          <p class="m-0 text-[0.9rem] text-secondary">{T.screen.embed_key}</p>
         {:else}
           <p class="m-0 text-[0.9rem] text-secondary">
-            Tämä sivu avattiin ilman näyttölinkkiä, joten linkistä puuttuu avain. Lisää perään alkuperäisen näyttölinkin <code>#t=…</code>-osa tai luo uusi näyttölinkki ryhmän sivulla.
+            {@html T.screen.embed_no_key_html}
           </p>
         {/if}
       </section>
@@ -540,33 +543,32 @@
       <div class="flex min-w-0 items-end gap-[calc(1rem*var(--k,1))]">
         {#if showQr}
           <figure class="m-0 w-[calc(5.5rem*var(--k,1))] flex-none text-center">
-            <figcaption class="mb-0.75 text-[0.85em] text-secondary">Ryhmän sivu</figcaption>
-            <QrCode text={groupUrl} label="QR-koodi ryhmän sivulle" />
+            <figcaption class="mb-0.75 text-[0.85em] text-secondary">{T.screen.group_page}</figcaption>
+            <QrCode text={groupUrl} label={T.screen.qr_label} />
           </figure>
         {/if}
         {#if !embed}
       <div class="max-w-[calc(60rem*var(--k,1))] text-secondary [&_p]:mt-0.75 [&_p]:mb-0">
         {#if view?.kind === "group"}
           <p>
-            Nimet ja promillet näkyvät kaikille tämän näytön katsojille.
-            Nimettömäksi tai kokonaan pois näytöltä pääsee lähettämällä botille yksityisviestinä <code>/nimeton</code>
-            tai valitsemalla sen ryhmän sivulla ({host}).
+            {T.screen.shown_to_all}
+            {@html anonymous[0]}{host}{@html anonymous[1]}
           </p>
         {/if}
-        <p>Promillet ovat laskennallisia arvioita. Päivittyy automaattisesti.</p>
+        <p>{T.screen.auto_update}</p>
       </div>
         {/if}
       </div>
       {#if !embed}
       <div class={presenting ? "hidden" : "flex flex-none gap-3"}>
         {#if view}
-          <button class={themeButton} aria-expanded={panelOpen} aria-controls="embed-panel" onclick={() => (panelOpen = !panelOpen)}>OBS-upotus</button>
+          <button class={themeButton} aria-expanded={panelOpen} aria-controls="embed-panel" onclick={() => (panelOpen = !panelOpen)}>{T.screen.obs}</button>
         {/if}
         {#if showBoard}
-          <button class={themeButton} aria-pressed={autoScroll} onclick={toggleAutoScroll} title="Vierittää tilannetta itsestään, kun siinä on enemmän rivejä kuin mahtuu.">Vieritä</button>
+          <button class={themeButton} aria-pressed={autoScroll} onclick={toggleAutoScroll} title={T.screen.scroll_title}>{T.screen.scroll}</button>
         {/if}
-        <span class="flex gap-1" role="group" aria-label="Teema">
-          {#each [["auto", "Auto"], ["dark", "Tumma"], ["light", "Vaalea"]] as [value, label]}
+        <span class="flex gap-1" role="group" aria-label={T.screen.theme}>
+          {#each [["auto", T.screen.auto], ["dark", T.screen.dark], ["light", T.screen.light]] as [value, label]}
             <button class={themeButton} aria-pressed={theme === value} onclick={() => applyTheme(value as Theme)}>{label}</button>
           {/each}
         </span>

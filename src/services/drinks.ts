@@ -232,19 +232,20 @@ export class Drinks {
   }
 
   /** Latest `n` drinks with distinct descriptions, newest first (quick buttons). */
-  recentUnique(userId: string, n: number, excludeDescriptionPrefix?: string): Drink[] {
+  recentUnique(userId: string, n: number, excludeDescriptionPrefixes: readonly string[] = []): Drink[] {
     return (
       this.deps.db
         .query(
           `SELECT d.* FROM drinks d
            JOIN (SELECT description, max(created_at) AS latest FROM drinks
-                 WHERE user_id = ?1 AND (?2 IS NULL OR substr(description, 1, length(?2)) != ?2)
+                 WHERE user_id = ?1
+                   AND NOT EXISTS (SELECT 1 FROM json_each(?2) p WHERE substr(description, 1, length(p.value)) = p.value)
                  GROUP BY description) u
              ON d.description = u.description AND d.created_at = u.latest
            WHERE d.user_id = ?1
            ORDER BY d.created_at DESC LIMIT ?3`,
         )
-        .all(userId, excludeDescriptionPrefix ?? null, n) as DrinkRow[]
+        .all(userId, JSON.stringify(excludeDescriptionPrefixes), n) as DrinkRow[]
     ).map(toDrink);
   }
 

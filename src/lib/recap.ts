@@ -5,7 +5,7 @@
 // a drink the next afternoon starts a new night. Until 18:00 the recap is of the night that ended
 // at noon; from 18:00 on, of the one that has begun (so far).
 
-import { findPreset, KALJA033, KALJA05 } from "./catalog.ts";
+import { findPreset, FINNISH_PRESET_NAMES, KALJA033, KALJA05 } from "./catalog.ts";
 import { hhmm, lastClockTime } from "./format.ts";
 import { HOUR_MS, STANDARD_DRINK_GRAMS } from "./units.ts";
 
@@ -50,11 +50,13 @@ export interface NightSummary {
 
 /**
  * The shortcut commands store their own name ("/kalja033") as the description: in the list they are
- * the menu's preset of the same beer, and count together with it.
+ * the menu's preset of the same beer, and count together with it. A preset logged by an English
+ * account ("Cider 33cl 4.7%") counts as the Finnish one, since the recap is in Finnish.
  */
 export const SHORTCUT_NAMES: ReadonlyMap<string, string> = new Map([
   [KALJA033.name, findPreset("b33a")!.name],
   [KALJA05.name, findPreset("b50")!.name],
+  ...FINNISH_PRESET_NAMES,
 ]);
 
 /**

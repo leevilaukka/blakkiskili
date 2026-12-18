@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
@@ -47,17 +48,17 @@
   });
 </script>
 
-<svelte:head><title>Liity ryhmään · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.pages.join.title} · Bläkkiskili</title></svelte:head>
 <!-- An invite opened in a tab already on /join only changes the fragment: start over with it -->
 <svelte:window onhashchange={() => new URLSearchParams(location.hash.slice(1)).has("c") && location.reload()} />
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
-  <div class="mb-5"><h1>Liity ryhmään</h1></div>
-  {#if working}<p class="text-secondary">Liitytään…</p>{/if}
+  <div class="mb-5"><h1>{T.pages.join.title}</h1></div>
+  {#if working}<p class="text-secondary">{T.pages.join.joining}</p>{/if}
   {#if error}
     <ErrorToast message={error} />
-    <a class="btn" href="/groups">Omat ryhmät</a>
+    <a class="btn" href="/groups">{T.pages.join.my_groups}</a>
   {/if}
 </div>
 </main>

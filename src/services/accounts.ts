@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type Locale } from "../i18n.ts";
 import { randomBytes } from "node:crypto";
 import type { BodyProfile, Gender } from "../lib/alcomath.ts";
 import type { ModelSegment } from "../lib/bac.ts";
@@ -30,6 +31,8 @@ export interface Profile {
   bacModel: BacModelChoice;
   /** Which parameters the account's estimates use from when (services/bacmodel.ts); empty: always the default model. */
   model: ModelSegment[];
+  /** The bots' language (src/i18n.ts); null: not chosen, the platform's language decides. */
+  locale: Locale | null;
 }
 
 interface UserRow {
@@ -43,6 +46,7 @@ interface UserRow {
   created_at: number;
   announcements_seen_at: number;
   bac_model: BacModelChoice;
+  locale: Locale | null;
 }
 
 export const LIMITS = {
@@ -78,6 +82,8 @@ export interface NewProfile {
   height: number;
   gender: Gender;
   createdAt?: number;
+  /** The bots' language for a new account (or one without a choice yet); others keep theirs. */
+  locale?: Locale;
 }
 
 export class Accounts {
@@ -99,6 +105,7 @@ export class Accounts {
       announcementsSeenAt: row.announcements_seen_at,
       bacModel: row.bac_model,
       model: modelHistory(this.deps.db, row.id).map(({ from, params }) => ({ from, params })),
+      locale: row.locale,
     };
   }
 
@@ -146,18 +153,19 @@ export class Accounts {
           `UPDATE users SET name_enc = ?, full_name_enc = coalesce(?, full_name_enc), body_enc = ?,
              accepted_terms_at = coalesce(accepted_terms_at, ?),
              created_at = min(created_at, ?),
-             last_active_at = ?, inactivity_warned_at = NULL
+             last_active_at = ?, inactivity_warned_at = NULL,
+             locale = coalesce(locale, ?)
            WHERE id = ?`,
         )
-        .run(nameEnc, fullNameEnc, bodyEnc, now, p.createdAt ?? existing.createdAt, now, userId);
+        .run(nameEnc, fullNameEnc, bodyEnc, now, p.createdAt ?? existing.createdAt, now, p.locale ?? null, userId);
     } else {
       this.deps.db
         .query(
-          `INSERT INTO users (id, name_enc, full_name_enc, body_enc, accepted_terms_at, created_at, last_active_at, announcements_seen_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO users (id, name_enc, full_name_enc, body_enc, accepted_terms_at, created_at, last_active_at, announcements_seen_at, locale)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         // New accounts don't get the backlog of old announcements.
-        .run(userId, nameEnc, fullNameEnc, bodyEnc, now, p.createdAt ?? now, now, now);
+        .run(userId, nameEnc, fullNameEnc, bodyEnc, now, p.createdAt ?? now, now, now, p.locale ?? null);
     }
     return { created: !existing, profile: this.get(userId)! };
   }
@@ -195,6 +203,17 @@ export class Accounts {
     const body = { ...openBody(this.deps.crypto, row.body_enc), ...change };
     this.deps.db.query("UPDATE users SET body_enc = ? WHERE id = ?").run(sealBody(this.deps.crypto, body), userId);
     this.bus.emit({ accountId: userId });
+  }
+
+  /** The bots' language for the account (Asetukset → Kieli). */
+  setLocale(userId: string, locale: Locale) {
+    this.deps.db.query("UPDATE users SET locale = ? WHERE id = ?").run(locale, userId);
+  }
+
+  /** The account's language for messages sent outside an update (notifications); Finnish when not chosen. */
+  localeOf(userId: string): Locale {
+    const row = this.deps.db.query("SELECT locale FROM users WHERE id = ?").get(userId) as { locale: Locale | null } | null;
+    return row?.locale ?? DEFAULT_LOCALE;
   }
 
   updateChartName(userId: string, chartName: ChartName) {
@@ -380,7 +399,7 @@ export class Accounts {
     const row = this.deps.db
       .query(
         `SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at,
-                created_at, announcements_seen_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial
+                created_at, announcements_seen_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial, locale
          FROM users WHERE id = ?`,
       )
       .get(userId) as
@@ -397,6 +416,7 @@ export class Accounts {
           inactivity_warned_at: number | null;
           bac_model: BacModelChoice;
           bac_model_trial: number;
+          locale: Locale | null;
         }
       | null;
     if (!row) return null;
@@ -672,6 +692,7 @@ export class Accounts {
         announcementsSeenAt: iso(row.announcements_seen_at),
         lastActiveAt: iso(row.last_active_at),
         inactivityWarnedAt: iso(row.inactivity_warned_at),
+        botLanguage: row.locale,
         estimateModel: row.bac_model,
         estimateModelTriedBeforeReady: row.bac_model_trial === 1,
         estimateModelHistory: modelHistory(this.deps.db, userId).map((m) => ({

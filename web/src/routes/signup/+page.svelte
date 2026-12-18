@@ -6,7 +6,8 @@
   import type { Gender, LoginPlatform } from "../../../../shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon from "#lib/Icon.svelte";
-  import { createSignupPasskey, goToTelegram, LOGIN_NAMES, passkeysSupported } from "#lib/logins.ts";
+  import { fill, lang, T } from "#lib/i18n.svelte.ts";
+  import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/logins.ts";
   import { rememberLogin } from "#lib/lastlogin.ts";
   import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
   import { session, takeReturn } from "#lib/session.svelte.ts";
@@ -79,7 +80,7 @@
     if (!gender) return;
     busy = true;
     error = "";
-    const profile = { name: name.trim(), weight: Number(weight), height: Number(height), gender, acceptTerms: true as const };
+    const profile = { name: name.trim(), weight: Number(weight), height: Number(height), gender, acceptTerms: true as const, locale: lang.current };
     try {
       if (method === "local") {
         if (!(await localStorageWorks())) throw new ApiError(0, "local_unavailable");
@@ -118,7 +119,7 @@
         const moved = await finishMove();
         if (moved) session.notice = moved;
       } catch (e) {
-        session.notice = `Tietojen siirto ei onnistunut: ${errorText(e)} Yritä uudelleen asetuksista.`;
+        session.notice = fill(T.auth.move_failed, { error: errorText(e) });
       }
       let pending: string | null = null;
       try {
@@ -138,36 +139,36 @@
   }
 </script>
 
-<svelte:head><title>Luo tunnus · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.auth.signup.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   <div class="mx-auto max-w-[30rem] pt-8">
-    <h1>Luo tunnus</h1>
+    <h1>{T.auth.signup.title}</h1>
     {#if loading}
-      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
     {:else if missing}
       <section class="card card-panel mt-4">
         {#if session.miniApp}
           <!-- The sign-up the launch made is gone (expired): a new launch makes another. -->
-          <p class="m-0">Tunnuksen luominen vanhentui. Sulje Bläkkiskili ja avaa se uudelleen botista.</p>
+          <p class="m-0">{T.auth.signup.expired_miniapp}</p>
         {:else}
-          <p>Aloita kirjautumalla: tunnus luodaan sille kirjautumistavalle, jolla tulit.</p>
-          <a class="btn btn-primary" href="/login">Kirjautumiseen</a>
+          <p>{T.auth.signup.start}</p>
+          <a class="btn btn-primary" href="/login">{T.auth.signup.to_login}</a>
         {/if}
         {#if error}<ErrorToast message={error} />{/if}
       </section>
     {:else}
       <p class="mt-1.5 text-lg text-secondary">
         {#if method === "local"}
-          Tiedot tallennetaan vain tähän selaimeen. Jos tyhjennät selaimen tiedot tai vaihdat laitetta, ne häviävät, ellet siirrä niitä ensin tunnukseen (Asetukset).
+          {T.auth.signup.local}
         {:else if method === "passkey"}
-          Tunnukseen kirjaudutaan pääsyavaimella, jonka laitteesi luo, kun lähetät lomakkeen.
+          {T.auth.signup.passkey}
         {:else if method === "telegram" && givenName}
-          Telegram-tililläsi ei ole vielä tunnusta. Täytä tiedot, niin tunnus luodaan: samalla tunnuksella käytät myös bottia.
+          {T.auth.signup.telegram}
         {:else if method}
-          Kirjauduit palvelulla {LOGIN_NAMES[method]}, mutta sillä ei ole vielä tunnusta. Täytä tiedot, niin tunnus luodaan.
+          {fill(T.auth.signup.provider, { name: loginName(method) })}
         {/if}
-        Painon, pituuden ja sukupuolen perusteella arvioidaan promillet.
+        {T.auth.signup.body}
       </p>
 
       <!-- Accounts are never merged: someone who already uses the bot should add this login to that
@@ -175,45 +176,45 @@
       {#if method !== "local" && method !== "telegram"}
       <div class="notice mt-4">
         <div>
-        <p class="mt-0"><strong>Onko sinulla jo tunnus Telegram-botissa?</strong> Älä luo uutta: tunnuksia ei voi yhdistää jälkikäteen.
-          Kirjaudu Telegramilla ja lisää {method === "passkey" || !method ? "pääsyavain" : LOGIN_NAMES[method]} asetuksista (Kirjautumistavat), niin käytät samaa tunnusta molemmilla.</p>
-        <button class="btn" type="button" disabled={!botId || busy} onclick={() => goToTelegram(botId, "/login")}>Kirjaudu Telegramilla</button>
+        <p class="mt-0"><strong>{T.auth.signup.has_bot}</strong>
+          {fill(T.auth.signup.has_bot_text, { name: method === "passkey" || !method ? T.auth.signup.passkey_lower : loginName(method) })}</p>
+        <button class="btn" type="button" disabled={!botId || busy} onclick={() => goToTelegram(botId, "/login")}>{T.auth.signup.telegram_button}</button>
         </div>
       </div>
       {/if}
 
       <form class="card card-panel mt-4 grid gap-4" onsubmit={submit} oninput={() => (touched = true)}>
         {#if givenName}
-          <p class="m-0">Nimimerkki: <strong>{givenName}</strong><br /><span class="text-sm text-secondary">Telegramista, kuten botissa. Näkyy ryhmissä ja kuvaajissa muille.</span></p>
+          <p class="m-0">{T.auth.signup.nickname}: <strong>{givenName}</strong><br /><span class="text-sm text-secondary">{T.auth.signup.from_telegram}</span></p>
         {:else}
-          <label class="grid gap-1.25">Nimimerkki
+          <label class="grid gap-1.25">{T.auth.signup.nickname}
             <input type="text" bind:value={name} minlength="2" maxlength="32" autocomplete="nickname" required />
             <span class="text-sm text-secondary">
-              {method === "local" ? "Näkyy kuvaajassa." : "Näkyy ryhmissä ja kuvaajissa muille. Ei @-merkkiä alkuun."}
+              {method === "local" ? T.auth.signup.nickname_local : T.auth.signup.nickname_shown}
             </span>
           </label>
         {/if}
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
-          <label class="grid gap-1.25">Paino (kg)<input type="number" inputmode="numeric" bind:value={weight} min="20" max="250" required /></label>
-          <label class="grid gap-1.25">Pituus (cm)<input type="number" inputmode="numeric" bind:value={height} min="120" max="240" required /></label>
-          <label class="grid gap-1.25">Sukupuoli
+          <label class="grid gap-1.25">{T.auth.signup.weight}<input type="number" inputmode="numeric" bind:value={weight} min="20" max="250" required /></label>
+          <label class="grid gap-1.25">{T.auth.signup.height}<input type="number" inputmode="numeric" bind:value={height} min="120" max="240" required /></label>
+          <label class="grid gap-1.25">{T.auth.signup.gender}
             <select bind:value={gender} required>
-              <option value="" disabled>Valitse</option>
-              <option value="mies">Mies</option>
-              <option value="nainen">Nainen</option>
+              <option value="" disabled>{T.auth.signup.choose}</option>
+              <option value="mies">{T.auth.signup.male}</option>
+              <option value="nainen">{T.auth.signup.female}</option>
             </select>
           </label>
         </div>
         <label class="flex items-start gap-2.5">
           <input class="mt-1" type="checkbox" bind:checked={accept} required />
-          <span>Olen lukenut ja hyväksyn <a href="/terms" target="_blank">käyttöehdot</a> ja <a href="/privacy" target="_blank">tietosuojaselosteen</a>.</span>
+          <span>{T.auth.signup.accept_before} <a href="/terms" target="_blank">{T.auth.signup.terms}</a> {T.auth.signup.and} <a href="/privacy" target="_blank">{T.auth.signup.privacy}</a>.</span>
         </label>
         <div class="flex flex-wrap items-center gap-4">
           <button class="btn btn-primary" type="submit" disabled={busy || !accept}>
-            {#if method === "passkey"}<Icon name="key" />{:else}<Icon name="check" />{/if} {method === "local" ? "Aloita" : "Luo tunnus"}
+            {#if method === "passkey"}<Icon name="key" />{:else}<Icon name="check" />{/if} {method === "local" ? T.auth.signup.start_local : T.auth.signup.create}
           </button>
           <!-- In the Mini App /login would only send them back here; closing the app cancels. -->
-          {#if !session.miniAppSignup}<a href="/login">Peruuta</a>{/if}
+          {#if !session.miniAppSignup}<a href="/login">{T.auth.signup.cancel}</a>{/if}
         </div>
         {#if error}<ErrorToast message={error} />{/if}
       </form>

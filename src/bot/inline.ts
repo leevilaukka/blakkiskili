@@ -1,4 +1,4 @@
-// Inline mode: "@blakkiskilibot karhu" shows live Alko search results as the user types;
+// Inline mode: "@blakkiskili_bot karhu" shows live Alko search results as the user types;
 // picking one logs the drink (via chosen_inline_result) and the bot confirms in private.
 //
 // Needs two BotFather settings: /setinline (turns inline mode on) and /setinlinefeedback
@@ -8,7 +8,7 @@
 import type { Bot } from "grammy";
 import type { InlineQueryResultArticle } from "grammy/types";
 import type { BotContext } from "./context.ts";
-import { drankText, findDrink, logServing, productView, shortPermilles } from "./menu.ts";
+import { drankText, findDrink, logServing, productView, shortPermilles, standardDrinksText } from "./menu.ts";
 import { btn, clip } from "./ui.ts";
 import { S } from "../strings.ts";
 import { escapeHtml } from "../lib/format.ts";
@@ -21,7 +21,6 @@ import {
   servingDescription,
   servingFacts,
   splitAmount,
-  standardDrinksText,
   type CatalogDrink,
 } from "../lib/servings.ts";
 

@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, withLocale } from "../i18n.ts";
 import type { Api } from "grammy";
 import type { Config } from "../config.ts";
 import { escapeHtml, fmt, num, raw } from "../lib/format.ts";
@@ -41,16 +42,21 @@ export async function notifyAdmins(api: Api, adminIds: readonly number[], html: 
   }
 }
 
-/** The admins' message about a new "Ilmoita virheestä" report (no reporter: admins don't see who it was). */
+/**
+ * The admins' message about a new "Ilmoita virheestä" report (no reporter: admins don't see who it
+ * was). In Finnish, as the admins' other messages, whatever the reporter's language.
+ */
 export function productReportNotice(p: CustomProduct, message: string): string {
-  return fmt(S.custom.report_admin, {
-    name: p.name,
-    kind: S.custom.kind_names[p.kind],
-    size: cl(p.sizeL),
-    abv: num(p.abv),
-    ean: p.ean,
-    message,
-  });
+  return withLocale(DEFAULT_LOCALE, () =>
+    fmt(S.custom.report_admin, {
+      name: p.name,
+      kind: S.custom.kind_names[p.kind],
+      size: cl(p.sizeL),
+      abv: num(p.abv),
+      ean: p.ean,
+      message,
+    }),
+  );
 }
 
 /**
@@ -60,10 +66,13 @@ export function productReportNotice(p: CustomProduct, message: string): string {
  */
 export function limitNotice(services: Services, accountId: string, reason: "too_many" | "full", origin?: string): string | null {
   if (!services.customProducts.limitNotice(reason === "full" ? "full" : accountId)) return null;
-  const link = raw(origin ? fmt(S.custom.admin_link, { link: `${origin}/admin` }) : "");
-  if (reason === "full") return fmt(S.custom.full_admin, { count: PRODUCTS_MAX, link });
-  const name = services.accounts.get(accountId)?.name ?? "?";
-  return fmt(S.custom.limit_admin, { name, count: PRODUCTS_PER_ACCOUNT, link });
+  // To the admins, so in Finnish whatever the person's language.
+  return withLocale(DEFAULT_LOCALE, () => {
+    const link = raw(origin ? fmt(S.custom.admin_link, { link: `${origin}/admin` }) : "");
+    if (reason === "full") return fmt(S.custom.full_admin, { count: PRODUCTS_MAX, link });
+    const name = services.accounts.get(accountId)?.name ?? "?";
+    return fmt(S.custom.limit_admin, { name, count: PRODUCTS_PER_ACCOUNT, link });
+  });
 }
 
 /** Sends a message to the account's Telegram login, in private. False when it has none or Telegram refuses. Never throws. */

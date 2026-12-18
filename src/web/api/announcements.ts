@@ -4,14 +4,15 @@
 
 import type { AnnouncementsView, AnnouncementView } from "../../../shared/api.ts";
 import type { Profile } from "../../services/accounts.ts";
-import type { DatedAnnouncement } from "../../services/announcements.ts";
+import { announcementIn, type DatedAnnouncement } from "../../services/announcements.ts";
+import { currentLocale } from "../../i18n.ts";
 import { announcementRuns } from "../announcements.ts";
 import { json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user } from "./guards.ts";
 
 export function announcementView(a: DatedAnnouncement): AnnouncementView {
-  return { id: a.id, publishedAt: a.publishedAt, runs: announcementRuns(a.text) };
+  return { id: a.id, publishedAt: a.publishedAt, runs: announcementRuns(announcementIn(a, currentLocale())) };
 }
 
 export function announcementRoutes({ services }: Api): Routes {

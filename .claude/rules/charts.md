@@ -24,7 +24,7 @@ paths:
 
 - A night is noon to noon in Helsinki, last night's until 18:00 (`nightWindow` in `src/lib/recap.ts`, pure, with `summarizeNight`).
 - `nightRecap` in `src/bot/commands.ts` builds the text and the chart (`buildPermilleChart` with `range`: no forecast, legend shows peaks) for both bots.
-- Popular drinks are listed by name without who drank them, only those had at least `POPULAR_MIN_COUNT` times, sizes merged and `/kalja033`/`/kalja05` counted as their menu presets (`SHORTCUT_NAMES`). The privacy text says groups see them, so keep it in step if that changes.
+- Popular drinks are listed by name without who drank them, only those had at least `POPULAR_MIN_COUNT` times, sizes merged and `/kalja033`/`/kalja05` and English preset names counted as their Finnish menu presets (`SHORTCUT_NAMES`). The privacy text says groups see them, so keep it in step if that changes.
 
 ## Website chart and motion
 

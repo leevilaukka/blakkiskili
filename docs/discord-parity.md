@@ -22,6 +22,9 @@ of doing it), **not applicable** (with the reason).
   (registration's gender as a choice, the terms as a checkbox under their text): its value presses
   the same node as the button (`presses` in `forms.ts`). "Tallenna" of the backdated drinks stays a
   button.
+- Language: both bots pick it the same way (`personalLocale`, groups Finnish), Discord from the
+  interaction's `locale`, Telegram from `language_code`. Command names stay Finnish; descriptions
+  are English by default with Finnish localizations.
 - Platform bits the menus need (who the sender is, admin, notifying admins, legacy export) come
   from `ctx.kili.platform` (`PlatformHooks` in `src/bot/context.ts`).
 

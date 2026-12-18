@@ -1,24 +1,34 @@
-const fi = (digits: number) => new Intl.NumberFormat("fi-FI", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const f1 = fi(1);
-const f2 = fi(2);
+import { intlLocale, T } from "./i18n.svelte.ts";
 
-/** 0.4213 → "0,42" */
-export const permille = (v: number) => f2.format(v);
-/** 1.5 → "1,5" */
-export const decimal1 = (v: number) => f1.format(v);
+const formats = new Map<string, Intl.NumberFormat>();
+/** A number with exactly `digits` decimals in the site's language. */
+const fixed = (digits: number) => {
+  const key = `${intlLocale()}:${digits}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  return f;
+};
 
-export const clock = (ms: number) => new Date(ms).toLocaleTimeString("fi-FI", { hour: "2-digit", minute: "2-digit" });
+/** 0.4213 → "0,42" ("0.42" in English) */
+export const permille = (v: number) => fixed(2).format(v);
+/** 1.5 → "1,5" ("1.5" in English) */
+export const decimal1 = (v: number) => fixed(1).format(v);
 
-/** "tänään 21:30", "huomenna 02:10" or "ma 21:30". */
+export const clock = (ms: number) => new Date(ms).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
+
+/** "tänään 21:30", "huomenna 02:10" or "ma 21:30" (in English "today 21:30", "Mon 21:30"). */
 export function dayClock(ms: number, now: number): string {
   const a = new Date(ms);
   const b = new Date(now);
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((midnight(a) - midnight(b)) / 86_400_000);
   const day =
-    days === 0 ? "tänään" : days === 1 ? "huomenna" : days === -1 ? "eilen" : a.toLocaleDateString("fi-FI", { weekday: "short" });
+    days === 0 ? T.common.today : days === 1 ? T.common.tomorrow : days === -1 ? T.common.yesterday : a.toLocaleDateString(intlLocale(), { weekday: "short" });
   return `${day} ${clock(ms)}`;
 }
 
-/** 1764000000000 → "24.11.2025" */
-export const date = (ms: number) => new Date(ms).toLocaleDateString("fi-FI");
+/** 1764000000000 → "24.11.2025" ("24/11/2025" in English) */
+export const date = (ms: number) => new Date(ms).toLocaleDateString(intlLocale());
+
+/** 4.6 → "4,6" ("4.6" in English): a number as it is, at most two decimals. */
+export const plainNumber = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigits: 2, useGrouping: false });

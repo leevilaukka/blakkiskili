@@ -15,9 +15,13 @@ import { registerInline, type InlineOptions } from "./inline.ts";
 import { registerMembershipUpdates } from "./groupmembers.ts";
 import { barcodeFromText, defaultBarcodeIO, handleBarcodePhoto, type BarcodeIO } from "./barcode.ts";
 import { S } from "../strings.ts";
+import { currentLocale, DEFAULT_LOCALE, withLocale } from "../i18n.ts";
+import { announcementIn } from "../services/announcements.ts";
+import { personalLocale } from "./language.ts";
 import { splitAmount } from "../lib/servings.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import { describeError } from "../lib/redact.ts";
+import type { PersonalMenus } from "./personalmenus.ts";
 import type { ErrorReporter } from "../ops/errors.ts";
 import { miniAppLink } from "../../shared/startapp.ts";
 
@@ -31,6 +35,8 @@ export const ALLOWED_UPDATES = ["message", "callback_query", "inline_query", "ch
 export interface BotOptions extends InlineOptions {
   /** Default: 30 updates per minute per user, far above normal use, with cooldowns for repeat floods. */
   limiter?: RateLimiter;
+  /** People's own "/" menus (personalmenus.ts); index.ts gives one, shared with the website. Off without. */
+  menus?: PersonalMenus;
   /** Downloading and decoding barcode photos; replaced in tests. */
   barcodeIO?: BarcodeIO;
   /**
@@ -54,7 +60,9 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
   // Before touching the database, so floods are dropped early.
   bot.use(rateLimit(limiter));
 
-  // Resolve the sender's account once per update, and keep their display name fresh.
+  // Resolve the sender's account once per update, and keep their display name fresh. The rest of
+  // the update is handled in its language (src/i18n.ts): the person's own in private, in inline
+  // mode and for a press on a private message; Finnish in groups, where everyone reads the answer.
   bot.use(async (ctx, next) => {
     const from = ctx.from && !ctx.from.is_bot ? ctx.from : undefined;
     const ref = from ? ({ platform: "telegram", platformUserId: from.id } as const) : null;
@@ -70,11 +78,14 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
         profile = { ...profile, name, fullName: full };
       }
     }
+    const inGroup = !!ctx.chat && ctx.chat.type !== "private";
+    const locale = inGroup ? DEFAULT_LOCALE : personalLocale(profile, identityId, from?.language_code, services.deps.now());
     ctx.kili = {
       identityId,
       profile,
       services,
       config,
+      locale,
       platform: {
         ref,
         names: from ? { name: displayName(from), fullName: fullName(from) } : null,
@@ -89,7 +100,15 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
         sendLegacyExport: () => (ctx.from ? sendExport(ctx, ctx.from.id) : Promise.resolve(false)),
       },
     };
-    await next();
+    try {
+      await withLocale(locale, next);
+    } finally {
+      // After the handler, which may have changed the language or made the account. In the background.
+      if (opts.menus && from && ctx.chat?.type === "private") {
+        const now = identityId ? services.accounts.byIdentity(identityId) : null;
+        void opts.menus.follow(from.id, now?.locale ?? null, from.language_code);
+      }
+    }
   });
 
   // A suspended account (an admin's restriction "all") gets only its data, the texts and deletion.
@@ -114,7 +133,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
       if (unseen.length > 0) {
         services.announcements.markSeen(profile.id, unseen.map((a) => a.id));
         const text = unseen
-          .map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) }))
+          .map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(announcementIn(a, currentLocale())) }))
           .join("\n\n");
         await sendHtml(ctx, text).catch((e) => console.error("Could not send announcements:", describeError(e)));
       }
@@ -154,7 +173,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
     else if (e instanceof GrammyError && e.error_code === 403) console.error("Telegram API error:", describeError(e));
     else if (opts.errors) opts.errors.report("telegram", e, updateLabel(err.ctx));
     else console.error("Error while handling update", err.ctx.update.update_id, describeError(e));
-    await err.ctx.reply(S.error).catch(() => {});
+    await withLocale(err.ctx.kili?.locale ?? DEFAULT_LOCALE, () => err.ctx.reply(S.error)).catch(() => {});
   });
 
   return bot;
@@ -185,15 +204,26 @@ function suspensionExempt(ctx: BotContext): boolean {
   return !!data?.startsWith(CB_MENU) && SUSPENSION_EXEMPT_NODES.has(routeNode(data.slice(CB_MENU.length)).node);
 }
 
+/**
+ * The "/" menus: in Finnish by default and in English for English Telegram, so the bot's existing
+ * (Finnish) users see no change. Telegram can't target "every language but Finnish", so other
+ * languages get the Finnish menu though the bot answers them in English (src/i18n.ts platformLocale).
+ * The Finnish-only list an earlier version set is taken away, as it would no longer be kept up to date.
+ */
 export async function publishCommandMenus(bot: Bot<BotContext>, config: Config) {
-  const menus = commandMenus(config);
-  await bot.api.setMyCommands(menus.private, { scope: { type: "all_private_chats" } });
-  await bot.api.setMyCommands(menus.group, { scope: { type: "all_group_chats" } });
+  for (const [locale, language] of [["fi", {}], ["en", { language_code: "en" }]] as const) {
+    const menus = commandMenus(config, locale);
+    await bot.api.setMyCommands(menus.private, { scope: { type: "all_private_chats" }, ...language });
+    await bot.api.setMyCommands(menus.group, { scope: { type: "all_group_chats" }, ...language });
+  }
+  for (const type of ["all_private_chats", "all_group_chats"] as const) {
+    await bot.api.deleteMyCommands({ scope: { type }, language_code: "fi" });
+  }
 }
 
 /**
  * Text typed in the private chat outside any flow is treated as a product search, e.g.
- * "karhu", or "@blakkiskilibot karhu" sent as a message instead of picking an inline result.
+ * "karhu", or "@blakkiskili_bot karhu" sent as a message instead of picking an inline result.
  * Returns false when nothing matched, so the caller can say it didn't understand.
  */
 async function searchFromText(ctx: BotContext, text: string): Promise<boolean> {

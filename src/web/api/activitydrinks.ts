@@ -4,6 +4,7 @@
 // settings, and an ordinary screen link can do none of this.
 
 import type { ActivityDrinkItem, ActivityDrinkRequest, ActivityDrinks, ActivityLogged } from "../../../shared/api.ts";
+import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { estimateFor } from "../../lib/bac.ts";
 import { MINUTE_MS } from "../../lib/units.ts";
 import type { Profile } from "../../services/accounts.ts";
@@ -43,7 +44,9 @@ export function activityDrinkRoutes({ services, limits, now }: Api): Routes {
       // Per account, as everywhere; a new token doesn't start a new budget.
       if (limits.api.hit(profile?.id ?? `activity-drinks:${found.identityId}`) !== "ok") return fail(429, "rate_limited");
       if (profile) accounts.touch(profile.id);
-      return h(c, { groupId: found.groupId, profile });
+      // In the account's language, as a signed-in request (guards.ts `user`): a preset is saved by its name in it.
+      const viewer = { groupId: found.groupId, profile };
+      return profile ? withLocale(profile.locale ?? DEFAULT_LOCALE, () => h(c, viewer)) : h(c, viewer);
     };
 
   function state({ groupId, profile }: Viewer): ActivityDrinks {

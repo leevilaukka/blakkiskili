@@ -1,12 +1,13 @@
 // The signed-in person: their settings, dashboard and its live updates.
 
 import { isGender, isValidHeight, isValidWeight, webName } from "../../services/accounts.ts";
+import { isLocale } from "../../i18n.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user, whileSuspended } from "./guards.ts";
 import { toMe } from "./views.ts";
 
-export function meRoutes({ services, views, live }: Api): Routes {
+export function meRoutes({ services, views, live, opts }: Api): Routes {
   const hasTelegram = (accountId: string) => services.identities.find(accountId, "telegram") !== null;
   const restrictions = (accountId: string) => services.restrictions.forAccount(accountId);
   return {
@@ -28,6 +29,7 @@ export function meRoutes({ services, views, live }: Api): Routes {
         if (weight !== undefined && !(typeof weight === "number" && isValidWeight(weight))) return fail(422, "invalid_weight");
         if (height !== undefined && !(typeof height === "number" && isValidHeight(height))) return fail(422, "invalid_height");
         if (gender !== undefined && !(typeof gender === "string" && isGender(gender))) return fail(422, "invalid_gender");
+        if (data.locale !== undefined && !isLocale(data.locale)) return fail(422, "invalid_locale");
         const id = c.user.id;
         services.deps.db.transaction(() => {
           if (name !== undefined) services.accounts.updateName(id, name);
@@ -35,7 +37,11 @@ export function meRoutes({ services, views, live }: Api): Routes {
           if (weight !== undefined) services.accounts.updateWeight(id, weight as number);
           if (height !== undefined) services.accounts.updateHeight(id, height as number);
           if (gender !== undefined) services.accounts.updateGender(id, gender as "mies" | "nainen");
+          if (isLocale(data.locale)) services.accounts.setLocale(id, data.locale);
         })();
+        // The bot's "/" menu in the person's chat follows (in the background; checked at their next message).
+        const contact = isLocale(data.locale) ? services.identities.contacts(id).find((x) => x.platform === "telegram") : undefined;
+        if (contact && isLocale(data.locale)) void opts.telegramMenu?.(Number(contact.address), data.locale);
         return json(toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id)));
       }),
     },

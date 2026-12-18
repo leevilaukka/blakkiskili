@@ -1,22 +1,26 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
-  import { onMount } from "svelte";
   import type { DocBlock, DocPage } from "../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
+  import { lang, T } from "#lib/i18n.svelte.ts";
 
-  let { page, title }: { page: DocPage; title: string } = $props();
+  let { page }: { page: DocPage } = $props();
+  const title = $derived(T.pages.docs[page]);
 
   let blocks = $state<DocBlock[]>([]);
   let error = $state("");
   let loaded = $state(false);
 
-  onMount(async () => {
-    try {
-      blocks = (await api.docs(page)).blocks;
-    } catch (e) {
-      error = errorText(e);
-    }
-    loaded = true;
+  // The page in the language on screen, again when it changes.
+  $effect(() => {
+    const locale = lang.current;
+    let current = true;
+    api
+      .docs(page, locale)
+      .then((r) => current && (blocks = r.blocks))
+      .catch((e) => current && (error = errorText(e)))
+      .finally(() => current && (loaded = true));
+    return () => (current = false);
   });
 
   type Group = { type: "section" | "heading" | "paragraph"; block: DocBlock } | { type: "list"; items: DocBlock[] };
@@ -49,7 +53,7 @@
     {#if error}
       <ErrorToast message={error} />
     {:else if !loaded}
-      <p class="animate-fade-in-late text-secondary">Ladataan…</p>
+      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
     {/if}
     {#each groups as g}
       {#if g.type === "section"}

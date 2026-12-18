@@ -1,22 +1,16 @@
 <script lang="ts" module>
   export type InstallArtKind = "hero" | "ios-share" | "ios-add" | "ios-confirm" | "menu" | "mac";
 
-  const LABELS: Record<InstallArtKind, string> = {
-    hero: "Bläkkiskili siirtyy selaimesta puhelimen aloitusnäytölle omaksi sovelluksekseen.",
-    "ios-share": "Safarin alapalkki: osoiterivin vieressä oleva ⋯-painike on avattu, ja sen valikosta on korostettu Jaa.",
-    "ios-add": "Jakovalikko, jossa on korostettu Lisää Koti-valikkoon.",
-    "ios-confirm": "Lisää Koti-valikkoon -näkymä, jossa Bläkkiskilin kuvake ja korostettu Lisää-painike.",
-    menu: "Selaimen ⋮-valikko, josta on korostettu Lisää aloitusnäytölle.",
-    mac: "Safarin Arkisto-valikko, josta on korostettu Lisää Dockiin.",
-  };
 </script>
 
 <script lang="ts">
   // The install popup's pictures (#lib/InstallPrompt.svelte): drawn here rather than screenshots,
   // so they follow the theme (the colours are the site's tokens) and stay sharp. The app icon is
   // the real one. The browsers' own screens are sketched, not copied: their labels are the ones
-  // Finnish iOS, Firefox and macOS show.
+  // iOS, Firefox and macOS show in that language (#lib/i18n/install.ts).
   import type { ClassValue } from "svelte/elements";
+  import { T } from "#lib/i18n.svelte.ts";
+  import { permille } from "#lib/format.ts";
 
   let { kind, class: cls = "" }: { kind: InstallArtKind; class?: ClassValue } = $props();
   const id = $props.id();
@@ -38,7 +32,7 @@
   <path class="fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.4]" d="M{x - 3} {y - 2}h-2v8h10v-8h-2M{x} {y + 2}v-9M{x - 2.6} {y - 4.4}l2.6-2.6 2.6 2.6" />
 {/snippet}
 
-<svg class={["block h-auto w-full text-fg", cls]} viewBox={kind === "hero" ? "0 0 320 160" : "0 0 280 120"} role="img" aria-label={LABELS[kind]}>
+<svg class={["block h-auto w-full text-fg", cls]} viewBox={kind === "hero" ? "0 0 320 160" : "0 0 280 120"} role="img" aria-label={T.install.labels[kind]}>
   {#if kind === "hero"}
     <defs>
       <linearGradient id="{id}-wall" x1="0" y1="0" x2="0.4" y2="1">
@@ -55,8 +49,8 @@
     <text class={quiet} x="97" y="38.4" font-size="6.4" text-anchor="middle">blakkiskili.party</text>
     <line class="stroke-line" x1="16" y1="47" x2="150" y2="47" />
     <rect class="fill-brand-4" x="26" y="54" width="114" height="32" rx="3" />
-    <text class="fill-white/80" x="33" y="64" font-size="5.6">Promilleja arviolta</text>
-    <text class="fill-white" x="33" y="80" font-size="14" font-weight="700">0,84 ‰</text>
+    <text class="fill-white/80" x="33" y="64" font-size="5.6">{T.home.estimate}</text>
+    <text class="fill-white" x="33" y="80" font-size="14" font-weight="700">{permille(0.84)} ‰</text>
     <line class="stroke-line" x1="28" y1="124" x2="140" y2="124" />
     <path class="fill-none stroke-brand-1 [stroke-width:2] [stroke-linecap:round]" d="M30 121c14-1 18-24 34-25s18 9 30 10 20 6 44 12" />
     <circle class="fill-brand-1" cx="94" cy="106" r="2.6" />
@@ -90,11 +84,11 @@
     <rect class="fill-line-soft" x="16" y="40" width="98" height="7" rx="3.5" />
     <!-- the ⋯ menu, opened -->
     <rect class={card} x="146" y="6" width="122" height="66" rx="9" />
-    <text class={text} x="158" y="24" font-size="9">Kopioi</text>
+    <text class={text} x="158" y="24" font-size="9">{T.install.art.copy}</text>
     <rect class={mark} x="150" y="30" width="114" height="20" rx="6" />
-    <text class={text} x="158" y="43.5" font-size="9" font-weight="700">Jaa</text>
+    <text class={text} x="158" y="43.5" font-size="9" font-weight="700">{T.install.art.share}</text>
     <g class="text-brand-1">{@render shareIcon(251, 41)}</g>
-    <text class={text} x="158" y="64" font-size="9">Lisää kirjanmerkki</text>
+    <text class={text} x="158" y="64" font-size="9">{T.install.art.bookmark}</text>
     <!-- the bar: back, address, ⋯ -->
     <circle class={card} cx="30" cy="98" r="13" />
     <path class="fill-none stroke-fg [stroke-width:1.6] [stroke-linecap:round] [stroke-linejoin:round]" d="m32 93-5 5 5 5" />
@@ -106,7 +100,7 @@
     <circle class="fill-fg" cx="253" cy="98" r="1.5" />
   {:else if kind === "ios-add"}
     <rect class={card} x="20" y="6" width="240" height="108" rx="11" />
-    {#each [["Kopioi", 24], ["Lisää kirjanmerkki", 51], ["Lisää Koti-valikkoon", 78], ["Tulosta", 105]] as const as [label, y], i (label)}
+    {#each [[T.install.art.copy, 24], [T.install.art.bookmark, 51], [T.install.art.add_home, 78], [T.install.art.print, 105]] as const as [label, y], i (i)}
       {#if i > 0}<line class="stroke-line-soft" x1="32" y1={y - 15.5} x2="248" y2={y - 15.5} />{/if}
       {#if i === 2}<rect class={mark} x="25" y={y - 12} width="230" height="22" rx="6" />{/if}
       <text class={[text, i === 3 && "opacity-40"]} x="34" y={y + 3} font-size="9" font-weight={i === 2 ? 700 : 500}>{label}</text>
@@ -122,16 +116,16 @@
     <path class="fill-none stroke-secondary opacity-40 [stroke-width:1.3] [stroke-linejoin:round]" d="M232 104v-5h12v5M234 99v-3h8v3M232 104h-1v5h14v-5h-1M234 106h8v4h-8z" />
   {:else if kind === "ios-confirm"}
     <rect class={card} x="20" y="6" width="240" height="108" rx="11" />
-    <text class={quiet} x="34" y="26" font-size="9">Kumoa</text>
-    <text class={text} x="140" y="26" font-size="9" font-weight="700" text-anchor="middle">Lisää Koti-valikkoon</text>
+    <text class={quiet} x="34" y="26" font-size="9">{T.install.art.cancel}</text>
+    <text class={text} x="140" y="26" font-size="9" font-weight="700" text-anchor="middle">{T.install.art.add_home}</text>
     <rect class={mark} x="211" y="13" width="40" height="19" rx="6" />
-    <text class="fill-brand-1" x="231" y="26" font-size="9" font-weight="700" text-anchor="middle">Lisää</text>
+    <text class="fill-brand-1" x="231" y="26" font-size="9" font-weight="700" text-anchor="middle">{T.install.art.add}</text>
     <line class="stroke-line-soft" x1="20" y1="40" x2="260" y2="40" />
     {@render appIcon(36, 54, 42)}
     <text class={text} x="92" y="70" font-size="10.5" font-weight="700">Bläkkiskili</text>
     <line class="stroke-line" x1="92" y1="76" x2="244" y2="76" />
     <text class="fill-muted" x="92" y="89" font-size="7.5">https://blakkiskili.party/</text>
-    <text class="fill-muted" x="36" y="108" font-size="7">Kuvake lisätään Koti-valikkoon.</text>
+    <text class="fill-muted" x="36" y="108" font-size="7">{T.install.art.icon_added}</text>
   {:else if kind === "menu"}
     <rect class={card} x="12" y="8" width="214" height="26" rx="13" />
     <text class={text} x="30" y="24.5" font-size="9">blakkiskili.party</text>
@@ -140,27 +134,27 @@
     <circle class="fill-fg" cx="250" cy="21" r="1.5" />
     <circle class="fill-fg" cx="250" cy="26.5" r="1.5" />
     <rect class={card} x="104" y="42" width="164" height="72" rx="8" />
-    <text class={text} x="118" y="60" font-size="9">Uusi välilehti</text>
-    <text class={text} x="118" y="82" font-size="9">Jaa</text>
+    <text class={text} x="118" y="60" font-size="9">{T.install.art.new_tab}</text>
+    <text class={text} x="118" y="82" font-size="9">{T.install.art.share}</text>
     <rect class={mark} x="108" y="89" width="156" height="21" rx="6" />
     <g class="fill-none stroke-brand-1 [stroke-width:1.4] [stroke-linecap:round] [stroke-linejoin:round]">
       <rect x="117" y="94" width="8" height="12" rx="1.6" /><path d="M121 103.5h.01" />
     </g>
-    <text class={text} x="132" y="103" font-size="9" font-weight="700">Lisää aloitusnäytölle</text>
+    <text class={text} x="132" y="103" font-size="9" font-weight="700">{T.install.art.add_home_android}</text>
   {:else if kind === "mac"}
     <rect class="fill-raised stroke-line" x="8" y="8" width="264" height="18" rx="4" />
     <text class={text} x="18" y="20.5" font-size="8.5" font-weight="700">Safari</text>
     <rect class="fill-brand-1/12" x="52" y="10" width="40" height="14" rx="3" />
-    <text class={text} x="72" y="20.5" font-size="8.5" text-anchor="middle">Arkisto</text>
-    <text class={text} x="100" y="20.5" font-size="8.5">Muokkaa</text>
-    <text class={text} x="144" y="20.5" font-size="8.5">Näytä</text>
-    <text class={text} x="178" y="20.5" font-size="8.5">Historia</text>
+    <text class={text} x="72" y="20.5" font-size="8.5" text-anchor="middle">{T.install.art.file}</text>
+    <text class={text} x="100" y="20.5" font-size="8.5">{T.install.art.edit}</text>
+    <text class={text} x="144" y="20.5" font-size="8.5">{T.install.art.view}</text>
+    <text class={text} x="178" y="20.5" font-size="8.5">{T.install.art.history}</text>
     <rect class={card} x="52" y="28" width="150" height="86" rx="6" />
-    <text class={text} x="64" y="44" font-size="8.5">Uusi ikkuna</text>
-    <text class={text} x="64" y="62" font-size="8.5">Uusi välilehti</text>
+    <text class={text} x="64" y="44" font-size="8.5">{T.install.art.new_window}</text>
+    <text class={text} x="64" y="62" font-size="8.5">{T.install.art.new_tab}</text>
     <line class="stroke-line-soft" x1="58" y1="71" x2="196" y2="71" />
     <rect class={mark} x="56" y="75" width="142" height="18" rx="4" />
-    <text class={text} x="64" y="87.5" font-size="8.5" font-weight="700">Lisää Dockiin…</text>
-    <text class={text} x="64" y="106" font-size="8.5">Sulje ikkuna</text>
+    <text class={text} x="64" y="87.5" font-size="8.5" font-weight="700">{T.install.art.add_dock}</text>
+    <text class={text} x="64" y="106" font-size="8.5">{T.install.art.close_window}</text>
   {/if}
 </svg>

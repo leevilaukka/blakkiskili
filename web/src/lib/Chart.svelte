@@ -10,6 +10,7 @@
   // Content-Security-Policy allows; the app renders only in the browser, so there are no inline
   // style attributes), and the `series` class picks one by theme (app.css).
   import { untrack } from "svelte";
+  import { fill as fillIn, T } from "#lib/i18n.svelte.ts";
   import { flip } from "svelte/animate";
   import { fade, slide } from "svelte/transition";
   import type { ChartData } from "../../../shared/api.ts";
@@ -309,7 +310,7 @@
   }
   const tipLeft = $derived(cursorT === null ? 0 : Math.min(Math.max(x(cursorT), 90), W - 90));
   const valueAt = (l: (typeof lines)[number], t: number) => l.points.find((p) => p[0] === t)?.[1] ?? 0;
-  const summary = $derived(data.lines.map((l) => (data.history ? `${l.name} huippu ${permille(l.peak)} promillea` : `${l.name} ${permille(l.current)} promillea`)).join(", "));
+  const summary = $derived(data.lines.map((l) => (data.history ? fillIn(T.parts.chart.line_peak, { name: l.name, value: permille(l.peak) }) : fillIn(T.parts.chart.line_now, { name: l.name, value: permille(l.current) }))).join(", "));
 </script>
 
 <svelte:window bind:innerHeight={viewportHeight} onpointerdown={onWindowDown} />
@@ -361,7 +362,7 @@
       width={W}
       height={H}
       role="group"
-      aria-label="Arvioitu promillekäyrä. {summary}. Nuolinäppäimillä voit selata hetkiä."
+      aria-label={fillIn(T.parts.chart.label, { summary })}
       tabindex="0"
       onpointermove={pick}
       onpointerup={onUp}
@@ -386,7 +387,7 @@
 
       {#if !data.history}
         <line class="stroke-muted stroke-1" x1={nowX} x2={nowX} y1={M.top} y2={H - M.bottom} />
-        <text class="fill-secondary" x={nowX} y={M.top - 5 * k} text-anchor="middle">nyt</text>
+        <text class="fill-secondary" x={nowX} y={M.top - 5 * k} text-anchor="middle">{T.parts.chart.now}</text>
       {/if}
 
       {#each drawn as d (d.line.id)}
@@ -448,9 +449,9 @@
 
   {#if !big}
     <details class="mt-2 text-[0.9rem] text-secondary">
-      <summary>Taulukko</summary>
+      <summary>{T.parts.chart.table}</summary>
       <table class="mt-1.5 w-full border-collapse [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:py-1 [&_:is(th,td)]:pr-2 [&_:is(th,td)]:text-left">
-        <thead><tr><th>Nimi</th>{#if !data.history}<th>Nyt</th>{/if}<th>Huippu</th></tr></thead>
+        <thead><tr><th>{T.parts.chart.name}</th>{#if !data.history}<th>{T.parts.chart.current}</th>{/if}<th>{T.parts.chart.peak}</th></tr></thead>
         <tbody>
           {#each lines as l (l.id)}
             <tr><td>{l.name}</td>{#if !data.history}<td>{permille(l.current)}‰</td>{/if}<td>{permille(l.peak)}‰</td></tr>

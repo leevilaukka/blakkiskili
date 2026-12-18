@@ -8,6 +8,7 @@
 // survives the redirect to Google, Microsoft or Telegram and back, but not a closed tab.
 
 import type { LocalImportResult } from "../../../../shared/api.ts";
+import { fill, T } from "../i18n.svelte.ts";
 import { api } from "../api.ts";
 import { me as localMe, type LocalData } from "./core.ts";
 import { clearLocal, loadLocal } from "./store.ts";
@@ -60,7 +61,7 @@ export async function finishMove(): Promise<string | null> {
     setMoving(false);
     return null;
   }
-  return `Tämän laitteen tiedot siirrettiin tunnukseen: ${r.inserted} juomaa${r.favorites ? ` ja ${r.favorites} suosikkia` : ""}.`;
+  return movedText(r);
 }
 
 /** The profile of the device's local account, to fill in the sign-up form when moving. */
@@ -68,3 +69,7 @@ export async function localProfile() {
   const d = await loadLocal();
   return d ? localMe(d) : null;
 }
+
+/** The notice after a move: how many drinks and favourites went to the account. */
+export const movedText = (r: { inserted: number; favorites: number }) =>
+  fill(T.parts.moved, { drinks: r.inserted, favorites: r.favorites ? fill(T.parts.moved_favorites, { n: r.favorites }) : "" });

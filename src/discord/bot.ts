@@ -24,7 +24,10 @@ import { describeError } from "../lib/redact.ts";
 import type { ErrorReporter } from "../ops/errors.ts";
 import { customServing, emojiFor, splitAmount } from "../lib/servings.ts";
 import type { Services } from "../services/index.ts";
-import { D, S } from "../strings.ts";
+import { D, DISCORD_STRINGS, S } from "../strings.ts";
+import { currentLocale, DEFAULT_LOCALE, withLocale, type Locale } from "../i18n.ts";
+import { personalLocale } from "../bot/language.ts";
+import { announcementIn } from "../services/announcements.ts";
 import type { DiscordApi } from "./api.ts";
 import {
   ACTIVITY_BUTTON,
@@ -47,7 +50,7 @@ import { GuildMembers } from "./groups.ts";
 import { notifyDiscordAdmins } from "./notify.ts";
 
 /** The user command's name (src/discord/commands.ts MEMBER_COMMAND). */
-const MEMBER_COMMAND_NAME = D.member.command;
+const MEMBER_COMMAND_NAME = DISCORD_STRINGS.fi.member.command;
 
 /** Interactions older (or newer) than this are refused: a captured request can't be replayed later. */
 const MAX_CLOCK_SKEW_S = 5 * 60;
@@ -119,6 +122,8 @@ interface Interaction {
   member?: { user: DiscordUser };
   user?: DiscordUser;
   message?: { id: string; flags?: number };
+  /** The person's Discord language ("fi", "en-US"; not on PINGs). */
+  locale?: string;
   data?: {
     name?: string;
     /** The command's type (ApplicationCommandType): a slash command or a user's apps menu item. */
@@ -204,7 +209,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     const unseen = services.announcements.unseen(p);
     if (unseen.length === 0) return;
     services.announcements.markSeen(p.id, unseen.map((a) => a.id));
-    const html = unseen.map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(a.text) })).join("\n\n");
+    const html = unseen.map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(announcementIn(a, currentLocale())) })).join("\n\n");
     await api.followUp(i.token, htmlMessage(html, [], { flags: privately(i) }) as never).catch((e) => console.error("Could not send announcements:", describeError(e)));
   }
 
@@ -237,13 +242,18 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
       if (form) return json({ type: InteractionResponseType.Modal, data: formModal(def.form, form) });
     }
 
-    enqueue(ctx.user.id, i, async () => {
-      const fresh = ctxOf(i);
-      // Starting a command abandons a flow in progress, as on Telegram.
-      if (fresh.kili.identityId) services.pending.clear(fresh.kili.identityId);
-      await answer(i, fresh, await def.run(fresh, input)).catch(failed(i));
-    });
-    return json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: def.isPublic?.(ctx) ? 0 : privately(i) } });
+    // What everyone on the server sees is in Finnish, as in Telegram groups.
+    const shared = def.isPublic?.(ctx) ?? false;
+    const locale = shared ? DEFAULT_LOCALE : currentLocale();
+    enqueue(ctx.user.id, i, () =>
+      withLocale(locale, async () => {
+        const fresh = ctxOf(i);
+        // Starting a command abandons a flow in progress, as on Telegram.
+        if (fresh.kili.identityId) services.pending.clear(fresh.kili.identityId);
+        await answer(i, fresh, await def.run(fresh, input)).catch(failed(i));
+      }),
+    );
+    return json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: shared ? 0 : privately(i) } });
   }
 
   /** "Promillet" in a member's apps menu: their line of the server's listing, only for the person asking. */
@@ -445,6 +455,21 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 
     const user = userOf(i);
     if (!user || user.bot || !/^\d{1,20}$/.test(user.id) || typeof i.token !== "string") return new Response("bad request", { status: 400 });
+    return withLocale(localeFor(i, user), () => dispatch(i, user));
+  }
+
+  /**
+   * The language an interaction is handled in (src/i18n.ts): Finnish for a press on a message
+   * everyone on the server sees, the person's own otherwise. A command whose answer is public
+   * switches to Finnish in command().
+   */
+  function localeFor(i: Interaction, user: DiscordUser): Locale {
+    if (guildOf(i) && i.message && ((i.message.flags ?? 0) & EPHEMERAL) === 0) return DEFAULT_LOCALE;
+    const identityId = services.identities.key({ platform: "discord", platformUserId: user.id });
+    return personalLocale(services.accounts.byIdentity(identityId), identityId, i.locale, services.deps.now());
+  }
+
+  function dispatch(i: Interaction, user: DiscordUser): Response {
 
     // A suspended account (an admin's restriction "all") gets only its data, the texts and deletion.
     const suspension = suspensionOf(user.id);

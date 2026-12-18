@@ -6,7 +6,7 @@
 // show. No DOM or storage here: test/localcore.test.ts runs it against the server's answers.
 
 import { calculateEbac } from "../../../../src/lib/alcomath.ts";
-import { findPreset } from "../../../../src/lib/catalog.ts";
+import { findPreset, presetName } from "../../../../src/lib/catalog.ts";
 import { buildChartData } from "../../../../src/lib/chart.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../../../src/lib/units.ts";
 import type {
@@ -142,15 +142,20 @@ export function addDrink(data: LocalData, d: Omit<LocalDrink, "createdAt">, at: 
 
 export const lastDrink = (data: LocalData): StoredDrink | null => data.drinks.at(-1) ?? null;
 
+/** A custom drink's description, as the server's (S.juo.oma.description) in each language. */
+const CUSTOM_DRINK = { fi: "Oma juoma", en: "Custom drink" } as const;
+
 /**
  * Logs a drink (POST /api/drinks). `serving` resolves a catalogue serving: the server knows the
- * catalogue, so it is asked what the serving is (GET /api/products/:id/servings/:key).
+ * catalogue, so it is asked what the serving is (GET /api/products/:id/servings/:key). A preset or
+ * custom drink is named in `locale`, the site's language, as the server names it in the account's.
  */
 export async function logDrink(
   data: LocalData,
   r: LogDrinkRequest,
   now: number,
   serving: (productId: string, key: string) => Promise<ServingDrink>,
+  locale: "fi" | "en" = "fi",
 ): Promise<StoredDrink> {
   let at = now;
   if (r.at !== undefined) {
@@ -163,7 +168,7 @@ export async function logDrink(
     case "preset": {
       const preset = findPreset(r.id);
       if (!preset) throw new LocalError(404, "unknown_preset");
-      return addDrink(data, { alcoholMg: preset.mg, description: preset.name, productId: null, kcal: preset.kcal }, at);
+      return addDrink(data, { alcoholMg: preset.mg, description: presetName(preset, locale), productId: null, kcal: preset.kcal }, at);
     }
     case "product": {
       const s = await serving(r.productId, r.serving);
@@ -176,7 +181,7 @@ export async function logDrink(
       }
       const mg = alcoholMgFromClPercent(cl, percent);
       if (isAlcoholAmountOutOfLimits(mg)) throw new LocalError(422, "too_much");
-      return addDrink(data, { alcoholMg: mg, description: `Oma juoma - ${cl}cl ${percent}%`, productId: null, kcal: null }, at);
+      return addDrink(data, { alcoholMg: mg, description: `${CUSTOM_DRINK[locale]} - ${cl}cl ${percent}%`, productId: null, kcal: null }, at);
     }
     case "repeat": {
       const last = lastDrink(data);

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { fadeIn } from "./fadein.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import type { Snippet } from "svelte";
   import type { ProductItem } from "../../../shared/api.ts";
-  import { decimal1 } from "#lib/format.ts";
+  import { decimal1, plainNumber } from "#lib/format.ts";
 
   let {
     product: p,
@@ -38,14 +39,14 @@
   <div class="min-w-0 flex-1">
     <p class="mt-0 mb-2 flex items-baseline gap-1.5">
       <span class="font-bold">{p.name}</span>
-      <span class="whitespace-nowrap text-secondary">{p.abv.toString().replace(".", ",")} %</span>
+      <span class="whitespace-nowrap text-secondary">{plainNumber(p.abv)} %</span>
     </p>
     {#if p.maker}<p class="-mt-1.5 mb-2 text-sm text-secondary">{p.maker}</p>{/if}
     {@render children?.()}
     <div class="flex flex-wrap gap-1.5">
       {#each p.servings as s (s.key)}
         <button class="btn btn-sm" disabled={busy} onclick={() => onLog(s.key)}>
-          {s.label} <span class="text-secondary">{decimal1(s.standardDrinks)} ann.</span>
+          {s.label} <span class="text-secondary">{fill(T.products.std_short, { n: decimal1(s.standardDrinks) })}</span>
         </button>
       {/each}
     </div>
