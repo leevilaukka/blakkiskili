@@ -192,11 +192,11 @@
 
 {#snippet option(p: LoginProvider, primary: boolean)}
   {#if p === "telegram"}
-    <button class={["btn justify-center", primary && "btn-primary"]} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}>Telegramilla</button>
+    <button class={["btn justify-center", primary && "btn-primary"]} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}><Icon name="telegram" /> Telegramilla</button>
   {:else if p === "passkey"}
     <button class={["btn justify-center", primary && "btn-primary"]} onclick={withPasskey}><Icon name="key" /> Pääsyavaimella</button>
   {:else}
-    <button class={["btn justify-center", primary && "btn-primary"]} onclick={() => withProvider(p)}>{oauthName(p)}</button>
+    <button class={["btn justify-center", primary && "btn-primary"]} onclick={() => withProvider(p)}><Icon name={p} /> {oauthName(p)}</button>
   {/if}
 {/snippet}
 
