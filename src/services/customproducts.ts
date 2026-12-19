@@ -119,6 +119,8 @@ export interface ProductAdder {
 
 export class CustomProducts {
   private readonly limitNoticed = new Map<string, number>();
+  /** drinks(), read once and kept until save() or delete() changes a product (nothing else writes them). */
+  private drinksCache: readonly CatalogDrink[] | null = null;
 
   constructor(
     private readonly deps: Deps,
@@ -182,6 +184,7 @@ export class CustomProducts {
       this.deps.db
         .query("UPDATE custom_products SET kind = ?, name = ?, size_l = ?, abv = ?, kcal100 = ?, updated_at = ? WHERE ean = ?")
         .run(clean.kind, name, clean.sizeL, clean.abv, clean.kcal100, now, ean);
+      this.drinksCache = null;
       return { ok: true, created: false, product: this.get(ean)! };
     }
     if (!isAdmin && !this.isTrusted(accountId)) {
@@ -195,6 +198,7 @@ export class CustomProducts {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(ean, clean.kind, name, clean.sizeL, clean.abv, clean.kcal100, accountId, now, now);
+    this.drinksCache = null;
     return { ok: true, created: true, product: this.get(ean)! };
   }
 
@@ -202,7 +206,9 @@ export class CustomProducts {
   delete(input: string, accountId: string, isAdmin: boolean): boolean {
     const p = this.get(input);
     if (!p || !this.canEdit(p, accountId, isAdmin)) return false;
-    return this.deps.db.query("DELETE FROM custom_products WHERE ean = ?").run(p.ean).changes > 0;
+    const deleted = this.deps.db.query("DELETE FROM custom_products WHERE ean = ?").run(p.ean).changes > 0;
+    if (deleted) this.drinksCache = null;
+    return deleted;
   }
 
   // ---------- verified adders (the admin page) ----------
@@ -255,9 +261,13 @@ export class CustomProducts {
     ).map(fromRow);
   }
 
-  /** Every user-added product as a catalogue drink, for searching alongside the Alko catalogue. */
-  drinks(): CatalogDrink[] {
-    return (this.deps.db.query("SELECT * FROM custom_products LIMIT 5000").all() as Row[]).map((r) => customCatalogDrink(fromRow(r)));
+  /**
+   * Every user-added product as a catalogue drink, for searching alongside the Alko catalogue.
+   * Asked on every keystroke of a search, so it is the same list (and Products.search's index of
+   * it) until a product is saved or deleted.
+   */
+  drinks(): readonly CatalogDrink[] {
+    return (this.drinksCache ??= (this.deps.db.query("SELECT * FROM custom_products LIMIT 5000").all() as Row[]).map((r) => customCatalogDrink(fromRow(r))));
   }
 
   count(): number {

@@ -317,7 +317,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
       enqueue(ctx.user.id, i, async () => {
         const fresh = ctxOf(i);
         const now = services.deps.now();
-        const reply = demo ? (fresh.kili.platform.admin ? chartReply(demoChartSource(now), now, page, DEMO_CHART_PREFIX) : null) : await chartFor(fresh, page);
+        const reply = demo ? (fresh.kili.platform.admin ? await chartReply(demoChartSource(now), now, page, DEMO_CHART_PREFIX) : null) : await chartFor(fresh, page);
         if (reply) await api.editOriginal(i.token, viewMessage(reply, { image: reply.image, files: reply.files?.map((f) => f.name), legacy: legacyOf(i) }), reply.files).catch(failed(i));
       });
     }

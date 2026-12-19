@@ -148,8 +148,8 @@ export function activityRow(ctx: DiscordCtx, group: { exists: boolean }): Reply[
 const withActivity = (ctx: DiscordCtx, group: { exists: boolean }, reply: Reply): Reply => ({ ...reply, keyboard: [...reply.keyboard, ...activityRow(ctx, group)] });
 
 /** A chart page as a reply: the PNG in the embed and ‹ › buttons when there are more pages. */
-export function chartReply(source: ChartSource | null, now: number, page: number, prefix = CHART_PREFIX): Reply | null {
-  const result = chartImage(source, now, page);
+export async function chartReply(source: ChartSource | null, now: number, page: number, prefix = CHART_PREFIX): Promise<Reply | null> {
+  const result = await chartImage(source, now, page);
   if (!result) return null;
   const go = (to: number) => ({ text: "", callback_data: `${prefix}${(to + result.pages) % result.pages}` });
   const keyboard =
@@ -166,17 +166,17 @@ export async function chartFor(ctx: DiscordCtx, page: number): Promise<Reply> {
   if (ctx.guildId) {
     const group = await serverGroup(ctx, ctx.guildId);
     source = groupChartSource(ctx.kili.services, group.id, group.name);
-    return withActivity(ctx, group, chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty));
+    return withActivity(ctx, group, (await chartReply(source, now, page)) ?? text(S.commands.kuvaaja_empty));
   }
   if (!ctx.kili.profile) return text(D.user404);
   source = personalChartSource(ctx.kili.services, ctx.kili.profile);
-  return chartReply(source, now, page) ?? text(S.commands.kuvaaja_empty);
+  return (await chartReply(source, now, page)) ?? text(S.commands.kuvaaja_empty);
 }
 
 /** /yhteenveto on a server: the server's group's night, the chart in the embed. */
 async function recapFor(ctx: DiscordCtx): Promise<Reply> {
   const group = await serverGroup(ctx, ctx.guildId!);
-  const r = nightRecap(ctx, group.id, group.name);
+  const r = await nightRecap(ctx, group.id, group.name);
   if (!r.png) return withActivity(ctx, group, text(r.text));
   return withActivity(ctx, group, { text: r.text, keyboard: [], files: [{ name: "yhteenveto.png", data: r.png, contentType: "image/png" }], image: "yhteenveto.png" });
 }
@@ -446,11 +446,11 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
       { name: "kuvaaja", description: "kuvaajan sivutuksen esimerkki", en: "chart paging example", type: O.Subcommand },
     ],
     needsUser: false,
-    run: (ctx, input) => {
+    run: async (ctx, input) => {
       if (!ctx.kili.platform.admin) return text(S.unauthorized);
       if (input.subcommand === "kuvaaja") {
         const now = ctx.kili.services.deps.now();
-        return chartReply(demoChartSource(now), now, 0, DEMO_CHART_PREFIX) ?? text(S.commands.kuvaaja_empty);
+        return (await chartReply(demoChartSource(now), now, 0, DEMO_CHART_PREFIX)) ?? text(S.commands.kuvaaja_empty);
       }
       return text(adminStatsText(ctx));
     },

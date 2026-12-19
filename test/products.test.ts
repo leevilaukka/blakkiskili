@@ -17,6 +17,7 @@ import {
   type CatalogDrink,
 } from "../src/lib/servings.ts";
 import { catalogJson, PRODUCTS } from "./fixtures.ts";
+import { setup, tg } from "./helpers.ts";
 
 const loaded = () => {
   const p = new Products();
@@ -207,6 +208,29 @@ describe("search", () => {
     expect(found).toContain("700050"); // Alko products still there
     expect(loaded().search("641040", 8, [], [own]).map((d) => d.id)).toEqual(["e6410405060304"]);
     expect(loaded().search("kotipanimo").map((d) => d.id)).toEqual([]); // not without the extras
+  });
+
+  test("user-added products: one list until a product is saved or deleted, and search follows it", () => {
+    const { services } = setup(undefined, [], loaded());
+    const alice = services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen" }).profile;
+    const { customProducts, products } = services;
+    const found = (q: string) => products.search(q, 8, [], customProducts.drinks()).map((d) => d.name);
+    const beer = { ean: "4006381333948", kind: "olut", name: "Kotipanimo IPA", sizeL: 0.33, abv: 5.5, kcal100: null } as const;
+
+    expect(customProducts.drinks()).toEqual([]);
+    expect(customProducts.save(beer, alice.id, false).ok).toBe(true);
+    const list = customProducts.drinks();
+    expect(customProducts.drinks()).toBe(list); // not read again
+    expect(found("kotipanimo")).toEqual(["Kotipanimo IPA"]);
+
+    expect(customProducts.save({ ...beer, name: "Takapiha APA" }, alice.id, false).ok).toBe(true);
+    expect(customProducts.drinks()).not.toBe(list);
+    expect(found("kotipanimo")).toEqual([]);
+    expect(found("takapiha")).toEqual(["Takapiha APA"]);
+
+    expect(customProducts.delete(beer.ean, alice.id, false)).toBe(true);
+    expect(found("takapiha")).toEqual([]);
+    expect(customProducts.drinks()).toEqual([]);
   });
 
   test("prefix match on every word, one result per drink regardless of packaging or size", () => {

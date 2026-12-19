@@ -23,9 +23,9 @@ import { shareChart } from "./telegramshare.ts";
  * A chart as a PNG to share (the home and group pages' share button): what /kuvaaja sends, drawn
  * for whoever asks and never cached. 404 nothing_to_draw when nobody has drunk lately.
  */
-export function chartPicture(api: Api, c: Ctx, source: ChartSource): Response {
+export async function chartPicture(api: Api, c: Ctx, source: ChartSource): Promise<Response> {
   if (api.limits.chartImage.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
-  const image = chartImage(source, api.services.deps.now(), 0);
+  const image = await chartImage(source, api.services.deps.now(), 0);
   if (!image) return fail(404, "nothing_to_draw");
   return new Response(image.png, { headers: { "content-type": "image/png", "cache-control": "private, no-store", "content-disposition": 'inline; filename="kuvaaja.png"' } });
 }

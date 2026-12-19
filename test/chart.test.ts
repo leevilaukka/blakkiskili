@@ -149,9 +149,9 @@ describe("permille chart", () => {
     for (const l of data.lines) expect(l.slot).toBeLessThan(FIXED_COLORS); // the validated palette
   });
 
-  test("renders to a PNG", () => {
+  test("renders to a PNG", async () => {
     const r = buildPermilleChart({ title: "Bläkkiskili ‰", series: [person("a", "ä", [2, 1])], now })!;
-    const png = svgToPng(r.svg, 1);
+    const png = await svgToPng(r.svg, 1);
     expect([...png.slice(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     expect(png.length).toBeGreaterThan(5000);
   });

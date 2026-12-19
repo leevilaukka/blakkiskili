@@ -49,10 +49,11 @@ export function chartLabels(): ChartLabels {
 }
 
 /** One page of the chart as a PNG, or null when there is nothing to draw. */
-export function chartImage(source: ChartSource | null, now: number, page: number) {
+export async function chartImage(source: ChartSource | null, now: number, page: number) {
   if (!source) return null;
   const title = source.name ? plainText(S.chart.title_of, { name: source.name }) : S.chart.title;
   const result = buildPermilleChart({ title, series: source.series, now, page, named: source.named, labels: chartLabels() });
   if (!result) return null;
-  return { png: svgToPng(result.svg), caption: fmt(S.commands.kuvaaja_title, { name: source.name }), page: result.page, pages: result.pages, label: result.label };
+  const caption = fmt(S.commands.kuvaaja_title, { name: source.name });
+  return { png: await svgToPng(result.svg), caption, page: result.page, pages: result.pages, label: result.label };
 }

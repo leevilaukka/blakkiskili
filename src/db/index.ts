@@ -618,6 +618,10 @@ function sealAll(db: Database, crypto: Crypto, table: string, key: string): void
 export function openDatabase(path: string, crypto: Crypto): Database {
   const db = new Database(path, { create: true, strict: true });
   db.run("PRAGMA journal_mode = WAL");
+  // With WAL, NORMAL syncs the disk at checkpoints instead of on every commit: bun:sqlite is
+  // synchronous, so FULL held the event loop for an fsync on each write. A crash of the process
+  // loses nothing; a power loss or OS crash may undo the last few commits, never corrupt the file.
+  db.run("PRAGMA synchronous = NORMAL");
   db.run("PRAGMA foreign_keys = ON");
   db.run("PRAGMA busy_timeout = 5000");
   migrate(db, { crypto });

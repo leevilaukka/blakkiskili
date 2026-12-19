@@ -32,7 +32,7 @@ export async function shareChart(api: Api, c: Ctx, source: ChartSource): Promise
   if (telegramUserId === null) return fail(409, "no_telegram");
   // It asks Telegram twice, so it shares the small budget of the other calls that do, and it draws.
   if (api.limits.join.hit(`share:${c.user.id}`) !== "ok" || api.limits.chartImage.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
-  const image = chartImage(source, api.services.deps.now(), 0);
+  const image = await chartImage(source, api.services.deps.now(), 0);
   if (!image) return fail(404, "nothing_to_draw");
   const fileId = await uploadPhoto(telegramUserId, image.png);
   if (!fileId) return fail(502, "telegram_failed");

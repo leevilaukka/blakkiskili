@@ -131,6 +131,8 @@ export class Products {
   private byEanMap = new Map<string, string>();
   private skipped = new Map<string, CatalogProduct>(); // in the catalogue but not drinkable (alcohol-free)
   private list: Indexed[] = [];
+  /** The extra drinks of search() indexed, by the list they came in (CustomProducts.drinks() keeps one until a product changes). */
+  private extrasIndexed = new WeakMap<readonly CatalogDrink[], Indexed[]>();
   private etag: string | null = null;
   private lastModified: string | null = null;
   updatedAt: number | null = null;
@@ -252,10 +254,14 @@ export class Products {
       if (x && !recent.has(x)) recent.set(x, recentProductIds.length - i);
     });
     // Extra drinks (user-added products) are ranked with the catalogue; their barcode is searchable too.
-    const extras = extra.map((drink): Indexed => {
-      const words = normalize(`${drink.name} ${drink.product.maker ?? ""} ${drink.product.ean ?? ""}`).split(" ");
-      return { drink, tokens: [...new Set(words.filter(Boolean))], name: normalize(drink.name), removed: false };
-    });
+    let extras = this.extrasIndexed.get(extra);
+    if (!extras) {
+      extras = extra.map((drink): Indexed => {
+        const words = normalize(`${drink.name} ${drink.product.maker ?? ""} ${drink.product.ean ?? ""}`).split(" ");
+        return { drink, tokens: [...new Set(words.filter(Boolean))], name: normalize(drink.name), removed: false };
+      });
+      this.extrasIndexed.set(extra, extras);
+    }
     const best = new Map<Indexed, number>();
     for (const variant of this.variants(q)) {
       for (const { x, score } of this.score(variant, recent, extras)) best.set(x, Math.max(best.get(x) ?? -Infinity, score));

@@ -288,8 +288,8 @@ function chartSource(ctx: BotContext, p: Profile | null): ChartSource | null {
 }
 
 /** Renders one page of the chart with its ‹ › buttons (none when everything fits on one page). */
-function chartPage(source: ChartSource | null, now: number, page: number, prefix = CB_CHART) {
-  const result = chartImage(source, now, page);
+async function chartPage(source: ChartSource | null, now: number, page: number, prefix = CB_CHART) {
+  const result = await chartImage(source, now, page);
   if (!result) return null;
   const keyboard: InlineKeyboardButton[][] = [];
   if (result.pages > 1) {
@@ -306,14 +306,14 @@ function chartPage(source: ChartSource | null, now: number, page: number, prefix
 
 /** /kuvaaja: the group's (or your own) estimated permilles as a chart image, top drinkers first. */
 async function chart(ctx: BotContext, p: Profile | null) {
-  const page = chartPage(chartSource(ctx, p), ctx.kili.services.deps.now(), 0);
+  const page = await chartPage(chartSource(ctx, p), ctx.kili.services.deps.now(), 0);
   if (!page) return ctx.kili.profile || !isPrivate(ctx) ? sendHtml(ctx, S.commands.kuvaaja_empty) : sendHtml(ctx, S.user404);
   await ctx.replyWithPhoto(page.photo, { caption: page.caption, parse_mode: "HTML", reply_markup: { inline_keyboard: page.keyboard } });
 }
 
 /** ‹ › buttons under a /kuvaaja chart: swaps the photo in place. */
 export async function handleChartPage(ctx: BotContext, data: string) {
-  const page = chartPage(chartSource(ctx, ctx.kili.profile), ctx.kili.services.deps.now(), parseIntStrict(data) || 0);
+  const page = await chartPage(chartSource(ctx, ctx.kili.profile), ctx.kili.services.deps.now(), parseIntStrict(data) || 0);
   await swapChartPage(ctx, page);
 }
 
@@ -321,7 +321,7 @@ export async function handleChartPage(ctx: BotContext, data: string) {
  * /yhteenveto: the group's night (src/lib/recap.ts) for the morning after: the text, and the chart
  * of those who drank (null when nobody did). One message: the text is the chart's caption.
  */
-export function nightRecap(ctx: MenuCtx, groupId: string, title: string): { text: string; png: Uint8Array | null } {
+export async function nightRecap(ctx: MenuCtx, groupId: string, title: string): Promise<{ text: string; png: Uint8Array | null }> {
   const { groups, deps } = ctx.kili.services;
   const t = S.commands.yhteenveto;
   const now = deps.now();
@@ -354,11 +354,11 @@ export function nightRecap(ctx: MenuCtx, groupId: string, title: string): { text
     .filter((m) => drank.has(m.userId))
     .map((m) => ({ id: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks.filter((d) => d.createdAt <= night.to) }));
   const chart = buildPermilleChart({ title: plainText(S.chart.night_title, { Weekday: names.Weekday, name: title }), series, now, named: true, range: night, labels: chartLabels() });
-  return { text: lines.join("\n"), png: chart ? svgToPng(chart.svg) : null };
+  return { text: lines.join("\n"), png: chart ? await svgToPng(chart.svg) : null };
 }
 
 async function recap(ctx: BotContext) {
-  const r = nightRecap(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx));
+  const r = await nightRecap(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx));
   if (!r.png) return sendHtml(ctx, r.text);
   await ctx.replyWithPhoto(new InputFile(r.png, "yhteenveto.png"), { caption: r.text, parse_mode: "HTML" });
 }
@@ -377,10 +377,10 @@ export function demoChartSource(now: number): ChartSource {
 
 export async function handleDemoChartPage(ctx: BotContext, data: string) {
   const now = ctx.kili.services.deps.now();
-  await swapChartPage(ctx, chartPage(demoChartSource(now), now, parseIntStrict(data) || 0, CB_CHART_DEMO));
+  await swapChartPage(ctx, await chartPage(demoChartSource(now), now, parseIntStrict(data) || 0, CB_CHART_DEMO));
 }
 
-async function swapChartPage(ctx: BotContext, page: ReturnType<typeof chartPage>) {
+async function swapChartPage(ctx: BotContext, page: Awaited<ReturnType<typeof chartPage>>) {
   if (!page) return;
   await ctx
     .editMessageMedia(
@@ -468,7 +468,7 @@ export const COMMANDS: CommandDef[] = [
   { name: "admin_kuvaaja", description: "kuvaajan sivutuksen esimerkki (admin)", en: "chart paging example (admin)", scope: "private", needsUser: false, run: async (ctx) => {
       if (!ctx.from || !ctx.kili.config.adminIds.includes(ctx.from.id)) return sendHtml(ctx, S.unauthorized);
       const now = ctx.kili.services.deps.now();
-      const page = chartPage(demoChartSource(now), now, 0, CB_CHART_DEMO)!;
+      const page = (await chartPage(demoChartSource(now), now, 0, CB_CHART_DEMO))!;
       await ctx.replyWithPhoto(page.photo, { caption: page.caption, parse_mode: "HTML", reply_markup: { inline_keyboard: page.keyboard } });
     } },
   { name: "admin_stats", description: "botin tilastot (admin)", en: "bot statistics (admin)", scope: "private", needsUser: false, run: async (ctx) => {

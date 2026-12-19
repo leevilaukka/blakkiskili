@@ -33,26 +33,35 @@ const until = new Intl.DateTimeFormat("fi-FI", { weekday: "short", hour: "numeri
 
 export function createOg({ services, opts, now }: Api) {
   const frame: CardFrame = { background: opts.ogBackground ?? null, host: new URL(opts.origin).host };
-  let siteCard: Uint8Array | null = null;
-  const site = () => (siteCard ??= ogPng(siteCardSvg(frame)));
-  const cards = new Map<string, { png: Uint8Array; at: number; key: string }>();
+  // Cards are kept as promises, so crawlers asking at once (a link just shared) share one drawing.
+  let siteCard: Promise<Uint8Array> | null = null;
+  const site = () =>
+    (siteCard ??= ogPng(siteCardSvg(frame)).catch((e: unknown) => {
+      siteCard = null; // try again next time
+      throw e;
+    }));
+  const cards = new Map<string, { png: Promise<Uint8Array>; at: number; key: string }>();
 
   /** The pikakutsu's card; a changed name, member count or expiry draws it again. */
-  function inviteCard(code: string): Uint8Array | null {
+  function inviteCard(code: string): Promise<Uint8Array> | null {
     const p = pikakutsu(services, code);
     if (!p) return null;
     const key = JSON.stringify(p.public);
     const hit = cards.get(code);
     if (hit && hit.key === key && now() - hit.at < CARD_TTL_MS) return hit.png;
     const png = ogPng(inviteCardSvg({ ...p.public, inviter: p.public.startedBy }, frame));
+    // A failed drawing isn't kept: the next request draws it again.
+    png.catch(() => {
+      if (cards.get(code)?.png === png) cards.delete(code);
+    });
     cards.delete(code);
     cards.set(code, { png, at: now(), key });
     while (cards.size > CARDS_KEPT) cards.delete(cards.keys().next().value!);
     return png;
   }
 
-  const image = (png: Uint8Array, maxAgeS: number) =>
-    new Response(png, { headers: { "content-type": "image/png", "cache-control": `public, max-age=${maxAgeS}` } });
+  const image = async (png: Promise<Uint8Array>, maxAgeS: number) =>
+    new Response(await png, { headers: { "content-type": "image/png", "cache-control": `public, max-age=${maxAgeS}` } });
 
   const siteMeta = (url: string, title = SITE_TITLE): PageMeta => ({
     title,
