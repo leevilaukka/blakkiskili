@@ -226,14 +226,47 @@ describe("announcement job", () => {
     expect(services.announcements.unseen(services.accounts.get(both)!)).toEqual([]);
   });
 
-  test("an unreachable account keeps it unseen and isn't tried again", async () => {
-    const { services, clock } = setup(T0, [{ publishedAt: at(30), text: "Uutinen", push: true }]);
+  test("an unreachable account keeps it unseen and isn't tried again, not even after a restart", async () => {
+    const { services, clock } = setup(T0, [
+      { publishedAt: at(30), text: "Uutinen", push: true },
+      { publishedAt: at(90), text: "Toinen", push: true },
+    ]);
     const accountId = services.accounts.register(tg(1), profile).profile.id;
     clock.now = T0 + 40 * 60_000;
+    expect(services.announcements.pushCandidates()).toEqual([accountId]);
 
     expect(await runAnnouncementJob({ api: silent, services }, async () => {})).toMatchObject({ undeliverable: 1 });
+    // Stored in the database, so the next run (in this process or a restarted one) skips the account.
+    expect(services.announcements.pushCandidates()).toEqual([]);
     expect(await runAnnouncementJob({ api: silent, services }, async () => {})).toMatchObject({ accounts: 0 });
     expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
+    const exported = JSON.parse(services.accounts.exportGdpr(accountId)!.json) as { account: Record<string, unknown> };
+    expect(exported.account.announcementsUndeliverableUpTo).toBe(at(30));
+
+    // A newer announcement gets one more try, and only that one is attempted.
+    clock.now = T0 + 100 * 60_000;
+    let tries = 0;
+    const counting = { sendMessage: () => (tries++, Promise.reject(blocked)) } as unknown as Api;
+    expect(await runAnnouncementJob({ api: counting, services }, async () => {})).toMatchObject({ accounts: 1, undeliverable: 1 });
+    expect(tries).toBe(1);
+    expect(await runAnnouncementJob({ api: counting, services }, async () => {})).toMatchObject({ accounts: 0 });
+    expect(services.announcements.unseen(services.accounts.get(accountId)!).map((a) => a.text)).toEqual(["Uutinen", "Toinen"]);
+  });
+
+  test("no published push announcement: no candidates, and accounts without a channel or with messages off are left out", () => {
+    const { services, clock } = setup(T0, [
+      { publishedAt: at(30), text: "banneri" },
+      { publishedAt: at(60), text: "viesti", push: true },
+    ]);
+    const telegram = services.accounts.register(tg(1), profile).profile.id;
+    const off = services.accounts.register(tg(2), profile).profile.id;
+    services.accounts.setAnnouncementMessages(off, false);
+    clock.now = T0 + 40 * 60_000;
+    expect(services.announcements.pushCandidates()).toEqual([]);
+    clock.now = T0 + 70 * 60_000;
+    expect(services.announcements.pushCandidates()).toEqual([telegram]);
+    services.announcements.markSeen(telegram, [Date.parse(at(60))]);
+    expect(services.announcements.pushCandidates()).toEqual([]);
   });
 });
 

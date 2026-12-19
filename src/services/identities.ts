@@ -165,13 +165,6 @@ export class Identities {
     })();
   }
 
-  /** Accounts with a login on any of `platforms` (e.g. the ones a bot can message). */
-  accountsOn(...platforms: Platform[]): string[] {
-    const marks = platforms.map(() => "?").join(", ");
-    const rows = this.deps.db.query(`SELECT DISTINCT account_id FROM identities WHERE platform IN (${marks})`).all(...platforms);
-    return (rows as { account_id: string }[]).map((r) => r.account_id);
-  }
-
   /** The account's login on `platform`, if any. */
   find(accountId: string, platform: Platform): Identity | null {
     return this.list(accountId).find((i) => i.platform === platform) ?? null;

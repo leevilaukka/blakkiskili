@@ -53,6 +53,45 @@ export class Announcements {
   }
 
   /**
+   * The accounts the announcement job should send to: those with a published "push: true"
+   * announcement not yet served, after their signup and after the last one found undeliverable,
+   * with messages on and a Telegram or Discord login or a push subscription. One query, and none
+   * at all while no push announcement is published, instead of reading every account each run.
+   */
+  pushCandidates(): string[] {
+    const now = this.deps.now();
+    const ids = this.list.filter((a) => a.push && a.publishedAt <= now).map((a) => a.id);
+    if (ids.length === 0) return [];
+    const rows = this.deps.db
+      .query(
+        `SELECT DISTINCT u.id FROM users u, json_each(?) a
+         WHERE u.announcement_messages = 1
+           AND u.announcements_seen_at < a.value AND u.announcements_unreachable_at < a.value
+           AND NOT EXISTS (SELECT 1 FROM announcement_seen s WHERE s.user_id = u.id AND s.announcement_id = a.value)
+           AND (EXISTS (SELECT 1 FROM identities i WHERE i.account_id = u.id AND i.platform IN ('telegram', 'discord'))
+             OR EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.account_id = u.id))`,
+      )
+      .all(JSON.stringify(ids)) as { id: string }[];
+    return rows.map((r) => r.id);
+  }
+
+  /** No channel reached the account: the job skips push announcements up to `upTo` (an id) from now on. */
+  markUnreachable(userId: string, upTo: number): void {
+    this.deps.db
+      .query("UPDATE users SET announcements_unreachable_at = max(announcements_unreachable_at, ?) WHERE id = ?")
+      .run(upTo, userId);
+  }
+
+  /** For the job: the account's unseen push announcements it hasn't given up on, oldest first. */
+  pushDue(profile: Profile): DatedAnnouncement[] {
+    const row = this.deps.db.query("SELECT announcements_unreachable_at AS at FROM users WHERE id = ?").get(profile.id) as
+      | { at: number }
+      | null;
+    const floor = row?.at ?? 0;
+    return this.unseen(profile).filter((a) => a.push && a.publishedAt > floor);
+  }
+
+  /**
    * For the admin page: each published announcement, newest first, with how many accounts could
    * get it (registered before it) and how many of those a channel has served it to. Totals only.
    */

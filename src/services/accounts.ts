@@ -408,7 +408,7 @@ export class Accounts {
     const row = this.deps.db
       .query(
         `SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at,
-                created_at, announcements_seen_at, announcement_messages, last_active_at, inactivity_warned_at, bac_model, bac_model_trial, locale
+                created_at, announcements_seen_at, announcement_messages, announcements_unreachable_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial, locale
          FROM users WHERE id = ?`,
       )
       .get(userId) as
@@ -422,6 +422,7 @@ export class Accounts {
           created_at: number;
           announcements_seen_at: number;
           announcement_messages: number;
+          announcements_unreachable_at: number;
           last_active_at: number;
           inactivity_warned_at: number | null;
           bac_model: BacModelChoice;
@@ -701,6 +702,7 @@ export class Accounts {
         createdAt: iso(row.created_at),
         announcementsSeenAt: iso(row.announcements_seen_at),
         announcementMessages: row.announcement_messages === 1,
+        announcementsUndeliverableUpTo: iso(row.announcements_unreachable_at || null),
         lastActiveAt: iso(row.last_active_at),
         inactivityWarnedAt: iso(row.inactivity_warned_at),
         botLanguage: row.locale,

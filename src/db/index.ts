@@ -610,6 +610,13 @@ const MIGRATIONS: Migration[] = [
   -- 0: they wait for the site's banner and the bots' next answer. Warnings before deletion still come.
   ALTER TABLE users ADD COLUMN announcement_messages INTEGER NOT NULL DEFAULT 1 CHECK (announcement_messages IN (0, 1));
   `,
+
+  /* 38: announcements no channel could deliver */ `
+  -- The newest "push: true" announcement (publishedAt, epoch ms) the job found no channel for
+  -- (blocked bot, closed DMs, no push subscription). It doesn't send those again, even after a
+  -- restart; they wait for the banner and the bots' next answer. 0: none.
+  ALTER TABLE users ADD COLUMN announcements_unreachable_at INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */
