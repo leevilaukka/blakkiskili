@@ -29,6 +29,10 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
 - Grouped by fingerprint, one message per bug per 6 h with the count, a budget per hour (browsers their own, marked unverified).
 - Crashes and unclean stops are written to `crashes.json` next to the database (`src/ops/crashes.ts`) and told on the next start.
 
+## Performance check
+
+- `deploy/perfcheck.sh` (host) and `src/ops/perfcheck.ts` (inside the container, which has only `src/`) check the server's and the bot's speed; RUNBOOK §6 "Sluggish or not answering". Both change nothing: the live database is opened read-only, the disk test uses a scratch file it deletes, and nothing personal is read or printed. A new check that needs a token goes through `describeError` like the rest.
+
 ## Logging
 
 - Never log a raw Bot API error or URL: they contain the token. Log `describeError(e)` (`src/lib/redact.ts`); `installLogRedaction` in `src/index.ts` masks the token in all console output as a safety net, and admin alerts are redacted too.
