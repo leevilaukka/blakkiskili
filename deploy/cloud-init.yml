@@ -32,7 +32,18 @@ packages:
   - sqlite3
   - git
 
+# 2 GB swap: the server has ~2 GB RAM, and without swap a memory spike means the OOM killer.
+# vm.swappiness=10 (below) keeps it for pressure only.
+swap:
+  filename: /swapfile
+  size: 2G
+
 write_files:
+  - path: /etc/sysctl.d/99-swap.conf
+    permissions: "0644"
+    content: |
+      vm.swappiness=10
+
   - path: /etc/ssh/sshd_config.d/99-kili-hardening.conf
     permissions: "0644"
     content: |
