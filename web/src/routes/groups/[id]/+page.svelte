@@ -310,7 +310,7 @@
       {#if group.photo}<GroupAvatar {group} large />{/if}
       <div class="min-w-0">
         <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
-        <p class="mt-1.5 mb-0 text-lg text-secondary">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}{#if view} · {fill(T.group.updates, { time: clock(view.now) })}{/if}</p>
+        <p class="mt-1.5 mb-0 text-lg text-secondary">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}{#if view}{" · "}{fill(T.group.updates, { time: clock(view.now) })}{/if}</p>
       </div>
     </div>
 

@@ -493,7 +493,7 @@
                 <li class={[productRow, "items-start"]}>
                   <span class="grid min-w-0 gap-0.5 wrap-anywhere">
                     <strong>{p.name}</strong>
-                    <span class="text-[0.9rem] text-secondary">{KINDS[p.kind]} · {n.format(Math.round(p.sizeL * 1000) / 10)} cl · {n.format(p.abv)} %{#if p.kcal100 !== null} · {n.format(p.kcal100)} kcal/100 ml{/if} · <code>{p.ean}</code></span>
+                    <span class="text-[0.9rem] text-secondary">{KINDS[p.kind]} · {n.format(Math.round(p.sizeL * 1000) / 10)} cl · {n.format(p.abv)} %{#if p.kcal100 !== null}{" · "}{n.format(p.kcal100)} kcal/100 ml{/if} · <code>{p.ean}</code></span>
                     <ul class="mt-1.25 grid gap-1">
                       {#each p.reports as r, i (i)}
                         <li><q class="wrap-anywhere">{r.message}</q> <span class="text-[0.9rem] text-secondary">{date(r.createdAt)}</span></li>
@@ -527,8 +527,8 @@
                 <li class={[productRow, "items-center"]}>
                   <span class="grid min-w-0 gap-0.5 wrap-anywhere">
                     <strong>{p.name}</strong>
-                    <span class="text-[0.9rem] text-secondary">{KINDS[p.kind]} · {n.format(Math.round(p.sizeL * 1000) / 10)} cl · {n.format(p.abv)} %{#if p.kcal100 !== null} · {n.format(p.kcal100)} kcal/100 ml{/if}</span>
-                    <span class="text-[0.9rem] text-secondary"><code>{p.ean}</code> · lisätty {date(p.createdAt)}{p.adderName ? ` (${p.adderName})` : ""}{#if p.updatedAt !== p.createdAt} · muutettu {date(p.updatedAt)}{/if}{#if p.orphan} · lisääjä poistanut tunnuksensa{/if}</span>
+                    <span class="text-[0.9rem] text-secondary">{KINDS[p.kind]} · {n.format(Math.round(p.sizeL * 1000) / 10)} cl · {n.format(p.abv)} %{#if p.kcal100 !== null}{" · "}{n.format(p.kcal100)} kcal/100 ml{/if}</span>
+                    <span class="text-[0.9rem] text-secondary"><code>{p.ean}</code> · lisätty {date(p.createdAt)}{p.adderName ? ` (${p.adderName})` : ""}{#if p.updatedAt !== p.createdAt}{" · "}muutettu {date(p.updatedAt)}{/if}{#if p.orphan}{" · "}lisääjä poistanut tunnuksensa{/if}</span>
                   </span>
                   <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => removeProduct(p)} aria-label="Poista {p.name}" title="Poista tuote"><Icon name="trash" /></button>
                 </li>
@@ -592,7 +592,7 @@
           {#if target}
             <div class="mt-4 grid gap-3 border-t border-line-soft pt-3">
               <p class="m-0">
-                <strong>{target.name}</strong>{#if target.fullName} · {target.fullName}{/if}
+                <strong>{target.name}</strong>{#if target.fullName}{" · "}{target.fullName}{/if}
                 {#if target.logins?.length}<span class="text-[0.9rem] text-secondary"> · {target.logins.map((l) => PLATFORMS[l] ?? l).join(", ")}</span>{/if}
               </p>
               {#if target.restrictions?.length}
