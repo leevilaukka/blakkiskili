@@ -20,6 +20,8 @@
 #   - holds, for a deploy by hand, any change to .env.example, backup.env.example,
 #     docker-compose.yml, deploy/backup.sh or deploy/systemd/ (the server may need editing first);
 #   - rolls back to :previous by itself if the new image doesn't start, unless it added a migration;
+#   - checks the site through Cloudflare and the tunnel too, restarting the tunnel once if it can't
+#     reach the new container (the image isn't to blame then: no rollback, but the run fails);
 #   - doesn't retry a commit that failed (.deploy-failed) until a newer one or a deploy by hand;
 #   - pings DEPLOY_PING_URL (healthchecks.io style: /fail on failure or hold) after every run.
 set -euo pipefail
@@ -279,6 +281,29 @@ if [ "$web" = down ]; then
   start_failed "the bot started but the website's /healthz doesn't answer"
 fi
 
+# The site as people reach it: through Cloudflare and the tunnel, which has to find the new
+# container (it gets a new address). cloudflared retries by itself, and its log shows a few seconds
+# of "Unable to reach the origin" around every restart; a tunnel stuck on the old container is
+# fixed by restarting it. A failure here isn't the image's fault, so it doesn't roll back.
+ORIGIN="$(grep -E '^WEB_ORIGIN=' .env | tail -1 | cut -d= -f2- | tr -d "\"'" | sed 's:/*$::' || true)"
+through_tunnel() {
+  for _ in $(seq 1 20); do
+    curl -fsS -m 10 -o /dev/null "$ORIGIN/healthz" 2>/dev/null && return 0
+    sleep 3
+  done
+  return 1
+}
+tunnel=""
+if [ "$web" = ok ] && [ -n "$ORIGIN" ] && [ -n "$(docker compose ps -q tunnel 2>/dev/null)" ]; then
+  if through_tunnel; then
+    tunnel=ok
+  else
+    warn "$ORIGIN/healthz doesn't answer through the tunnel after a minute: restarting the tunnel"
+    docker compose restart tunnel || true
+    if through_tunnel; then tunnel=ok; else tunnel=down; fi
+  fi
+fi
+
 rm -f "$FAILED_FILE"
 docker image prune -f >/dev/null
 
@@ -287,3 +312,7 @@ docker logs --since "$started" "$CID_NEW" 2>&1 | tail -n 5
 echo
 docker compose ps --format '{{.Service}}\t{{.Status}}'
 if [ "$web" = ok ]; then echo "Website: /healthz ok"; fi
+if [ "$tunnel" = ok ]; then echo "Through the tunnel: $ORIGIN/healthz ok"; fi
+if [ "$tunnel" = down ]; then
+  fail "${NEW:0:7} is deployed and running, but $ORIGIN doesn't answer through the tunnel even after restarting it: docker compose logs tunnel (RUNBOOK §7)"
+fi

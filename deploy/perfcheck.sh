@@ -81,9 +81,17 @@ echo "  kili: ${KILI_ERRORS} line(s) with error/failed/fatal"
 [ "$KILI_ERRORS" -gt 20 ] && warn "many errors in the bot's log (docker compose logs --since 15m kili)"
 if docker compose ps -q tunnel | grep -q .; then
   # A browser closing a page with a live stream (…/events) logs "canceled by remote": not an error.
-  # Right after the bot restarts (a deploy), "Unable to reach the origin" for a few seconds is expected.
-  TUNNEL_ERRORS=$(docker compose logs --since 15m tunnel 2>/dev/null | grep ' ERR ' | grep -cv 'canceled by remote')
-  echo "  tunnel: ${TUNNEL_ERRORS} error line(s), not counting closed live streams"
+  # Every restart of the bot (a deploy) makes the tunnel log errors for a few seconds, until the new
+  # container answers: counted only from 30 s after the bot's last start.
+  SINCE=$(($(date +%s) - 900))
+  KILI_START=$(docker inspect --format '{{.State.StartedAt}}' "$(docker compose ps -q kili)" 2>/dev/null || true)
+  AFTER_START=""
+  if [ -n "$KILI_START" ] && [ "$(($(date -d "$KILI_START" +%s) + 30))" -gt "$SINCE" ]; then
+    SINCE=$(($(date -d "$KILI_START" +%s) + 30))
+    AFTER_START=" since the bot's restart at $(date -d "$KILI_START" +%H:%M)"
+  fi
+  TUNNEL_ERRORS=$(docker compose logs --since "$(date -u -d "@$SINCE" +%Y-%m-%dT%H:%M:%SZ)" tunnel 2>/dev/null | grep ' ERR ' | grep -cv 'canceled by remote')
+  echo "  tunnel: ${TUNNEL_ERRORS} error line(s)${AFTER_START}, not counting closed live streams"
   [ "$TUNNEL_ERRORS" -gt 5 ] && warn "the tunnel is logging errors (docker compose logs --since 15m tunnel)"
 fi
 
@@ -115,7 +123,7 @@ if ! docker compose ps --status running -q kili | grep -q .; then
 elif ! docker compose exec -T kili test -f src/ops/perfcheck.ts; then
   echo "  This image has no src/ops/perfcheck.ts yet (deploy a newer one)."
 else
-  docker compose exec -T kili bun src/ops/perfcheck.ts $SAVE | sed '1d'
+  docker compose exec -T kili bun src/ops/perfcheck.ts $SAVE </dev/null | sed '1d'
 fi
 
 section "Host summary"
