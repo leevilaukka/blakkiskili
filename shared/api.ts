@@ -742,6 +742,13 @@ export interface ResearchConsentRequest {
 
 // ---------- admin ----------
 
+/** One of the most logged drinks: aggregated over accounts, never whose. */
+export interface AdminTopDrink {
+  name: string;
+  drinks: number;
+  accounts: number;
+}
+
 export interface AdminProduct {
   ean: string;
   kind: CustomKind;
@@ -903,6 +910,12 @@ export interface AdminView {
     };
     /** The ten largest all-time drink counts of one account, largest first, as in /admin_stats. No names: admins don't see who drinks how much. */
     top: number[];
+    /**
+     * The most logged drinks, in the last 30 days and all time: names (sizes merged, as in
+     * /yhteenveto) with how often and by how many accounts. Only names at least `minAccounts`
+     * accounts have logged, so nothing one person typed shows; never who.
+     */
+    topDrinks: { minAccounts: number; last30: AdminTopDrink[]; total: AdminTopDrink[] };
   };
   web: {
     /** Live sessions, and the distinct accounts behind them. */

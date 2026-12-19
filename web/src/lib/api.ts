@@ -171,6 +171,7 @@ const server = {
   appInstallEvent: (e: AppInstallEventRequest) => request<{ ok: true }>("POST", "/api/app/install-event", e),
 
   admin: () => request<AdminView>("GET", "/api/admin"),
+  adminEditProduct: (ean: string, product: CustomProductRequest) => request<{ ok: true }>("PUT", `/api/admin/products/${ean}`, product),
   adminDeleteProduct: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}`),
   adminClearReports: (ean: string) => request<{ ok: true }>("DELETE", `/api/admin/products/${ean}/reports`),
   adminTrustAdder: (ref: string, trusted: boolean) => request<{ ok: true; notified: boolean }>("PUT", `/api/admin/adders/${ref}`, { trusted }),

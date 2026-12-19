@@ -532,6 +532,12 @@ describe("API: admin", () => {
     expect(csv).not.toContain("bob");
     expect(csv).not.toContain("Bob's lager");
     expect(csv).not.toContain("4006381333931");
+    // In English, for an admin whose site is in English: the same tables, other words.
+    expect(adminExportSheets(view, "en").map((sheet) => sheet.name)).toEqual(["Summary", "Hourly", "Daily", "Commands", "Sign-in methods", "Distributions"]);
+    const csvEn = adminCsv(view, "en");
+    expect(csvEn.split("\r\n")[0]).toBe("\uFEFFTable,Metric,Day,Category,Value,Unit");
+    expect(csvEn).toContain("Drinks logged");
+    expect(csvEn).not.toMatch(/[äöÄÖ]/);
     expect(view.bot.top).toEqual([1]);
     expect(JSON.stringify(view.bot)).not.toContain("bob");
     expect(view.web).toMatchObject({ sessions: 1, accounts: 1, activeAccounts7: 1, sessions7: 1 });
@@ -542,6 +548,35 @@ describe("API: admin", () => {
     expect((await call("DELETE", "/api/admin/products/4006381333931", { cookie })).status).toBe(200);
     expect(services.customProducts.get("4006381333931")).toBeNull();
     expect((await call("DELETE", "/api/admin/products/4006381333931", { cookie })).status).toBe(404);
+  });
+
+  test("shows the most logged drinks by name only, once enough accounts have logged them", async () => {
+    const { call, alice, bob, services, telegramCookie } = world({ adminIds: [1] });
+    const carol = services.accounts.register(tg(3), { name: "carol", weight: 60, height: 165, gender: "nainen" }).profile;
+    const now = services.deps.now();
+    const log = (id: string, description: string, n = 1, at = now) => {
+      for (let i = 0; i < n; i++) services.drinks.add(id, 14_000, description, { at: at - i * 60_000 });
+    };
+    // Sizes count together; Alice's own drink, however often she has it, never shows.
+    log(alice.id, "🍺 Karhu 4,6 (33 cl)", 2);
+    log(bob.id, "🍺 Karhu 4,6 (50 cl)");
+    log(carol.id, "🍺 Karhu 4,6 (33 cl)");
+    log(alice.id, "Mikon synttärikalja", 9);
+    // Two accounts in the last 30 days, a third long ago: only all time.
+    log(alice.id, "Lonkero", 1);
+    log(bob.id, "Lonkero", 1);
+    log(carol.id, "Lonkero", 1, now - 60 * 24 * 3600_000);
+
+    const view = (await (await call("GET", "/api/admin", { cookie: telegramCookie(alice.id, 1) })).json()) as any;
+    expect(view.bot.topDrinks).toEqual({
+      minAccounts: 3,
+      last30: [{ name: "🍺 Karhu 4,6", drinks: 4, accounts: 3 }],
+      total: [
+        { name: "🍺 Karhu 4,6", drinks: 4, accounts: 3 },
+        { name: "Lonkero", drinks: 3, accounts: 3 },
+      ],
+    });
+    expect(JSON.stringify(view.bot)).not.toContain("synttäri");
   });
 
   test("an admin can verify someone who adds good products, which lifts their limit", async () => {
@@ -1138,6 +1173,28 @@ describe("API: barcodes", () => {
     const seen = await (await w.call("GET", `/api/barcodes/${UNKNOWN_EAN}`, { cookie: adminCookie })).json() as any;
     expect(seen.custom.canEdit).toBe(true);
     expect((await w.call("DELETE", `/api/barcodes/${UNKNOWN_EAN}/product`, { cookie: adminCookie })).status).toBe(200);
+  });
+
+  test("admins fix any product on the admin page, which never adds one", async () => {
+    const w = barcodeWorld();
+    const carol = w.services.accounts.register(tg(ADMIN_TG), { name: "carol", weight: 60, height: 165, gender: "nainen" }).profile;
+    const admin = w.telegramCookie(carol.id, ADMIN_TG);
+    const edit = (cookie: string, body: unknown, ean = UNKNOWN_EAN, csrf = true) => w.call("PUT", `/api/admin/products/${ean}`, { cookie, body, csrf });
+
+    expect((await edit(admin, beer)).status).toBe(404); // nothing to fix yet: this route doesn't add
+    expect(w.services.customProducts.get(UNKNOWN_EAN)).toBeNull();
+    expect((await w.call("PUT", `/api/barcodes/${UNKNOWN_EAN}/product`, { cookie: w.bob, body: beer })).status).toBe(201);
+
+    expect((await edit(w.alice, { ...beer, name: "x" })).status).toBe(404); // not an admin
+    expect((await edit(admin, { ...beer, name: "x" }, UNKNOWN_EAN, false)).status).toBe(403);
+    expect(((await (await edit(admin, { ...beer, abv: 0 })).json()) as any).error).toBe("invalid_abv");
+    expect(((await (await edit(admin, { ...beer, name: "  " })).json()) as any).error).toBe("invalid_product_name");
+
+    expect((await edit(admin, { ...beer, name: "Kaupan Olut IVA", abv: 5.5, kcal100: null })).status).toBe(200);
+    const fixed = w.services.customProducts.get(UNKNOWN_EAN)!;
+    expect(fixed).toMatchObject({ name: "Kaupan Olut IVA", abv: 5.5, kcal100: null, addedBy: w.bobId }); // still Bob's
+    const view = (await (await w.call("GET", "/api/admin", { cookie: admin })).json()) as any;
+    expect(view.customProducts.items[0]).toMatchObject({ name: "Kaupan Olut IVA", abv: 5.5 });
   });
 
   test("anyone can report an error in a user-added product; admins see and clear the reports", async () => {

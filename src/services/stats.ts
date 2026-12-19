@@ -2,7 +2,8 @@ import { GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
-import type { AdminAppUsage, AdminFeatureUsage, AppInstallEvent, AppInstallMethod, AppInstallSource } from "../../shared/api.ts";
+import { drinkName } from "../lib/recap.ts";
+import type { AdminAppUsage, AdminFeatureUsage, AdminTopDrink, AppInstallEvent, AppInstallMethod, AppInstallSource } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -39,6 +40,14 @@ export interface TopEntry {
   name: string;
   value: number; // drink count, or grams of alcohol
 }
+
+/**
+ * A drink name is listed among the most logged only once this many accounts have logged it:
+ * descriptions are free text, and a name one person typed could say who they are. The privacy
+ * texts say "three" (src/strings.ts, strings.en.ts): change them with it.
+ */
+export const TOP_DRINK_MIN_ACCOUNTS = 3;
+export const TOP_DRINKS_SHOWN = 20;
 
 export type Feature = "search" | "barcode";
 export type Surface = "telegram" | "discord" | "web" | "inline";
@@ -287,6 +296,30 @@ export class Stats {
       drinksPerActiveUser30: distribution(drinksPerActiveUser.map((row) => row.n)),
       membersPerGroup: distribution(membersPerGroup.map((row) => row.n)),
     };
+  }
+
+  /**
+   * The most logged drinks since `since` (0: all time), named as /yhteenveto names them (sizes
+   * merged, `drinkName`), and only those TOP_DRINK_MIN_ACCOUNTS accounts or more have logged.
+   * Counts only: which accounts never leaves here.
+   */
+  topDrinks(since = 0, limit = TOP_DRINKS_SHOWN): AdminTopDrink[] {
+    const rows = this.deps.db
+      .query("SELECT description, user_id, count(*) AS n FROM drinks WHERE created_at > ? GROUP BY description, user_id")
+      .all(since) as { description: string; user_id: string; n: number }[];
+    const names = new Map<string, { drinks: number; accounts: Set<string> }>();
+    for (const r of rows) {
+      const name = drinkName(r.description);
+      let entry = names.get(name);
+      if (!entry) names.set(name, (entry = { drinks: 0, accounts: new Set() }));
+      entry.drinks += r.n;
+      entry.accounts.add(r.user_id);
+    }
+    return [...names]
+      .filter(([, e]) => e.accounts.size >= TOP_DRINK_MIN_ACCOUNTS)
+      .map(([name, e]) => ({ name, drinks: e.drinks, accounts: e.accounts.size }))
+      .sort((a, b) => b.drinks - a.drinks || b.accounts - a.accounts || a.name.localeCompare(b.name, "fi"))
+      .slice(0, limit);
   }
 
   /** Bot-wide numbers for /admin_stats. */

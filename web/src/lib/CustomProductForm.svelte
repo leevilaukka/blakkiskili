@@ -4,16 +4,23 @@
   import { fill, T } from "#lib/i18n.svelte.ts";
   // Adding (or editing) a product for a barcode Alko doesn't know, as the bot's ➕ Lisää tuote:
   // kind, name, size of one can or bottle, ABV and optionally energy. Shared with everyone.
-  import type { BarcodeResult, CustomKind, CustomProductItem } from "../../../shared/api.ts";
-  import { api, errorText } from "#lib/api.ts";
+  // `save` sends it: the barcode route from BarcodePanel, the admin route from /admin; its error
+  // is shown here.
+  import type { CustomKind, CustomProductItem, CustomProductRequest } from "../../../shared/api.ts";
+  import { errorText } from "#lib/api.ts";
   import { holdClose } from "#lib/miniapp.ts";
 
   let {
     ean,
     existing = null,
-    onSaved,
+    save: send,
     onCancel,
-  }: { ean: string; existing?: CustomProductItem | null; onSaved: (r: BarcodeResult) => void; onCancel: () => void } = $props();
+  }: {
+    ean: string;
+    existing?: Pick<CustomProductItem, "kind" | "name" | "sizeL" | "abv" | "kcal100"> | null;
+    save: (product: CustomProductRequest) => Promise<void>;
+    onCancel: () => void;
+  } = $props();
 
   const KINDS = $derived((["olut", "viini", "kuohu", "vakeva", "muu"] as const).map((id: CustomKind) => ({ id, label: T.products.kind_choices[id] })));
 
@@ -51,7 +58,7 @@
     if (energy !== null && !Number.isFinite(energy)) return void (error = T.products.form.bad_energy);
     busy = true;
     try {
-      onSaved(await api.saveCustomProduct(ean, { kind, name: name.trim(), sizeL: Math.round(size * 100) / 10000, abv: percent, kcal100: energy }));
+      await send({ kind, name: name.trim(), sizeL: Math.round(size * 100) / 10000, abv: percent, kcal100: energy });
     } catch (e) {
       error = errorText(e);
     } finally {

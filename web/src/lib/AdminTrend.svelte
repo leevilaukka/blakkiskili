@@ -1,5 +1,6 @@
 <script lang="ts">
   import { seriesColor } from "../../../shared/colors.ts";
+  import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
 
   let {
     label,
@@ -14,7 +15,7 @@
   const W = 640;
   const H = 220;
   const M = { top: 16, right: 12, bottom: 34, left: 42 };
-  const n = new Intl.NumberFormat("fi-FI");
+  const n = $derived(new Intl.NumberFormat(intlLocale()));
   const light = seriesColor(0, "light");
   const dark = seriesColor(0, "dark");
   let hoveredIndex = $state<number | null>(null);
@@ -23,23 +24,24 @@
     new Date(kind === "hour" ? `${point.hour}:00:00Z` : `${point.day}T12:00:00Z`);
   const tickLabel = (point: { day?: string; hour?: string }) =>
     kind === "hour"
-      ? dateOf(point).toLocaleString("fi-FI", { day: "numeric", month: "numeric", hour: "2-digit", timeZone: "UTC" })
-      : dateOf(point).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", timeZone: "UTC" });
+      ? dateOf(point).toLocaleString(intlLocale(), { day: "numeric", month: "numeric", hour: "2-digit", timeZone: "UTC" })
+      : dateOf(point).toLocaleDateString(intlLocale(), { day: "numeric", month: "numeric", timeZone: "UTC" });
   const fullLabel = (point: { day?: string; hour?: string }) =>
     kind === "hour"
-      ? dateOf(point).toLocaleString("fi-FI", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
-      : dateOf(point).toLocaleDateString("fi-FI", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+      ? dateOf(point).toLocaleString(intlLocale(), { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      : dateOf(point).toLocaleDateString(intlLocale(), { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
   const maximum = $derived(Math.max(4, ...points.map((point) => point.value)));
   const yMax = $derived(Math.ceil(maximum / 4) * 4);
   const x = (index: number) => M.left + (index / Math.max(1, points.length - 1)) * (W - M.left - M.right);
   const y = (value: number) => H - M.bottom - (value / yMax) * (H - M.top - M.bottom);
   const hoveredPoint = $derived(hoveredIndex === null ? null : points[hoveredIndex] ?? null);
   const path = $derived(points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" "));
+  // Read in $derived, so the ticks follow a change of language.
   const dates = $derived([0, Math.floor((points.length - 1) / 2), points.length - 1].map((index) => ({
     x: x(index),
     label: tickLabel(points[index] ?? {}),
   })));
-  const summary = $derived(`${label}, viimeiset ${points.length} ${kind === "hour" ? "tuntia" : "päivää"}. Suurin arvo ${n.format(maximum)}.`);
+  const summary = $derived(fill(kind === "hour" ? T.admin.trend.summary_hours : T.admin.trend.summary_days, { label, n: points.length, max: n.format(maximum) }));
 </script>
 
 <figure class="m-0 min-w-0" style:--c-light={light} style:--c-dark={dark}>
@@ -88,7 +90,7 @@
     {/if}
   </div>
   <details class="mt-1 text-xs text-secondary">
-    <summary>{kind === "hour" ? "Näytä tuntikohtaiset arvot" : "Näytä päiväkohtaiset arvot"}</summary>
+    <summary>{kind === "hour" ? T.admin.trend.show_hourly : T.admin.trend.show_daily}</summary>
     <ul class="mt-1 grid grid-cols-2 gap-x-4 sm:grid-cols-3">
       {#each points as point (key(point))}
         <li class="flex justify-between gap-2"><time datetime={key(point)}>{fullLabel(point)}</time><span class="tabular-nums">{n.format(point.value)}</span></li>

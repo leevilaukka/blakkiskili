@@ -6,13 +6,26 @@ import { normalizeEan } from "../../lib/ean.ts";
 import { customCatalogDrink, isCustomKind } from "../../lib/servings.ts";
 import { ABV_MAX, ABV_MIN, alkoKnows, cleanProductName, SIZE_MAX_L, SIZE_MIN_L, type CustomProduct } from "../../services/customproducts.ts";
 import { limitNotice, productReportNotice } from "../../bot/admin.ts";
-import type { BarcodeResult } from "../../../shared/api.ts";
+import type { BarcodeResult, CustomProductRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import { user } from "./guards.ts";
 import { toProduct } from "./views.ts";
 
 type EanHandler = (c: Ctx, ean: string) => Response | Promise<Response>;
+
+/** A product's fields from a request body (`CustomProductRequest`), or the error to answer. */
+export function productInput(data: Record<string, unknown> | null): CustomProductRequest | Response {
+  if (!data) return fail(400, "bad_request");
+  const { kind, name, sizeL, abv } = data;
+  const kcal100 = data.kcal100 ?? null;
+  if (typeof kind !== "string" || !isCustomKind(kind)) return fail(422, "invalid_kind");
+  if (typeof name !== "string" || !cleanProductName(name)) return fail(422, "invalid_product_name");
+  if (typeof sizeL !== "number" || !(sizeL >= SIZE_MIN_L && sizeL <= SIZE_MAX_L)) return fail(422, "invalid_size");
+  if (typeof abv !== "number" || !(abv >= ABV_MIN && abv <= ABV_MAX)) return fail(422, "invalid_abv");
+  if (kcal100 !== null && !(typeof kcal100 === "number" && kcal100 >= 0 && kcal100 < 1000)) return fail(422, "invalid_kcal");
+  return { kind, name, sizeL, abv, kcal100 };
+}
 
 export function barcodeRoutes({ services, opts, limits }: Api): Routes {
   const { products, barcodes, customProducts } = services;
@@ -75,15 +88,8 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
   }
 
   async function saveProduct(c: Ctx, ean: string) {
-    const data = await c.body();
-    if (!data) return fail(400, "bad_request");
-    const { kind, name, sizeL, abv } = data;
-    const kcal100 = data.kcal100 ?? null;
-    if (typeof kind !== "string" || !isCustomKind(kind)) return fail(422, "invalid_kind");
-    if (typeof name !== "string" || !cleanProductName(name)) return fail(422, "invalid_product_name");
-    if (typeof sizeL !== "number" || !(sizeL >= SIZE_MIN_L && sizeL <= SIZE_MAX_L)) return fail(422, "invalid_size");
-    if (typeof abv !== "number" || !(abv >= ABV_MIN && abv <= ABV_MAX)) return fail(422, "invalid_abv");
-    if (kcal100 !== null && !(typeof kcal100 === "number" && kcal100 >= 0 && kcal100 < 1000)) return fail(422, "invalid_kcal");
+    const input = productInput(await c.body());
+    if (input instanceof Response) return input;
     // The catalogue always wins, as in the bot.
     const alkoId = products.productIdByEan(ean);
     if (alkoId && products.get(alkoId)) return fail(409, "in_catalogue");
@@ -94,7 +100,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
       if (known === "unavailable") return fail(503, "barcode_unavailable");
       if (known === "yes") return fail(409, "in_catalogue");
     }
-    const r = customProducts.save({ ean, kind, name, sizeL, abv, kcal100 }, c.user.id, c.admin);
+    const r = customProducts.save({ ean, ...input }, c.user.id, c.admin);
     if (!r.ok) {
       if (r.reason === "restricted") return fail(403, "products_restricted");
       if (r.reason === "not_allowed") return fail(403, "not_allowed");

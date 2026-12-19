@@ -1,16 +1,19 @@
-// The admin page: statistics, moderating user-added barcode products, verifying the people who
-// add good ones (no limit on adding), and restricting accounts that misbehave
-// (src/services/restrictions.ts).
+// The admin page: statistics, moderating user-added barcode products (fixing or removing them),
+// verifying the people who add good ones (no limit on adding), and restricting accounts that
+// misbehave (src/services/restrictions.ts).
 
 import { withLocale } from "../../i18n.ts";
 import { PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../../services/customproducts.ts";
 import type { Services } from "../../services/index.ts";
 import { isRestrictionScope, RESTRICTION_MAX_MS } from "../../services/restrictions.ts";
 import { restrictionText } from "../../bot/restricted.ts";
+import { DAY_MS } from "../../lib/units.ts";
+import { TOP_DRINK_MIN_ACCOUNTS } from "../../services/stats.ts";
 import type { AdminAccount, AdminAdder, AdminProduct, AdminView } from "../../../shared/api.ts";
 import { S } from "../../strings.ts";
 import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
+import { productInput } from "./barcodes.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { admin } from "./guards.ts";
 
@@ -64,6 +67,17 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
     "/api/admin": { GET: admin(overview) },
 
     "/api/admin/products/:ean": {
+      // Fixes a product (after a report, say). Only one that still exists: this never adds one.
+      PUT: admin(async (c) => {
+        const existing = customProducts.get(ean(c) ?? "");
+        if (!existing) return fail(404, "not_found");
+        const input = productInput(await c.body());
+        if (input instanceof Response) return input;
+        const r = customProducts.save({ ean: existing.ean, ...input }, c.user.id, true);
+        if (!r.ok) return r.reason === "restricted" ? fail(403, "products_restricted") : fail(422, "no_serving");
+        console.log(`Custom barcode product edited (admin): ${r.product.ean} ${JSON.stringify(r.product.name)}`);
+        return json({ ok: true });
+      }),
       DELETE: admin((c) => {
         const code = ean(c);
         return code && customProducts.delete(code, c.user.id, true) ? json({ ok: true }) : fail(404, "not_found");
@@ -177,6 +191,11 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         hourlyActivity: services.stats.hourlyActivity(72),
         commandUsage: services.stats.commandUsage(),
         distributions: services.stats.distributions30(),
+        topDrinks: {
+          minAccounts: TOP_DRINK_MIN_ACCOUNTS,
+          last30: services.stats.topDrinks(now() - 30 * DAY_MS),
+          total: services.stats.topDrinks(),
+        },
         top: g.top,
       },
       web: {

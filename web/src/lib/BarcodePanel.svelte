@@ -116,7 +116,7 @@
     {:else if result}
       {#if notice}<p class="notice"><Icon name="check" /> {notice}</p>{/if}
       {#if editing}
-        <CustomProductForm ean={result.ean} existing={result.status === "found" ? result.custom : null} onSaved={saved} onCancel={() => (editing = false)} />
+        <CustomProductForm ean={result.ean} existing={result.status === "found" ? result.custom : null} save={async (p) => saved(await api.saveCustomProduct(result!.ean, p))} onCancel={() => (editing = false)} />
       {:else if result.status === "found"}
         {@const custom = result.custom}
         {@const product = result.product}
