@@ -604,6 +604,12 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE users ADD COLUMN locale TEXT CHECK (locale IN ('fi', 'en'));
   UPDATE users SET locale = 'fi';
   `,
+
+  /* 37: announcement messages opt-out */ `
+  -- 1: "push: true" announcements are sent to the account (Telegram, Discord DM, Web Push).
+  -- 0: they wait for the site's banner and the bots' next answer. Warnings before deletion still come.
+  ALTER TABLE users ADD COLUMN announcement_messages INTEGER NOT NULL DEFAULT 1 CHECK (announcement_messages IN (0, 1));
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

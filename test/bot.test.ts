@@ -371,6 +371,15 @@ describe("bot end-to-end", () => {
     expect(textOf(await h.send(A, "300"))).toContain("20kg ja 250kg");
     expect(textOf(await h.send(A, "85"))).toContain("Paino muutettu");
     expect(h.services.accounts.get(uid)!.weight).toBe(85);
+    // Tiedotteet viesteinä: on by default, a press turns it off and back on
+    expect(buttonsOf(await h.press(A, "m:a")).map((b) => b.callback_data)).toContain("m:ai");
+    const announcements = await h.press(A, "m:ai");
+    expect(textOf(announcements)).toContain("Tiedotteet viesteinä: <b>päällä</b>");
+    expect(buttonsOf(announcements).map((b) => b.callback_data)).toContain("m:ai:0");
+    expect(textOf(await h.press(A, "m:ai:0"))).toContain("Tiedotteet viesteinä: <b>pois</b>");
+    expect(h.services.accounts.get(uid)!.announcementMessages).toBe(false);
+    await h.press(A, "m:ai:1");
+    expect(h.services.accounts.get(uid)!.announcementMessages).toBe(true);
 
     // Groups (let the drinks absorb for a while first)
     h.clock.now += 45 * 60_000;

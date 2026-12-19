@@ -27,6 +27,8 @@ export interface Profile {
   acceptedTerms: boolean;
   createdAt: number;
   announcementsSeenAt: number;
+  /** "push: true" announcements are sent to the account as messages (src/bot/announcements.ts); off: only shown on its next use. */
+  announcementMessages: boolean;
   /** The model chosen for the account's estimates (services/calibration.ts). */
   bacModel: BacModelChoice;
   /** Which parameters the account's estimates use from when (services/bacmodel.ts); empty: always the default model. */
@@ -45,6 +47,7 @@ interface UserRow {
   accepted_terms_at: number | null;
   created_at: number;
   announcements_seen_at: number;
+  announcement_messages: number;
   bac_model: BacModelChoice;
   locale: Locale | null;
 }
@@ -103,6 +106,7 @@ export class Accounts {
       acceptedTerms: row.accepted_terms_at !== null,
       createdAt: row.created_at,
       announcementsSeenAt: row.announcements_seen_at,
+      announcementMessages: row.announcement_messages === 1,
       bacModel: row.bac_model,
       model: modelHistory(this.deps.db, row.id).map(({ from, params }) => ({ from, params })),
       locale: row.locale,
@@ -214,6 +218,11 @@ export class Accounts {
   localeOf(userId: string): Locale {
     const row = this.deps.db.query("SELECT locale FROM users WHERE id = ?").get(userId) as { locale: Locale | null } | null;
     return row?.locale ?? DEFAULT_LOCALE;
+  }
+
+  setAnnouncementMessages(userId: string, on: boolean) {
+    this.deps.db.query("UPDATE users SET announcement_messages = ? WHERE id = ?").run(on ? 1 : 0, userId);
+    this.bus.emit({ accountId: userId });
   }
 
   updateChartName(userId: string, chartName: ChartName) {
@@ -399,7 +408,7 @@ export class Accounts {
     const row = this.deps.db
       .query(
         `SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at,
-                created_at, announcements_seen_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial, locale
+                created_at, announcements_seen_at, announcement_messages, last_active_at, inactivity_warned_at, bac_model, bac_model_trial, locale
          FROM users WHERE id = ?`,
       )
       .get(userId) as
@@ -412,6 +421,7 @@ export class Accounts {
           accepted_terms_at: number | null;
           created_at: number;
           announcements_seen_at: number;
+          announcement_messages: number;
           last_active_at: number;
           inactivity_warned_at: number | null;
           bac_model: BacModelChoice;
@@ -690,6 +700,7 @@ export class Accounts {
         acceptedTermsAt: iso(row.accepted_terms_at),
         createdAt: iso(row.created_at),
         announcementsSeenAt: iso(row.announcements_seen_at),
+        announcementMessages: row.announcement_messages === 1,
         lastActiveAt: iso(row.last_active_at),
         inactivityWarnedAt: iso(row.inactivity_warned_at),
         botLanguage: row.locale,

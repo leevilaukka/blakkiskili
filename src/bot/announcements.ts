@@ -1,7 +1,8 @@
 // Periodic job: send "push: true" announcements once their publishedAt has passed, on the channel
 // notifyAccount picks (Telegram, then Discord DM, then Web Push). A delivery is marked seen, so
 // neither the bots nor the website banner repeat it. Transient failures are retried next run.
-// Accounts no channel can reach keep it unseen, for the banner or their next use of a bot.
+// Accounts no channel can reach keep it unseen, for the banner or their next use of a bot, and so
+// do accounts that turned announcement messages off (Settings, Profile.announcementMessages).
 
 import { currentLocale, withLocale } from "../i18n.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
@@ -35,7 +36,7 @@ export async function runAnnouncementJob(
   const accounts = new Set([...services.identities.accountsOn("telegram", "discord"), ...services.push.accounts()]);
   for (const accountId of accounts) {
     const profile = services.accounts.get(accountId);
-    if (!profile) continue;
+    if (!profile?.announcementMessages) continue;
     const due = services.announcements.unseen(profile).filter((a) => a.push && !skip.has(`${accountId}:${a.id}`));
     if (due.length === 0) continue;
     result.accounts += 1;

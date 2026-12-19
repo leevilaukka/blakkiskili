@@ -30,6 +30,8 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         if (height !== undefined && !(typeof height === "number" && isValidHeight(height))) return fail(422, "invalid_height");
         if (gender !== undefined && !(typeof gender === "string" && isGender(gender))) return fail(422, "invalid_gender");
         if (data.locale !== undefined && !isLocale(data.locale)) return fail(422, "invalid_locale");
+        const { announcementMessages } = data;
+        if (announcementMessages !== undefined && typeof announcementMessages !== "boolean") return fail(422, "bad_request");
         const id = c.user.id;
         services.deps.db.transaction(() => {
           if (name !== undefined) services.accounts.updateName(id, name);
@@ -38,6 +40,7 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
           if (height !== undefined) services.accounts.updateHeight(id, height as number);
           if (gender !== undefined) services.accounts.updateGender(id, gender as "mies" | "nainen");
           if (isLocale(data.locale)) services.accounts.setLocale(id, data.locale);
+          if (typeof announcementMessages === "boolean") services.accounts.setAnnouncementMessages(id, announcementMessages);
         })();
         // The bot's "/" menu in the person's chat follows (in the background; checked at their next message).
         const contact = isLocale(data.locale) ? services.identities.contacts(id).find((x) => x.platform === "telegram") : undefined;

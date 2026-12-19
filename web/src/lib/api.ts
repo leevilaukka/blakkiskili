@@ -108,7 +108,7 @@ const server = {
   importFile: (text: string) => postText<ImportOutcome>("/api/account/import", text),
   deleteAccount: () => request<{ ok: true }>("DELETE", "/api/account", { confirm: true }),
   me: () => request<Me>("GET", "/api/me"),
-  patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender" | "locale">>) => request<Me>("PATCH", "/api/me", changes),
+  patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender" | "locale" | "announcementMessages">>) => request<Me>("PATCH", "/api/me", changes),
   dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
   products: (q: string) => request<{ products: ProductItem[] }>("GET", `/api/products?q=${encodeURIComponent(q)}`),
   /** One drink by its number (a shared link, routes/share). */

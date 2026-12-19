@@ -919,9 +919,18 @@ describe("API: dashboard and profile", () => {
     const bad = await call("PATCH", "/api/me", { cookie, body: { weight: 75, height: 5 } });
     expect(bad.status).toBe(422);
     expect(services.accounts.get(alice.id)!.weight).toBe(72); // nothing from the failed request was applied
-    for (const body of [{ weight: "80" }, { weight: 19 }, { gender: "x" }, { chartName: "other" }]) {
+    for (const body of [{ weight: "80" }, { weight: 19 }, { gender: "x" }, { chartName: "other" }, { announcementMessages: "no" }]) {
       expect((await call("PATCH", "/api/me", { cookie, body })).status).toBe(422);
     }
+  });
+
+  test("announcement messages can be turned off and on", async () => {
+    const { call, services, alice, cookieOf } = world();
+    const cookie = cookieOf(alice.id);
+    expect(await (await call("GET", "/api/me", { cookie })).json()).toMatchObject({ announcementMessages: true });
+    expect(await (await call("PATCH", "/api/me", { cookie, body: { announcementMessages: false } })).json()).toMatchObject({ announcementMessages: false });
+    expect(services.accounts.get(alice.id)!.announcementMessages).toBe(false);
+    expect(await (await call("PATCH", "/api/me", { cookie, body: { announcementMessages: true } })).json()).toMatchObject({ announcementMessages: true });
   });
 });
 

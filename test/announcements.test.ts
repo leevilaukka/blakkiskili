@@ -177,6 +177,27 @@ describe("announcement job", () => {
     expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
   });
 
+  test("an account that turned announcement messages off gets none, and still sees them on its next use", async () => {
+    const { services, clock } = setup(T0, [{ publishedAt: at(30), text: "Uutinen", push: true }]);
+    const off = services.accounts.register(tg(1), profile).profile.id;
+    services.push.upsert(off, sub);
+    services.accounts.setAnnouncementMessages(off, false);
+    clock.now = T0 + 40 * 60_000;
+
+    const messages: unknown[] = [];
+    const api = { sendMessage: async (...args: unknown[]) => void messages.push(args) } as unknown as Api;
+    const pushes: PushMessage[] = [];
+    expect(await runAnnouncementJob({ api, services, push: pushSender("ok", pushes) }, async () => {})).toEqual({ accounts: 0, sent: 0, undeliverable: 0, failed: 0 });
+    expect(messages).toEqual([]);
+    expect(pushes).toEqual([]);
+    expect(services.announcements.unseen(services.accounts.get(off)!).map((a) => a.text)).toEqual(["Uutinen"]);
+
+    // Turned back on: the waiting one comes.
+    services.accounts.setAnnouncementMessages(off, true);
+    expect(await runAnnouncementJob({ api, services, push: pushSender("ok", pushes) }, async () => {})).toMatchObject({ sent: 1 });
+    expect(messages).toHaveLength(1);
+  });
+
   test("pushes an announcement hidden from the website too", async () => {
     const { services, clock } = setup(T0, [{ publishedAt: at(30), text: "Vain push", push: true, showOnWeb: false }]);
     const accountId = services.accounts.register(tg(1), profile).profile.id;

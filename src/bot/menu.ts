@@ -564,6 +564,7 @@ function settingsView(ctx: MenuCtx, notice = ""): View {
     keyboard: [
       [btn(S.asetukset.muokkaa.button, "am")],
       [btn(S.language.button, "kl")],
+      [btn(S.asetukset.tiedotteet.button, "ai")],
       ...(ctx.kili.config.web.enabled ? [[btn(S.asetukset.nimettomyys.button, "an")]] : []),
       ...(ctx.kili.config.accountLinking ? [[btn(S.asetukset.linkit.button, "al")]] : []),
       [btn(S.asetukset.data.button, "ax")],
@@ -883,6 +884,21 @@ const NODES: Record<string, Handler> = {
       // The names this platform's groups show (on Telegram, the account's own).
       text: header(S.asetukset.title) + fmt(S.asetukset.kuvaaja.on_select, { full: ctx.kili.platform.names?.fullName ?? p.fullName ?? p.name, username: ctx.kili.platform.names?.name ?? p.name, now: p.chartName === "username" ? S.asetukset.kuvaaja.username : S.asetukset.kuvaaja.full }),
       keyboard: [[btn(S.asetukset.kuvaaja.full, "amk:f"), btn(S.asetukset.kuvaaja.username, "amk:u")], back("am")],
+    };
+  }),
+  // Tiedotteet viesteinä: "push: true" announcements sent as messages, or only shown on the next use.
+  ai: withProfile((ctx, p, arg) => {
+    const t = S.asetukset.tiedotteet;
+    let on = p.announcementMessages;
+    let notice = "";
+    if (arg === "1" || arg === "0") {
+      on = arg === "1";
+      ctx.kili.services.accounts.setAnnouncementMessages(p.id, on);
+      notice = (on ? t.turned_on : t.turned_off) + "\n\n";
+    }
+    return {
+      text: header(S.asetukset.title) + notice + fmt(t.on_select, { now: on ? t.on : t.off }),
+      keyboard: [[btn(on ? t.turn_off : t.turn_on, on ? "ai:0" : "ai:1")], back("a")],
     };
   }),
   ax: withProfile(async (ctx) => {

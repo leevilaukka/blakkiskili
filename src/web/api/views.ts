@@ -32,6 +32,7 @@ export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions
   restrictions: restrictions.map(({ scope, until }) => ({ scope, until })),
   outboxTag: outboxTag(p.id),
   locale: p.locale ?? DEFAULT_LOCALE,
+  announcementMessages: p.announcementMessages,
 });
 
 /** Me.outboxTag: the account's id is itself derived from APP_SECRET, so its labelled hash tells nothing more. */

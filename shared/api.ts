@@ -56,6 +56,12 @@ export interface Me {
    * local account, whose language is this browser's choice.
    */
   locale?: Locale;
+  /**
+   * Big announcements are sent to the account as messages (Telegram, Discord DM, Web Push); off:
+   * they wait for the site's banner and the bots' next answer. PATCH /api/me sets it. None for a
+   * local account, which gets no messages.
+   */
+  announcementMessages?: boolean;
 }
 
 /** The languages of the bots and the site. */

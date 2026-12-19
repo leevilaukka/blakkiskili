@@ -114,6 +114,21 @@
   onMount(() => {
     api.config().then((c) => (version = c.version), () => undefined);
   });
+  // Big announcements as messages (Telegram, Discord DM, Web Push), or only on the next visit.
+  let announceBusy = $state(false);
+  let announceError = $state("");
+  async function toggleAnnouncements(input: HTMLInputElement) {
+    announceBusy = true;
+    announceError = "";
+    if (typeof navigator.vibrate === "function") haptic("selection"); // Safari's switch ticks by itself
+    try {
+      session.me = await api.patchMe({ announcementMessages: input.checked });
+    } catch (err) {
+      announceError = errorText(err);
+    }
+    input.checked = session.me?.announcementMessages !== false; // refused: the box goes back
+    announceBusy = false;
+  }
   let pushOn = $state(false);
   let pushBlocked = $state(false);
   let pushBusy = $state(false);
@@ -581,6 +596,17 @@
       <button class="btn btn-danger" disabled={outBusy} onclick={logoutEverywhere}><Icon name="logout" /> {T.settings.sign_out_everywhere}</button>
       {#if outError}<ErrorToast message={outError} />{/if}
     </div>
+  </section>
+
+  <section class="card card-panel mt-4">
+    <h2>{T.settings.announcements}</h2>
+    <p class="text-secondary">{T.settings.announcements_text}</p>
+    <label class="flex items-center gap-2.5">
+      <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere a checkbox -->
+      <input type="checkbox" switch checked={session.me?.announcementMessages !== false} disabled={announceBusy} onchange={(e) => toggleAnnouncements(e.currentTarget)} />
+      {T.settings.announcements_messages}
+    </label>
+    {#if announceError}<ErrorToast message={announceError} />{/if}
   </section>
 
   {#if pushConfigured && pushSupported()}

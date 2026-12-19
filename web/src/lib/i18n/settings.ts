@@ -68,6 +68,10 @@ export default messages(
     sessions_many: "Sivustolle on kirjauduttu tällä tunnuksella {n} selaimella.",
     sessions_text: "Jos olet kirjautunut esimerkiksi kaverin puhelimella tai kadotit laitteen, voit kirjautua ulos kaikkialta. Ryhmien näyttölinkit eivät ole kirjautumisia, joten ne pysyvät voimassa: ne perutaan ryhmän sivulla.",
     sign_out_everywhere: "Kirjaudu ulos kaikkialta",
+    announcements: "Tiedotteet",
+    announcements_text:
+      "Tiedotteissa kerrotaan Bläkkiskilin isoista muutoksista. Viesteinä ne tulevat Telegramiin, Discordin yksityisviestinä tai selaimen ilmoituksena. Pois päältä näet ne vasta, kun seuraavan kerran käytät sivustoa tai bottia. Varoitukset tunnuksestasi, kuten ennen kuin käyttämätön tunnus poistetaan, tulevat joka tapauksessa.",
+    announcements_messages: "Lähetä tiedotteet viesteinä",
     notifications: "Ilmoitukset",
     notifications_text: "Saat tähän selaimeen ilmoituksen, kun tunnuksesi on vaarassa poistua käyttämättömänä tai kun julkaisemme ison tiedotteen.",
     notifications_blocked: "Selain estää ilmoitukset tältä sivustolta. Salli ne selaimen asetuksista, jos haluat ne käyttöön.",
@@ -166,6 +170,10 @@ export default messages(
     sessions_many: "This account is signed in to the site in {n} browsers.",
     sessions_text: "If you signed in on a friend's phone, for example, or lost a device, you can sign out everywhere. Groups' screen links aren't sign-ins, so they stay valid: revoke them on the group's page.",
     sign_out_everywhere: "Sign out everywhere",
+    announcements: "Announcements",
+    announcements_text:
+      "Announcements tell about Bläkkiskili's big changes. As messages, they come on Telegram, as a Discord direct message or as a browser notification. With them off, you see them only the next time you use the site or the bot. Warnings about your account, such as before an unused account is deleted, come either way.",
+    announcements_messages: "Send announcements as messages",
     notifications: "Notifications",
     notifications_text: "You get a notification in this browser when your account is about to be deleted for not being used, or when we publish a big announcement.",
     notifications_blocked: "The browser blocks notifications from this site. Allow them in the browser's settings if you want them.",
