@@ -80,8 +80,10 @@ KILI_ERRORS=$(docker compose logs --since 15m kili 2>/dev/null | grep -ciE 'erro
 echo "  kili: ${KILI_ERRORS} line(s) with error/failed/fatal"
 [ "$KILI_ERRORS" -gt 20 ] && warn "many errors in the bot's log (docker compose logs --since 15m kili)"
 if docker compose ps -q tunnel | grep -q .; then
-  TUNNEL_ERRORS=$(docker compose logs --since 15m tunnel 2>/dev/null | grep -c ' ERR ')
-  echo "  tunnel: ${TUNNEL_ERRORS} error line(s)"
+  # A browser closing a page with a live stream (…/events) logs "canceled by remote": not an error.
+  # Right after the bot restarts (a deploy), "Unable to reach the origin" for a few seconds is expected.
+  TUNNEL_ERRORS=$(docker compose logs --since 15m tunnel 2>/dev/null | grep ' ERR ' | grep -cv 'canceled by remote')
+  echo "  tunnel: ${TUNNEL_ERRORS} error line(s), not counting closed live streams"
   [ "$TUNNEL_ERRORS" -gt 5 ] && warn "the tunnel is logging errors (docker compose logs --since 15m tunnel)"
 fi
 
