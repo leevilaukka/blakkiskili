@@ -102,7 +102,7 @@ export default messages(
     you: "you",
     role_tags: { owner: "creator", admin: "admin", inviter: "inviter" },
     screen_tags: { anonymous: "anonymous on screens", absent: "not on screens" },
-    std_12h: "{n} std / 12 h",
+    std_12h: "{n} std drinks / 12 h",
     edit_member: "Edit member {name}",
     edit_title: "Role and removing",
     role: "Role",

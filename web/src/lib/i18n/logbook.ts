@@ -72,7 +72,7 @@ export default messages(
     unknown_kcal: "+ {n} without data",
     at: "at {time}",
     count: (n: number) => (n === 1 ? "1 drink" : `${n} drinks`),
-    std_short: "{n} std",
+    std_short: "{n} std drinks",
     std_long: "{n} standard drinks",
     when: "{date} at {time}",
     unpin_drink: "Remove from favourites: {drink}",

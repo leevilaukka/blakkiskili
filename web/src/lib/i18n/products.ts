@@ -79,7 +79,7 @@ export default messages(
     },
   },
   {
-    std_short: "{n} std",
+    std_short: "{n} std drinks",
     kinds: { olut: "Beer, cider or long drink", viini: "Wine", kuohu: "Sparkling wine", vakeva: "Spirits", muu: "Other" },
     kind_choices: {
       olut: "🍺 Beer, cider or long drink",

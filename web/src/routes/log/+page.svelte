@@ -436,7 +436,7 @@
           <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => void askUnpin(f)} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <!-- Wider screens: one line, a long name cut short (the title has it in full). -->
             <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
-              <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(f.standardDrinks)} ann.</span>
+              <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(f.standardDrinks) })}</span>
             </button>
             <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => unpin(f)} aria-label={fill(T.log.unpin_drink, { drink: f.description })} title={T.log.unpin}>
               <Icon name="x" />

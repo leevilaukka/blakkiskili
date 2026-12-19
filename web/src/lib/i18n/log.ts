@@ -115,7 +115,7 @@ export default messages(
     abv: "Alcohol (%)",
     abv_placeholder: "5.1",
     add: "Add",
-    std_short: "{n} std",
+    std_short: "{n} std drinks",
     barcode_needs_account: "Barcode search works only with an account, when Alko's products are in use.",
     bad_time: "Choose a time at most a week ago and not in the future.",
     bad_amount: "Check the amount and the percentage.",

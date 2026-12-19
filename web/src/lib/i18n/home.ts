@@ -38,7 +38,7 @@ export default messages(
     standard_drinks: "Standard drinks",
     energy: "Energy",
     unknown_kcal: "+ {n} without data",
-    std_short: "{n} std",
+    std_short: "{n} std drinks",
     delete: "Delete",
     delete_drink: "Delete {drink}",
     no_drinks_tonight: "No drinks tonight.",

@@ -116,7 +116,7 @@ const en: typeof fi = {
   no_drinks: "No drinks in the last 24 hours.",
   nobody: "Nobody has any BAC right now.",
   board: "Standings",
-  std: "std",
+  std: "std drinks",
   estimates: "BAC figures are calculated estimates.",
   ended_title: "The screen link has ended",
   ended_text: "The link has expired or was revoked. Ask for a new one in the group.",

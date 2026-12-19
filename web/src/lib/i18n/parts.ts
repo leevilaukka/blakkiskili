@@ -117,7 +117,7 @@ export default messages(
     juo: {
       tab: "Drink",
       no_choices: "No quick picks yet. Add favourites on the Add a drink page.",
-      let_go: "{n} std · let go",
+      let_go: "{n} std drinks · let go",
       slide: "Slide to a drink and let go",
     },
     close: "Close",
