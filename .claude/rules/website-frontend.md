@@ -64,6 +64,16 @@ paths:
 - Tappable rows and cards darken while pressed (the `press` utility in `app.css`, a utility so it wins over the row's `bg-*`; iOS applies `:active` only because the layout listens to `touchstart`): the groups list's cards, members one may edit, logbook rows (not while they slide). The logbook's sessions have `content-visibility: auto`, so days off screen aren't drawn.
 - `haptic()` from `#lib/miniapp.ts`, not `navigator.vibrate` (`telegram-miniapp.md`). On iPhones, which have no vibrate, it toggles a hidden `<input type="checkbox" switch>`, which Safari 18+ answers with a tick of the Taptic Engine.
 
+## Year review
+
+- `/year` (`routes/year`): cards over the whole screen (`z-[35]`, under toasts), from `GET /api/year/:year` (`src/web/api/year.ts`), worked out by `src/lib/yearreview.ts` and never stored; a local account's browser runs the same function (`core.year`). The server knows catalogue drinks' kind from Alko's type (`kindOfProduct`), everyone else gets `kindOf` from the description.
+- Which cards a year gets, the drinker type, the ring's slices: `#lib/year.ts` (tested in `test/yearreview.test.ts`); texts in the `year` area. The top bar's fill (`animate-story-fill`, `--story-ms`) moves to the next card on `animationend`, so it pauses with `animation-play-state`; with less motion the global rule would end it at once, so nothing moves by itself then.
+- Quips: `quipOf(slide, review)` in `#lib/year.ts` picks at most one per card from its numbers (a biggest night on Vappu, Midsummer, Easter or the party season's weekends via `holidayOf`, the latest drink's hour, the busiest month…), texts in `T.year.quips`. A pun with no English is an empty English text, and the card then shows none.
+- Counting (admin page, *Vuosikatsaus*): `track(year, event)` sends `opened` (a year with drinks shown), `finished` (its last card reached) and `shared` (the picture shared or saved) to `POST /api/year/:year/event`, once per browser, year and event (`kili-year-<year>-<event>` in localStorage). The server keeps daily totals per year (`year_review_usage`, migration 39), never who; so the counts are browsers, not people. The privacy texts say so: change them with it.
+- The home page offers it January 1-14, for the year that just ended (`homeCardYear`, the device's clock), until this browser has shown that year (`markSeen` on /year, `kili-year-<year>-seen`, never sent). Asetukset links to it all year; in December /year shows the year so far, a preview that is neither counted nor marked seen (`yearOver`), so testers still get the card and count in January. The launch announcement (2027-01-01 11:00, `push`, no web banner) is in `src/announcements.ts`; `startapp=year` opens it in the Mini App.
+- No money and no ‰ in it, deliberately (the user decided people may not want to see what they spent).
+- The summary shares as a PNG drawn on a canvas in the browser (`#lib/yearcard.ts`), not in the Mini App.
+
 ## Elsewhere
 
 - Motion and the live chart: `charts.md`. Install prompt, service worker, share target, update banner: `pwa.md`. Help, terms and privacy pages: `privacy-texts.md`. Browser error reports: `ops.md`.

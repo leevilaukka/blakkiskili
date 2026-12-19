@@ -617,6 +617,19 @@ const MIGRATIONS: Migration[] = [
   -- restart; they wait for the banner and the bots' next answer. 0: none.
   ALTER TABLE users ADD COLUMN announcements_unreachable_at INTEGER NOT NULL DEFAULT 0;
   `,
+
+  /* 39: the year review's counts */ `
+  -- Daily counters for the year review (routes/year): opened, watched to its last card, shared as
+  -- a picture, by the year reviewed. No user, session or time is stored; the browser keeps
+  -- (localStorage) that it already counted itself, so each browser counts once per year and event.
+  CREATE TABLE year_review_usage (
+    year  INTEGER NOT NULL,
+    day   TEXT NOT NULL,                         -- Helsinki date, YYYY-MM-DD
+    event TEXT NOT NULL CHECK (event IN ('opened', 'finished', 'shared')),
+    uses  INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (year, day, event)
+  ) STRICT;
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

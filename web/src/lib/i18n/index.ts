@@ -17,8 +17,9 @@ import parts from "./parts.ts";
 import products from "./products.ts";
 import screen from "./screen.ts";
 import settings from "./settings.ts";
+import year from "./year.ts";
 
-export const AREAS = { admin, auth, calibrate, common, errors, group, groups, home, install, layout, log, logbook, pages, parts, products, screen, settings };
+export const AREAS = { admin, auth, calibrate, common, errors, group, groups, home, install, layout, log, logbook, pages, parts, products, screen, settings, year };
 
 /** The texts of every area in one language. */
 export type Texts = { [A in keyof typeof AREAS]: (typeof AREAS)[A]["fi"] };

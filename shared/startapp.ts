@@ -10,6 +10,7 @@ const PAGES: Record<string, string> = {
   logbook: "/logbook",
   groups: "/groups",
   settings: "/settings",
+  year: "/year",
 };
 
 const GROUP = /^[0-9a-f]{32,64}$/; // a group's id, as in /groups/<id> (api/groups.ts)

@@ -48,6 +48,8 @@ import type {
   ObservationRequest,
   PersonalModelView,
   ResearchConsentView,
+  YearReview,
+  YearReviewEvent,
 } from "../../../shared/api.ts";
 import { localApi } from "./local/backend.ts";
 import { LocalError } from "./local/core.ts";
@@ -110,6 +112,10 @@ const server = {
   me: () => request<Me>("GET", "/api/me"),
   patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender" | "locale" | "announcementMessages">>) => request<Me>("PATCH", "/api/me", changes),
   dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
+  /** The year review (routes/year). */
+  year: (year: number) => request<YearReview>("GET", `/api/year/${year}`),
+  /** The year review's counts (opened, finished, shared): to the server for local accounts too. */
+  yearEvent: (year: number, event: YearReviewEvent) => request<{ ok: true }>("POST", `/api/year/${year}/event`, { event }),
   products: (q: string) => request<{ products: ProductItem[] }>("GET", `/api/products?q=${encodeURIComponent(q)}`),
   /** One drink by its number (a shared link, routes/share). */
   product: (id: string) => request<ProductItem>("GET", `/api/products/${encodeURIComponent(id)}`),
@@ -234,7 +240,7 @@ const local = localApi((id, key) => request<ServingDrink>("GET", `/api/products/
 /** Calls that go to the server for a local account too: nothing personal in them. */
 const ALWAYS_SERVER = new Set<string>([
   "config", "docs", "products", "product", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
-  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "signInWithMiniApp", "signInWithLink", "openScreen", "screen", "jamPreview",
+  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "yearEvent", "signInWithMiniApp", "signInWithLink", "openScreen", "screen", "jamPreview",
 ]);
 
 type Fn = (...args: never[]) => Promise<unknown>;

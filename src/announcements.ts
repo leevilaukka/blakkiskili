@@ -59,4 +59,25 @@ Tunnisteet tiivistetään ja nimet salataan. /tiedot antaa kaikki tietosi, ja tu
 
 Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
   },
+  {
+    // The year review's launch. The home page's card shows January 1-14 (web/src/lib/year.ts), so
+    // the site needs no banner as well.
+    publishedAt: "2027-01-01T11:00:00+02:00",
+    showOnWeb: false,
+    push: true,
+    text: `🎉 <b>Bäää! Vuotesi 2026 Bläkkiskilissä on valmis</b>
+
+Kili pureskeli koko vuoden kirjaukset ja kokosi niistä korttipinon: montako iltaa, mikä juoma vei voiton, mikä oli vuoden isoin ilta ja kuinka pitkään valvottiin. Lopuksi selviää, millainen juoja olet, ja yhteenvedon voi jakaa kuvana.
+
+👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Avaa Telegramissa</a> tai osoitteessa <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (kirjautumislinkki: /web)
+
+Hyvää uutta vuotta! 🐐`,
+    textEn: `🎉 <b>Baaa! Your 2026 in Bläkkiskili is ready</b>
+
+Kili chewed through the whole year's drinks and made a stack of cards out of them: how many nights, which drink won, the biggest night of the year and how late it went. At the end you find out what kind of drinker you are, and the summary can be shared as a picture.
+
+👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Open in Telegram</a> or at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web)
+
+Happy New Year! 🐐`,
+  },
 ];

@@ -198,6 +198,24 @@ export class Drinks {
     ).map(toDrink);
   }
 
+  /** Drinks from `from` (inclusive) to `to` (exclusive), ascending. */
+  between(userId: string, from: number, to: number): Drink[] {
+    return (
+      this.deps.db
+        .query("SELECT * FROM drinks WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at, id")
+        .all(userId, from, to) as DrinkRow[]
+    ).map(toDrink);
+  }
+
+  /**
+   * The start of every hour with a drink (epoch ms), for the year review's list of years: time
+   * zones' offsets are whole hours, so an hour lies in one calendar year anywhere it matters.
+   */
+  drinkHours(userId: string): number[] {
+    const rows = this.deps.db.query("SELECT DISTINCT created_at / 3600000 AS h FROM drinks WHERE user_id = ?").all(userId) as { h: number }[];
+    return rows.map((r) => r.h * HOUR_MS);
+  }
+
   /** The logbook: matching drinks newest first, `limit` at a time, continuing after `before`. */
   page(userId: string, filter: DrinkFilter, limit: number, before?: DrinkCursor): Drink[] {
     const { where, params } = filterSql(userId, filter);

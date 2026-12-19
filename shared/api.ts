@@ -204,6 +204,59 @@ export interface DrinkLog {
   next: string | null;
 }
 
+/** What a drink is, for the year review's pie (yearreview.ts `kindOf`). */
+export type DrinkKind = "beer" | "cider" | "longdrink" | "wine" | "sparkling" | "spirits" | "other";
+
+/**
+ * GET /api/year/:year: the account's year in drinks (the year review's slides, routes/year).
+ * Computed when asked from the drinks themselves (src/lib/yearreview.ts), nothing stored. Dates
+ * are Helsinki calendar dates ("YYYY-MM-DD"); a night runs noon to noon, like /yhteenveto's.
+ */
+export interface YearReview {
+  year: number;
+  /** Years with at least one drink, newest first (the year picker). */
+  years: number[];
+  drinks: number;
+  standardDrinks: number;
+  /** Litres of pure alcohol. */
+  alcoholLitres: number;
+  kcal: number;
+  /** Drinks without energy data (custom and imported ones). */
+  kcalUnknown: number;
+  /** Nights with drinks (a pause of 6 h or more ends one). */
+  nights: number;
+  /** Calendar days with at least one drink, and the year's days so far (all of them once it is over). */
+  drinkingDays: number;
+  days: number;
+  /** The longest run of days without a drink between two days with one. */
+  longestBreak: { days: number; from: string; to: string } | null;
+  /** Standard drinks in each month, January first. */
+  months: number[];
+  /** Standard drinks on each day of the year, 1 January first (every day of it, also those still ahead). */
+  perDay: number[];
+  /** Nights by the weekday they began on (a night after midnight belongs to the evening before), Monday first. */
+  weekdays: number[];
+  /** The hour (0-23) nights most often began at. */
+  usualStart: number | null;
+  /** The night with the most alcohol. */
+  biggestNight: { date: string; drinks: number; standardDrinks: number } | null;
+  /** The latest drink of any night by the clock (after midnight counts as later; 08-12 is morning, not counted). */
+  latest: { date: string; time: string; name: string } | null;
+  /** The year's first drink. */
+  first: { date: string; time: string; name: string } | null;
+  /** Drinks by kind, most first, only kinds that were had. */
+  kinds: { kind: DrinkKind; count: number }[];
+  /** Most logged first, at most five; a product's sizes count together. */
+  top: { name: string; count: number; productId: string | null }[];
+  /** How many different drinks (by the same name rule). */
+  distinct: number;
+  /**
+   * The year before, for a comparison; null without drinks then. While `year` is still going, only
+   * the same days of it (to the same date), so a partial year isn't compared with a whole one.
+   */
+  previous: { standardDrinks: number; nights: number; toDate: boolean } | null;
+}
+
 export interface Dashboard {
   now: number;
   me: Omit<Me, "admin" | "telegram" | "restrictions">;
@@ -848,6 +901,13 @@ export interface AdminFeatureUsage {
  * `accepted` / `declined` (the browser's own install dialog after our button), `installed` (the
  * browser said the app was installed, however it was done; Chromium only).
  */
+/**
+ * POST /api/year/:year/event: the year review was opened, watched to its last card, or shared as a
+ * picture. Counted per year and day without who; the browser sends each once per year (routes/year).
+ */
+export const YEAR_REVIEW_EVENTS = ["opened", "finished", "shared"] as const;
+export type YearReviewEvent = (typeof YEAR_REVIEW_EVENTS)[number];
+
 export const APP_INSTALL_EVENTS = ["shown", "later", "done", "accepted", "declined", "installed"] as const;
 export type AppInstallEvent = (typeof APP_INSTALL_EVENTS)[number];
 /** Where the install was offered: the popup, Asetukset, or the browser's own menu or banner. */
@@ -944,6 +1004,8 @@ export interface AdminView {
   catalogue: { ready: boolean; drinks: number };
   alkometriikka: AdminFeatureUsage;
   app: AdminAppUsage;
+  /** The year review, per year reviewed (newest first): browsers that opened it, reached its last card and shared it. Totals without who. */
+  yearReview: { year: number; opened: number; finished: number; shared: number }[];
   /**
    * Published announcements, newest first: the first line of each, the accounts registered before
    * it (`eligible`) and how many of them have been served it on any channel (`seen`).

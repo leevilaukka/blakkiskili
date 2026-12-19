@@ -78,6 +78,12 @@ describe("the local account computes what the server would", () => {
     const s = (await (await w.call("GET", `/api/drinks/chart?from=${from}&to=${to}`, { signedIn: true })).json()) as ReturnType<typeof core.sessionChart>;
     const l = core.sessionChart(data, from, to, now);
     expect(l.lines.map(({ id: _i, slot: _s, ...x }) => x)).toEqual(s.lines.map(({ id: _i, slot: _s, ...x }) => x));
+
+    // The year review: the same pure function over the same drinks (the account's language is Finnish).
+    const year = new Date(now).getUTCFullYear();
+    const review = (await (await w.call("GET", `/api/year/${year}`, { signedIn: true })).json()) as ReturnType<typeof core.year>;
+    expect(core.year(data, year, now, "fi")).toEqual(review);
+    expect(() => core.year(data, year + 1, now, "fi")).toThrow();
   });
 
   test("logging, undo, favourites and the checks", async () => {

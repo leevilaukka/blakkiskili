@@ -8,6 +8,7 @@
 import { calculateEbac } from "../../../../src/lib/alcomath.ts";
 import { findPreset, presetName } from "../../../../src/lib/catalog.ts";
 import { buildChartData } from "../../../../src/lib/chart.ts";
+import { yearOf, yearReview, yearsWithDrinks } from "../../../../src/lib/yearreview.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../../../src/lib/units.ts";
 import type {
   ChartData,
@@ -20,6 +21,7 @@ import type {
   LogDrinkRequest,
   Me,
   ServingDrink,
+  YearReview,
 } from "../../../../shared/api.ts";
 
 /** The same limits as the server's (services/drinks.ts, favorites.ts, api/drinks.ts). */
@@ -325,4 +327,10 @@ export function isLocalData(v: unknown): v is LocalData {
   if (!v || typeof v !== "object") return false;
   const d = v as Partial<LocalData>;
   return d.version === 1 && !!d.profile && typeof d.profile.name === "string" && Array.isArray(d.drinks) && Array.isArray(d.favorites) && typeof d.nextId === "number";
+}
+
+/** GET /api/year/:year (src/web/api/year.ts): the same review from the drinks kept here. */
+export function year(data: LocalData, y: number, now: number, locale: string): YearReview {
+  if (!Number.isInteger(y) || y > yearOf(now)) throw new LocalError(404, "not_found");
+  return yearReview(data.drinks, y, now, locale, yearsWithDrinks(data.drinks.map((d) => d.createdAt)));
 }

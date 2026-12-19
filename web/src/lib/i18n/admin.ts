@@ -114,6 +114,16 @@ const fi = {
     sources: { popup: "Kehote", settings: "Asetukset", browser: "Selaimen oma valikko" } as Record<string, string>,
     methods: { prompt: "Chromium", ios: "iPhone/iPad", menu: "Firefox Android", mac: "Safari Mac", unknown: "muu" } as Record<string, string>,
   },
+  year_review: {
+    title: "Vuosikatsaus",
+    text: "Kuinka moni selain on avannut vuoden katsauksen, katsonut sen viimeiseen korttiin asti ja jakanut yhteenvedon kuvana. Kukin selain lasketaan kerran vuotta ja tapahtumaa kohti; samalla ihmisellä voi olla useampi selain. Määrät ilman käyttäjää, vain vuodet, joilla oli juomia.",
+    year: "Vuosi {year}",
+    opened: "Avattu",
+    finished: "Katsottu loppuun",
+    finished_sub: "{pct} avanneista",
+    shared: "Jaettu kuvana",
+    none: "Kukaan ei ole vielä avannut vuosikatsausta.",
+  },
   announcements: {
     title: "Tiedotteiden tavoittavuus",
     text: "Kuinka monelle tiedote on näytetty tai lähetetty niistä tileistä, jotka olivat olemassa sen julkaisuhetkellä. Näytetty ei tarkoita luettua.",
@@ -446,6 +456,16 @@ const en: typeof fi = {
     },
     sources: { popup: "Prompt", settings: "Settings", browser: "The browser's own menu" },
     methods: { prompt: "Chromium", ios: "iPhone/iPad", menu: "Firefox Android", mac: "Safari Mac", unknown: "other" },
+  },
+  year_review: {
+    title: "Year in review",
+    text: "How many browsers opened a year's review, watched it to its last card and shared the summary as a picture. Each browser counts once per year and event; one person may use several browsers. Counts without the user, only for years with drinks.",
+    year: "Year {year}",
+    opened: "Opened",
+    finished: "Watched to the end",
+    finished_sub: "{pct} of those who opened it",
+    shared: "Shared as a picture",
+    none: "Nobody has opened a year in review yet.",
   },
   announcements: {
     title: "Announcement reach",

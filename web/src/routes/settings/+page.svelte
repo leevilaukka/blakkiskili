@@ -666,6 +666,12 @@
     </section>
   {/if}
 
+  <section class="card card-panel mt-4">
+    <h2>{T.year.settings_link}</h2>
+    <p class="text-secondary">{T.year.settings_text}</p>
+    <a class="btn" href="/year"><Icon name="calendar" /> {T.year.settings_link}</a>
+  </section>
+
   <!-- #tietosi: the inactivity warning's "Lataa tiedot" button opens here (src/bot/inactivity.ts) -->
   <section class="card card-panel mt-4" id="tietosi">
     <h2>{T.settings.data}</h2>

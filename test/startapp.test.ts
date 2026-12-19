@@ -6,7 +6,7 @@ describe("Mini App start parameters", () => {
   const jam = "Zx9_-aBcDeFgHiJkLmNoPq";
 
   test("pages round-trip within Telegram's alphabet and length", () => {
-    for (const path of ["/", "/log", "/logbook", "/groups", "/settings", `/groups/${group}`, `/liity/${jam}`]) {
+    for (const path of ["/", "/log", "/logbook", "/groups", "/settings", "/year", `/groups/${group}`, `/liity/${jam}`]) {
       const param = startParam(path)!;
       expect(param).toMatch(/^[A-Za-z0-9_-]{1,512}$/);
       expect(startPath(param)).toBe(path);

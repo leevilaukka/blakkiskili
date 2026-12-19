@@ -160,6 +160,62 @@
       opacity: 0.55;
     }
   }
+  /* The year review (routes/year): a card's parts come in one after another (give each a delay),
+     bars grow from their base, the days pop in, the glows drift, and the top bar fills for the
+     card's time (--story-ms) and says it ended with animationend. */
+  --animate-story-in: story-in 650ms var(--ease-spring) both;
+  @keyframes story-in {
+    from {
+      opacity: 0;
+      transform: translateY(1.6rem) scale(0.94);
+    }
+  }
+  --animate-story-zoom: story-zoom 900ms var(--ease-spring) both;
+  @keyframes story-zoom {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-8deg);
+    }
+  }
+  --animate-grow-up: grow-up 700ms var(--ease-spring) both;
+  @keyframes grow-up {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  --animate-grow-x: grow-x 800ms var(--ease-spring) both;
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  --animate-day-in: day-in 300ms ease-out both;
+  @keyframes day-in {
+    from {
+      opacity: 0;
+      transform: scale(0);
+    }
+  }
+  /* A slice of the drink-type ring drawing itself in from its start (--ring: the circle's length). */
+  --animate-ring-draw: ring-draw 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes ring-draw {
+    from {
+      stroke-dasharray: 0 var(--ring);
+    }
+  }
+  --animate-drift: drift 9s ease-in-out infinite alternate;
+  @keyframes drift {
+    to {
+      translate: 3rem 4rem;
+      scale: 1.25;
+    }
+  }
+  --animate-story-fill: story-fill var(--story-ms, 7s) linear both;
+  @keyframes story-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
   /* The screen's scoreboard: a new leader's row glows once. */
   --animate-crown: crown 1.6s ease-out;
   @keyframes crown {

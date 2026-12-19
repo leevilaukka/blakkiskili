@@ -18,6 +18,7 @@ export function localApi(serving: (productId: string, key: string) => Promise<Se
     me: async () => core.me(await read()),
     patchMe: (changes: Partial<Pick<Me, "name" | "weight" | "height" | "gender">>) => mutate((d) => core.updateProfile(d, changes)),
     dashboard: async () => core.dashboard(await read(), now()),
+    year: async (y: number) => core.year(await read(), y, now(), lang.current),
     log: (r: LogDrinkRequest) => mutate(async (d) => core.toItem(await core.logDrink(d, r, now(), serving, lang.current))),
     drinks: async (f: core.LogFilter) => core.logbook(await read(), f),
     sessionChart: async (from: number, to: number) => core.sessionChart(await read(), from, to, now()),

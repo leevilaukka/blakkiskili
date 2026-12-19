@@ -10,6 +10,7 @@ import { migrate } from "../src/db/index.ts";
 import { personalLocale } from "../src/bot/language.ts";
 import { createCrypto } from "../src/lib/ids.ts";
 import { TEST_SECRET } from "./helpers.ts";
+import { ANNOUNCEMENTS } from "../src/announcements.ts";
 
 type Tree = string | readonly Tree[] | ((...args: never[]) => string) | { readonly [k: string]: Tree };
 
@@ -37,6 +38,13 @@ function assertTelegramHtml(text: string, where: string) {
   expect(stripped, where).not.toMatch(/[<>]/);
   expect(stripped, where).not.toMatch(/&(?!(amp|lt|gt);)/);
 }
+
+test("announcements are valid Telegram HTML in both languages", () => {
+  for (const a of ANNOUNCEMENTS) {
+    assertTelegramHtml(a.text, a.publishedAt);
+    if (a.textEn) assertTelegramHtml(a.textEn, `${a.publishedAt} en`);
+  }
+});
 
 describe("the English texts", () => {
   for (const [name, tables] of [

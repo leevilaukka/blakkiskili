@@ -54,6 +54,33 @@ for (const [days, presets] of [[2, ["b33a", "b33a", "w16"]], [6, ["b50", "b50", 
   });
 }
 services.drinks.add(demo.id, alcoholMgFromClPercent(4, 40), "Oma juoma - 4cl 40%", { at: now - 6 * 24 * 60 * MINUTE_MS + 30 * MINUTE_MS });
+// Two years of nights before that, mostly Fridays and Saturdays, for the year review (/year)
+{
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const menu = [
+    { mg: alcoholMgFromClPercent(33, 4.6), name: "🍺 Karhu 4,6 (33 cl)", kcal: 140, w: 5 },
+    { mg: alcoholMgFromClPercent(50, 4.6), name: "🍺 Karhu 4,6 (50 cl)", kcal: 210, w: 2 },
+    { mg: alcoholMgFromClPercent(33, 5.5), name: "Hartwall Original Long Drink (33 cl)", kcal: 210, w: 3 },
+    { mg: alcoholMgFromClPercent(4, 38), name: "🥃 Koskenkorva Viina (4 cl)", kcal: 90, w: 1 },
+    ...(["w16", "b33a", "sid"] as const).map((id) => ({ mg: findPreset(id)!.mg, name: findPreset(id)!.name, kcal: findPreset(id)!.kcal, w: 2 })),
+  ];
+  const pick = () => {
+    let r = random() * menu.reduce((s, m) => s + m.w, 0);
+    return menu.find((m) => (r -= m.w) < 0) ?? menu[0]!;
+  };
+  for (let day = 8; day < 700; day += 1) {
+    const at = new Date(now - day * 24 * 60 * MINUTE_MS);
+    const weekend = at.getDay() === 5 || at.getDay() === 6;
+    if (random() > (weekend ? 0.45 : 0.06)) continue;
+    at.setHours(17 + Math.floor(random() * 5), Math.floor(random() * 60), 0, 0);
+    const count = 1 + Math.floor(random() * (weekend ? 7 : 3));
+    for (let i = 0; i < count; i++) {
+      const d = pick();
+      services.drinks.add(demo.id, Math.round(d.mg), d.name, { at: Math.round(at.getTime() + i * (35 + random() * 40) * MINUTE_MS), kcal: d.kcal });
+    }
+  }
+}
 // Breathalyzer readings for Calibrate: this evening, earlier evenings, and one with no drinks before it
 for (const [ago, value, unit] of [
   [100, 0.32, "permille"], [10, 0.41, "permille"], [2 * 1440 - 30, 0.034, "percent"], [2 * 1440 - 90, 0.19, "permille"],

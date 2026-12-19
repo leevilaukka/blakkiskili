@@ -404,6 +404,25 @@
         </section>
 
         <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.year_review.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.year_review.text}</p>
+          {#each view.yearReview as y (y.year)}
+            <h3 class="mt-3 mb-1.5 text-base font-bold">{fill(T.admin.year_review.year, { year: y.year })}</h3>
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+              <Stat label={T.admin.year_review.opened} value={n.format(y.opened)} />
+              <Stat
+                label={T.admin.year_review.finished}
+                value={n.format(y.finished)}
+                sub={y.opened ? fill(T.admin.year_review.finished_sub, { pct: (y.finished / y.opened).toLocaleString(intlLocale(), { style: "percent", maximumFractionDigits: 0 }) }) : undefined}
+              />
+              <Stat label={T.admin.year_review.shared} value={n.format(y.shared)} />
+            </div>
+          {:else}
+            <p class="text-secondary">{T.admin.year_review.none}</p>
+          {/each}
+        </section>
+
+        <section class="card">
           <h2 class="flex items-center gap-2">{T.admin.announcements.title}</h2>
           <p class="text-[0.9rem] text-secondary">{T.admin.announcements.text}</p>
           {#if view.announcements.length}

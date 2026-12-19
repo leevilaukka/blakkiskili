@@ -20,6 +20,7 @@
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { homeCardYear, wasSeen } from "#lib/year.ts";
 
   // A drink added slides into the list and one taken back folds away (only changes: the first
   // list is drawn as it is), the rest sliding to their places.
@@ -116,6 +117,13 @@
       busy = false;
     }
   }
+
+  // The year review's card: the first two weeks of January, for the year that just ended, until
+  // this browser has shown it. Asetukset links to it all year.
+  const reviewYear = (() => {
+    const year = homeCardYear(new Date());
+    return year !== null && !wasSeen(year) ? year : null;
+  })();
 </script>
 
 <svelte:head><title>{T.home.title} · Bläkkiskili</title></svelte:head>
@@ -150,6 +158,18 @@
             ><Icon name="plus" /> {T.home.add_drink}</a
           >
         </section>
+
+        <!-- the year review, in December for this year and in January for the last -->
+        {#if reviewYear}
+          <a class="press flex items-center gap-4 rounded-sm bg-linear-to-br from-[#e51b15] via-[#960f0f] to-[#3b0008] px-5 py-4 text-white no-underline" href="/year?y={reviewYear}">
+            <span class="text-3xl leading-none" aria-hidden="true">🎉</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-lg font-bold">{fill(T.year.home_title, { year: reviewYear })}</span>
+              <span class="block text-sm text-white/85">{T.year.home_text}</span>
+            </span>
+            <Icon name="chevron-right" />
+          </a>
+        {/if}
 
         <section class="card" aria-label={T.home.chart}>
           {#if dash.chart.lines.length}

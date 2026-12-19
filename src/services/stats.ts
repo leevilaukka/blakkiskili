@@ -3,7 +3,7 @@ import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminAppUsage, AdminFeatureUsage, AdminTopDrink, AppInstallEvent, AppInstallMethod, AppInstallSource } from "../../shared/api.ts";
+import type { AdminAppUsage, AdminFeatureUsage, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, YearReviewEvent } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -158,6 +158,29 @@ export class Stats {
         return { day, shown: byDay.get(`${day}:shown`) ?? 0, installed: byDay.get(`${day}:installed`) ?? 0 };
       }),
     };
+  }
+
+  /** Count one year review event today (Helsinki date): the year and what happened, never who. */
+  recordYearReview(year: number, event: YearReviewEvent): void {
+    this.deps.db
+      .query(
+        `INSERT INTO year_review_usage (year, day, event, uses) VALUES (?, ?, ?, 1)
+         ON CONFLICT(year, day, event) DO UPDATE SET uses = uses + 1`,
+      )
+      .run(year, dayKey(this.deps.now()), event);
+  }
+
+  /** The year review's totals per year reviewed, newest first. */
+  yearReviewUsage(): AdminView["yearReview"] {
+    return this.deps.db
+      .query(
+        `SELECT year,
+                SUM(CASE WHEN event = 'opened' THEN uses ELSE 0 END) AS opened,
+                SUM(CASE WHEN event = 'finished' THEN uses ELSE 0 END) AS finished,
+                SUM(CASE WHEN event = 'shared' THEN uses ELSE 0 END) AS shared
+         FROM year_review_usage GROUP BY year ORDER BY year DESC`,
+      )
+      .all() as AdminView["yearReview"];
   }
 
   /** Lifetime command totals since command tracking was introduced. */
