@@ -17,4 +17,5 @@ paths:
 - `api.ts` sends a local account's calls there while `session.local` (`withLocal`); calls without a local meaning answer `local_only`.
 - Moving online is `web/src/lib/local/migrate.ts` → `POST /api/account/local-import`.
 - The year review is `core.year` over the same `src/lib/yearreview.ts`; without the catalogue, a local account's catalogue drinks get their kind from the description (`kindOf`).
-- Calibrate has no local-account version (`calibration.md`). On iOS the installed app has its own storage and doesn't see a local account's data (`pwa.md`).
+- Mixed drinks: `core.mixes`/`saveMix`/`deleteMix` over the same `src/lib/mix.ts`, in `LocalData.mixes` (optional: data stored before them has none; still `version: 1`); they move online with the first batch (`LocalImportRequest.mixes`).
+- Calibrate and the mornings after (`/hangovers`) have no local-account version (`calibration.md`). On iOS the installed app has its own storage and doesn't see a local account's data (`pwa.md`).

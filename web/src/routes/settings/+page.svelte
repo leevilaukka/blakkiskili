@@ -16,6 +16,7 @@
   import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
   import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
+  import SettingRow from "#lib/SettingRow.svelte";
   import { movedText, moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
@@ -105,6 +106,11 @@
     input.checked = badge; // refused: the box goes back
     badgeBusy = false;
   }
+  // The groups' look: a quiet heading over each card, rows divided inside it, radio chips.
+  const GROUP = "mt-7 mb-2 px-1 text-base font-semibold text-secondary";
+  const CARD = "card card-panel divide-y divide-line-soft overflow-hidden p-0";
+  const CHIP = "flex cursor-pointer items-center gap-2 rounded-sm border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent";
+
   // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
   let homeScreen = $state<HomeScreen | null>(null);
   onMount(() => watchHomeScreen((status) => (homeScreen = status)));
@@ -140,9 +146,10 @@
     pushBlocked = s === "blocked";
   }
 
-  async function togglePush() {
+  async function togglePush(input: HTMLInputElement) {
     pushBusy = true;
     pushError = "";
+    if (typeof navigator.vibrate === "function") haptic("selection"); // Safari's switch ticks by itself
     try {
       const s = pushOn ? await disablePush() : await enablePush();
       pushOn = s === "on";
@@ -150,6 +157,7 @@
     } catch (err) {
       pushError = errorText(err);
     } finally {
+      input.checked = pushOn; // refused or blocked: the switch goes back
       pushBusy = false;
     }
   }
@@ -433,74 +441,50 @@
     <p class="mt-1.5 mb-0 text-lg text-secondary">{around(T.settings.intro, "name")[0]}<strong>{me.name}</strong>{around(T.settings.intro, "name")[1]}</p>
   </div>
 
-  <form class="card card-panel" onsubmit={save}>
-    {#if me.telegram}
-      <fieldset class="mb-5">
-        <legend class="mb-2 text-xl font-bold">{T.settings.chart_name}</legend>
-        <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="full" /> {T.settings.full_name}</label>
-        <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="username" /> {T.settings.username}</label>
-      </fieldset>
-    {:else}
-      <label class="mb-5 grid max-w-[22rem] gap-1.25">
-        <span class="text-xl font-bold">{T.settings.nickname}</span>
-        <input type="text" bind:value={name} minlength="2" maxlength="32" autocomplete="nickname" required />
-        <span class="text-sm text-secondary">{session.local ? T.settings.nickname_local : T.settings.nickname_shown}</span>
-      </label>
-    {/if}
+  <!-- Grouped like a phone's settings: a heading over each card, a row a setting (#lib/SettingRow.svelte). -->
+  <section aria-labelledby="g-profile">
+    <h2 id="g-profile" class={GROUP}>{T.settings.group_profile}</h2>
+    <form class="card card-panel p-4" onsubmit={save}>
+      {#if me.telegram}
+        <fieldset class="mb-5">
+          <legend class="mb-2 font-semibold">{T.settings.chart_name}</legend>
+          <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="full" /> {T.settings.full_name}</label>
+          <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="username" /> {T.settings.username}</label>
+        </fieldset>
+      {:else}
+        <label class="mb-5 grid max-w-[22rem] gap-1.25">
+          <span class="font-semibold">{T.settings.nickname}</span>
+          <input type="text" bind:value={name} minlength="2" maxlength="32" autocomplete="nickname" required />
+          <span class="text-sm text-secondary">{session.local ? T.settings.nickname_local : T.settings.nickname_shown}</span>
+        </label>
+      {/if}
 
-    <h2 class="mb-2.5">{T.settings.body}</h2>
-    <div class="mb-5 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-      <label class="grid gap-1.25">{T.settings.weight}<input type="number" inputmode="numeric" bind:value={weight} min="20" max="250" required /></label>
-      <label class="grid gap-1.25">{T.settings.height}<input type="number" inputmode="numeric" bind:value={height} min="120" max="240" required /></label>
-      <label class="grid gap-1.25">{T.settings.gender}
-        <select bind:value={gender}>
-          <option value="mies">{T.settings.male}</option>
-          <option value="nainen">{T.settings.female}</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="flex items-center gap-4">
-      <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="check" /> {T.settings.save}</button>
-      <div aria-live="polite">
-        {#if message}<p class="m-0">{message}</p>{/if}
-        {#if error}<ErrorToast message={error} />{/if}
+      <h3 class="mt-0 mb-2 text-base font-semibold">{T.settings.body}</h3>
+      <div class="mb-5 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
+        <label class="grid gap-1.25">{T.settings.weight}<input type="number" inputmode="numeric" bind:value={weight} min="20" max="250" required /></label>
+        <label class="grid gap-1.25">{T.settings.height}<input type="number" inputmode="numeric" bind:value={height} min="120" max="240" required /></label>
+        <label class="grid gap-1.25">{T.settings.gender}
+          <select bind:value={gender}>
+            <option value="mies">{T.settings.male}</option>
+            <option value="nainen">{T.settings.female}</option>
+          </select>
+        </label>
       </div>
-    </div>
-  </form>
 
-  <section class="card card-panel mt-4">
-    <h2 id="language-heading">{T.settings.language}</h2>
-    <p class="text-secondary">{session.local ? T.settings.language_local : T.settings.language_text}</p>
-    <fieldset aria-labelledby="language-heading">
-      <div class="flex flex-wrap gap-2">
-        {#each LANGUAGES as l (l.id)}
-          <label class="flex cursor-pointer items-center gap-2 rounded-sm border border-line bg-raised px-2.75 py-1.75 has-checked:border-accent" lang={l.id}>
-            <input type="radio" name="language" value={l.id} checked={lang.current === l.id} onchange={() => chooseLanguage(l.id)} /> {l.label}
-          </label>
-        {/each}
+      <div class="flex items-center gap-4">
+        <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="check" /> {T.settings.save}</button>
+        <div aria-live="polite">
+          {#if message}<p class="m-0">{message}</p>{/if}
+          {#if error}<ErrorToast message={error} />{/if}
+        </div>
       </div>
-    </fieldset>
-    {#if languageError}<ErrorToast message={languageError} />{/if}
+    </form>
   </section>
 
-  <section class="card card-panel mt-4">
-    <h2 id="theme-heading">{T.settings.look}</h2>
-    <p class="text-secondary">{T.settings.look_text}</p>
-    <fieldset aria-labelledby="theme-heading">
-      <div class="flex flex-wrap gap-2">
-        {#each themes as t (t.id)}
-          <label class="flex cursor-pointer items-center gap-2 rounded-sm border border-line bg-raised px-2.75 py-1.75 has-checked:border-accent">
-            <input type="radio" name="theme" value={t.id} bind:group={theme} onchange={() => chooseTheme(t.id)} /> {t.label}
-          </label>
-        {/each}
-      </div>
-    </fieldset>
-  </section>
-
+  <!-- data in this browser: a local account's, or one left behind by one (to move or drop) -->
   {#if session.local}
     <section class="card card-panel mt-4">
-      <h2>{T.settings.local_title}</h2>
+      <h2 class="text-lg">{T.settings.local_title}</h2>
       <p class="text-secondary">
         {fill(T.settings.local_text, { drinks: localData?.drinks.length ?? 0, favorites: localData?.favorites.length ?? 0 })}{#if persisted === false}{separateStorage() ? T.settings.local_evict : T.settings.local_evict_app}{/if}
       </p>
@@ -512,10 +496,9 @@
         <button class="btn" onclick={downloadLocalGdpr}><Icon name="download" /> {T.settings.download_all}</button>
       </div>
     </section>
-  {:else}
-  {#if localData}
+  {:else if localData}
     <section class="card card-panel mt-4">
-      <h2>{T.settings.leftover_title}</h2>
+      <h2 class="text-lg">{T.settings.leftover_title}</h2>
       <p class="text-secondary">
         {fill(T.settings.leftover_text, { drinks: localData.drinks.length, name: localData.profile.name })}
       </p>
@@ -527,229 +510,215 @@
     </section>
   {/if}
 
-  <section class="card card-panel mt-4">
-    <h2>{T.settings.logins}</h2>
-    <p class="text-secondary">{T.settings.logins_text}</p>
-    {#if logins}
-      {#if usableCount === 0}
-        <p class="notice">{T.settings.no_usable}</p>
-      {:else if usableCount === 1 && addable.length}
-        <p class="notice">{T.settings.only_one}</p>
-      {/if}
-      <ul class="my-3 grid gap-2 p-0">
-        {#each logins.logins as l (l.platform)}
-          <li class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line px-3 py-2">
-            <strong class="inline-flex items-center gap-2"><Icon name={LOGIN_ICONS[l.platform]} /> {loginName(l.platform)}</strong>
-            {#if l.current}<span class="text-sm text-secondary">{T.settings.this_browser}</span>{/if}
-            {#if !l.usable}<span class="text-sm text-secondary">{T.settings.not_usable}</span>{/if}
-            <span class="text-sm text-secondary">{fill(T.settings.added_on, { date: date(l.createdAt) })}</span>
-            {#if l.platform !== "passkey" && !l.current && logins.logins.length > 1}
-              <button class="btn btn-ghost btn-sm ml-auto" disabled={loginBusy} onclick={() => removeLogin(l.platform)}><Icon name="trash" /> {T.settings.remove}</button>
-            {/if}
-          </li>
-          {#if l.platform === "passkey"}
-            {#each logins.passkeys as k, i (k.id)}
-              <li class="ml-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line px-3 py-2">
-                <Icon name="key" /> {fill(T.settings.passkey_n, { n: i + 1 })}
-                <span class="text-sm text-secondary">
-                  {fill(T.settings.passkey_dates, { created: date(k.createdAt) })}{#if k.lastUsedAt}{fill(T.settings.passkey_used, { used: date(k.lastUsedAt) })}{/if}
-                </span>
-                <!-- the last one would take this browser's login with it: the server refuses, so no button -->
-                {#if logins.passkeys.length > 1 || !l.current}
-                  <button class="btn btn-ghost btn-sm ml-auto" disabled={loginBusy} onclick={() => removePasskey(k.id)}><Icon name="trash" /> {T.settings.remove}</button>
-                {/if}
-              </li>
-            {/each}
-          {/if}
-        {/each}
-      </ul>
-      {#if addable.length}
-        <div class="flex flex-wrap gap-2.5">
-          {#each addable as p (p)}
-            <button class="btn" disabled={loginBusy || (p === "telegram" && !botId)} onclick={() => addLogin(p)}>
-              <Icon name={LOGIN_ICONS[p]} /> {#if p === "passkey"}{T.settings.add_passkey}{:else}{fill(T.settings.add_login, { name: loginName(p) })}{/if}
-            </button>
+  <section aria-labelledby="g-app">
+    <h2 id="g-app" class={GROUP}>{T.settings.group_app}</h2>
+    <div class={CARD}>
+      <SettingRow title={T.settings.language} hint={session.local ? T.settings.language_local : T.settings.language_text}>
+        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T.settings.language}>
+          {#each LANGUAGES as l (l.id)}
+            <label class={CHIP} lang={l.id}>
+              <input type="radio" name="language" value={l.id} checked={lang.current === l.id} onchange={() => chooseLanguage(l.id)} /> {l.label}
+            </label>
           {/each}
         </div>
-      {/if}
-    {/if}
-    <div aria-live="polite">
-      {#if loginMessage}<p class="mb-0">{loginMessage}</p>{/if}
-      {#if loginError}<ErrorToast message={loginError} />{/if}
-    </div>
-  </section>
-
-  <section class="card card-panel mt-4">
-    <h2>{T.settings.sessions}</h2>
-    <p class="text-secondary">
-      {#if sessions !== null}
-        {sessions === 1 ? T.settings.sessions_one : fill(T.settings.sessions_many, { n: sessions })}
-      {/if}
-      {T.settings.sessions_text}
-    </p>
-    <!-- On phones this is the only sign-out: the header has no button for it there. The Mini App
-         has none: it signs in again whenever Telegram opens it. -->
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {#if !session.local && !session.miniApp}
-        <button class="btn" disabled={outBusy} onclick={logout}><Icon name="logout" /> {T.settings.sign_out}</button>
-      {/if}
-      <button class="btn btn-danger" disabled={outBusy} onclick={logoutEverywhere}><Icon name="logout" /> {T.settings.sign_out_everywhere}</button>
-      {#if outError}<ErrorToast message={outError} />{/if}
-    </div>
-  </section>
-
-  <section class="card card-panel mt-4">
-    <h2>{T.settings.announcements}</h2>
-    <p class="text-secondary">{T.settings.announcements_text}</p>
-    <label class="flex items-center gap-2.5">
-      <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere a checkbox -->
-      <input type="checkbox" switch checked={session.me?.announcementMessages !== false} disabled={announceBusy} onchange={(e) => toggleAnnouncements(e.currentTarget)} />
-      {T.settings.announcements_messages}
-    </label>
-    {#if announceError}<ErrorToast message={announceError} />{/if}
-  </section>
-
-  {#if pushConfigured && pushSupported()}
-    <section class="card card-panel mt-4">
-      <h2>{T.settings.notifications}</h2>
-      <p class="text-secondary">
-        {T.settings.notifications_text}
-      </p>
-      {#if pushBlocked}
-        <p class="notice">{T.settings.notifications_blocked}</p>
-      {:else}
-        <div class="flex items-center gap-4">
-          <button class={["btn", pushOn ? "btn-danger" : "btn-primary"]} disabled={pushBusy} onclick={togglePush}>
-            <Icon name={pushOn ? "bell-off" : "bell"} /> {pushOn ? T.settings.push_off : T.settings.push_on}
-          </button>
-          {#if pushError}<ErrorToast message={pushError} />{/if}
+      </SettingRow>
+      {#if languageError}<div class="px-4 py-2"><ErrorToast message={languageError} /></div>{/if}
+      <SettingRow title={T.settings.look} hint={T.settings.look_text}>
+        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T.settings.look}>
+          {#each themes as t (t.id)}
+            <label class={CHIP}>
+              <input type="radio" name="theme" value={t.id} bind:group={theme} onchange={() => chooseTheme(t.id)} /> {t.label}
+            </label>
+          {/each}
         </div>
-      {/if}
-    </section>
-  {/if}
-
-  {#if installable}
-    <section class="card card-panel mt-4">
-      <h2>{T.settings.app}</h2>
-      <p class="text-secondary">
-        {installable === "mac" ? T.settings.install_mac : installable === "prompt" ? T.settings.install_prompt : T.settings.install_home}
-        {#if installable === "ios" && pushConfigured}iPhonessa ja iPadissa ilmoitukset toimivat vain asennetussa sovelluksessa.{/if}
-      </p>
-      {#if installable === "ios" && session.local}
-        <p class="notice">{T.settings.install_safari}</p>
-      {/if}
-      <button class="btn btn-primary" onclick={() => openPopup("settings")}><Icon name="download" /> {installable === "prompt" ? T.settings.install : T.settings.how_install}</button>
-    </section>
-  {/if}
-
-  {#if badgeOffered}
-    <section class="card card-panel mt-4">
-      <h2>{T.settings.icon}</h2>
-      <p class="text-secondary">
-        {T.settings.icon_text}
-        {#if badgeNeedsPermission() && !badge}iPhonessa kuvakkeen numero tarvitsee luvan ilmoituksiin.{/if}
-      </p>
-      <label class="flex items-center gap-2.5">
+      </SettingRow>
+      {#if !session.local}
         <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere a checkbox -->
-        <input type="checkbox" switch checked={badge} disabled={badgeBusy} onchange={(e) => toggleBadge(e.currentTarget)} />
-        {T.settings.icon_count}
-      </label>
-      {#if badgeError}<ErrorToast message={badgeError} />{/if}
-    </section>
-  {/if}
-
-  {#if homeScreen === "missed" || homeScreen === "unknown"}
-    <section class="card card-panel mt-4">
-      <h2>{T.settings.home_screen}</h2>
-      <p class="text-secondary">{T.settings.home_screen_text}</p>
-      <button class="btn btn-primary" onclick={addToHomeScreen}><Icon name="home" /> {T.settings.add_home}</button>
-    </section>
-  {/if}
-
-  <section class="card card-panel mt-4">
-    <h2>{T.year.settings_link}</h2>
-    <p class="text-secondary">{T.year.settings_text}</p>
-    <a class="btn" href="/year"><Icon name="calendar" /> {T.year.settings_link}</a>
+        <SettingRow label title={T.settings.announcements_messages} hint={T.settings.announcements_text}>
+          <input type="checkbox" switch checked={session.me?.announcementMessages !== false} disabled={announceBusy} onchange={(e) => toggleAnnouncements(e.currentTarget)} />
+        </SettingRow>
+        {#if announceError}<div class="px-4 py-2"><ErrorToast message={announceError} /></div>{/if}
+        {#if pushConfigured && pushSupported()}
+          <SettingRow label title={T.settings.notifications} hint={pushBlocked ? T.settings.notifications_blocked : T.settings.notifications_text}>
+            <input type="checkbox" switch checked={pushOn} disabled={pushBusy || pushBlocked} onchange={(e) => togglePush(e.currentTarget)} />
+          </SettingRow>
+          {#if pushError}<div class="px-4 py-2"><ErrorToast message={pushError} /></div>{/if}
+        {/if}
+        {#if badgeOffered}
+          <SettingRow label title={T.settings.icon_count} hint={T.settings.icon_text + (badgeNeedsPermission() && !badge ? T.settings.icon_ios_permission : "")}>
+            <input type="checkbox" switch checked={badge} disabled={badgeBusy} onchange={(e) => toggleBadge(e.currentTarget)} />
+          </SettingRow>
+          {#if badgeError}<div class="px-4 py-2"><ErrorToast message={badgeError} /></div>{/if}
+        {/if}
+        {#if installable}
+          <SettingRow
+            title={T.settings.install}
+            hint={(installable === "mac" ? T.settings.install_mac : installable === "prompt" ? T.settings.install_prompt : T.settings.install_home) + (installable === "ios" && pushConfigured ? T.settings.install_ios_push : "")}
+          >
+            <button class="btn btn-sm" onclick={() => openPopup("settings")}><Icon name="download" /> {installable === "prompt" ? T.settings.install_short : T.settings.how_install}</button>
+          </SettingRow>
+        {/if}
+        {#if homeScreen === "missed" || homeScreen === "unknown"}
+          <SettingRow title={T.settings.add_home} hint={T.settings.home_screen_text}>
+            <button class="btn btn-sm" onclick={addToHomeScreen}><Icon name="home" /> {T.settings.add_short}</button>
+          </SettingRow>
+        {/if}
+      {/if}
+    </div>
   </section>
+
+  {#if !session.local}
+    <!-- the account's own pages that aren't tabs: set up or visited now and then -->
+    <section aria-labelledby="g-pages">
+      <h2 id="g-pages" class={GROUP}>{T.settings.group_pages}</h2>
+      <nav class={CARD} aria-labelledby="g-pages">
+        {#each [{ href: "/calibrate", emoji: "🌬️", title: T.calibrate.title, text: T.calibrate.settings_text }, { href: "/hangovers", emoji: "🌅", title: T.hangovers.title, text: T.hangovers.settings_text }, { href: "/year", emoji: "📅", title: T.year.settings_link, text: T.year.settings_text }] as p (p.href)}
+          <a class="press flex items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2" href={p.href}>
+            <span class="w-7 text-center text-xl leading-none" aria-hidden="true">{p.emoji}</span>
+            <span class="grid min-w-0 flex-1 gap-0.5">
+              <span class="font-medium">{p.title}</span>
+              <span class="text-sm text-secondary">{p.text}</span>
+            </span>
+            <Icon name="chevron-right" class="shrink-0 text-muted" />
+          </a>
+        {/each}
+      </nav>
+    </section>
+
+    <section aria-labelledby="g-account">
+      <h2 id="g-account" class={GROUP}>{T.settings.group_account}</h2>
+      <div class={CARD}>
+        <div class="px-4 py-3">
+          <h3 class="m-0 text-base font-semibold">{T.settings.logins}</h3>
+          <p class="mt-0.5 mb-0 text-sm text-secondary">{T.settings.logins_text}</p>
+          {#if logins && usableCount === 0}
+            <p class="notice mt-2.5 mb-0">{T.settings.no_usable}</p>
+          {:else if logins && usableCount === 1 && addable.length}
+            <p class="notice mt-2.5 mb-0">{T.settings.only_one}</p>
+          {/if}
+        </div>
+        {#if logins}
+          {#each logins.logins as l (l.platform)}
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+              <strong class="inline-flex items-center gap-2"><Icon name={LOGIN_ICONS[l.platform]} /> {loginName(l.platform)}</strong>
+              {#if l.current}<span class="text-sm text-secondary">{T.settings.this_browser}</span>{/if}
+              {#if !l.usable}<span class="text-sm text-secondary">{T.settings.not_usable}</span>{/if}
+              <span class="text-sm text-secondary">{fill(T.settings.added_on, { date: date(l.createdAt) })}</span>
+              {#if l.platform !== "passkey" && !l.current && logins.logins.length > 1}
+                <button class="btn btn-ghost btn-sm ml-auto" disabled={loginBusy} onclick={() => removeLogin(l.platform)}><Icon name="trash" /> {T.settings.remove}</button>
+              {/if}
+            </div>
+            {#if l.platform === "passkey"}
+              {#each logins.passkeys as k, i (k.id)}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pr-4 pl-10">
+                  <Icon name="key" /> {fill(T.settings.passkey_n, { n: i + 1 })}
+                  <span class="text-sm text-secondary">
+                    {fill(T.settings.passkey_dates, { created: date(k.createdAt) })}{#if k.lastUsedAt}{fill(T.settings.passkey_used, { used: date(k.lastUsedAt) })}{/if}
+                  </span>
+                  <!-- the last one would take this browser's login with it: the server refuses, so no button -->
+                  {#if logins.passkeys.length > 1 || !l.current}
+                    <button class="btn btn-ghost btn-sm ml-auto" disabled={loginBusy} onclick={() => removePasskey(k.id)}><Icon name="trash" /> {T.settings.remove}</button>
+                  {/if}
+                </div>
+              {/each}
+            {/if}
+          {/each}
+          {#if addable.length}
+            <div class="flex flex-wrap gap-2 px-4 py-3">
+              {#each addable as p (p)}
+                <button class="btn btn-sm" disabled={loginBusy || (p === "telegram" && !botId)} onclick={() => addLogin(p)}>
+                  <Icon name={LOGIN_ICONS[p]} /> {#if p === "passkey"}{T.settings.add_passkey}{:else}{fill(T.settings.add_login, { name: loginName(p) })}{/if}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/if}
+        {#if loginMessage || loginError}
+          <div class="px-4 py-2.5" aria-live="polite">
+            {#if loginMessage}<p class="m-0">{loginMessage}</p>{/if}
+            {#if loginError}<ErrorToast message={loginError} />{/if}
+          </div>
+        {/if}
+        <!-- On phones this is the only sign-out: the header has no button for it there. The Mini App
+             has none: it signs in again whenever Telegram opens it. -->
+        <SettingRow stack title={T.settings.sessions} hint={(sessions === null ? "" : (sessions === 1 ? T.settings.sessions_one : fill(T.settings.sessions_many, { n: sessions })) + " ") + T.settings.sessions_text}>
+          <div class="flex flex-wrap gap-2">
+            {#if !session.miniApp}
+              <button class="btn btn-sm" disabled={outBusy} onclick={logout}><Icon name="logout" /> {T.settings.sign_out}</button>
+            {/if}
+            <button class="btn btn-sm btn-danger" disabled={outBusy} onclick={logoutEverywhere}><Icon name="logout" /> {T.settings.sign_out_everywhere}</button>
+          </div>
+        </SettingRow>
+        {#if outError}<div class="px-4 py-2"><ErrorToast message={outError} /></div>{/if}
+      </div>
+    </section>
+  {/if}
 
   <!-- #tietosi: the inactivity warning's "Lataa tiedot" button opens here (src/bot/inactivity.ts) -->
-  <section class="card card-panel mt-4" id="tietosi">
-    <h2>{T.settings.data}</h2>
-    <p class="text-secondary">
-      {@html T.settings.gdpr_html}
-    </p>
-    <div class="flex items-center gap-4">
-      <button class="btn btn-primary" disabled={gdprExportBusy} onclick={downloadGdpr}><Icon name="download" /> {T.settings.download_all}</button>
-    </div>
+  <section aria-labelledby="tietosi-heading" id="tietosi">
+    <h2 id="tietosi-heading" class={GROUP}>{T.settings.data}</h2>
+    <div class={CARD}>
+      {#if !session.local}
+        <SettingRow title={T.settings.export_all} hint={T.settings.export_all_text}>
+          <button class="btn btn-sm btn-primary" disabled={gdprExportBusy} onclick={downloadGdpr}><Icon name="download" /> {T.settings.download_short}</button>
+        </SettingRow>
+        <details class="group px-4 py-3">
+          <summary class="cursor-pointer font-medium">{T.settings.legacy}</summary>
+          <p class="text-sm text-secondary">{T.settings.legacy_text}</p>
+          {#if !me.telegram}
+            <p class="notice">{T.settings.legacy_needs_telegram}</p>
+          {/if}
+          <button class="btn btn-sm" disabled={exportBusy || !me.telegram} onclick={download}><Icon name="download" /> {T.settings.download}</button>
 
-    <h3 class="mt-6 mb-1.5 text-lg">{T.settings.legacy}</h3>
-    <p class="text-secondary">
-      {T.settings.legacy_text}
-    </p>
-    {#if !me.telegram}
-      <p class="notice">{T.settings.legacy_needs_telegram}</p>
-    {/if}
-    <div class="flex items-center gap-4">
-      <button class="btn" disabled={exportBusy || !me.telegram} onclick={download}><Icon name="download" /> {T.settings.download}</button>
-    </div>
-
-    <h3 class="mt-6 mb-1.5 text-lg">{T.settings.import}</h3>
-    <p class="text-secondary">
-      {@html T.settings.import_html}
-    </p>
-    <label
-      class={[
-        "btn relative focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-2",
-        importBusy || !me.telegram ? "cursor-default opacity-55" : "cursor-pointer",
-      ]}
-    >
-      <Icon name="upload" /> {T.settings.choose_files}
-      <!-- The real input stays in the page for keyboards and screen readers, but invisible. -->
-      <input class="absolute inset-0 size-full cursor-[inherit] opacity-0" type="file" accept=".csv,text/csv" multiple disabled={importBusy || !me.telegram} onchange={importFiles} />
-    </label>
-    {#if importResults.length}
-      <ul class="mt-3" aria-live="polite">
-        {#each importResults as r}
-          <li class={["my-1.25", !r.ok && "text-danger"]}><strong>{r.name}</strong>: {r.message}</li>
-        {/each}
-      </ul>
-    {/if}
-    {#if dataError}<ErrorToast message={dataError} />{/if}
-  </section>
-
-  {/if}
-
-  <section class="card card-panel mt-4">
-    <h2>{T.parts.delete_account.title}</h2>
-    <p class="text-secondary">
-      {#if session.local}
-        {T.settings.delete_local}
-      {:else}
-        {T.settings.delete_account}
+          <h3 class="mt-5 mb-1 text-base font-semibold">{T.settings.import}</h3>
+          <p class="mt-0 text-sm text-secondary">
+            {@html T.settings.import_html}
+          </p>
+          <label
+            class={[
+              "btn btn-sm relative focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-2",
+              importBusy || !me.telegram ? "cursor-default opacity-55" : "cursor-pointer",
+            ]}
+          >
+            <Icon name="upload" /> {T.settings.choose_files}
+            <!-- The real input stays in the page for keyboards and screen readers, but invisible. -->
+            <input class="absolute inset-0 size-full cursor-[inherit] opacity-0" type="file" accept=".csv,text/csv" multiple disabled={importBusy || !me.telegram} onchange={importFiles} />
+          </label>
+          {#if importResults.length}
+            <ul class="mt-3" aria-live="polite">
+              {#each importResults as r}
+                <li class={["my-1.25", !r.ok && "text-danger"]}><strong>{r.name}</strong>: {r.message}</li>
+              {/each}
+            </ul>
+          {/if}
+          {#if dataError}<ErrorToast message={dataError} />{/if}
+        </details>
       {/if}
-    </p>
-    <details>
-      <summary class="cursor-pointer font-semibold">{T.parts.delete_account.open}</summary>
-      <form
-        class="mt-3 grid max-w-[22rem] gap-3"
-        onsubmit={(e) => {
-          e.preventDefault();
-          void deleteAccount();
-        }}
-      >
-        <label class="grid gap-1.25"><span>{T.parts.delete_account.type_before} <strong>{T.parts.delete_account.word}</strong> {T.parts.delete_account.type_after}</span>
-          <input type="text" bind:value={deleteText} autocomplete="off" />
-        </label>
-        <button class="btn btn-danger" type="submit" disabled={deleteBusy || deleteText.trim().toLowerCase() !== T.parts.delete_account.word}>
-          <Icon name="trash" /> {T.parts.delete_account.button}
-        </button>
-      </form>
-      {#if deleteError}<ErrorToast message={deleteError} />{/if}
-    </details>
+      <!-- opening it is the first step; typing the word is the second -->
+      <details class="px-4 py-3">
+        <summary class="cursor-pointer font-medium text-danger">{T.parts.delete_account.title}</summary>
+        <p class="text-sm text-secondary">{session.local ? T.settings.delete_local : T.settings.delete_account}</p>
+        <form
+          class="grid max-w-[22rem] gap-3"
+          onsubmit={(e) => {
+            e.preventDefault();
+            void deleteAccount();
+          }}
+        >
+          <label class="grid gap-1.25"><span>{T.parts.delete_account.type_before} <strong>{T.parts.delete_account.word}</strong> {T.parts.delete_account.type_after}</span>
+            <input type="text" bind:value={deleteText} autocomplete="off" />
+          </label>
+          <button class="btn btn-danger" type="submit" disabled={deleteBusy || deleteText.trim().toLowerCase() !== T.parts.delete_account.word}>
+            <Icon name="trash" /> {T.parts.delete_account.button}
+          </button>
+        </form>
+        {#if deleteError}<ErrorToast message={deleteError} />{/if}
+      </details>
+    </div>
   </section>
 
   {#if version}
-    <p class="mt-4 text-center text-xs text-secondary">
+    <p class="mt-6 text-center text-xs text-secondary">
       {T.settings.version}
       {#if version.url}
         <a href={version.url} target="_blank" rel="noopener"><code>{version.commit.slice(0, 7)}</code></a>

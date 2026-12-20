@@ -1,6 +1,7 @@
 // The person's data: download everything, import the original bot's export, delete the account.
 
 import { importResultText } from "../../bot/context.ts";
+import { checkMix, MAX_MIXES } from "../../lib/mix.ts";
 import { zip } from "../../lib/zip.ts";
 import type { ImportOutcome, LocalDrink, LocalImportResult } from "../../../shared/api.ts";
 import { isAlkoProductId } from "../../lib/servings.ts";
@@ -119,6 +120,8 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         if (!data || !Array.isArray(data.drinks) || data.drinks.length > LOCAL_IMPORT_BATCH) return fail(400, "bad_request");
         const favs = data.favorites === undefined ? [] : data.favorites;
         if (!Array.isArray(favs) || favs.length > 50) return fail(400, "bad_request");
+        const mixList = data.mixes === undefined ? [] : data.mixes;
+        if (!Array.isArray(mixList) || mixList.length > MAX_MIXES) return fail(400, "bad_request");
         const t = now();
         const valid = data.drinks.map((d) => localDrink(d, t, true)).filter((d): d is LocalDrink => d !== null);
         const inserted = services.drinks.addMany(c.user.id, valid);
@@ -127,11 +130,21 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
           const fav = localDrink(f, t, false);
           if (fav && services.favorites.add(c.user.id, fav) === "added") favorites += 1;
         }
+        // Mixed drinks: a recipe already saved under the same name and parts isn't saved again.
+        const have = new Set(services.mixes.list(c.user.id).map((m) => JSON.stringify([m.name, m.parts])));
+        let mixes = 0;
+        for (const raw of mixList) {
+          const recipe = checkMix(raw);
+          if (typeof recipe === "string" || have.has(JSON.stringify([recipe.name, recipe.parts]))) continue;
+          if (services.mixes.save(c.user.id, recipe).result === "saved") mixes += 1;
+          have.add(JSON.stringify([recipe.name, recipe.parts]));
+        }
         return json({
           inserted,
           duplicates: valid.length - inserted,
           invalid: data.drinks.length - valid.length,
           favorites,
+          mixes,
         } satisfies LocalImportResult);
       }),
     },

@@ -39,7 +39,7 @@ const MAX_BACKDATE_MS = 7 * 24 * HOUR_MS;
 
 /** Logs what the request asks for to the account, or answers why not. Also the Discord Activity's (activitydrinks.ts). */
 export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?: number): Drink | Response {
-  const { drinks, favorites } = services;
+  const { drinks, favorites, mixes } = services;
   switch (r.kind) {
     case "preset": {
       const preset = typeof r.id === "string" ? findPreset(r.id) : undefined;
@@ -72,6 +72,11 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
       const fav = typeof r.id === "number" ? favorites.get(id, r.id) : null;
       if (!fav) return fail(404, "not_found");
       return drinks.add(id, fav.alcoholMg, fav.description, { at, productId: fav.productId, kcal: fav.kcal });
+    }
+    case "mix": {
+      const mix = typeof r.id === "number" && Number.isSafeInteger(r.id) ? mixes.get(id, r.id) : null;
+      if (!mix) return fail(404, "not_found");
+      return drinks.add(id, mix.alcoholMg, mix.name, { at, kcal: mix.kcal });
     }
     case "again": {
       const drink = typeof r.drinkId === "number" && Number.isSafeInteger(r.drinkId) ? drinks.get(id, r.drinkId) : null;

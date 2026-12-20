@@ -1667,3 +1667,36 @@ describe("English", () => {
     expect(photo.payload.caption).toBe("Permille chart feat. user9004");
   });
 });
+
+describe("mixed drinks", () => {
+  test("made on the website, logged from the Juo menu's Omat drinkit", async () => {
+    const h = harness();
+    await registerUser(h, 6301);
+    const uid = h.account(6301);
+
+    // No button until there is a mix
+    expect(buttonsOf(await h.press(6301, "m:j")).some((b) => b.callback_data === "m:jm")).toBe(false);
+    const saved = h.services.mixes.save(uid, {
+      name: "Gin tonic",
+      parts: [
+        { name: "Gin", cl: 4, percent: 37.5, kcal100: 220, productId: "123456" },
+        { name: "Tonic", cl: 16, percent: 0, kcal100: 35, productId: null },
+      ],
+    });
+    if (saved.result !== "saved") throw new Error(saved.result);
+    expect(buttonsOf(await h.press(6301, "m:j")).some((b) => b.callback_data === "m:jm")).toBe(true);
+
+    const list = await h.press(6301, "m:jm");
+    expect(textOf(list)).toContain("verkkosivulla");
+    const button = buttonsOf(list).find((b) => b.callback_data === `m:jml:${saved.mix.id}`);
+    expect(button?.text).toBe("Gin tonic · 1.0 annosta");
+
+    expect(textOf(await h.press(6301, button!.callback_data))).toContain("Gin tonic");
+    expect(h.services.drinks.since(uid, 0).map((d) => [d.description, d.alcoholMg, d.kcal, d.productId])).toEqual([["Gin tonic", saved.mix.alcoholMg, 144, null]]);
+
+    // Someone else's mix can't be logged
+    await registerUser(h, 6302);
+    expect(textOf(await h.press(6302, `m:jml:${saved.mix.id}`))).toContain("Drinkkiä ei löytynyt");
+    expect(h.services.drinks.since(h.account(6302), 0)).toHaveLength(0);
+  });
+});

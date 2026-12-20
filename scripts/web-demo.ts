@@ -10,6 +10,7 @@ import { createCrypto } from "../src/lib/ids.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { alcoholMgFromClPercent, MINUTE_MS } from "../src/lib/units.ts";
 import { createServices } from "../src/services/index.ts";
+import { nightOf } from "../src/lib/hangover.ts";
 import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
 import { startWebServer } from "../src/web/server.ts";
@@ -42,9 +43,14 @@ const services = createServices(
 );
 const demo = services.accounts.register({ platform: "telegram", platformUserId: 1 }, { name: "demo", fullName: "Demo Henkilö", weight: 75, height: 178, gender: "mies" }).profile;
 const now = Date.now();
+// DEMO_MORNING=1: tonight's drinks ended 7 h ago instead, so the home page asks how the morning feels
+// (kept inside one noon-to-noon night, which the question is about)
+const morningEnd = now - 7 * 60 * MINUTE_MS;
+const morningNight = nightOf(morningEnd);
 for (const [ago, preset] of [[200, "b33a"], [140, "b50"], [85, "s40"], [30, "b33b"]] as const) {
   const p = findPreset(preset)!;
-  services.drinks.add(demo.id, p.mg, p.name, { at: now - ago * MINUTE_MS, kcal: p.kcal });
+  const at = process.env.DEMO_MORNING ? Math.max(morningNight.from + MINUTE_MS, morningEnd - (ago - 30) * MINUTE_MS) : now - ago * MINUTE_MS;
+  services.drinks.add(demo.id, p.mg, p.name, { at, kcal: p.kcal });
 }
 // Earlier evenings, for the logbook
 for (const [days, presets] of [[2, ["b33a", "b33a", "w16"]], [6, ["b50", "b50", "s40", "b50"]], [13, ["w16", "w16"]], [40, ["b33b", "s40"]]] as const) {
@@ -87,6 +93,12 @@ for (const [ago, value, unit] of [
   [6 * 1440 - 20, 0.24, "mg_l"], [6 * 1440 - 60, 0.71, "permille"], [20 * 1440, 0, "permille"],
 ] as const) {
   services.calibration.add(demo.id, demo, { measuredAt: now - ago * MINUTE_MS, value, unit, deviceMaker: "Alcosense", deviceModel: "Elite 3", notes: null });
+}
+// Mixed drinks for /log, and mornings after rated for /hangovers (every past Friday and Saturday night)
+services.mixes.save(demo.id, { name: "Gin tonic", parts: [{ name: "Gordon's London Dry Gin", cl: 4, percent: 37.5, kcal100: 220, productId: "000706" }, { name: "Tonic", cl: 16, percent: 0, kcal100: 35, productId: null }] });
+services.mixes.save(demo.id, { name: "Lonkero kotona", parts: [{ name: "Koskenkorva", cl: 4, percent: 38, kcal100: null, productId: null }, { name: "Greippilimsa", cl: 25, percent: 0, kcal100: 40, productId: null }] });
+for (const night of services.hangovers.nights(demo).filter((n) => n.drinks > 0).slice(1, 14)) {
+  services.hangovers.rate(demo.id, night.night.key, night.standardDrinks > 7 ? 3 : night.standardDrinks > 5 ? 2 : night.standardDrinks > 3 ? 1 : 0);
 }
 // A friend, so group-style charts have two lines to show later
 const friend = services.accounts.register({ platform: "telegram", platformUserId: 2 }, { name: "kaveri", fullName: "Kaveri K", weight: 62, height: 168, gender: "nainen" }).profile;

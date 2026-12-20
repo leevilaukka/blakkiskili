@@ -2,7 +2,7 @@
 // routes a call here while the person uses a local account; calls with no local meaning (groups,
 // screen links, data import…) answer "local_only" there instead.
 
-import type { LogDrinkRequest, Me, ServingDrink } from "../../../../shared/api.ts";
+import type { LogDrinkRequest, Me, MixRequest, ServingDrink } from "../../../../shared/api.ts";
 import { lang } from "#lib/i18n.svelte.ts";
 import * as core from "./core.ts";
 import { clearLocal, loadLocal, mutate } from "./store.ts";
@@ -31,6 +31,10 @@ export function localApi(serving: (productId: string, key: string) => Promise<Se
     favorites: async () => core.favorites(await read()),
     pinFavorite: (drinkId: number) => mutate((d) => core.pinFavorite(d, drinkId, now())),
     unpinFavorite: (id: number) => mutate((d) => core.unpinFavorite(d, id)),
+    mixes: async () => core.mixes(await read()),
+    addMix: (m: MixRequest) => mutate((d) => core.saveMix(d, m, now())),
+    updateMix: (id: number, m: MixRequest) => mutate((d) => core.saveMix(d, m, now(), id)),
+    deleteMix: (id: number) => mutate((d) => core.deleteMix(d, id)),
     deleteAccount: async () => {
       await clearLocal();
       return { ok: true as const };

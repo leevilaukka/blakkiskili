@@ -139,6 +139,8 @@ export interface LocalDrink {
 export interface LocalImportRequest {
   drinks: LocalDrink[];
   favorites?: Omit<LocalDrink, "createdAt">[];
+  /** Sent with the first batch, as favourites are. */
+  mixes?: MixRequest[];
 }
 
 export interface LocalImportResult {
@@ -146,6 +148,8 @@ export interface LocalImportResult {
   duplicates: number;
   invalid: number;
   favorites: number;
+  /** Absent from servers older than mixes. */
+  mixes?: number;
 }
 
 /** GET /api/products/:id/servings/:key: what logging this serving stores (local accounts log it themselves). */
@@ -285,6 +289,8 @@ export interface ProductItem {
   abv: number;
   type: string;
   emoji: string;
+  /** Energy per 100 ml, when known (a part of a mixed drink is worked out from it). */
+  kcal100: number | null;
   /** Alko has a photo at /api/products/<id>/photo (user-added products have none). */
   photo: boolean;
   servings: ServingItem[];
@@ -333,6 +339,8 @@ export type LogDrinkRequest = (
   | { kind: "favorite"; id: number }
   /** The same drink as one in the logbook (the logbook row's menu): its amount, name and product. */
   | { kind: "again"; drinkId: number }
+  /** A saved mixed drink (GET /api/mixes). */
+  | { kind: "mix"; id: number }
 ) & {
   /** When the drink was had (epoch ms), for forgotten drinks: at most a week ago, never in the future. Default: now. */
   at?: number;
@@ -358,6 +366,84 @@ export interface Favorites {
   favorites: FavoriteItem[];
   max: number;
   result?: "added" | "exists" | "full";
+}
+
+/** One part of a mixed drink: an amount of something, its strength and energy as chosen or typed. */
+export interface MixPartItem {
+  name: string;
+  cl: number;
+  /** Alcohol by volume; 0 for a mixer. */
+  percent: number;
+  /** Energy per 100 ml; null when unknown, which leaves the whole drink's unknown. */
+  kcal100: number | null;
+  /** The Alko product it was picked from. */
+  productId: string | null;
+}
+
+/** POST /api/mixes, PUT /api/mixes/:id: a mixed drink to save (at most 8 parts, 250 cl). */
+export interface MixRequest {
+  name: string;
+  parts: MixPartItem[];
+}
+
+/** A saved mixed drink: logging it (LogDrinkRequest kind "mix") adds one drink of its totals. */
+export interface MixItem extends MixRequest {
+  id: number;
+  cl: number;
+  standardDrinks: number;
+  kcal: number | null;
+}
+
+/** GET /api/mixes; also the answer to saving and deleting one. */
+export interface Mixes {
+  mixes: MixItem[];
+  max: number;
+  /** The mix just saved. */
+  saved?: number;
+}
+
+/** 0 fine, 1 a little, 2 noticeable, 3 bad, 4 awful. */
+export type HangoverRating = 0 | 1 | 2 | 3 | 4;
+
+/** A night (noon to noon, Helsinki) and how it went, for the morning after. */
+export interface HangoverNight {
+  /** The date the night begins on, YYYY-MM-DD (Helsinki). */
+  night: string;
+  from: number;
+  to: number;
+  drinks: number;
+  standardDrinks: number;
+  /** The highest estimate during the night, ‰. */
+  peak: number;
+  rating: HangoverRating | null;
+}
+
+/** Bad mornings (rated 2 or worse) have mostly followed nights above `value`. */
+export interface HangoverLimitItem {
+  value: number;
+  /** Nights the limit sorts right, of `total`. */
+  right: number;
+  total: number;
+}
+
+/** GET /api/hangovers: the nights to rate and rated, and what the ratings say. */
+export interface HangoverView {
+  nights: HangoverNight[];
+  /** Rated nights with drinks so far, and how many the insight needs. */
+  rated: number;
+  needed: number;
+  limits: { standardDrinks: HangoverLimitItem | null; peak: HangoverLimitItem | null };
+  averages: { rating: HangoverRating; nights: number; standardDrinks: number; peak: number }[];
+}
+
+/** GET /api/hangovers/ratings: every rated night (YYYY-MM-DD) and its rating, for the logbook's nights. */
+export interface HangoverRatings {
+  ratings: Record<string, HangoverRating>;
+}
+
+/** GET /api/hangovers/prompt: the night the home page asks about, if any. */
+export interface HangoverPrompt {
+  prompt: HangoverNight | null;
 }
 
 /** A line of text on a docs page: plain, bold, code or a link. */

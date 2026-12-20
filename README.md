@@ -9,7 +9,7 @@ Bläkkiskili is a Bun + TypeScript project based on the original [BläkkisVuohi]
 ### Telegram bot
 
 - `/start` menu (private chat):
-  - **Juo:** presets (Miedot, Viinit, Shotit), custom drink, Alko search, favourites, late logging (*Jälkikellotus*), undo, quick buttons for the two latest drinks.
+  - **Juo:** presets (Miedot, Viinit, Shotit), custom drink, Alko search, favourites, mixed drinks made on the website (*Omat drinkit*, shown once there is one), late logging (*Jälkikellotus*), undo, quick buttons for the two latest drinks.
   - **Tilastoja:** consumption (alcohol and energy) over N days, the last 72 h (*Otinko*).
   - **Asetukset:** profile, chart name, visibility on screens, linked services, data export, deleting the account.
   - **Help**, and **Web**, which opens the website as a Mini App, already signed in.
@@ -36,6 +36,8 @@ A SvelteKit single-page app (`web/`) served by the bot's own process (`src/web/`
 
 - Home page with the estimate and chart, the drink log (*Päiväkirja*), logging (presets, catalogue, barcodes, favourites, backdated drinks up to a week), settings, data export and import, deleting the account.
 - On phones a bottom tab bar; holding *Juo* opens an arc of quick drinks.
+- **Mixed drinks** (*Omat drinkit*): a drink built from parts (Alko products or typed ones such as tonic) on *Lisää juoma*, saved and logged with one tap as one drink of its total alcohol and energy; the bots' Juo menu lists them too. Local accounts keep theirs in the browser.
+- **Mornings after** (*Aamut*, `/hangovers`): optionally rate how the morning after a night felt. The home page asks once, the morning after a night with drinks (never by notification), and the page lists the last 30 days' nights with their drinks and peak estimate; with enough ratings it tells after what kind of nights the bad mornings usually came. Ratings are stored encrypted and shown only to the person; accounts only.
 - **Groups**: Telegram and Discord groups show up here too. Web groups have roles (owner, admin, inviter, member) and are joined with a **pikakutsu**: a link and QR code that works for 30 minutes to a week.
 - **Screens**: read-only live links for an event's big screen (members can show up as "Nimetön" or not at all), castable to a TV with **Google Cast** (`CAST_APP_ID`).
 - **Calibration** (*Kalibrointi*, see below).
@@ -132,7 +134,7 @@ Data minimisation was the reason the original bot was shut down, so:
 
 - Platform user IDs (Telegram, Discord, Google, Microsoft, passkeys), chat IDs and Discord server IDs are stored only as HMAC-SHA256 under a key derived from `APP_SECRET`. The old bot used unsalted sha256, which can be reversed by brute force.
 - Names are encrypted with AES-256-GCM, and so is each Telegram and Discord login's user ID, kept so the bots can message the person (inactivity warnings, notifications).
-- What is stored: name and the platform names (Telegram, Discord) used in groups and charts, weight, height, gender, drinks (amount, description, time, estimated energy, and for catalogue drinks the Alko product number), favourites, group memberships and roles, breathalyzer readings and the personal model's history if used, and products the person added. No message contents: the Telegram bot only receives commands in groups (privacy mode), and the Discord bot only interactions.
+- What is stored: name and the platform names (Telegram, Discord) used in groups and charts, weight, height, gender, drinks (amount, description, time, estimated energy, and for catalogue drinks the Alko product number), favourites, mixed drinks, morning ratings (encrypted), group memberships and roles, breathalyzer readings and the personal model's history if used, and products the person added. No message contents: the Telegram bot only receives commands in groups (privacy mode), and the Discord bot only interactions.
 - Groups see each member's estimate and drinks counts; the recap names popular drinks without saying who drank them. A Discord server never sees an account's Telegram name, nor a Telegram chat its Discord name.
 - Deleting the account (*Asetukset → Poista tunnus*, or on the website) removes everything immediately.
 - **Inactive accounts are deleted** after `INACTIVE_DELETE_DAYS` (default 730, about 24 months). The user is warned `INACTIVE_WARN_DAYS` (default 30) days before, by Telegram, Discord DM or Web Push, and any use cancels it. An account no channel can reach is treated as warned and deleted after the notice period. A job runs every 6 hours.

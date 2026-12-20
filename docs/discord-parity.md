@@ -82,6 +82,7 @@ Discord (marked *modal*).
 | `d:<preset>` | log a preset | ported |
 | `jl:<id>` | log a recent drink again | ported |
 | `jf`, `jfv`, `jfl`, `jfa`, `jfr` | favourites | ported |
+| `jm`, `jml` | mixed drinks (made on the website), logged with a tap | ported |
 | `jh` | typed product search | *modal* (search text), then the same results view; refining opens it again |
 | `p:<id>` | product | ported |
 | `ps:<id>:<key>` | log a serving | ported |
@@ -137,6 +138,7 @@ Discord (marked *modal*).
 | Barcode photo (`barcode.ts`) | `/viivakoodi kuva:` (attachment), or the modal's upload | adapted | Same zxing decoder; download is injectable for tests (`DiscordBotOptions.barcodeIO`). |
 | User-added products, edit/delete/report | same nodes | ported | Admin reports go to admins on both platforms (`notifyAdmins`). |
 | Favourites | same nodes | ported | |
+| Omat drinkit (mixed drinks) | same nodes; made and edited only on the website | ported | |
 | Backdated drinks | `jk` modal | ported | (The website's `at` field is web-only on both bots.) |
 | Groups: `/moro` in a chat creates/joins the chat's group | `/moro` in a server creates/joins the server's group | ported | Id `Crypto.guildKey(server id)`, the server id kept encrypted (`guild_enc`) for the membership checks. On the website it is view-and-leave like a Telegram group: no owner, invites or jams. Someone who is in the server but hasn't said `/moro` can join its group from the group's page (`GroupJoin`, `GET`/`POST /api/groups/:group/join`): `DiscordApi.guildMember` is asked first. |
 | `adoptLegacyMembers` (imported `groups.csv`) | — | not applicable | Imported memberships are Telegram chat ids (sha256); no Discord server can match them. |

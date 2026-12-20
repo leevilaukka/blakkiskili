@@ -467,6 +467,27 @@ export class Accounts {
       createdAt: iso(f.created_at),
     }));
 
+    const mixedDrinks = (
+      this.deps.db
+        .query("SELECT id, name, parts, alcohol_mg, kcal, created_at, updated_at FROM mixes WHERE user_id = ? ORDER BY created_at, id")
+        .all(userId) as { id: number; name: string; parts: string; alcohol_mg: number; kcal: number | null; created_at: number; updated_at: number }[]
+    ).map((m) => ({
+      id: m.id,
+      name: m.name,
+      parts: JSON.parse(m.parts) as unknown,
+      alcoholMg: m.alcohol_mg,
+      kcal: m.kcal,
+      createdAt: iso(m.created_at),
+      updatedAt: iso(m.updated_at),
+    }));
+
+    // 0 fine … 4 awful; the night is the Helsinki date its noon-to-noon window begins on.
+    const morningsAfter = (
+      this.deps.db
+        .query("SELECT night, rating_enc, created_at, updated_at FROM hangovers WHERE user_id = ? ORDER BY night")
+        .all(userId) as { night: string; rating_enc: string; created_at: number; updated_at: number }[]
+    ).map((h) => ({ night: h.night, rating: Number(this.deps.crypto.decrypt(h.rating_enc)), createdAt: iso(h.created_at), updatedAt: iso(h.updated_at) }));
+
     const memberships = (
       this.deps.db
         .query(
@@ -718,6 +739,8 @@ export class Accounts {
       identities,
       drinks,
       favorites,
+      mixedDrinks,
+      morningsAfter,
       memberships,
       legacyMembershipHashes: legacyMemberships,
       pendingTypedInput: pending,

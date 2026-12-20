@@ -38,15 +38,17 @@ export async function moveToAccount(data?: LocalData | null): Promise<LocalImpor
   data ??= await loadLocal();
   if (!data) return null;
   session.local = false; // from here on api calls go to the server account
-  const total: LocalImportResult = { inserted: 0, duplicates: 0, invalid: 0, favorites: 0 };
+  const total: LocalImportResult = { inserted: 0, duplicates: 0, invalid: 0, favorites: 0, mixes: 0 };
   const drinks = data.drinks.map(({ id: _id, ...d }) => d);
   const favorites = data.favorites.map(({ id: _id, createdAt: _c, ...f }) => f);
+  const mixes = (data.mixes ?? []).map(({ name, parts }) => ({ name, parts }));
   for (let i = 0; i === 0 || i < drinks.length; i += BATCH) {
-    const r = await api.localImport({ drinks: drinks.slice(i, i + BATCH), ...(i === 0 ? { favorites } : {}) });
+    const r = await api.localImport({ drinks: drinks.slice(i, i + BATCH), ...(i === 0 ? { favorites, mixes } : {}) });
     total.inserted += r.inserted;
     total.duplicates += r.duplicates;
     total.invalid += r.invalid;
     total.favorites += r.favorites;
+    total.mixes! += r.mixes ?? 0;
   }
   await clearLocal();
   setMoving(false);

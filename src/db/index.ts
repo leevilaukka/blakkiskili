@@ -630,6 +630,35 @@ const MIGRATIONS: Migration[] = [
     PRIMARY KEY (year, day, event)
   ) STRICT;
   `,
+
+  /* 40: mixed drinks */ `
+  -- A drink built from parts and saved by its maker (lib/mix.ts, services/mixes.ts): logging it adds
+  -- one drink of alcohol_mg and kcal, worked out from the parts when saved. Gone with the account.
+  CREATE TABLE mixes (
+    id         INTEGER PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    parts      TEXT NOT NULL,                    -- JSON: [{name, cl, percent, kcal100, productId}]
+    alcohol_mg INTEGER NOT NULL CHECK (alcohol_mg > 0),
+    kcal       INTEGER,                          -- NULL when a part's energy is unknown
+    created_at INTEGER NOT NULL,                 -- epoch ms
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX mixes_user ON mixes (user_id, created_at);
+  `,
+
+  /* 41: the morning after */ `
+  -- How a night felt the next day, rated by the person (lib/hangover.ts, services/hangovers.ts).
+  -- Shown only to them. The night is named by the Helsinki date its noon-to-noon window begins on.
+  CREATE TABLE hangovers (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    night      TEXT NOT NULL,                    -- YYYY-MM-DD
+    rating_enc TEXT NOT NULL,                    -- AES-GCM encrypted: 0 (fine) to 4 (awful)
+    created_at INTEGER NOT NULL,                 -- epoch ms
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, night)
+  ) STRICT;
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

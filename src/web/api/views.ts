@@ -55,6 +55,7 @@ export const toProduct = (d: CatalogDrink): ProductItem => ({
   abv: d.product.abv,
   type: d.product.type,
   emoji: emojiFor(d.product),
+  kcal100: d.product.kcal100,
   photo: isAlkoProductId(d.id),
   servings: d.servings.map((s) => ({
     key: s.key,

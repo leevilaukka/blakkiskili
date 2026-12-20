@@ -160,6 +160,34 @@ describe("catalogue for visitors", () => {
   });
 });
 
+describe("a local account's mixed drinks", () => {
+  test("saved, listed and logged as the server does", async () => {
+    const w = await world();
+    const now = w.clock.now;
+    const data = core.newLocalData({ name: "alice", weight: 70, height: 170, gender: "nainen" }, now);
+    const mix = { name: "Mojito", parts: [{ name: "Rommi", cl: 4, percent: 37.5, kcal100: 230, productId: "123456" }, { name: "Sooda", cl: 15, percent: 0, kcal100: 0, productId: null }] };
+    const server = (await (await w.call("POST", "/api/mixes", { signedIn: true, body: mix })).json()) as ReturnType<typeof core.mixes>;
+    const local = core.saveMix(data, mix, now);
+    const noIds = (m: ReturnType<typeof core.mixes>) => m.mixes.map(({ id: _i, ...x }) => x);
+    expect(noIds(local)).toEqual(noIds(server));
+
+    const serving = () => Promise.reject(new Error("no catalogue here"));
+    const logged = core.toItem(await core.logDrink(data, { kind: "mix", id: local.saved! }, now, serving));
+    const fromServer = await (await w.call("POST", "/api/drinks", { signedIn: true, body: { kind: "mix", id: server.saved } })).json();
+    const { id: _a, ...l } = logged;
+    const { id: _b, ...s } = fromServer as typeof logged;
+    expect(l).toEqual(s);
+
+    expect(() => core.saveMix(data, { name: "Sooda", parts: [mix.parts[1]] }, now)).toThrow("no_alcohol");
+    expect(core.deleteMix(data, local.saved!).mixes).toEqual([]);
+    // data stored before mixes existed has none, and is still a local account
+    const old = { ...data } as Partial<typeof data>;
+    delete old.mixes;
+    expect(core.isLocalData(old)).toBe(true);
+    expect(core.mixes(old as typeof data).mixes).toEqual([]);
+  });
+});
+
 describe("moving a local account online", () => {
   test("drinks and favourites join the account; again adds nothing; bad rows are skipped", async () => {
     const w = await world();
@@ -171,11 +199,13 @@ describe("moving a local account online", () => {
       { alcoholMg: 13000, description: "tulevaisuus", createdAt: t + HOUR_MS, productId: null, kcal: null },
       { alcoholMg: 13000, description: "x", createdAt: t, productId: "../etc", kcal: null },
     ];
-    const body = { drinks, favorites: [{ alcoholMg: 13000, description: "Olut", productId: null, kcal: 140 }] };
+    const mix = { name: "Gin tonic", parts: [{ name: "Gin", cl: 4, percent: 37.5, kcal100: null, productId: null }, { name: "Tonic", cl: 16, percent: 0, kcal100: 35, productId: null }] };
+    const body = { drinks, favorites: [{ alcoholMg: 13000, description: "Olut", productId: null, kcal: 140 }], mixes: [mix, { name: "Rikki", parts: [] }] };
     const first = await (await w.call("POST", "/api/account/local-import", { signedIn: true, body })).json();
-    expect(first).toEqual({ inserted: 2, duplicates: 0, invalid: 3, favorites: 1 });
+    expect(first).toEqual({ inserted: 2, duplicates: 0, invalid: 3, favorites: 1, mixes: 1 });
     const again = await (await w.call("POST", "/api/account/local-import", { signedIn: true, body })).json();
-    expect(again).toEqual({ inserted: 0, duplicates: 2, invalid: 3, favorites: 0 });
+    expect(again).toEqual({ inserted: 0, duplicates: 2, invalid: 3, favorites: 0, mixes: 0 });
+    expect(w.services.mixes.list(w.alice.id).map((m) => m.name)).toEqual(["Gin tonic"]);
     expect(w.services.drinks.since(w.alice.id, 0).map((d) => d.description)).toEqual(["Olut", "Lonkero"]);
 
     expect((await w.call("POST", "/api/account/local-import", { body })).status).toBe(401);

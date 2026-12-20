@@ -3,6 +3,12 @@
 // cross-site form can't), and the browser adds the Origin header on its own.
 
 import type {
+  HangoverPrompt,
+  HangoverRating,
+  HangoverRatings,
+  HangoverView,
+  MixRequest,
+  Mixes,
   AdminAccount,
   AdminFindAccountRequest,
   AdminRestrictRequest,
@@ -107,6 +113,16 @@ const server = {
   favorites: () => request<Favorites>("GET", "/api/favorites"),
   pinFavorite: (drinkId: number) => request<Favorites>("POST", "/api/favorites", { drinkId }),
   unpinFavorite: (id: number) => request<Favorites>("DELETE", `/api/favorites/${id}`),
+  mixes: () => request<Mixes>("GET", "/api/mixes"),
+  addMix: (m: MixRequest) => request<Mixes>("POST", "/api/mixes", m),
+  updateMix: (id: number, m: MixRequest) => request<Mixes>("PUT", `/api/mixes/${id}`, m),
+  deleteMix: (id: number) => request<Mixes>("DELETE", `/api/mixes/${id}`),
+  /** The morning after (routes/hangovers); accounts only, as Calibrate. */
+  hangovers: () => request<HangoverView>("GET", "/api/hangovers"),
+  hangoverPrompt: () => request<HangoverPrompt>("GET", "/api/hangovers/prompt"),
+  hangoverRatings: () => request<HangoverRatings>("GET", "/api/hangovers/ratings"),
+  rateNight: (night: string, rating: HangoverRating) => request<{ ok: true }>("PUT", `/api/hangovers/${night}`, { rating }),
+  unrateNight: (night: string) => request<{ ok: true }>("DELETE", `/api/hangovers/${night}`),
   importFile: (text: string) => postText<ImportOutcome>("/api/account/import", text),
   deleteAccount: () => request<{ ok: true }>("DELETE", "/api/account", { confirm: true }),
   me: () => request<Me>("GET", "/api/me"),

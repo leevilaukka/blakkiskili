@@ -145,6 +145,7 @@ export function juoView(ctx: MenuCtx, profile: Profile, body: string = S.juo.on_
   // Late entries are stored under the name of the language they were made in.
   const latest = drinks.recentUnique(profile.id, 2, LOCALES.map((l) => STRINGS[l].juo.late.drink_name));
   const favorites = ctx.kili.services.favorites.list(profile.id);
+  const hasMixes = ctx.kili.services.mixes.list(profile.id).length > 0;
   const cat = (c: DrinkCategory["id"]) => btn(S.juo[c].button, `jc:${c}`);
   return {
     text:
@@ -155,7 +156,7 @@ export function juoView(ctx: MenuCtx, profile: Profile, body: string = S.juo.on_
       ...(ctx.kili.services.products.ready ? [[searchButton(ctx)]] : []),
       [cat("miedot"), cat("viinit"), cat("shotit")],
       [btn(S.juo.oma.button, "jo"), btn(S.juo.late.button, "jk"), btn(S.juo.undo.button, "ju")],
-      [btn(S.juo.favorites.button, "jf")],
+      [btn(S.juo.favorites.button, "jf"), ...(hasMixes ? [btn(S.juo.mixes.button, "jm")] : [])],
       ...favorites.map((f) => [btn(f.description, `jfl:${f.id}`)]),
       ...latest.filter((d) => !favorites.some((f) => f.description === d.description && f.alcoholMg === d.alcoholMg)).map((d) => [btn(d.description, `jl:${d.id}`)]),
       back("s"),
@@ -481,6 +482,18 @@ export function favoriteView(ctx: MenuCtx, profile: Profile, id: number): View {
   };
 }
 
+/** Mixed drinks (lib/mix.ts), made on the website: tap to log. */
+export function mixesView(ctx: MenuCtx, profile: Profile, notice = ""): View {
+  const list = ctx.kili.services.mixes.list(profile.id);
+  return {
+    text: header(S.juo.mixes.title, profile, ctx) + (notice ? notice + "\n\n" : "") + S.juo.mixes.on_select,
+    keyboard: [
+      ...list.map((m) => [btn(`${m.name} · ${fmt(S.standard_drinks, { n: (m.alcoholMg / 1000 / STANDARD_DRINK_GRAMS).toFixed(1) })}`, `jml:${m.id}`)]),
+      back("j"),
+    ],
+  };
+}
+
 function drankView(ctx: MenuCtx, profile: Profile, drinkName: string): View {
   return juoView(ctx, profile, drankText(ctx, profile, drinkName));
 }
@@ -690,6 +703,13 @@ const NODES: Record<string, Handler> = {
     if (!fav) return juoView(ctx, p, S.juo.favorites.gone);
     ctx.kili.services.drinks.add(p.id, fav.alcoholMg, fav.description, { productId: fav.productId, kcal: fav.kcal });
     return drankView(ctx, p, fav.description);
+  }),
+  jm: withProfile((ctx, p) => mixesView(ctx, p)),
+  jml: withProfile((ctx, p, arg) => {
+    const mix = ctx.kili.services.mixes.get(p.id, Number(arg));
+    if (!mix) return mixesView(ctx, p, S.juo.mixes.gone);
+    ctx.kili.services.drinks.add(p.id, mix.alcoholMg, mix.name, { kcal: mix.kcal });
+    return drankView(ctx, p, mix.name);
   }),
   jfa: withProfile((ctx, p) => {
     const last = ctx.kili.services.drinks.last(p.id);

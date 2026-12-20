@@ -10,7 +10,10 @@
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import type { ChartData, DrinkItem, DrinkLog, FavoriteItem } from "../../../../shared/api.ts";
+  import type { ChartData, DrinkItem, DrinkLog, FavoriteItem, HangoverRating } from "../../../../shared/api.ts";
+  import { ASK_AFTER_MS, nightOf, RECENT_DAYS } from "../../../../src/lib/hangover.ts";
+  import { DAY_MS } from "../../../../src/lib/units.ts";
+  import { FACES, RATINGS } from "#lib/mornings.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { clock, decimal1 } from "#lib/format.ts";
@@ -22,7 +25,7 @@
   import Icon from "#lib/Icon.svelte";
   import Stat from "#lib/Stat.svelte";
   import Sheet from "#lib/Sheet.svelte";
-  import { pendingNote, settleNote } from "#lib/drinknote.svelte.ts";
+  import { pendingNote, settleNote, showNote } from "#lib/drinknote.svelte.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
   import SwipeRow from "#lib/SwipeRow.svelte";
   import TextField from "#lib/TextField.svelte";
@@ -306,10 +309,64 @@
     return out;
   });
 
+  // The mornings after (/hangovers): a night's latest session says how its morning felt, or asks once
+  // its last drink is 6 h old (and the night is within the last 30 days); a tap opens the faces.
+  // Accounts only: local accounts have no mornings.
+  let ratings = $state<Record<string, HangoverRating>>(cached("hangoverRatings") ?? {});
+  onMount(() => {
+    if (!session.local) void api.hangoverRatings().then((r) => (ratings = keep("hangoverRatings", r.ratings)), () => {});
+  });
+  const mornings = $derived.by(() => {
+    const out = new Map<number, string>();
+    if (session.local) return out;
+    const now = Date.now();
+    const seen = new Set<string>();
+    for (const s of sessions) {
+      const night = nightOf(s.start).key;
+      if (seen.has(night)) continue; // an earlier session of the same night
+      seen.add(night);
+      if (night in ratings || (s.end <= now - ASK_AFTER_MS && s.start >= now - RECENT_DAYS * DAY_MS)) out.set(s.key, night);
+    }
+    return out;
+  });
+  // The faces' sheet; still drawn while it slides away.
+  let morning = $state<{ night: string; s: Session } | null>(null);
+  let morningLast: { night: string; s: Session } | null = null;
+  const morningShown = $derived(morning ? (morningLast = morning) : morningLast);
+
+  /** The row changes at once; it goes back if the server refuses. */
+  async function rateMorning(night: string, r: HangoverRating | null) {
+    morning = null;
+    const before = ratings;
+    const next = { ...ratings };
+    if (r === null) delete next[night];
+    else next[night] = r;
+    ratings = keep("hangoverRatings", next);
+    error = "";
+    try {
+      if (r === null) {
+        await api.unrateNight(night);
+        haptic("light");
+        showNote(T.hangovers.cleared);
+      } else {
+        await api.rateNight(night, r);
+        haptic("selection");
+      }
+    } catch (e) {
+      ratings = keep("hangoverRatings", before);
+      error = errorText(e);
+    }
+  }
+
   // A session's curve is fetched when its "Promillekäyrä" is opened, and kept while the page lives.
   // `null` is a failed fetch (shown as a message); a drink added or removed elsewhere is not
   // reflected until the page is reloaded.
   let charts = $state<Record<number, ChartData | null | "loading">>({});
+  let opened = $state<Record<number, boolean>>({});
+  function toggleChart(s: Session) {
+    opened[s.key] = !opened[s.key];
+    void openChart(s, opened[s.key]!);
+  }
   async function openChart(s: Session, open: boolean) {
     if (!open || (charts[s.key] !== undefined && charts[s.key] !== null)) return;
     charts[s.key] = "loading";
@@ -334,9 +391,6 @@
     <div class="mb-5">
       <h1 use:largeTitle={T.logbook.heading}>{T.logbook.heading}</h1>
       <p class="mt-1.5 mb-0 text-lg text-secondary">{T.logbook.intro}</p>
-      {#if !session.local}
-        <p class="mt-2 mb-0"><a href="/calibrate">{T.logbook.calibration}</a></p>
-      {/if}
     </div>
 
     <section class="card card-panel grid gap-3" aria-label={T.logbook.filters}>
@@ -380,6 +434,7 @@
 
     <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]}>
       {#each sessions as s (s.key)}
+        {@const night = mornings.get(s.key)}
         <!-- a session whose only drink was deleted folds away whole -->
         <!-- content-visibility: a session off screen isn't laid out or painted until it nears the
              view, so years of drinks scroll smoothly; its height is guessed until first drawn, then remembered -->
@@ -422,19 +477,37 @@
               </li>
             {/each}
           </ul>
-          <details class="border-t border-line-soft pt-2 pb-3" ontoggle={(e) => openChart(s, e.currentTarget.open)}>
-            <summary class="cursor-pointer font-semibold">{T.logbook.chart}</summary>
-            {#if charts[s.key] === "loading" || charts[s.key] === undefined}
-              <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
-            {:else if charts[s.key] === null}
-              <p class="text-danger">{T.logbook.chart_failed}</p>
-            {:else if (charts[s.key] as ChartData).lines.length}
-              <p class="my-1.5 text-[0.9rem] text-secondary">{T.logbook.chart_note}</p>
-              <Chart data={charts[s.key] as ChartData} legend={false} />
-            {:else}
-              <p class="text-secondary">{T.logbook.chart_flat}</p>
+          <!-- one row: the night's curve (opens underneath) and, on the right, the morning after it:
+               how it felt, or a quiet question (never asked any other way) -->
+          <!-- too narrow for both (a small phone and the unrated question): the morning wraps under -->
+          <div class="-mx-4 flex flex-wrap items-stretch border-t border-line-soft">
+            <button class="press flex shrink-0 items-center gap-1.5 px-4 py-2 font-semibold hover:bg-surface-2" aria-expanded={!!opened[s.key]} aria-controls="chart-{s.key}" onclick={() => toggleChart(s)}>
+              <Icon name="chevron-right" class={opened[s.key] ? "rotate-90 transition-transform duration-200" : "transition-transform duration-200"} />
+              {T.logbook.chart}
+            </button>
+            {#if night}
+              {@const r = ratings[night]}
+              <button class="press ml-auto flex min-w-0 items-center gap-2 py-2 pr-3 pl-4 text-left hover:bg-surface-2" onclick={() => (morning = { night, s })}>
+                <span class="text-lg leading-none" aria-hidden="true">{r === undefined ? "🌅" : FACES[r]}</span>
+                <span class={["whitespace-nowrap", r === undefined && "text-secondary"]}>{r === undefined ? T.hangovers.diary_ask : fill(T.hangovers.diary_rated, { rating: T.hangovers.ratings[r] ?? "" })}</span>
+                <Icon name="chevron-right" class="shrink-0 text-muted" />
+              </button>
             {/if}
-          </details>
+          </div>
+          {#if opened[s.key]}
+            <div id="chart-{s.key}" class="pb-3">
+              {#if charts[s.key] === "loading" || charts[s.key] === undefined}
+                <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+              {:else if charts[s.key] === null}
+                <p class="text-danger">{T.logbook.chart_failed}</p>
+              {:else if (charts[s.key] as ChartData).lines.length}
+                <p class="my-1.5 text-[0.9rem] text-secondary">{T.logbook.chart_note}</p>
+                <Chart data={charts[s.key] as ChartData} legend={false} />
+              {:else}
+                <p class="text-secondary">{T.logbook.chart_flat}</p>
+              {/if}
+            </div>
+          {/if}
         </section>
       {:else}
         {#if totals}
@@ -484,6 +557,37 @@
           <Icon name="trash" /> {T.logbook.delete}
         </button>
         <button class="btn" onclick={() => (menu = null)}>{T.parts.cancel}</button>
+      </div>
+    </div>
+  {/if}
+</Sheet>
+
+<Sheet open={morning !== null} ondismiss={() => (morning = null)} labelledby="morning-title">
+  {#if morningShown}
+    {@const m = morningShown}
+    {@const current = ratings[m.night]}
+    <div class="px-5 pt-3 pb-5 min-[40rem]:pt-5">
+      <p id="morning-title" class="m-0 text-lg font-bold">{T.hangovers.diary_ask}</p>
+      <p class="m-0 text-secondary first-letter:uppercase">{dateLabel(m.s.start)} · {fill(T.logbook.std_long, { n: decimal1(m.s.standardDrinks) })}</p>
+      <div class="mt-4 grid grid-cols-5 gap-1.5" role="group" aria-label={T.hangovers.diary_ask}>
+        {#each RATINGS as r (r)}
+          <button
+            class={["btn flex-col gap-0.5 px-1 py-2 whitespace-normal", current === r && "btn-primary"]}
+            aria-pressed={current === r}
+            aria-label={T.hangovers.ratings[r]}
+            onclick={() => rateMorning(m.night, r)}
+          >
+            <span class="text-2xl leading-none" aria-hidden="true">{FACES[r]}</span>
+            <span class="text-sm" aria-hidden="true">{T.hangovers.ratings[r]}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="mt-4 grid gap-2">
+        <a class="btn justify-start no-underline" href="/hangovers" onclick={() => (morning = null)}>🌅 {T.hangovers.diary_all}</a>
+        {#if current !== undefined}
+          <button class="btn btn-danger justify-start" onclick={() => rateMorning(m.night, null)}><Icon name="x" /> {T.hangovers.clear}</button>
+        {/if}
+        <button class="btn" onclick={() => (morning = null)}>{T.parts.cancel}</button>
       </div>
     </div>
   {/if}

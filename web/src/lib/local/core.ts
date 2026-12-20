@@ -8,6 +8,7 @@
 import { calculateEbac } from "../../../../src/lib/alcomath.ts";
 import { findPreset, presetName } from "../../../../src/lib/catalog.ts";
 import { buildChartData } from "../../../../src/lib/chart.ts";
+import { checkMix, MAX_MIXES, mixTotals, type MixRecipe } from "../../../../src/lib/mix.ts";
 import { yearOf, yearReview, yearsWithDrinks } from "../../../../src/lib/yearreview.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../../../src/lib/units.ts";
 import type {
@@ -20,6 +21,8 @@ import type {
   LocalDrink,
   LogDrinkRequest,
   Me,
+  MixItem,
+  Mixes,
   ServingDrink,
   YearReview,
 } from "../../../../shared/api.ts";
@@ -58,7 +61,14 @@ export interface LocalData {
   /** Oldest first (by createdAt, then id), as the server's queries order them. */
   drinks: StoredDrink[];
   favorites: StoredFavorite[];
+  /** Saved mixed drinks; absent in data stored before there were any. */
+  mixes?: StoredMix[];
   nextId: number;
+}
+
+export interface StoredMix extends MixRecipe {
+  id: number;
+  createdAt: number;
 }
 
 /** An error the pages show with errorText, the same codes the server answers. */
@@ -195,6 +205,12 @@ export async function logDrink(
       if (!fav) throw new LocalError(404, "not_found");
       return addDrink(data, fav, at);
     }
+    case "mix": {
+      const mix = data.mixes?.find((m) => m.id === r.id);
+      if (!mix) throw new LocalError(404, "not_found");
+      const t = mixTotals(mix.parts);
+      return addDrink(data, { alcoholMg: t.alcoholMg, description: mix.name, productId: null, kcal: t.kcal }, at);
+    }
     case "again": {
       const drink = data.drinks.find((d) => d.id === r.drinkId);
       if (!drink) throw new LocalError(404, "not_found");
@@ -291,6 +307,41 @@ export function unpinFavorite(data: LocalData, id: number): Favorites {
   if (i < 0) throw new LocalError(404, "not_found");
   data.favorites.splice(i, 1);
   return favorites(data);
+}
+
+// Mixed drinks (src/web/api/mixes.ts): the recipe is kept, its totals worked out when used.
+
+const toMixItem = (m: StoredMix): MixItem => {
+  const t = mixTotals(m.parts);
+  return { id: m.id, name: m.name, parts: m.parts, cl: t.cl, standardDrinks: toStandardDrinks(t.alcoholMg / 1000), kcal: t.kcal };
+};
+
+export function mixes(data: LocalData, saved?: number): Mixes {
+  return { mixes: (data.mixes ?? []).map(toMixItem), max: MAX_MIXES, ...(saved ? { saved } : {}) };
+}
+
+/** POST /api/mixes (no `id`) and PUT /api/mixes/:id. */
+export function saveMix(data: LocalData, raw: unknown, now: number, id?: number): Mixes {
+  const recipe = checkMix(raw);
+  if (typeof recipe === "string") throw new LocalError(recipe === "invalid_mix" ? 400 : 422, recipe);
+  const list = (data.mixes ??= []);
+  if (id === undefined) {
+    if (list.length >= MAX_MIXES) throw new LocalError(409, "mixes_full");
+    const mix = { id: data.nextId++, ...recipe, createdAt: now };
+    list.push(mix);
+    return mixes(data, mix.id);
+  }
+  const mix = list.find((m) => m.id === id);
+  if (!mix) throw new LocalError(404, "not_found");
+  Object.assign(mix, recipe);
+  return mixes(data, id);
+}
+
+export function deleteMix(data: LocalData, id: number): Mixes {
+  const i = (data.mixes ?? []).findIndex((m) => m.id === id);
+  if (i < 0) throw new LocalError(404, "not_found");
+  data.mixes!.splice(i, 1);
+  return mixes(data);
 }
 
 export const LIMITS = { weight: { min: 20, max: 250 }, height: { min: 120, max: 240 } } as const;

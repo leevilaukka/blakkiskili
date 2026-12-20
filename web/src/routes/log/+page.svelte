@@ -6,7 +6,7 @@
   import { flip } from "svelte/animate";
   import { scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
-  import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, PresetItem, ProductItem } from "../../../../shared/api.ts";
+  import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, MixItem, Mixes, PresetItem, ProductItem } from "../../../../shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
@@ -16,6 +16,7 @@
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { replay, sparkle } from "#lib/sparkle.ts";
   import BarcodePanel from "#lib/BarcodePanel.svelte";
+  import MixBuilder from "#lib/MixBuilder.svelte";
   import { dayAndTime } from "#lib/fidate.ts";
   import Icon from "#lib/Icon.svelte";
   import { ask } from "#lib/confirm.svelte.ts";
@@ -91,6 +92,23 @@
   };
   /** The latest drink's favourite, when it is pinned already: its star is filled and takes it off. */
   const lastFavorite = $derived(last ? favoriteOf(last, favorites) : null);
+  // Mixed drinks (#lib/MixBuilder.svelte): a section of their own once there is one; the builder
+  // opens from it, from Oma juoma, or by holding a mix (to edit it).
+  let mixes = $state<MixItem[]>(cached("mixes") ?? []);
+  let maxMixes = $state(20);
+  let builder = $state<{ mix: MixItem | null } | null>(null);
+  function mixesSaved(list: Mixes, saved: MixItem | null, logIt: boolean) {
+    const before = builder?.mix ?? null;
+    mixes = keep("mixes", list.mixes);
+    builder = null;
+    if (saved && logIt) void log({ kind: "mix", id: saved.id }, saved.name);
+    else showNote(saved ? fill(T.mixes.saved, { name: saved.name }) : fill(T.mixes.deleted, { name: before?.name ?? "" }));
+  }
+  function newMix() {
+    if (mixes.length >= maxMixes) return void showNote(fill(T.mixes.full, { max: maxMixes }), { error: true });
+    builder = { mix: null };
+  }
+
   // A favourite pinned pops into the list, one taken off shrinks away, the rest slide over.
   const favMs = $derived(reducedMotion() ? 0 : REORDER_MS);
 
@@ -245,6 +263,10 @@
     }
     void loadLast();
     void api.favorites().then(takeFavorites, () => {});
+    void api.mixes().then((m) => {
+      mixes = keep("mixes", m.mixes);
+      maxMixes = m.max;
+    }, () => {});
     try {
       config = keep("config", await api.config());
       if (sharedEan && (session.local || !config.barcodes)) error = T.log.barcode_needs_account;
@@ -449,6 +471,28 @@
     {/if}
   </section>
 
+  {#if mixes.length}
+    <section class="card card-panel mt-4" aria-labelledby="mixes-heading">
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <h2 id="mixes-heading" class="m-0">{T.mixes.section}</h2>
+        <button class="btn btn-ghost btn-sm" disabled={busy} onclick={newMix}><Icon name="plus" /> {T.mixes.new_title}</button>
+      </div>
+      <!-- As the favourites: two to a row on phones; holding one opens it for editing (its pencil stays for screen readers). -->
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
+        {#each mixes as m (m.id)}
+          <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => (builder = { mix: m })} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
+            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "mix", id: m.id }, m.name)} title={m.name}>
+              <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">🍹 {m.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(m.standardDrinks) })}</span>
+            </button>
+            <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => (builder = { mix: m })} aria-label={fill(T.mixes.edit, { name: m.name })} title={fill(T.mixes.edit, { name: m.name })}>
+              <Icon name="edit" />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if config?.catalogue}
     <!-- First after favourites: finding a drink by name is the common case. -->
     <section class={["card card-panel mt-4", !kept && "animate-fade-in"]}>
@@ -541,6 +585,11 @@
                 <label class="grid gap-1.25">{T.log.abv}<input type="text" inputmode="decimal" bind:value={percent} placeholder={T.log.abv_placeholder} required /></label>
                 <button class="btn btn-primary max-[30rem]:col-span-full" disabled={busy} type="submit"><Icon name="plus" /> {T.log.add}</button>
               </form>
+              <!-- A drink of several parts (gin and tonic) is made here, and then has a section of its own above. -->
+              <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line-soft pt-3">
+                <button class="btn" disabled={busy} onclick={newMix}>🍹 {T.mixes.make}</button>
+                <span class="text-sm text-secondary">{T.mixes.make_hint}</span>
+              </div>
             {:else}
               <!-- phones: two columns down to 360px wide; wider screens keep three, so a drink fits on one line -->
               <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 max-[40rem]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
@@ -558,3 +607,5 @@
   </section>
 </div>
 </main>
+
+<MixBuilder open={builder !== null} mix={builder?.mix ?? null} onclose={() => (builder = null)} onsaved={mixesSaved} />

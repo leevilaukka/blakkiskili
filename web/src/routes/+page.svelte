@@ -16,6 +16,7 @@
   import Chart from "#lib/Chart.svelte";
   import CountTo from "#lib/CountTo.svelte";
   import Icon from "#lib/Icon.svelte";
+  import MorningCard from "#lib/MorningCard.svelte";
   import Stat from "#lib/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
@@ -158,6 +159,9 @@
             ><Icon name="plus" /> {T.home.add_drink}</a
           >
         </section>
+
+        <!-- the morning after a night with drinks: how does it feel? (accounts only; asked only here) -->
+        {#if !session.local}<MorningCard />{/if}
 
         <!-- the year review, in December for this year and in January for the last -->
         {#if reviewYear}

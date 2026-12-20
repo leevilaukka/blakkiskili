@@ -16,7 +16,7 @@ paths:
 
 # Calibrate and the personal model
 
-`/calibrate`, "Kalibrointi": breathalyzer readings next to the estimate at the same moment.
+`/calibrate`, "Kalibrointi": breathalyzer readings next to the estimate at the same moment. Reached from Asetukset's *Omat sivut* (not for local accounts) and the home page's line about the personal model; the logbook no longer links to it.
 
 ## Algorithms and storage
 
