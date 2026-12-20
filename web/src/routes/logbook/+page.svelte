@@ -438,7 +438,7 @@
         <!-- a session whose only drink was deleted folds away whole -->
         <!-- content-visibility: a session off screen isn't laid out or painted until it nears the
              view, so years of drinks scroll smoothly; its height is guessed until first drawn, then remembered -->
-        <section class={["card px-4 pt-3 pb-1 [content-visibility:auto] [contain-intrinsic-size:auto_16rem]", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
+        <section class={["card px-4 pt-3 pb-0 [content-visibility:auto] [contain-intrinsic-size:auto_16rem]", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
             <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}
