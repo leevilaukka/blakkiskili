@@ -8,8 +8,8 @@ import { docsHtml } from "../src/bot/context.ts";
 import { loadConfig, type Config } from "../src/config.ts";
 import { PLATFORM_NAMES } from "../src/strings.ts";
 import { webName } from "../src/services/accounts.ts";
-import { FlowStore } from "../src/web/authflows.ts";
-import { PROVIDERS } from "../src/web/oidc.ts";
+import { FlowStore } from "../src/server/authflows.ts";
+import { PROVIDERS } from "../src/server/oidc.ts";
 import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
 
 const BOT_TOKEN = "123:TEST";

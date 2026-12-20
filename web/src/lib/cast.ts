@@ -1,6 +1,6 @@
 // Google Cast (CAST_APP_ID). Our own receiver (routes/cast) runs on the TV and is sent the screen
 // link's token over a Cast message by the sender page (routes/cast/send). Both load Google's SDK,
-// which only those two paths' Content-Security-Policy allows (src/web/static.ts), so go to the
+// which only those two paths' Content-Security-Policy allows (src/server/static.ts), so go to the
 // sender page with a full page load, never with SvelteKit's router.
 
 import { api } from "./api.ts";

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GrammyError, type Api } from "grammy";
 import { runAnnouncementJob } from "../src/bot/announcements.ts";
-import { announcementRuns, announcementText } from "../src/web/announcements.ts";
-import type { PushMessage, PushSender } from "../src/web/webpush.ts";
+import { announcementRuns, announcementText } from "../src/server/announcements.ts";
+import type { PushMessage, PushSender } from "../src/server/webpush.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";

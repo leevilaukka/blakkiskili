@@ -4,7 +4,7 @@
   // number, some words or a photo of a barcode shared to the installed app (Android's share sheet).
   // The service worker turns the post into ?title=&text=&url= here, and a photo into kuva=1 with the
   // photo waiting on this phone (#lib/sharedphoto.ts); kuva=lost: it reached the server, which
-  // doesn't read photos (src/web/sharepost.ts). They are read here (src/lib/sharetarget.ts, the
+  // doesn't read photos (src/server/sharepost.ts). They are read here (src/lib/sharetarget.ts, the
   // photo's barcode with #lib/barcode.ts): an invite opens its page (signed out too: the page offers
   // signing in or up), anything else Lisää juoma with the product, the barcode or the search; only
   // those go to the server, never the photo. A drink needs an account, so signed out this address

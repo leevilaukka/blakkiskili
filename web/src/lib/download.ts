@@ -1,6 +1,6 @@
 // Saving a file the API serves (the data exports, a chart picture). In a browser the page fetches
 // it and saves it itself; in the Telegram Mini App, whose webviews ignore <a download>, the server
-// holds it for a few minutes behind a link (src/web/api/downloads.ts) and Telegram downloads it.
+// holds it for a few minutes behind a link (src/server/api/downloads.ts) and Telegram downloads it.
 
 import { api, responseError } from "./api.ts";
 import { canDownload, downloadFile } from "./miniapp.ts";

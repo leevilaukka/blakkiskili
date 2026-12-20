@@ -1,4 +1,4 @@
-// Mixed drinks: the recipe checks and totals (src/lib/mix.ts), the API (src/web/api/mixes.ts),
+// Mixed drinks: the recipe checks and totals (src/lib/mix.ts), the API (src/server/api/mixes.ts),
 // logging one, and the data export.
 
 import { afterEach, describe, expect, test } from "bun:test";

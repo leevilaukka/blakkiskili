@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { webPrivacyText } from "../src/bot/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { StaticSite } from "../src/web/static.ts";
+import { StaticSite } from "../src/server/static.ts";
 import { testConfig } from "./helpers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kili-cast-"));

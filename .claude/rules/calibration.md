@@ -6,7 +6,7 @@ paths:
   - "src/services/calibration.ts"
   - "src/services/bacmodel.ts"
   - "src/services/research.ts"
-  - "src/web/api/calibration.ts"
+  - "src/server/api/calibration.ts"
   - "scripts/calibration-sim.ts"
   - "web/src/routes/calibrate/**"
   - "web/src/lib/CalibrationPlot.svelte"
@@ -21,7 +21,7 @@ paths:
 ## Algorithms and storage
 
 - Algorithms are registered by id and version in `src/lib/bac.ts` (`blakkisvuohi@1` wraps `calculateEbac` unchanged over the 3 days of drinks strictly before the moment). A registered version is frozen, so a change is a new version, never an edit. `alcomath.ts` and the bot's own estimates don't go through it.
-- Units, input checks, comparison, phase, session and statistics are pure functions in `src/lib/calibration.ts`; storage and evaluation in `src/services/calibration.ts` (table `calibration_observations`, body data snapshotted when added, notes encrypted, comparisons computed on read from the drinks before `measured_at`); routes in `src/web/api/calibration.ts`.
+- Units, input checks, comparison, phase, session and statistics are pure functions in `src/lib/calibration.ts`; storage and evaluation in `src/services/calibration.ts` (table `calibration_observations`, body data snapshotted when added, notes encrypted, comparisons computed on read from the drinks before `measured_at`); routes in `src/server/api/calibration.ts`.
 
 ## Personal model ("Oma kalibroitu malli", opt-in per account)
 

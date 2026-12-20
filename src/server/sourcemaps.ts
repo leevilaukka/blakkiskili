@@ -1,4 +1,4 @@
-// Browsers' error reports (src/web/api/errors.ts) name places in the minified build, like
+// Browsers' error reports (src/server/api/errors.ts) name places in the minified build, like
 // "/_app/immutable/nodes/3.CluKQqFd.js:1:4567". The build writes source maps next to the scripts
 // without linking them ("hidden", web/vite.config.ts), and static.ts never serves them, so only
 // the server reads them: here, to turn those places back into source lines

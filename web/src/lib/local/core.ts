@@ -1,6 +1,6 @@
 // A local account: the website without an account, everything kept in this browser (store.ts).
 //
-// These are the server's handlers for one person (src/web/api/drinks.ts, favorites.ts, me.ts,
+// These are the server's handlers for one person (src/server/api/drinks.ts, favorites.ts, me.ts,
 // views.ts dashboard) as pure functions over the stored data, using the bot's own estimate and chart
 // code (src/lib/alcomath.ts, chart.ts), so a local account sees exactly the numbers the server would
 // show. No DOM or storage here: test/localcore.test.ts runs it against the server's answers.
@@ -309,7 +309,7 @@ export function unpinFavorite(data: LocalData, id: number): Favorites {
   return favorites(data);
 }
 
-// Mixed drinks (src/web/api/mixes.ts): the recipe is kept, its totals worked out when used.
+// Mixed drinks (src/server/api/mixes.ts): the recipe is kept, its totals worked out when used.
 
 const toMixItem = (m: StoredMix): MixItem => {
   const t = mixTotals(m.parts);
@@ -380,7 +380,7 @@ export function isLocalData(v: unknown): v is LocalData {
   return d.version === 1 && !!d.profile && typeof d.profile.name === "string" && Array.isArray(d.drinks) && Array.isArray(d.favorites) && typeof d.nextId === "number";
 }
 
-/** GET /api/year/:year (src/web/api/year.ts): the same review from the drinks kept here. */
+/** GET /api/year/:year (src/server/api/year.ts): the same review from the drinks kept here. */
 export function year(data: LocalData, y: number, now: number, locale: string): YearReview {
   if (!Number.isInteger(y) || y > yearOf(now)) throw new LocalError(404, "not_found");
   return yearReview(data.drinks, y, now, locale, yearsWithDrinks(data.drinks.map((d) => d.createdAt)));

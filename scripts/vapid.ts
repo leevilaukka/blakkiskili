@@ -1,5 +1,5 @@
 // Generates the VAPID key pair for Web Push (the inactivity warning for web-only accounts).
-// Prints env lines for .env. Keep the private key secret. See deploy/RUNBOOK.md and src/web/webpush.ts.
+// Prints env lines for .env. Keep the private key secret. See deploy/RUNBOOK.md and src/server/webpush.ts.
 
 import { generateKeyPairSync } from "node:crypto";
 

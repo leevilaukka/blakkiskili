@@ -1,5 +1,5 @@
 // The browser's side of signing in: Telegram's and the OAuth providers' redirects, and passkeys.
-// The server decides which methods exist (Config.loginProviders); see src/web/api/logins.ts.
+// The server decides which methods exist (Config.loginProviders); see src/server/api/logins.ts.
 
 import {
   browserSupportsWebAuthn,

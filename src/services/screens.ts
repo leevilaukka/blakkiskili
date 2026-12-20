@@ -92,7 +92,7 @@ export class Screens {
   }
 
   /**
-   * A screen token of the group for one person in one Discord Activity instance (src/web/api/discord.ts
+   * A screen token of the group for one person in one Discord Activity instance (src/server/api/discord.ts
    * has checked that they are in it and that its server is linked to the group). It replaces the
    * person's previous one in that instance, whose screen stops. "limit" when the group already has
    * MAX_ACTIVITY_SCREENS_PER_GROUP live ones.

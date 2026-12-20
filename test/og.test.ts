@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import { HOUR_MS } from "../src/lib/units.ts";
-import { createWebApp } from "../src/web/app.ts";
-import { wrap } from "../src/web/ogimage.ts";
-import { serveWebApp } from "../src/web/server.ts";
-import { contentSecurityPolicy, inlineScriptHashes, StaticSite, withMeta } from "../src/web/static.ts";
+import { createWebApp } from "../src/server/app.ts";
+import { wrap } from "../src/server/ogimage.ts";
+import { serveWebApp } from "../src/server/server.ts";
+import { contentSecurityPolicy, inlineScriptHashes, StaticSite, withMeta } from "../src/server/static.ts";
 import { setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";

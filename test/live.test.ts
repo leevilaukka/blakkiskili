@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { findPreset } from "../src/lib/catalog.ts";
 import { ChangeBus } from "../src/services/changebus.ts";
-import { Hub } from "../src/web/sse.ts";
+import { Hub } from "../src/server/sse.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -5,7 +5,7 @@ import { runInactivityJob } from "../src/bot/inactivity.ts";
 import { notifyAccount } from "../src/bot/notify.ts";
 import type { Config } from "../src/config.ts";
 import { DAY_MS } from "../src/lib/units.ts";
-import { WebPush, type PushMessage, type PushTarget } from "../src/web/webpush.ts";
+import { WebPush, type PushMessage, type PushTarget } from "../src/server/webpush.ts";
 import { serveTestApp, setup, TEST_SECRET, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";

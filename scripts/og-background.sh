@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds web/static/og-background.jpg, the background of link preview cards (src/web/ogimage.ts):
+# Builds web/static/og-background.jpg, the background of link preview cards (src/server/ogimage.ts):
 # the goat in flames on the right (deploy/miniapp/logo-512.webp), its flames blurred and darkened
 # on the left where the cards' text goes, in the look of the Discord banner. Needs ImageMagick 7.
 set -eu

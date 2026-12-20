@@ -3,8 +3,8 @@ paths:
   - "src/ops/**"
   - "src/lib/redact.ts"
   - "src/index.ts"
-  - "src/web/api/errors.ts"
-  - "src/web/sourcemaps.ts"
+  - "src/server/api/errors.ts"
+  - "src/server/sourcemaps.ts"
   - "web/src/lib/errorreport.ts"
   - "web/src/hooks.client.ts"
   - "web/vite.config.ts"
@@ -24,7 +24,7 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
   - the Telegram bot's `bot.catch` (not network errors or 403s);
   - failed Discord interactions;
   - website handlers (caught in `toBun` in `app.ts`, answered 500);
-  - browsers (`web/src/lib/errorreport.ts` and `hooks.client.ts` → `POST /api/client-errors`, `src/web/api/errors.ts`, which maps the frames to source lines with the build's source maps: `sourcemap: "hidden"` in `web/vite.config.ts`, read by `src/web/sourcemaps.ts`, never served by `static.ts`).
+  - browsers (`web/src/lib/errorreport.ts` and `hooks.client.ts` → `POST /api/client-errors`, `src/server/api/errors.ts`, which maps the frames to source lines with the build's source maps: `sourcemap: "hidden"` in `web/vite.config.ts`, read by `src/server/sourcemaps.ts`, never served by `static.ts`).
 - A report says where by a label (`updateLabel`, `interactionLabel`, the route's pattern, the page's route id), never an id, a callback's argument, typed text or an address; keep it that way, as the privacy text (website part) promises for browsers.
 - Grouped by fingerprint, one message per bug per 6 h with the count, a budget per hour (browsers their own, marked unverified).
 - Crashes and unclean stops are written to `crashes.json` next to the database (`src/ops/crashes.ts`) and told on the next start.

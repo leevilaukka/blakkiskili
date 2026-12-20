@@ -1,5 +1,5 @@
 // Web Push subscriptions from the settings page. The server sends a push when an inactive
-// account with no chat login is about to be deleted (src/bot/inactivity.ts, src/web/webpush.ts).
+// account with no chat login is about to be deleted (src/bot/inactivity.ts, src/server/webpush.ts).
 // A subscription belongs to the signed-in account, never to an id in the request.
 
 import { fail, json } from "../http.ts";

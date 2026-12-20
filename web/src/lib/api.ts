@@ -1,4 +1,4 @@
-// Typed client for the bot's JSON API (src/web/app.ts). Same origin, so the session cookie goes
+// Typed client for the bot's JSON API (src/server/app.ts). Same origin, so the session cookie goes
 // along by itself; state-changing calls also send the custom header the server requires (a
 // cross-site form can't), and the browser adds the Origin header on its own.
 

@@ -57,7 +57,7 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
       ...app.routes,
     },
     fetch(req) {
-      // the share target, when no service worker took it (src/web/sharepost.ts)
+      // the share target, when no service worker took it (src/server/sharepost.ts)
       if (req.method === "POST" && new URL(req.url).pathname === "/share") return sharePost(req);
       if (req.method !== "GET" && req.method !== "HEAD") return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       if (!site) return withSecurityHeaders(new Response("Not found", { status: 404 }));

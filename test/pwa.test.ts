@@ -6,8 +6,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DAY_MS, MINUTE_MS } from "../src/lib/units.ts";
-import { installEvent } from "../src/web/api/app.ts";
-import { withFontPreloads } from "../src/web/static.ts";
+import { installEvent } from "../src/server/api/app.ts";
+import { withFontPreloads } from "../src/server/static.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";

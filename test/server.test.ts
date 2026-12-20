@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { findPreset } from "../src/lib/catalog.ts";
 import { MINUTE_MS } from "../src/lib/units.ts";
-import { startWebServer } from "../src/web/server.ts";
+import { startWebServer } from "../src/server/server.ts";
 import type { Config } from "../src/config.ts";
 import { setup, testConfig, tg } from "./helpers.ts";
 

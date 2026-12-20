@@ -11,7 +11,7 @@ import { currentLocale, isLocale, LOCALES, switchLocale, type Locale } from "../
 import { rememberLanguage } from "./language.ts";
 import { formatLinkCode, LINK_CODE_TTL_MS } from "../services/identities.ts";
 import { isPlatform } from "../lib/ids.ts";
-import { MINI_APP_PATH } from "../web/static.ts";
+import { MINI_APP_PATH } from "../server/static.ts";
 import { normalizeEan } from "../lib/ean.ts";
 import { CATALOG, findPreset, presetName, type DrinkCategory } from "../lib/catalog.ts";
 import { dateTime, drinkList, fmt, hoursMinutes, num, raw } from "../lib/format.ts";

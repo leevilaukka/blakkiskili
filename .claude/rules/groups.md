@@ -2,11 +2,11 @@
 paths:
   - "src/services/groups.ts"
   - "src/services/screens.ts"
-  - "src/web/groupjoin.ts"
-  - "src/web/groupadmins.ts"
-  - "src/web/boards.ts"
-  - "src/web/api/groups.ts"
-  - "src/web/api/screens.ts"
+  - "src/server/groupjoin.ts"
+  - "src/server/groupadmins.ts"
+  - "src/server/boards.ts"
+  - "src/server/api/groups.ts"
+  - "src/server/api/screens.ts"
   - "src/bot/groupmembers.ts"
   - "src/bot/moro.ts"
   - "web/src/routes/groups/**"
@@ -34,7 +34,7 @@ paths:
 
 ## Pikakutsu ("jam" in code)
 
-`group_jams`, `Groups.startJam`…, routes in `src/web/api/groups.ts`, page `/liity/<code>` (the code in the path on purpose so link previews can show the group; `/liity#k=` and `/jam#j=` only redirect old links).
+`group_jams`, `Groups.startJam`…, routes in `src/server/api/groups.ts`, page `/liity/<code>` (the code in the path on purpose so link previews can show the group; `/liity#k=` and `/jam#j=` only redirect old links).
 
 - A web group's join link of an evening: the owner, an admin or an inviter starts one (one per group, 30 min to 7 days).
 - Those who may invite can show it again (code kept encrypted besides the hash; other members are never sent it, as they could pass it on).
@@ -45,7 +45,7 @@ paths:
 
 ## Joining a Telegram or Discord group from the website
 
-`src/web/groupjoin.ts`, `GET`/`POST /api/groups/:group/join`. The group page calls the GET when a non-member opens it, which is where a screen's QR code leads, and the button calls the POST.
+`src/server/groupjoin.ts`, `GET`/`POST /api/groups/:group/join`. The group page calls the GET when a non-member opens it, which is where a screen's QR code leads, and the button calls the POST.
 
 - For an existing Telegram or Discord group whose chat or server is known (`rememberChat`, `guild_enc`), `GroupJoin.check` asks the platform about the account's own login (`getChatMember`, `WebAppOptions.discordMember` = `DiscordApi.guildMember`).
 - The GET adds nobody and shows the group's name only on "in"; the POST re-checks and adds, as `/moro` does. "Unknown" never adds.
@@ -60,5 +60,5 @@ paths:
 ## Screen links
 
 - Screen links are credentials their creator holds: when a membership ends (`Groups.leave`, `leaveGroup`) the leaver's links of that group are revoked, and so is a jam they started.
-- On screens every line has its own handle (`screenRef` in `src/web/boards.ts`), never `memberRef`, which members see next to names on the group page: nothing about a "Nimetön n" line (its id, its colour, which is a public hash of its key, or its number's order) may be derivable from that.
-- Telegram group admins (`src/web/groupadmins.ts`: `getChatAdministrators`, needs the group's recorded chat id, answers cached 5 min) may stop any of their group's screen links, as a web group's owner may. Not to be confused with site admins (`website-auth.md`).
+- On screens every line has its own handle (`screenRef` in `src/server/boards.ts`), never `memberRef`, which members see next to names on the group page: nothing about a "Nimetön n" line (its id, its colour, which is a public hash of its key, or its number's order) may be derivable from that.
+- Telegram group admins (`src/server/groupadmins.ts`: `getChatAdministrators`, needs the group's recorded chat id, answers cached 5 min) may stop any of their group's screen links, as a web group's owner may. Not to be confused with site admins (`website-auth.md`).

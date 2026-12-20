@@ -2,9 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { assignColors } from "../src/lib/chart.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
-import { ADMINS_FRESH_MS, GroupAdmins } from "../src/web/groupadmins.ts";
-import { GroupJoin, type Membership } from "../src/web/groupjoin.ts";
-import { GroupPhotos, GuildIcons } from "../src/web/photos.ts";
+import { ADMINS_FRESH_MS, GroupAdmins } from "../src/server/groupadmins.ts";
+import { GroupJoin, type Membership } from "../src/server/groupjoin.ts";
+import { GroupPhotos, GuildIcons } from "../src/server/photos.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";

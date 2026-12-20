@@ -1,5 +1,5 @@
 // Errors the site hits in the browser, reported to the server (POST /api/client-errors, see
-// src/web/api/errors.ts), which passes them to the admins. Without this they would only show in
+// src/server/api/errors.ts), which passes them to the admins. Without this they would only show in
 // the person's own console.
 //
 // A report holds the error's name and message, its places in our own scripts and the page's route

@@ -87,7 +87,7 @@ async function cacheFirst(request: Request, path: string): Promise<Response> {
 // The manifest's share target posts what was shared to /share (multipart). Text and links go on to
 // the page as ?title=&text=&url=, as a GET share would; a photo (a barcode, #routes/share) waits in
 // SHARE_CACHE on this phone (#lib/sharedphoto.ts), never sent anywhere, until the page reads it and
-// deletes it. src/web/sharepost.ts answers a post that reached the server because no worker ran.
+// deletes it. src/server/sharepost.ts answers a post that reached the server because no worker ran.
 
 async function receiveShare(request: Request): Promise<Response> {
   const to = new URLSearchParams();
@@ -127,7 +127,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Web Push (src/web/webpush.ts): the server sends JSON { title, body, url, tag, actions }. Used for
+// Web Push (src/server/webpush.ts): the server sends JSON { title, body, url, tag, actions }. Used for
 // the inactivity warning and announcements (Settings turns notifications on).
 // The notification's small icon (`badge`) is a white silhouette: Android draws it from the alpha
 // channel only, so the app icon there would be a grey square (scripts/pwa-icons.ts draws it).

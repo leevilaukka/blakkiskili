@@ -3,9 +3,9 @@ paths:
   - "web/src/lib/local/**"
   - "web/src/lib/api.ts"
   - "src/lib/**"
-  - "src/web/api/drinks.ts"
-  - "src/web/api/favorites.ts"
-  - "src/web/api/views.ts"
+  - "src/server/api/drinks.ts"
+  - "src/server/api/favorites.ts"
+  - "src/server/api/views.ts"
   - "test/localaccounts.test.ts"
 ---
 

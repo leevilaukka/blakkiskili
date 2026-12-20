@@ -3,7 +3,7 @@
 // An account has at most one 'passkey' identity, and any number of passkeys under it (a phone, a
 // laptop, a security key). Signing in finds the passkey by its credential id, so the WebAuthn user
 // handle is only a random value that keeps one account's passkeys together on an authenticator.
-// Checking signatures is the web layer's job (src/web/api/passkeys.ts); this stores the results.
+// Checking signatures is the web layer's job (src/server/api/passkeys.ts); this stores the results.
 
 import { randomBytes } from "node:crypto";
 import type { Deps } from "./index.ts";

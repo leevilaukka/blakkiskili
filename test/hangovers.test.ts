@@ -1,5 +1,5 @@
 // The morning after: nights (src/lib/hangover.ts), when the home page asks, what a night was,
-// what the ratings say, and the API (src/web/api/hangovers.ts).
+// what the ratings say, and the API (src/server/api/hangovers.ts).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { findPreset } from "../src/lib/catalog.ts";

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Discord Activity: the event screen of this Discord server's group, shown
   // in a voice channel. Discord serves this page from https://<application id>.discordsays.com
-  // through its proxy (the server redirects the Activity's start URL here, src/web/static.ts).
+  // through its proxy (the server redirects the Activity's start URL here, src/server/static.ts).
   //
   // Sign-in: the Embedded App SDK's authorize gives a code, which the server exchanges, checking
   // with Discord that the person is in this Activity instance and which server it is on (never the

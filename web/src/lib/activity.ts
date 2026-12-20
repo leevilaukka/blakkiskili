@@ -7,7 +7,7 @@
 import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "#shared/api.ts";
 import { ApiError, responseError } from "./api.ts";
 
-/** Exchanges the Embedded App SDK's authorize code for a screen token (src/web/api/discord.ts). */
+/** Exchanges the Embedded App SDK's authorize code for a screen token (src/server/api/discord.ts). */
 export async function activitySession(code: string, instanceId: string): Promise<ActivitySession> {
   const res = await fetch("/api/discord/activity", {
     method: "POST",
@@ -25,7 +25,7 @@ export async function screenWith(token: string): Promise<ScreenView> {
   return (await res.json()) as ScreenView;
 }
 
-/** The "Lisää juoma" popup's calls (src/web/api/activitydrinks.ts), on the token holder's own account. */
+/** The "Lisää juoma" popup's calls (src/server/api/activitydrinks.ts), on the token holder's own account. */
 async function drinksCall<T>(token: string, method: "GET" | "POST" | "DELETE", path = "", body?: ActivityDrinkRequest): Promise<T> {
   const res = await fetch(`/api/discord/activity/drinks${path}`, {
     method,

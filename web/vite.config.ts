@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     sveltekit({
-      // A single-page app: the bot's web server answers every route with index.html (src/web/static.ts).
+      // A single-page app: the bot's web server answers every route with index.html (src/server/static.ts).
       adapter: adapter({ pages: "build", assets: "build", fallback: "index.html", strict: false }),
       // Registered by the root layout instead, which skips it inside a Discord Activity (#lib/serviceworker.ts).
       serviceWorker: { register: false },
@@ -31,8 +31,8 @@ export default defineConfig({
   },
   // Chromecast and TV browsers run old Chromium (the cast receiver page crashed on `??=`): compile down.
   // Source maps are written but not linked from the scripts ("hidden") and never served
-  // (src/web/static.ts): only the server reads them, to turn browsers' error reports back into
-  // source lines (src/web/sourcemaps.ts).
+  // (src/server/static.ts): only the server reads them, to turn browsers' error reports back into
+  // source lines (src/server/sourcemaps.ts).
   build: { target: ["chrome68", "safari12"], sourcemap: "hidden" },
   server: {
     port: 5173,

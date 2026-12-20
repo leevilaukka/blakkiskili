@@ -17,7 +17,7 @@
 </script>
 
 <div class="flex gap-3.5">
-  <!-- Through our server, so the browser never contacts Alko (src/web/photos.ts) -->
+  <!-- Through our server, so the browser never contacts Alko (src/server/photos.ts) -->
   <!-- Alko's photos are white-backed bottles; the box stays white in dark mode too, like Alkometriikka's.
        It fills the card's height; the photo is inset so the bottle doesn't touch the edges. -->
   <div class="relative grid min-h-[4.5rem] w-16 flex-none place-items-center self-stretch overflow-hidden rounded-sm bg-white" aria-hidden="true">

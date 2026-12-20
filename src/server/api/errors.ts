@@ -46,7 +46,7 @@ export function errorRoutes(api: Api): Routes {
           const body = await readJsonBody(c.req);
           const report = body && parseClientError(body);
           if (!report) return fail(400, "invalid");
-          // Back to source lines with the build's source maps (src/web/sourcemaps.ts).
+          // Back to source lines with the build's source maps (src/server/sourcemaps.ts).
           if (api.opts.sourceMaps) report.frames = await api.opts.sourceMaps.mapAll(report.frames);
           api.opts.errors?.reportBrowser(report);
           return new Response(null, { status: 204 });

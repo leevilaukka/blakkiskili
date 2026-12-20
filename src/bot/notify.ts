@@ -4,7 +4,7 @@
 
 import { GrammyError, type Api } from "grammy";
 import type { Services } from "../services/index.ts";
-import type { PushMessage, PushSender } from "../web/webpush.ts";
+import type { PushMessage, PushSender } from "../server/webpush.ts";
 import type { DiscordApi } from "../discord/api.ts";
 import { dmAccount } from "../discord/notify.ts";
 

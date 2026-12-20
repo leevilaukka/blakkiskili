@@ -4,7 +4,7 @@ import { withLocale } from "../i18n.ts";
 import type { Api } from "grammy";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
-import type { PushMessage, PushSender } from "../web/webpush.ts";
+import type { PushMessage, PushSender } from "../server/webpush.ts";
 import { fmt } from "../lib/format.ts";
 import { S } from "../strings.ts";
 import { retentionParams } from "./context.ts";

@@ -9,8 +9,8 @@ import type { ActivityInstance } from "../src/discord/api.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { MINUTE_MS } from "../src/lib/units.ts";
 import { ACTIVITY_SCREEN_TTL_MS, MAX_ACTIVITY_SCREENS_PER_GROUP, MAX_SCREENS_PER_TARGET } from "../src/services/screens.ts";
-import { ACTIVITY_UNDO_MS } from "../src/web/api/activitydrinks.ts";
-import { StaticSite } from "../src/web/static.ts";
+import { ACTIVITY_UNDO_MS } from "../src/server/api/activitydrinks.ts";
+import { StaticSite } from "../src/server/static.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";

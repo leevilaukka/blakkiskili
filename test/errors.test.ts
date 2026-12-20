@@ -8,9 +8,9 @@ import type { BotContext } from "../src/bot/context.ts";
 import { interactionLabel } from "../src/discord/bot.ts";
 import { CrashLog } from "../src/ops/crashes.ts";
 import { ErrorReporter, fingerprint, relativePath, stackFrames } from "../src/ops/errors.ts";
-import { parseClientError, scrubMessage } from "../src/web/api/errors.ts";
-import { SourceMaps } from "../src/web/sourcemaps.ts";
-import { StaticSite } from "../src/web/static.ts";
+import { parseClientError, scrubMessage } from "../src/server/api/errors.ts";
+import { SourceMaps } from "../src/server/sourcemaps.ts";
+import { StaticSite } from "../src/server/static.ts";
 import { serveTestApp, setup, testConfig, tg } from "./helpers.ts";
 
 // The reporter logs every occurrence; keep the test output clean.

@@ -15,7 +15,7 @@ import { clearLocal, loadLocal } from "./store.ts";
 import { session } from "../session.svelte.ts";
 
 const FLAG = "kili-move-local";
-/** The server's batch limit (LOCAL_IMPORT_BATCH in src/web/api/account.ts). */
+/** The server's batch limit (LOCAL_IMPORT_BATCH in src/server/api/account.ts). */
 const BATCH = 500;
 
 export function setMoving(on: boolean) {

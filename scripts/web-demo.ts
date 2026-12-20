@@ -13,7 +13,7 @@ import { createServices } from "../src/services/index.ts";
 import { nightOf } from "../src/lib/hangover.ts";
 import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
-import { startWebServer } from "../src/web/server.ts";
+import { startWebServer } from "../src/server/server.ts";
 import { loadConfig, type Config } from "../src/config.ts";
 
 const port = Number(process.env.DEMO_PORT ?? 8082);

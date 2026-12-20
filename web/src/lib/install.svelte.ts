@@ -8,7 +8,7 @@
 // "Ei nyt" puts it off for longer each time and after MAX_LATER times for good; Asetukset still
 // offers it. That use is kept in this browser's localStorage only.
 //
-// What the server is told (src/web/api/app.ts, the privacy text says so): that this session was
+// What the server is told (src/server/api/app.ts, the privacy text says so): that this session was
 // opened in the installed app's window, and the popup's events as daily counts without who.
 
 import type { AppInstallEvent, AppInstallMethod, AppInstallSource } from "#shared/api.ts";

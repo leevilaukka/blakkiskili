@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/discord/**"
-  - "src/web/api/discord.ts"
+  - "src/server/api/discord.ts"
   - "docs/discord-parity.md"
   - "scripts/discord-commands.ts"
   - "test/discord.test.ts"
@@ -13,7 +13,7 @@ On with `DISCORD_BOT_TOKEN` + `DISCORD_PUBLIC_KEY`; needs the website and the Di
 
 ## Transport
 
-- HTTP interactions at `POST /api/discord/interactions` (`src/web/api/discord.ts`, marked `external` so `sameOrigin` skips it), Ed25519-checked with `discord-interactions`' `verifyKey`, ±5 min timestamps and interaction ids deduped.
+- HTTP interactions at `POST /api/discord/interactions` (`src/server/api/discord.ts`, marked `external` so `sameOrigin` skips it), Ed25519-checked with `discord-interactions`' `verifyKey`, ±5 min timestamps and interaction ids deduped.
 - Webhook events at `POST /api/discord/events` (`handleEvent`, same checks, answered 204): installs are only counted (`recordCommand`), and `APPLICATION_DEAUTHORIZED` ends the website sessions of that Discord login (`WebSessions.revokeIdentity`).
 - REST is `@discordjs/rest` wrapped in `DiscordApi` (`src/discord/api.ts`; tests inject `makeRequest`); types from `discord-api-types`.
 - Interaction tokens (`aW50ZXJhY3Rpb246…`) are masked by `redact()`; log `describeError(e)`, which prints only method, status and Discord's code for `@discordjs/rest` errors (their `url` holds the token).

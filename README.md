@@ -32,7 +32,7 @@ The same features as slash commands (Finnish names) and buttons, in DMs and on s
 
 ### Website
 
-A SvelteKit single-page app (`web/`) served by the bot's own process (`src/web/`), installable as a PWA:
+A SvelteKit single-page app (`web/`) served by the bot's own process (`src/server/`), installable as a PWA:
 
 - Home page with the estimate and chart, the drink log (*Päiväkirja*), logging (presets, catalogue, barcodes, favourites, backdated drinks up to a week), settings, data export and import, deleting the account.
 - On phones a bottom tab bar; holding *Juo* opens an arc of quick drinks.
@@ -181,7 +181,7 @@ src/lib/              pure code: alcomath (BAC), calibration, units, catalogue s
 src/services/         domain logic, no platform dependency (accounts, identities, drinks, groups, products, screens, calibration…)
 src/bot/              Telegram bot (grammY): menu nodes and typed-input flows shared with Discord, commands
 src/discord/          Discord bot: interactions, embeds and modals over the shared menus
-src/web/              website server: static files and headers, JSON API (api/*.ts), sign-in, live streams, link previews
+src/server/           website server: static files and headers, JSON API (api/*.ts), sign-in, live streams, link previews
 src/strings.ts        all user-facing texts (Finnish, Telegram HTML), incl. help, terms and privacy
 src/strings.en.ts     the English texts (same keys); src/i18n.ts picks the language per update or request
 shared/               types and code shared with the website (API types, chart colours, startapp links)

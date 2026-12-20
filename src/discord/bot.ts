@@ -1,5 +1,5 @@
 // The Discord bot: answers Discord's HTTP interactions (POST /api/discord/interactions, see
-// src/web/api/discord.ts). No gateway connection and no privileged intents.
+// src/server/api/discord.ts). No gateway connection and no privileged intents.
 //
 // Discord wants an answer within 3 seconds. Everything that reads or writes data is answered
 // "deferred" at once and done after, in a queue per user (one user's interactions in order, as

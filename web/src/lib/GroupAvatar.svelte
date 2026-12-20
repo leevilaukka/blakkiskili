@@ -11,7 +11,7 @@
 </script>
 
 {#if group.photo && !failed}
-  <!-- fetched by our server (src/web/photos.ts), so the browser never contacts Telegram or Discord -->
+  <!-- fetched by our server (src/server/photos.ts), so the browser never contacts Telegram or Discord -->
   <img class={[size, "flex-none rounded-full"]} src="/api/groups/{group.id}/photo" alt="" loading="lazy" onerror={() => (failed = true)} use:fadeIn data-morph="avatar" data-morph-key={group.id} />
 {:else}
   <span class={[size, "grid flex-none place-items-center rounded-sm bg-brand-4 text-white"]} aria-hidden="true" data-morph="avatar" data-morph-key={group.id}>

@@ -1,4 +1,4 @@
-// Shapes the website's API returns. Imported by the server (src/web) and the SvelteKit app
+// Shapes the website's API returns. Imported by the server (src/server) and the SvelteKit app
 // (web/), so the two can't drift apart. Types only: no runtime code, no dependencies.
 
 /** One person's line as data, for the website's chart (which draws it itself). */

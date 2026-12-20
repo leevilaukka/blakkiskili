@@ -5,8 +5,8 @@ import { createServices } from "../src/services/index.ts";
 import type { Announcement } from "../src/announcements.ts";
 import type { Products } from "../src/services/products.ts";
 import type { Barcodes } from "../src/services/barcodes.ts";
-import { createWebApp, type WebAppOptions } from "../src/web/app.ts";
-import { serveWebApp } from "../src/web/server.ts";
+import { createWebApp, type WebAppOptions } from "../src/server/app.ts";
+import { serveWebApp } from "../src/server/server.ts";
 
 export const TEST_SECRET = "test-secret-test-secret-test-secret-123";
 

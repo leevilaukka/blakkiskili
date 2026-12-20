@@ -1,4 +1,4 @@
-// Restrictions on misbehaving accounts, set by admins on /admin (src/web/api/admin.ts).
+// Restrictions on misbehaving accounts, set by admins on /admin (src/server/api/admin.ts).
 //
 //   all       the account can't use the bots or the website. Exporting and deleting its data,
 //             and the help, terms and privacy texts, still work (isSuspensionExempt in

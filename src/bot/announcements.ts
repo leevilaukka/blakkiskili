@@ -9,7 +9,7 @@
 import { currentLocale, withLocale } from "../i18n.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import { S } from "../strings.ts";
-import { announcementText } from "../web/announcements.ts";
+import { announcementText } from "../server/announcements.ts";
 import { notifyAccount, type NotifyDeps } from "./notify.ts";
 import { announcementIn } from "../services/announcements.ts";
 

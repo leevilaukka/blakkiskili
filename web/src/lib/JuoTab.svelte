@@ -64,7 +64,7 @@
   let done = $state(false); // just logged: the "+" shows a tick for a moment
   let doneTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // An Alko product's photo, through our server (src/web/photos.ts); user-added products have none.
+  // An Alko product's photo, through our server (src/server/photos.ts); user-added products have none.
   const photoUrl = (productId: string | null) => (productId ? `/api/products/${encodeURIComponent(productId)}/photo` : null);
   /** Photos that failed to load (none at Alko, or offline): their circles keep the emoji or letters. */
   let broken = $state<Record<string, true>>({});

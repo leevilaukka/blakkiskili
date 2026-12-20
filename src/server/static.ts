@@ -150,7 +150,7 @@ export class StaticSite {
   private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null; hashes: string[] }>();
 
   /**
-   * `meta`: a page's link preview by its path (src/web/api/og.ts); the build's generic one without.
+   * `meta`: a page's link preview by its path (src/server/api/og.ts); the build's generic one without.
    * `activity`: the Discord application whose Activity may frame ACTIVITY_PATH (DISCORD_ACTIVITY).
    * `cast`: Google Cast is on (CAST_APP_ID), see CAST_POLICIES.
    * `label`: added to the installed app's name (WEB_APP_LABEL), so a development server's app
@@ -188,7 +188,7 @@ export class StaticSite {
     if (file !== this.root && !file.startsWith(this.root + sep)) return withSecurityHeaders(new Response("Not found", { status: 404 }));
 
     if (rel !== sep && rel !== "." && /\.[a-z0-9]+$/i.test(rel)) {
-      // Source maps are the server's own (src/web/sourcemaps.ts), not for browsers.
+      // Source maps are the server's own (src/server/sourcemaps.ts), not for browsers.
       if (file.endsWith(".map")) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (!existsSync(file) || !statSync(file).isFile()) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (file.endsWith(".html")) return this.page(file, pathname);

@@ -1,4 +1,4 @@
-// A browser's Web Push subscription (see src/web/webpush.ts). Stored so an inactive account with
+// A browser's Web Push subscription (see src/server/webpush.ts). Stored so an inactive account with
 // no chat login can still be warned before deletion. The endpoint and keys are capabilities: only
 // an HMAC of the endpoint identifies the row, and the values are encrypted at rest.
 

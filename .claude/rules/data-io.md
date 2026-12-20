@@ -3,7 +3,7 @@ paths:
   - "src/lib/csv.ts"
   - "src/lib/zip.ts"
   - "src/services/importer.ts"
-  - "src/web/api/account.ts"
+  - "src/server/api/account.ts"
   - "test/csv.test.ts"
   - "test/importer.test.ts"
   - "test/zip.test.ts"
