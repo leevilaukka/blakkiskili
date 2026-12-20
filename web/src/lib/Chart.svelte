@@ -13,8 +13,8 @@
   import { fill as fillIn, T } from "#lib/i18n.svelte.ts";
   import { flip } from "svelte/animate";
   import { fade, slide } from "svelte/transition";
-  import type { ChartData } from "../../../shared/api.ts";
-  import { seriesColor } from "../../../shared/colors.ts";
+  import type { ChartData } from "#shared/api.ts";
+  import { seriesColor } from "#shared/colors.ts";
   import { clock, permille } from "./format.ts";
   import { haptic } from "./miniapp.ts";
   import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "./motion.ts";

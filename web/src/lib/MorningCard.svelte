@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { slide } from "svelte/transition";
-  import type { HangoverNight, HangoverRating } from "../../../shared/api.ts";
+  import type { HangoverNight, HangoverRating } from "#shared/api.ts";
   import { api, errorText } from "./api.ts";
   import { decimal1 } from "./format.ts";
   import { fill, T } from "./i18n.svelte.ts";

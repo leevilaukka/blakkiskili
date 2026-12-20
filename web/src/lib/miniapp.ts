@@ -13,7 +13,7 @@
 // Only Telegram's apps (phones, desktop) run the site. Telegram Web frames /tg, where cookies
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
 
-import { startPath } from "../../../shared/startapp.ts";
+import { startPath } from "#shared/startapp.ts";
 import { barColor, onThemeChange, setPlatformTheme } from "./theme.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";

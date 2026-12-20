@@ -1,6 +1,7 @@
 import adapter from "@sveltejs/adapter-static";
 import tailwindcss from "@tailwindcss/vite";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 // In development the app runs on :5173 and forwards /api to the bot's web server. Set
@@ -20,6 +21,14 @@ export default defineConfig({
       version: { pollInterval: 5 * 60_000 },
     }),
   ],
+  // The server's code the site shares: shared/ (the API's types, colours) as #shared, and the
+  // browser-safe src/lib as #core. Named in tsconfig.json too, for TypeScript and bun test.
+  resolve: {
+    alias: {
+      "#shared": fileURLToPath(new URL("../shared", import.meta.url)),
+      "#core": fileURLToPath(new URL("../src/lib", import.meta.url)),
+    },
+  },
   // Chromecast and TV browsers run old Chromium (the cast receiver page crashed on `??=`): compile down.
   // Source maps are written but not linked from the scripts ("hidden") and never served
   // (src/web/static.ts): only the server reads them, to turn browsers' error reports back into

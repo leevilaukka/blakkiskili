@@ -4,7 +4,7 @@
   // their own copy of the page), showing only their own account's quick drinks. The rest of the
   // channel just sees the chart change.
   import { onMount } from "svelte";
-  import type { ActivityDrinkItem, ActivityDrinkRequest, ActivityDrinks, PresetItem } from "../../../shared/api.ts";
+  import type { ActivityDrinkItem, ActivityDrinkRequest, ActivityDrinks, PresetItem } from "#shared/api.ts";
   import { activityDrinks, activityLog, activityUndo } from "#lib/activity.ts";
   import { ApiError, errorText } from "#lib/api.ts";
   import { decimal1, permille } from "#lib/format.ts";

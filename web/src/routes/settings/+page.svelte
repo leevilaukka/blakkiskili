@@ -5,7 +5,7 @@
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "../../../../shared/api.ts";
+  import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { saveBlob, saveFile } from "#lib/download.ts";
   import { cached, keep } from "#lib/cache.ts";

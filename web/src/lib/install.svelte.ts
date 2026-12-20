@@ -11,7 +11,7 @@
 // What the server is told (src/web/api/app.ts, the privacy text says so): that this session was
 // opened in the installed app's window, and the popup's events as daily counts without who.
 
-import type { AppInstallEvent, AppInstallMethod, AppInstallSource } from "../../../shared/api.ts";
+import type { AppInstallEvent, AppInstallMethod, AppInstallSource } from "#shared/api.ts";
 import { api } from "./api.ts";
 import { session } from "./session.svelte.ts";
 

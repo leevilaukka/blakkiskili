@@ -12,7 +12,7 @@
   //   bg=transparent    transparent background, for an overlay
   //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
   import { onMount } from "svelte";
-  import type { ScreenView } from "../../../../shared/api.ts";
+  import type { ScreenView } from "#shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";

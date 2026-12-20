@@ -6,7 +6,7 @@
   import { flip } from "svelte/animate";
   import { scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
-  import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, MixItem, Mixes, PresetItem, ProductItem } from "../../../../shared/api.ts";
+  import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, MixItem, Mixes, PresetItem, ProductItem } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";

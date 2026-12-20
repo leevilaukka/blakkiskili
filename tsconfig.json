@@ -25,7 +25,14 @@
     // Some stricter flags (disabled by default)
     "noUnusedLocals": false,
     "noUnusedParameters": false,
-    "noPropertyAccessFromIndexSignature": false
+    "noPropertyAccessFromIndexSignature": false,
+
+    // The website's names for the code it shares with the server (web/vite.config.ts), for the
+    // website's modules the tests import
+    "paths": {
+      "#shared/*": ["./shared/*"],
+      "#core/*": ["./src/lib/*"]
+    }
   },
   "exclude": ["node_modules", "web", "data", "backups"]
 }

@@ -1,7 +1,7 @@
 // The year review's pieces that aren't markup (routes/year): which cards a year gets, the drinker
 // type, and the dates and numbers as shown. No runes or DOM, so bun's tests can import it.
 
-import type { DrinkKind, YearReview } from "../../../shared/api.ts";
+import type { DrinkKind, YearReview } from "#shared/api.ts";
 import yearTexts from "./i18n/year.ts";
 
 export type PersonaId = "rare" | "loyal" | "explorer" | "weekend" | "owl" | "early" | "steady";

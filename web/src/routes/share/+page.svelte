@@ -16,7 +16,7 @@
   import Icon from "#lib/Icon.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
   import { takeSharedPhoto } from "#lib/sharedphoto.ts";
-  import { parseShared, type Shared } from "../../../../src/lib/sharetarget.ts";
+  import { parseShared, type Shared } from "#core/sharetarget.ts";
 
   const params = page.url.searchParams;
   const photo = params.get("kuva"); // "1" waiting on this phone, "lost" never arrived

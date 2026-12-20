@@ -4,7 +4,7 @@
   // storing data on the receiver), so the updates are read with it as a Bearer token, as in the
   // Discord Activity. Registered in the Cast console as <origin>/cast (RUNBOOK §11).
   import { onMount } from "svelte";
-  import type { ScreenView } from "../../../../shared/api.ts";
+  import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/activity.ts";
   import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
   import Chart from "#lib/Chart.svelte";

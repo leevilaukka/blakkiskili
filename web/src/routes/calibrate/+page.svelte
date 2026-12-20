@@ -3,7 +3,7 @@
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { onMount } from "svelte";
-  import type { BacModelChoice, BacUnit, CalibrationComparison, CalibrationView, ErrorStats, ObservationItem, ObservationRequest } from "../../../../shared/api.ts";
+  import type { BacModelChoice, BacUnit, CalibrationComparison, CalibrationView, ErrorStats, ObservationItem, ObservationRequest } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import CalibrationPlot, { type PlotPoint } from "#lib/CalibrationPlot.svelte";
   import { clock, permille } from "#lib/format.ts";

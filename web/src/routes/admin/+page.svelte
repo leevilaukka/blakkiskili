@@ -3,7 +3,7 @@
   import ErrorToast from "#lib/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { AdminAccount, AdminAdder, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "../../../../shared/api.ts";
+  import type { AdminAccount, AdminAdder, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock, date } from "#lib/format.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";

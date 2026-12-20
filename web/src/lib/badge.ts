@@ -9,7 +9,7 @@
 // or taken back, and when the home page's live estimate changes, and it clears itself at the
 // sober time while the app is open. Closed, it keeps the last number until the app is opened again.
 
-import type { Dashboard } from "../../../shared/api.ts";
+import type { Dashboard } from "#shared/api.ts";
 import { api } from "./api.ts";
 import { standalone } from "./install.svelte.ts";
 

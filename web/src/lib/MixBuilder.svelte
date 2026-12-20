@@ -5,9 +5,9 @@
   to the page (`onsaved`), and `log` when it should be logged at once too.
 -->
 <script lang="ts">
-  import type { MixItem, MixPartItem, Mixes, ProductItem } from "../../../shared/api.ts";
-  import { MIX_LIMITS, mixTotals } from "../../../src/lib/mix.ts";
-  import { toStandardDrinks } from "../../../src/lib/units.ts";
+  import type { MixItem, MixPartItem, Mixes, ProductItem } from "#shared/api.ts";
+  import { MIX_LIMITS, mixTotals } from "#core/mix.ts";
+  import { toStandardDrinks } from "#core/units.ts";
   import { api, errorText } from "./api.ts";
   import { ask } from "./confirm.svelte.ts";
   import { decimal1, plainNumber } from "./format.ts";

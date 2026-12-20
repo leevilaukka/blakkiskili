@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fadeIn } from "./fadein.ts";
   // A group's Telegram photo or Discord server icon, or its platform's icon when there is none.
-  import type { GroupSummary } from "../../../shared/api.ts";
+  import type { GroupSummary } from "#shared/api.ts";
   import Icon from "#lib/Icon.svelte";
 
   let { group, large = false }: { group: Pick<GroupSummary, "id" | "kind" | "photo">; large?: boolean } = $props();

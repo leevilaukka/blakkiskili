@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { seriesColor } from "../../../shared/colors.ts";
+  import { seriesColor } from "#shared/colors.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
 
   let {

@@ -10,7 +10,7 @@ paths:
 
 ## Svelte and TypeScript
 
-- SvelteKit 3 has no `$lib`: use `#lib/...`.
+- SvelteKit 3 has no `$lib`: use `#lib/...`. The server's code the site shares is `#shared/...` (`shared/`: the API's types, colours, `startapp`) and `#core/...` (the browser-safe `src/lib`, `local-accounts.md`), never a `../../..` path. Those two are named in `web/vite.config.ts` and both tsconfigs (package.json `imports` can't point outside `web/`).
 - Web has TypeScript 5 (SvelteKit needs its JS API); the root has 7 and excludes `web/`.
 - API calls go through `#lib/api.ts`; a local account's calls go to the browser (`local-accounts.md`).
 - Every text on screen comes from `T` (`#lib/i18n.svelte.ts`), in Finnish and English; dates and numbers through `#lib/format.ts`, `#lib/fidate.ts` or `intlLocale()`, never a fixed `"fi-FI"` (`languages.md`). The Finnish names below (Juo, Asetukset, "Ladataan…") are the Finnish texts.

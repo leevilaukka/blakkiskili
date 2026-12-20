@@ -2,7 +2,7 @@
   import { fadeIn } from "./fadein.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import type { Snippet } from "svelte";
-  import type { ProductItem } from "../../../shared/api.ts";
+  import type { ProductItem } from "#shared/api.ts";
   import { decimal1, plainNumber } from "#lib/format.ts";
 
   let {

@@ -2,7 +2,7 @@
 // routes a call here while the person uses a local account; calls with no local meaning (groups,
 // screen links, data import…) answer "local_only" there instead.
 
-import type { LogDrinkRequest, Me, MixRequest, ServingDrink } from "../../../../shared/api.ts";
+import type { LogDrinkRequest, Me, MixRequest, ServingDrink } from "#shared/api.ts";
 import { lang } from "#lib/i18n.svelte.ts";
 import * as core from "./core.ts";
 import { clearLocal, loadLocal, mutate } from "./store.ts";

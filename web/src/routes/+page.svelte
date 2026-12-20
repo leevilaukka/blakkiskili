@@ -8,7 +8,7 @@
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import type { Dashboard } from "../../../shared/api.ts";
+  import type { Dashboard } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { session } from "#lib/session.svelte.ts";

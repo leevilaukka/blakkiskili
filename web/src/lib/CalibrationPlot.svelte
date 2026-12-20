@@ -17,7 +17,7 @@
   // shape (square: still absorbing, circle: eliminating, ring: estimate 0), with a legend. A dot
   // shows its numbers on hover, tap or the arrow keys; the measurement list on the page is the
   // table view. Above zero on the time chart the estimate was higher (the page's caption says so).
-  import { seriesColor } from "../../../shared/colors.ts";
+  import { seriesColor } from "#shared/colors.ts";
   import { intlLocale, T } from "#lib/i18n.svelte.ts";
   import { permille } from "./format.ts";
   import { bounceOut, cubicOut } from "svelte/easing";

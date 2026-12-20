@@ -11,7 +11,7 @@
   // the page, whose data it shows.
   import { mount, onDestroy, unmount, untrack } from "svelte";
   import { T } from "#lib/i18n.svelte.ts";
-  import type { ChartData } from "../../../shared/api.ts";
+  import type { ChartData } from "#shared/api.ts";
   import FloatView from "./FloatView.svelte";
   import Icon from "./Icon.svelte";
 

@@ -11,7 +11,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
-  import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "../../../shared/api.ts";
+  import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { keep } from "#lib/cache.ts";
   import { drinkNote, pendingNote, settleNote } from "#lib/drinknote.svelte.ts";

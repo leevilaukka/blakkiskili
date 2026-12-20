@@ -8,7 +8,7 @@
   import { session } from "#lib/session.svelte.ts";
   import { dimBars } from "#lib/theme.ts";
   import { T } from "#lib/i18n.svelte.ts";
-  import type { AppInstallMethod } from "../../../shared/api.ts";
+  import type { AppInstallMethod } from "#shared/api.ts";
 
   let dialog = $state<HTMLDialogElement>();
   // Fixed while open: the held event is used up by the button, which would switch the view.

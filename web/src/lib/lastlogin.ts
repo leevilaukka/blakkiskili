@@ -5,7 +5,7 @@
 // leave for the provider's page and come back as /login#signedin (or to /signup for a login with
 // no account), which doesn't say which one: the choice waits in sessionStorage until then.
 
-import type { LoginProvider } from "../../../shared/api.ts";
+import type { LoginProvider } from "#shared/api.ts";
 
 const KEY = "kili-last-login";
 const PENDING = "kili-login-pending";

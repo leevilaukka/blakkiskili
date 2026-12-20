@@ -56,7 +56,7 @@ import type {
   ResearchConsentView,
   YearReview,
   YearReviewEvent,
-} from "../../../shared/api.ts";
+} from "#shared/api.ts";
 import { localApi } from "./local/backend.ts";
 import { LocalError } from "./local/core.ts";
 import { session } from "./session.svelte.ts";

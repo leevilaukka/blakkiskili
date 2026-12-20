@@ -4,7 +4,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import type { JamPreview } from "../../../../../shared/api.ts";
+  import type { JamPreview } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { dayClock } from "#lib/format.ts";
   import Icon from "#lib/Icon.svelte";

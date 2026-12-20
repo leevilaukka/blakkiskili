@@ -5,7 +5,7 @@
   import { goto } from "$app/navigation";
   import { onRefresh } from "#lib/refresh.svelte.ts";
   import { onMount } from "svelte";
-  import type { GroupSummary } from "../../../../shared/api.ts";
+  import type { GroupSummary } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import GroupAvatar from "#lib/GroupAvatar.svelte";
@@ -13,7 +13,7 @@
   import { setMoving } from "#lib/local/migrate.ts";
   import { session } from "#lib/session.svelte.ts";
   import { canScanQr, scanQr } from "#lib/miniapp.ts";
-  import { startPath } from "../../../../shared/startapp.ts";
+  import { startPath } from "#shared/startapp.ts";
 
   function startMove() {
     setMoving(true);

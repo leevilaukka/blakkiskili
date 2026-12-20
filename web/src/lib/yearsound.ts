@@ -9,7 +9,7 @@
  * the context stays suspended and nothing is heard. On iPhones the ring/silent switch mutes it,
  * as it does other web page sounds.
  */
-import type { DrinkKind, YearReview } from "../../../shared/api.ts";
+import type { DrinkKind, YearReview } from "#shared/api.ts";
 import { change, dayDate, holidayOf, persona, pie, PIZZA_KCAL, type PersonaId, type SlideId } from "#lib/year.ts";
 
 const STORAGE_KEY = "kili-year-sound";

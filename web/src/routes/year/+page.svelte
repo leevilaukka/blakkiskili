@@ -11,7 +11,7 @@
   import { onMount, untrack } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { YearReview, YearReviewEvent } from "../../../../shared/api.ts";
+  import type { YearReview, YearReviewEvent } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import CountUp from "#lib/CountUp.svelte";

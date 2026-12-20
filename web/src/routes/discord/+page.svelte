@@ -11,7 +11,7 @@
   // invite others to it with Discord's own invite dialog ("Kutsu").
   import { DiscordSDK } from "@discord/embedded-app-sdk";
   import { onMount } from "svelte";
-  import type { PresetItem, ScreenView } from "../../../../shared/api.ts";
+  import type { PresetItem, ScreenView } from "#shared/api.ts";
   import ActivityDrinks from "#lib/ActivityDrinks.svelte";
   import { activitySession, screenWith, watchScreen, type WatchStatus } from "#lib/activity.ts";
   import { api, ApiError } from "#lib/api.ts";

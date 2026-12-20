@@ -6,7 +6,7 @@
   // kind, name, size of one can or bottle, ABV and optionally energy. Shared with everyone.
   // `save` sends it: the barcode route from BarcodePanel, the admin route from /admin; its error
   // is shown here.
-  import type { CustomKind, CustomProductItem, CustomProductRequest } from "../../../shared/api.ts";
+  import type { CustomKind, CustomProductItem, CustomProductRequest } from "#shared/api.ts";
   import { errorText } from "#lib/api.ts";
   import { holdClose } from "#lib/miniapp.ts";
 

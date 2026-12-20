@@ -1,7 +1,7 @@
 // The morning after (src/lib/hangover.ts on the server): the faces of the five ratings, and a
 // night's name for the page and the home page's card.
 
-import type { HangoverRating } from "../../../shared/api.ts";
+import type { HangoverRating } from "#shared/api.ts";
 import { intlLocale } from "./i18n.svelte.ts";
 
 /** 0 fine … 4 awful, as the ratings' texts (T.hangovers.ratings) go. */

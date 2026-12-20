@@ -1,6 +1,6 @@
 <script lang="ts">
   import ErrorToast from "#lib/ErrorToast.svelte";
-  import type { DocBlock, DocPage } from "../../../shared/api.ts";
+  import type { DocBlock, DocPage } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { lang, T } from "#lib/i18n.svelte.ts";
 

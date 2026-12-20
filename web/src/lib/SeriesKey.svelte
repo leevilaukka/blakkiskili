@@ -3,7 +3,7 @@
   scoreboard shows it on each row when the board takes the legend's place. Sized by the text.
 -->
 <script lang="ts" module>
-  import type { ChartLine } from "../../../shared/api.ts";
+  import type { ChartLine } from "#shared/api.ts";
 
   /**
    * Each name's colour slot, for the board's keys. A screen's rows carry no member handle (only a
@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { seriesColor } from "../../../shared/colors.ts";
+  import { seriesColor } from "#shared/colors.ts";
 
   let { slot }: { slot: number } = $props();
 </script>

@@ -7,7 +7,7 @@
 // signs in, the page that ends the sign-in calls finishMove(). The flag is in sessionStorage so it
 // survives the redirect to Google, Microsoft or Telegram and back, but not a closed tab.
 
-import type { LocalImportResult } from "../../../../shared/api.ts";
+import type { LocalImportResult } from "#shared/api.ts";
 import { fill, T } from "../i18n.svelte.ts";
 import { api } from "../api.ts";
 import { me as localMe, type LocalData } from "./core.ts";

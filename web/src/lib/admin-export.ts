@@ -1,8 +1,8 @@
 // The admin page's metrics and its CSV and Excel export, in the language on screen. Reads its texts
 // straight from the admin area (not `T`, which needs Svelte's runes) so bun's tests can import it.
-import type { AdminView, Locale } from "../../../shared/api.ts";
-import { toCsv } from "../../../src/lib/csv.ts";
-import { distribution, type Distribution } from "../../../src/lib/distribution.ts";
+import type { AdminView, Locale } from "#shared/api.ts";
+import { toCsv } from "#core/csv.ts";
+import { distribution, type Distribution } from "#core/distribution.ts";
 import admin from "./i18n/admin.ts";
 
 export interface AdminMetric extends Distribution {

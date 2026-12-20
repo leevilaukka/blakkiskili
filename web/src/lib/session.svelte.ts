@@ -1,4 +1,4 @@
-import type { AnnouncementView, Me } from "../../../shared/api.ts";
+import type { AnnouncementView, Me } from "#shared/api.ts";
 
 /**
  * Who is signed in. `ready` turns true once the first /api/me answer is in. `local`: a local

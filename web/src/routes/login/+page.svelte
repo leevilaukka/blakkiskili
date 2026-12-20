@@ -3,7 +3,7 @@
   import { fill, lang, setLocale, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { LoginProvider } from "../../../../shared/api.ts";
+  import type { LoginProvider } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/announcements.ts";
   import Icon from "#lib/Icon.svelte";

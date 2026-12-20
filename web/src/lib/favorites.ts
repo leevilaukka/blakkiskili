@@ -1,4 +1,4 @@
-import type { FavoriteItem } from "../../../shared/api.ts";
+import type { FavoriteItem } from "#shared/api.ts";
 
 /**
  * The favourite a logged drink is already pinned as, if any. The server pins the same description

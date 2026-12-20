@@ -14,7 +14,7 @@
  * Nothing that runs inside a $effect may read this module's state before its first await, or the
  * effect reruns whenever it changes: that is how the layout once called flush in a loop.
  */
-import type { DrinkItem, LogDrinkRequest } from "../../../shared/api.ts";
+import type { DrinkItem, LogDrinkRequest } from "#shared/api.ts";
 import { fill, T } from "./i18n.svelte.ts";
 import { api, ApiError, errorText } from "./api.ts";
 import { showNote } from "./drinknote.svelte.ts";

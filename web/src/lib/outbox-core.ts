@@ -10,7 +10,7 @@
 //   go at once, and a pass that gets through resets it;
 // - across tabs and the service worker, one pass holds a lock (Web Locks, where there are).
 
-import type { LogDrinkRequest } from "../../../shared/api.ts";
+import type { LogDrinkRequest } from "#shared/api.ts";
 
 /** A drink waiting in this browser's IndexedDB (#lib/outbox-store.ts). */
 export interface QueuedDrink {

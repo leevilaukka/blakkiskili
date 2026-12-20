@@ -5,12 +5,12 @@
 // code (src/lib/alcomath.ts, chart.ts), so a local account sees exactly the numbers the server would
 // show. No DOM or storage here: test/localcore.test.ts runs it against the server's answers.
 
-import { calculateEbac } from "../../../../src/lib/alcomath.ts";
-import { findPreset, presetName } from "../../../../src/lib/catalog.ts";
-import { buildChartData } from "../../../../src/lib/chart.ts";
-import { checkMix, MAX_MIXES, mixTotals, type MixRecipe } from "../../../../src/lib/mix.ts";
-import { yearOf, yearReview, yearsWithDrinks } from "../../../../src/lib/yearreview.ts";
-import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../../../src/lib/units.ts";
+import { calculateEbac } from "#core/alcomath.ts";
+import { findPreset, presetName } from "#core/catalog.ts";
+import { buildChartData } from "#core/chart.ts";
+import { checkMix, MAX_MIXES, mixTotals, type MixRecipe } from "#core/mix.ts";
+import { yearOf, yearReview, yearsWithDrinks } from "#core/yearreview.ts";
+import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "#core/units.ts";
 import type {
   ChartData,
   Dashboard,
@@ -25,7 +25,7 @@ import type {
   Mixes,
   ServingDrink,
   YearReview,
-} from "../../../../shared/api.ts";
+} from "#shared/api.ts";
 
 /** The same limits as the server's (services/drinks.ts, favorites.ts, api/drinks.ts). */
 export const SESSION_GAP_MS = 6 * HOUR_MS;

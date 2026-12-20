@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { HangoverNight, HangoverRating, HangoverView } from "../../../../shared/api.ts";
+  import type { HangoverNight, HangoverRating, HangoverView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import ErrorToast from "#lib/ErrorToast.svelte";

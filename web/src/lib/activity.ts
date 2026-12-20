@@ -4,7 +4,7 @@
 // EventSource can't send headers, so the live updates are read from a fetch body; if Discord's
 // proxy holds the stream back, the page polls instead.
 
-import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "../../../shared/api.ts";
+import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "#shared/api.ts";
 import { ApiError, responseError } from "./api.ts";
 
 /** Exchanges the Embedded App SDK's authorize code for a screen token (src/web/api/discord.ts). */

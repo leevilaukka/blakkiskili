@@ -10,9 +10,9 @@
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import type { ChartData, DrinkItem, DrinkLog, FavoriteItem, HangoverRating } from "../../../../shared/api.ts";
-  import { ASK_AFTER_MS, nightOf, RECENT_DAYS } from "../../../../src/lib/hangover.ts";
-  import { DAY_MS } from "../../../../src/lib/units.ts";
+  import type { ChartData, DrinkItem, DrinkLog, FavoriteItem, HangoverRating } from "#shared/api.ts";
+  import { ASK_AFTER_MS, nightOf, RECENT_DAYS } from "#core/hangover.ts";
+  import { DAY_MS } from "#core/units.ts";
   import { FACES, RATINGS } from "#lib/mornings.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";

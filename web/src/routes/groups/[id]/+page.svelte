@@ -11,7 +11,7 @@
   import { flip } from "svelte/animate";
   import { backOut } from "svelte/easing";
   import { fly } from "svelte/transition";
-  import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "../../../../../shared/api.ts";
+  import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";

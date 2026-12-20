@@ -4,7 +4,7 @@
   // What a suspended account sees instead of the site (an admin's restriction "all",
   // src/services/restrictions.ts): the API answers it only for its data, signing out and deletion.
   import { goto } from "$app/navigation";
-  import type { MeRestriction } from "../../../shared/api.ts";
+  import type { MeRestriction } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { saveFile } from "#lib/download.ts";
   import { clock, date } from "#lib/format.ts";

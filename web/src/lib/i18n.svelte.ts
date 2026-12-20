@@ -2,7 +2,7 @@
 // or its languages. `T.area.key` reads the text in the language in force and is reactive, so read
 // it where it is shown (markup, $derived), not into a constant at the top of a script.
 
-import type { Locale } from "../../../shared/api.ts";
+import type { Locale } from "#shared/api.ts";
 import { AREAS, type Texts } from "./i18n/index.ts";
 
 export type { Locale };
