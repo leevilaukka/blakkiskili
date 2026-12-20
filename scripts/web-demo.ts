@@ -104,6 +104,49 @@ for (const night of services.hangovers.nights(demo).filter((n) => n.drinks > 0).
 const friend = services.accounts.register({ platform: "telegram", platformUserId: 2 }, { name: "kaveri", fullName: "Kaveri K", weight: 62, height: 168, gender: "nainen" }).profile;
 for (const ago of [150, 90, 40]) services.drinks.add(friend.id, findPreset("w16")!.mg, findPreset("w16")!.name, { at: now - ago * MINUTE_MS, kcal: 90 });
 
+// A second account whose year review differs from the demo's in every way its sounds follow
+// (#lib/yearsound.ts): afternoon nights midweek ("early" instead of "owl"), wine, sparkling and
+// cider, nothing from 2 January to 19 March (a long break, silent months), the biggest night on
+// Vappu, the latest drink at 22:15, and half as much as the year before.
+const wineLover = services.accounts.register({ platform: "telegram", platformUserId: 3 }, { name: "viinitar", fullName: "Viinitär", weight: 64, height: 170, gender: "nainen" }).profile;
+{
+  let seed = 11;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const menu = [
+    { mg: alcoholMgFromClPercent(16, 13), name: "🍷 Punaviini (16 cl)", kcal: 130 },
+    { mg: alcoholMgFromClPercent(12, 12), name: "🍷 Valkoviini (12 cl)", kcal: 90 },
+    { mg: alcoholMgFromClPercent(12, 11.5), name: "🥂 Kuohuviini (12 cl)", kcal: 85 },
+    { mg: alcoholMgFromClPercent(33, 4.7), name: "🍏 Päärynäsiideri (33 cl)", kcal: 150 },
+    { mg: alcoholMgFromClPercent(4, 40), name: "🥃 Konjakki (4 cl)", kcal: 100 },
+  ];
+  const pick = () => menu[Math.min(menu.length - 1, Math.floor(random() ** 1.3 * menu.length))]!;
+  const night = (start: Date, count: number, gapMin = 50, chosen?: (typeof menu)[number][]) => {
+    for (let i = 0; i < count; i++) {
+      const at = start.getTime() + i * gapMin * MINUTE_MS;
+      if (at >= now - 60 * MINUTE_MS) return;
+      const d = chosen?.[i % chosen.length] ?? pick();
+      services.drinks.add(wineLover.id, Math.round(d.mg), d.name, { at, kcal: d.kcal });
+    }
+  };
+  const today = new Date(now);
+  // the year /year opens on: this one in December, else the last
+  const year = today.getMonth() === 11 ? today.getFullYear() : today.getFullYear() - 1;
+  const days = (y: number, from: Date, to: Date, perWeek: number, drinks: [number, number]) => {
+    for (const d = new Date(from); d < to; d.setDate(d.getDate() + 1)) {
+      if (![0, 3, 4].includes(d.getDay()) || random() > perWeek / 3) continue; // Sun, Wed, Thu
+      const start = new Date(y, d.getMonth(), d.getDate(), 14 + Math.floor(random() * 3), Math.floor(random() * 60));
+      night(start, drinks[0] + Math.floor(random() * (drinks[1] - drinks[0] + 1)));
+    }
+  };
+  // the year before: twice as many nights, more each
+  days(year - 1, new Date(year - 1, 0, 3), new Date(year - 1, 11, 31), 2, [3, 6]);
+  // this year
+  night(new Date(year, 0, 1, 15, 0), 2, 60, [menu[2]!]);
+  days(year, new Date(year, 2, 20), new Date(year, 11, 31), 1, [2, 4]);
+  night(new Date(year, 4, 1, 12, 30), 9, 60, [menu[2]!, menu[2]!, menu[1]!, menu[3]!]); // Vappu
+  night(new Date(year, 5, 19, 18, 15), 5, 60, [menu[0]!]); // Midsummer Eve, last at 22:15
+}
+
 // Two more people and a web group of everyone, with a screen link and a spare invite
 const extra = ["Aino Virtanen", "Eero Korhonen", "Sanna Mäkelä"].map((fullName, i) =>
   services.accounts.register({ platform: "telegram", platformUserId: 10 + i }, { name: fullName.split(" ")[0]!.toLowerCase(), fullName, weight: 60 + i * 10, height: 165 + i * 6, gender: i === 1 ? "mies" : "nainen" }).profile,
@@ -134,5 +177,9 @@ startWebServer({
 });
 const { token } = services.webSessions.createLoginLink(demo.id, services.identities.key({ platform: "telegram", platformUserId: 1 }));
 console.log(`\nSign in (valid for ${(10 * MINUTE_MS) / MINUTE_MS} minutes, once):\n  ${origin}/login#t=${token}\n`);
+{
+  const second = services.webSessions.createLoginLink(wineLover.id, services.identities.key({ platform: "telegram", platformUserId: 3 })).token;
+  console.log(`A second account, with a different year at /year (its sounds differ on every card):\n  ${origin}/login#t=${second}\n`);
+}
 if (screen !== "limit") console.log(`Event screen of "Demoryhmä" (needs no sign-in):\n  ${origin}/screen#t=${screen.token}\n`);
 console.log(`Invite to "Demoryhmä" (for a second account):\n  ${origin}/join#c=${join.code}\n`);

@@ -5,9 +5,10 @@
   the right goes on, on the left back; holding pauses, and each card moves on by itself after
   SLIDE_MS (not with less motion, where the person taps). The last card sums it up and can be
   shared as a picture drawn in the browser (#lib/yearcard.ts). No money and no ‰: see yearreview.ts.
+  Sound effects, off until turned on with the speaker button, are #lib/yearsound.ts.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { YearReview, YearReviewEvent } from "../../../../shared/api.ts";
@@ -23,6 +24,7 @@
   import { showError } from "#lib/toasts.svelte.ts";
   import { change, dayDate, KIND_COLORS, KIND_EMOJI, markSeen, persona, pie, PIZZA_KCAL, quipOf, slidesOf, yearOver, type SlideId } from "#lib/year.ts";
   import { drawYearCard } from "#lib/yearcard.ts";
+  import { YearSound } from "#lib/yearsound.ts";
 
   const SLIDE_MS = 7000;
   /** The drink-type ring: radius and length in the SVG's units (viewBox 0 0 200 200). */
@@ -76,6 +78,26 @@
     }
   }
   onMount(() => void load(year, !page.url.searchParams.has("y")));
+
+  // Each card's sound cue, once as it comes on screen (a fresh answer for the same card doesn't
+  // replay it). Nothing is heard until a tap or key has unlocked the audio (the window's capture
+  // listeners below, which run before the tap turns the card).
+  const sound = new YearSound();
+  let soundOn = $state(sound.enabled);
+  onMount(() => () => sound.close());
+  let heardIndex = 0;
+  $effect(() => {
+    const s = slide;
+    void year;
+    untrack(() => {
+      if (s && review) sound.card(s, review, { index, back: index < heardIndex, still, quip: quip !== null });
+      heardIndex = index;
+    });
+  });
+  function toggleSound() {
+    soundOn = !soundOn;
+    sound.set(soundOn);
+  }
 
   // Counted for the admin page as daily totals without who (POST /api/year/:year/event): once per
   // browser, year and event, which this browser remembers itself. Only years with drinks, and only
@@ -250,8 +272,13 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
-<svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
+<svelte:window {onkeydown} onpointerupcapture={() => sound.unlock()} ontouchendcapture={() => sound.unlock()} onkeydowncapture={() => sound.unlock()} />
+<svelte:document
+  onvisibilitychange={() => {
+    hidden = document.hidden;
+    sound.setHidden(hidden);
+  }}
+/>
 <svelte:head><title>{T.year.title} · Bläkkiskili</title></svelte:head>
 
 <div class="fixed inset-0 z-[35] overflow-hidden bg-[#1a0003] text-white select-none" role="region" aria-label={T.year.title} aria-roledescription="carousel">
@@ -304,6 +331,11 @@
             <span class="text-base leading-none font-bold" aria-hidden="true">{paused ? "▶" : "❚❚"}</span>
           </button>
         {/if}
+      {/if}
+      {#if slides.length > 1}
+        <button class="pointer-events-auto grid size-10 place-items-center rounded-full text-white hover:bg-white/15" onclick={toggleSound} aria-label={T.year.sound} aria-pressed={soundOn}>
+          <Icon name={soundOn ? "volume" : "volume-off"} />
+        </button>
       {/if}
       <button class="pointer-events-auto grid size-10 place-items-center rounded-full text-white hover:bg-white/15" onclick={close} aria-label={T.year.close}>
         <Icon name="x" />
