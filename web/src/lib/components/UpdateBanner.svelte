@@ -8,7 +8,7 @@
   import { updated } from "$app/state";
   import { T } from "#lib/i18n.svelte.ts";
   import { onMount } from "svelte";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
 
   let { swUpdated = false }: { swUpdated?: boolean } = $props();
   let closed = $state(false);

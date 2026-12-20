@@ -4,14 +4,14 @@
 </script>
 
 <script lang="ts">
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { T } from "#lib/i18n.svelte.ts";
   // Three ways to give a barcode: the camera (read live), a photo, or the digits typed. Images
   // are read in the browser (#lib/barcode.ts); only the number is handed on.
   import { onDestroy, tick } from "svelte";
   import { plausibleBarcode, readFrame, readPhoto, warmUpDecoder } from "#lib/barcode.ts";
   import { mainBackCamera, nextCamera } from "#lib/camera.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
 
   let { onCode, disabled = false }: { onCode: (ean: string) => void; disabled?: boolean } = $props();

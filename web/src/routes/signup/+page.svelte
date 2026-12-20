@@ -1,11 +1,11 @@
 <script lang="ts">
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import type { Gender, LoginPlatform } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { fill, lang, T } from "#lib/i18n.svelte.ts";
   import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/logins.ts";
   import { rememberLogin } from "#lib/lastlogin.ts";

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { T } from "#lib/i18n.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";

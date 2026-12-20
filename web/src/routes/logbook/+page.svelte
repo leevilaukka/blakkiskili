@@ -3,7 +3,7 @@
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { drinksKey } from "#lib/prefetch.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -17,18 +17,18 @@
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { clock, decimal1 } from "#lib/format.ts";
-  import Chart from "#lib/Chart.svelte";
+  import Chart from "#lib/components/Chart.svelte";
   import { favoriteOf } from "#lib/favorites.ts";
   import { haptic } from "#lib/miniapp.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { replay, sparkle } from "#lib/sparkle.ts";
-  import Icon from "#lib/Icon.svelte";
-  import Stat from "#lib/Stat.svelte";
-  import Sheet from "#lib/Sheet.svelte";
+  import Icon from "#lib/components/Icon.svelte";
+  import Stat from "#lib/components/Stat.svelte";
+  import Sheet from "#lib/components/Sheet.svelte";
   import { pendingNote, settleNote, showNote } from "#lib/drinknote.svelte.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
-  import SwipeRow from "#lib/SwipeRow.svelte";
-  import TextField from "#lib/TextField.svelte";
+  import SwipeRow from "#lib/components/SwipeRow.svelte";
+  import TextField from "#lib/components/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { blurOnEnter } from "#lib/keyboard.ts";
 
@@ -151,7 +151,7 @@
     }
   }
 
-  // pulled down in the app (#lib/PullToRefresh.svelte): the same filter again
+  // pulled down in the app (#lib/components/PullToRefresh.svelte): the same filter again
   $effect(() => onRefresh(() => load(filter)));
   // a drink logged or taken back elsewhere (the tab bar's quick drinks, the note's Kumoa)
   onMount(() => {

@@ -9,10 +9,10 @@
   import type { HangoverNight, HangoverRating, HangoverView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { decimal1, permille } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
   import { FACES, nightName, RATINGS } from "#lib/mornings.ts";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";

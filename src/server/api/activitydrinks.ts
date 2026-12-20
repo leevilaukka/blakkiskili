@@ -1,4 +1,4 @@
-// Logging drinks from the Discord Activity (web/src/lib/ActivityDrinks.svelte). The Activity's
+// Logging drinks from the Discord Activity (web/src/lib/components/ActivityDrinks.svelte). The Activity's
 // token (api/discord.ts) was made for one Discord user, so with it that person may see their own
 // quick drinks, log one and take it back. Nothing else of the account: no logbook, body data or
 // settings, and an ordinary screen link can do none of this.

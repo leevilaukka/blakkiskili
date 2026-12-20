@@ -1,7 +1,7 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { scale } from "svelte/transition";
@@ -15,15 +15,15 @@
   import { favoriteOf } from "#lib/favorites.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { replay, sparkle } from "#lib/sparkle.ts";
-  import BarcodePanel from "#lib/BarcodePanel.svelte";
-  import MixBuilder from "#lib/MixBuilder.svelte";
+  import BarcodePanel from "#lib/components/BarcodePanel.svelte";
+  import MixBuilder from "#lib/components/MixBuilder.svelte";
   import { dayAndTime } from "#lib/fidate.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { ask } from "#lib/confirm.svelte.ts";
   import { hold } from "#lib/hold.ts";
   import { haptic } from "#lib/miniapp.ts";
-  import ProductCard from "#lib/ProductCard.svelte";
-  import TextField from "#lib/TextField.svelte";
+  import ProductCard from "#lib/components/ProductCard.svelte";
+  import TextField from "#lib/components/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { blurOnEnter } from "#lib/keyboard.ts";
   import { page } from "$app/state";
@@ -92,7 +92,7 @@
   };
   /** The latest drink's favourite, when it is pinned already: its star is filled and takes it off. */
   const lastFavorite = $derived(last ? favoriteOf(last, favorites) : null);
-  // Mixed drinks (#lib/MixBuilder.svelte): a section of their own once there is one; the builder
+  // Mixed drinks (#lib/components/MixBuilder.svelte): a section of their own once there is one; the builder
   // opens from it, from Oma juoma, or by holding a mix (to edit it).
   let mixes = $state<MixItem[]>(cached("mixes") ?? []);
   let maxMixes = $state(20);
@@ -434,7 +434,7 @@
     <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label={T.log.undo_last} title={T.log.undo_last}><Icon name="undo" /> <span class="max-[40rem]:hidden">{T.log.undo_last}</span></button>
   </div>
 
-  <!-- What was logged shows in the note above the tab bar (#lib/DrinkNote.svelte, in the layout). -->
+  <!-- What was logged shows in the note above the tab bar (#lib/components/DrinkNote.svelte, in the layout). -->
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if shared}

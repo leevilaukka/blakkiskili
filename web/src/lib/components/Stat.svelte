@@ -1,6 +1,6 @@
 <script lang="ts">
   // A number tile: small label over a big value, with an optional unit and a line under it. With
-  // `format`, a number counts to its new value (#lib/CountTo.svelte) and screen readers get only
+  // `format`, a number counts to its new value (#lib/components/CountTo.svelte) and screen readers get only
   // the final value.
   import CountTo from "./CountTo.svelte";
 

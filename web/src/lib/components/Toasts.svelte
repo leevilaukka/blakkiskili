@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { T } from "#lib/i18n.svelte.ts";
-  import { dismissToast, toasts } from "./toasts.svelte.ts";
+  import { dismissToast, toasts } from "#lib/toasts.svelte.ts";
 </script>
 
 <!-- At the top, clear of the phones' bottom tab bar and Juo's note. Fixed, so it never moves the page. -->

@@ -293,14 +293,14 @@ describe("source maps", () => {
   let root: string;
   beforeAll(() => {
     // A build with one script whose map says: line 2, column 11 is line 2, column 11 of
-    // web/src/lib/JuoTab.svelte (sources are relative to the map's folder, as Vite writes them).
+    // web/src/lib/components/JuoTab.svelte (sources are relative to the map's folder, as Vite writes them).
     root = mkdtempSync(join(tmpdir(), "kili-build-"));
     mkdirSync(join(root, "_app/immutable/nodes"), { recursive: true });
     writeFileSync(join(root, "index.html"), "<!doctype html>");
     writeFileSync(join(root, "_app/immutable/nodes/3.abc.js"), "x\ny");
     writeFileSync(
       join(root, "_app/immutable/nodes/3.abc.js.map"),
-      JSON.stringify({ version: 3, sources: ["../../../../src/lib/JuoTab.svelte", "../../../../../src/lib/alcomath.ts"], names: [], mappings: "AAAA;AACA,UAAU,UCAV" }),
+      JSON.stringify({ version: 3, sources: ["../../../../src/lib/components/JuoTab.svelte", "../../../../../src/lib/alcomath.ts"], names: [], mappings: "AAAA;AACA,UAAU,UCAV" }),
     );
     writeFileSync(join(root, "secret.js.map"), JSON.stringify({ version: 3, sources: ["x"], names: [], mappings: "AAAA" }));
   });
@@ -308,7 +308,7 @@ describe("source maps", () => {
 
   test("map the build's places back to repository paths", async () => {
     const maps = new SourceMaps(root);
-    expect(await maps.map("/_app/immutable/nodes/3.abc.js:2:11")).toBe("web/src/lib/JuoTab.svelte:2:11");
+    expect(await maps.map("/_app/immutable/nodes/3.abc.js:2:11")).toBe("web/src/lib/components/JuoTab.svelte:2:11");
     // The bot's own code, which the site imports from outside web/.
     expect(await maps.map("/_app/immutable/nodes/3.abc.js:2:21")).toBe("src/lib/alcomath.ts:2:1");
   });
@@ -343,7 +343,7 @@ describe("source maps", () => {
       );
       expect(res.status).toBe(204);
       await r.flush();
-      expect(sent[0]).toContain("web/src/lib/JuoTab.svelte:2:11\n/_app/immutable/nodes/gone.js:1:5");
+      expect(sent[0]).toContain("web/src/lib/components/JuoTab.svelte:2:11\n/_app/immutable/nodes/gone.js:1:5");
     } finally {
       app.close();
     }

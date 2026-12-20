@@ -1,9 +1,9 @@
 <script lang="ts">
-  import FloatChart from "#lib/FloatChart.svelte";
+  import FloatChart from "#lib/components/FloatChart.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -15,13 +15,13 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";
-  import Chart from "#lib/Chart.svelte";
-  import CountTo from "#lib/CountTo.svelte";
-  import ShareChart from "#lib/ShareChart.svelte";
-  import GroupAvatar from "#lib/GroupAvatar.svelte";
-  import Icon from "#lib/Icon.svelte";
+  import Chart from "#lib/components/Chart.svelte";
+  import CountTo from "#lib/components/CountTo.svelte";
+  import ShareChart from "#lib/components/ShareChart.svelte";
+  import GroupAvatar from "#lib/components/GroupAvatar.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { hold } from "#lib/hold.ts";
-  import QrCode from "#lib/QrCode.svelte";
+  import QrCode from "#lib/components/QrCode.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
@@ -121,7 +121,7 @@
     };
   }
 
-  // Pulled down in the app (#lib/PullToRefresh.svelte): the group as it is now, and the live
+  // Pulled down in the app (#lib/components/PullToRefresh.svelte): the group as it is now, and the live
   // stream again if it had stopped.
   $effect(() =>
     onRefresh(async () => {

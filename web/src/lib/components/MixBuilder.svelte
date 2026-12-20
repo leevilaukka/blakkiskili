@@ -8,12 +8,12 @@
   import type { MixItem, MixPartItem, Mixes, ProductItem } from "#shared/api.ts";
   import { MIX_LIMITS, mixTotals } from "#core/mix.ts";
   import { toStandardDrinks } from "#core/units.ts";
-  import { api, errorText } from "./api.ts";
-  import { ask } from "./confirm.svelte.ts";
-  import { decimal1, plainNumber } from "./format.ts";
-  import { fill, T } from "./i18n.svelte.ts";
+  import { api, errorText } from "#lib/api.ts";
+  import { ask } from "#lib/confirm.svelte.ts";
+  import { decimal1, plainNumber } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
-  import { blurOnEnter } from "./keyboard.ts";
+  import { blurOnEnter } from "#lib/keyboard.ts";
   import Sheet from "./Sheet.svelte";
 
   let {

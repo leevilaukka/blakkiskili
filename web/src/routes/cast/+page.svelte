@@ -7,7 +7,7 @@
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/activity.ts";
   import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
-  import Chart from "#lib/Chart.svelte";
+  import Chart from "#lib/components/Chart.svelte";
   import { clock } from "#lib/format.ts";
   import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";

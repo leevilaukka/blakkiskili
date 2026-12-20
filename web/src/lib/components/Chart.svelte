@@ -15,9 +15,9 @@
   import { fade, slide } from "svelte/transition";
   import type { ChartData } from "#shared/api.ts";
   import { seriesColor } from "#shared/colors.ts";
-  import { clock, permille } from "./format.ts";
-  import { haptic } from "./miniapp.ts";
-  import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "./motion.ts";
+  import { clock, permille } from "#lib/format.ts";
+  import { haptic } from "#lib/miniapp.ts";
+  import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
 
   let {
     data,

@@ -8,10 +8,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
-  import { standalone } from "./install.svelte.ts";
-  import { haptic } from "./miniapp.ts";
-  import { refreshing, refreshPage } from "./refresh.svelte.ts";
-  import { session } from "./session.svelte.ts";
+  import { standalone } from "#lib/install.svelte.ts";
+  import { haptic } from "#lib/miniapp.ts";
+  import { refreshing, refreshPage } from "#lib/refresh.svelte.ts";
+  import { session } from "#lib/session.svelte.ts";
 
   /** px from the top of the window to the header's bottom edge, where the circle comes out. */
   let { top }: { top: number } = $props();

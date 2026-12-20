@@ -19,9 +19,9 @@
   // table view. Above zero on the time chart the estimate was higher (the page's caption says so).
   import { seriesColor } from "#shared/colors.ts";
   import { intlLocale, T } from "#lib/i18n.svelte.ts";
-  import { permille } from "./format.ts";
+  import { permille } from "#lib/format.ts";
   import { bounceOut, cubicOut } from "svelte/easing";
-  import { reducedMotion } from "./motion.ts";
+  import { reducedMotion } from "#lib/motion.ts";
 
   let { points, kind, label }: { points: PlotPoint[]; kind: "time" | "scatter"; label: string } = $props();
 

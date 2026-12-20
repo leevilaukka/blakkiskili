@@ -2,10 +2,10 @@
   The phones' tab bar's Juo button. A tap opens Lisää juoma. Holding it opens an arc of quick
   drinks above it (the favourites and "Toista"), like a phone's fingerprint quick launch: slide the
   finger onto one and let go to log it now, or let go anywhere else to cancel. The note above the
-  bar (#lib/DrinkNote.svelte) then says what was logged, with Kumoa.
+  bar (#lib/components/DrinkNote.svelte) then says what was logged, with Kumoa.
 -->
 <script lang="ts">
-  import { fadeIn } from "./fadein.ts";
+  import { fadeIn } from "#lib/fadein.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -16,7 +16,7 @@
   import { keep } from "#lib/cache.ts";
   import { drinkNote, pendingNote, settleNote } from "#lib/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
   import { reducedMotion, scrollToTop } from "#lib/motion.ts";

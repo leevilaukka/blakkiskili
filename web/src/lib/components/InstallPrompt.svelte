@@ -2,8 +2,8 @@
   // The install popup (#lib/install.svelte.ts opens it): a sheet at the bottom on phones, a dialog
   // elsewhere. With Chromium's held install event its button opens the browser's own dialog;
   // other browsers install from their own menus, so it shows the steps there.
-  import Icon from "#lib/Icon.svelte";
-  import InstallArt, { type InstallArtKind } from "#lib/InstallArt.svelte";
+  import Icon from "#lib/components/Icon.svelte";
+  import InstallArt, { type InstallArtKind } from "#lib/components/InstallArt.svelte";
   import { closePopup, install, installMethod, promptInstall, separateStorage } from "#lib/install.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
   import { dimBars } from "#lib/theme.ts";

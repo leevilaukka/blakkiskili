@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   // "Lisää juoma" in the Discord Activity: a dialog on this person's own screen (everyone runs
   // their own copy of the page), showing only their own account's quick drinks. The rest of the
   // channel just sees the chart change.
@@ -9,7 +9,7 @@
   import { ApiError, errorText } from "#lib/api.ts";
   import { decimal1, permille } from "#lib/format.ts";
   import { fill, lang, T } from "#lib/i18n.svelte.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
 
   let { token, presets, onclose }: { token: string; presets: PresetItem[]; onclose: () => void } = $props();
 

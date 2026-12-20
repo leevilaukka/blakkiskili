@@ -11,10 +11,10 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { T } from "#lib/i18n.svelte.ts";
-  import { api, ApiError, errorText, responseError } from "./api.ts";
-  import { saveBlob, saveFile } from "./download.ts";
-  import { canSendPrepared, haptic, sendPreparedMessage } from "./miniapp.ts";
-  import { showError } from "./toasts.svelte.ts";
+  import { api, ApiError, errorText, responseError } from "#lib/api.ts";
+  import { saveBlob, saveFile } from "#lib/download.ts";
+  import { canSendPrepared, haptic, sendPreparedMessage } from "#lib/miniapp.ts";
+  import { showError } from "#lib/toasts.svelte.ts";
 
   let { url, title }: { url: string; title: string } = $props();
   let busy = $state(false);

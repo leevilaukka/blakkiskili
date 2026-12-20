@@ -7,14 +7,14 @@
   import { onMount } from "svelte";
   import { slide } from "svelte/transition";
   import type { HangoverNight, HangoverRating } from "#shared/api.ts";
-  import { api, errorText } from "./api.ts";
-  import { decimal1 } from "./format.ts";
-  import { fill, T } from "./i18n.svelte.ts";
+  import { api, errorText } from "#lib/api.ts";
+  import { decimal1 } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
-  import { haptic } from "./miniapp.ts";
-  import { reducedMotion } from "./motion.ts";
-  import { dismiss, FACES, RATINGS, wasDismissed } from "./mornings.ts";
-  import { showError } from "./toasts.svelte.ts";
+  import { haptic } from "#lib/miniapp.ts";
+  import { reducedMotion } from "#lib/motion.ts";
+  import { dismiss, FACES, RATINGS, wasDismissed } from "#lib/mornings.ts";
+  import { showError } from "#lib/toasts.svelte.ts";
 
   let night = $state<HangoverNight | null>(null);
   let rated = $state<HangoverRating | null>(null);

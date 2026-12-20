@@ -2,9 +2,9 @@
   import { backIn, backOut } from "svelte/easing";
   import { T } from "#lib/i18n.svelte.ts";
   import { fly } from "svelte/transition";
-  import { drinkNote, hideNote, undoLast } from "./drinknote.svelte.ts";
+  import { drinkNote, hideNote, undoLast } from "#lib/drinknote.svelte.ts";
   import Icon from "./Icon.svelte";
-  import { reducedMotion } from "./motion.ts";
+  import { reducedMotion } from "#lib/motion.ts";
 
   /**
    * The way out, the pop played backwards: it shrinks and sinks towards the bar as it fades. A note

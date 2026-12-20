@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fadeIn } from "./fadein.ts";
+  import { fadeIn } from "#lib/fadein.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import type { Snippet } from "svelte";
   import type { ProductItem } from "#shared/api.ts";

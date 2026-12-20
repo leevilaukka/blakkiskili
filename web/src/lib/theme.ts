@@ -61,7 +61,7 @@ export function applyTheme() {
   for (const listener of listeners) listener();
 }
 
-// An open sheet's backdrop (#lib/Sheet.svelte, rgb(0 0 0 / 55%)) dims the page; the browser's bars
+// An open sheet's backdrop (#lib/components/Sheet.svelte, rgb(0 0 0 / 55%)) dims the page; the browser's bars
 // (theme-color: Android's status bar, Safari's) and the Mini App's Telegram header dim with it, as a
 // native app's do.
 const DIM = 0.55;

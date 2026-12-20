@@ -3,7 +3,7 @@
 // dialog. Elsewhere the popup tells how: Safari on iPhone and iPad (Jaa → Lisää Koti-valikkoon),
 // Firefox on Android (its menu) and Safari on a Mac (Arkisto → Lisää Dockiin).
 //
-// The popup (#lib/InstallPrompt.svelte, opened by the layout on the home page) waits for some use:
+// The popup (#lib/components/InstallPrompt.svelte, opened by the layout on the home page) waits for some use:
 // the site used on MIN_DAYS different days, or MIN_DRINKS drinks logged here over at least two.
 // "Ei nyt" puts it off for longer each time and after MAX_LATER times for good; Asetukset still
 // offers it. That use is kept in this browser's localStorage only.

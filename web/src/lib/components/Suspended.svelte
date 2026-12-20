@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { fill, T } from "#lib/i18n.svelte.ts";
   // What a suspended account sees instead of the site (an admin's restriction "all",
   // src/services/restrictions.ts): the API answers it only for its data, signing out and deletion.
@@ -8,7 +8,7 @@
   import { api, errorText } from "#lib/api.ts";
   import { saveFile } from "#lib/download.ts";
   import { clock, date } from "#lib/format.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { session } from "#lib/session.svelte.ts";
 
   let { restriction }: { restriction: MeRestriction } = $props();

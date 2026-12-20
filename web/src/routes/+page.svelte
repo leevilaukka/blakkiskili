@@ -1,8 +1,8 @@
 <script lang="ts">
-  import FloatChart from "#lib/FloatChart.svelte";
+  import FloatChart from "#lib/components/FloatChart.svelte";
   import { canSendPrepared, haptic } from "#lib/miniapp.ts";
   import { prefetchTabs } from "#lib/prefetch.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { onRefresh } from "#lib/refresh.svelte.ts";
   import { updateBadge } from "#lib/badge.ts";
   import { onMount } from "svelte";
@@ -12,12 +12,12 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { session } from "#lib/session.svelte.ts";
-  import ShareChart from "#lib/ShareChart.svelte";
-  import Chart from "#lib/Chart.svelte";
-  import CountTo from "#lib/CountTo.svelte";
-  import Icon from "#lib/Icon.svelte";
-  import MorningCard from "#lib/MorningCard.svelte";
-  import Stat from "#lib/Stat.svelte";
+  import ShareChart from "#lib/components/ShareChart.svelte";
+  import Chart from "#lib/components/Chart.svelte";
+  import CountTo from "#lib/components/CountTo.svelte";
+  import Icon from "#lib/components/Icon.svelte";
+  import MorningCard from "#lib/components/MorningCard.svelte";
+  import Stat from "#lib/components/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -46,7 +46,7 @@
       error = errorText(e);
     }
   }
-  // pulled down in the app (#lib/PullToRefresh.svelte)
+  // pulled down in the app (#lib/components/PullToRefresh.svelte)
   $effect(() => onRefresh(load));
 
   onMount(() => {

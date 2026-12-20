@@ -7,9 +7,9 @@
   import { onMount, tick, untrack } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { fill, lang, setLocale, T } from "#lib/i18n.svelte.ts";
-  import Icon, { type IconName } from "#lib/Icon.svelte";
-  import DrinkNote from "#lib/DrinkNote.svelte";
-  import JuoTab from "#lib/JuoTab.svelte";
+  import Icon, { type IconName } from "#lib/components/Icon.svelte";
+  import DrinkNote from "#lib/components/DrinkNote.svelte";
+  import JuoTab from "#lib/components/JuoTab.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
   import { logout } from "#lib/logout.ts";
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
@@ -18,19 +18,19 @@
   import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
   import { registerServiceWorker } from "#lib/serviceworker.ts";
   import { installErrorReporting } from "#lib/errorreport.ts";
-  import InstallPrompt from "#lib/InstallPrompt.svelte";
-  import UpdateBanner from "#lib/UpdateBanner.svelte";
+  import InstallPrompt from "#lib/components/InstallPrompt.svelte";
+  import UpdateBanner from "#lib/components/UpdateBanner.svelte";
   import { install, noteUse, openPopup, popupDue, watchInstall } from "#lib/install.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
-  import Suspended from "#lib/Suspended.svelte";
-  import Toasts from "#lib/Toasts.svelte";
+  import Suspended from "#lib/components/Suspended.svelte";
+  import Toasts from "#lib/components/Toasts.svelte";
   import { showError } from "#lib/toasts.svelte.ts";
   import { forgetAll } from "#lib/cache.ts";
-  import ConfirmSheet from "#lib/ConfirmSheet.svelte";
-  import ShortcutHelp from "#lib/ShortcutHelp.svelte";
+  import ConfirmSheet from "#lib/components/ConfirmSheet.svelte";
+  import ShortcutHelp from "#lib/components/ShortcutHelp.svelte";
   import { watchKeyboard } from "#lib/keyboard.ts";
   import { reducedMotion, scrollToTop } from "#lib/motion.ts";
-  import PullToRefresh from "#lib/PullToRefresh.svelte";
+  import PullToRefresh from "#lib/components/PullToRefresh.svelte";
   import { flush, outbox, startOutbox } from "#lib/outbox.svelte.ts";
   import { clearBadge, updateBadge } from "#lib/badge.ts";
   import { keepStorage, notePage, pageToResume } from "#lib/resume.ts";
@@ -164,7 +164,7 @@
     const i = order.indexOf(href);
     return i < 0 ? undefined : href === "/log" ? `${i + 1} N` : String(i + 1);
   };
-  // ? lists the shortcuts (#lib/ShortcutHelp.svelte).
+  // ? lists the shortcuts (#lib/components/ShortcutHelp.svelte).
   let helpOpen = $state(false);
   let helpPages = $state<{ key: string; label: string }[]>([]);
 

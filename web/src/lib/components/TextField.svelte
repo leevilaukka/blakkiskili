@@ -1,6 +1,6 @@
 <script lang="ts">
   import { dayAndTime, readDate, readTime, showDate, showTime } from "#lib/fidate.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { intlLocale, lang, T } from "#lib/i18n.svelte.ts";
 
   // A date or a time typed in the site's language's format; dates also have a calendar (Monday

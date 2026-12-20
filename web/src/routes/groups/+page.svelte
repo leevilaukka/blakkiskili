@@ -1,15 +1,15 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { T } from "#lib/i18n.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onRefresh } from "#lib/refresh.svelte.ts";
   import { onMount } from "svelte";
   import type { GroupSummary } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import GroupAvatar from "#lib/GroupAvatar.svelte";
-  import Icon from "#lib/Icon.svelte";
+  import GroupAvatar from "#lib/components/GroupAvatar.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
   import { session } from "#lib/session.svelte.ts";
   import { canScanQr, scanQr } from "#lib/miniapp.ts";

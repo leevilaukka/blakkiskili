@@ -9,7 +9,7 @@ paths:
   - "src/server/api/calibration.ts"
   - "scripts/calibration-sim.ts"
   - "web/src/routes/calibrate/**"
-  - "web/src/lib/CalibrationPlot.svelte"
+  - "web/src/lib/components/CalibrationPlot.svelte"
   - "test/calibration.test.ts"
   - "test/alcomath.test.ts"
 ---

@@ -1,17 +1,17 @@
 <script lang="ts">
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { AdminAccount, AdminAdder, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock, date } from "#lib/format.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
-  import Icon from "#lib/Icon.svelte";
-  import AdminTrend from "#lib/AdminTrend.svelte";
-  import CustomProductForm from "#lib/CustomProductForm.svelte";
-  import Sheet from "#lib/Sheet.svelte";
-  import Stat from "#lib/Stat.svelte";
+  import Icon from "#lib/components/Icon.svelte";
+  import AdminTrend from "#lib/components/AdminTrend.svelte";
+  import CustomProductForm from "#lib/components/CustomProductForm.svelte";
+  import Sheet from "#lib/components/Sheet.svelte";
+  import Stat from "#lib/components/Stat.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 

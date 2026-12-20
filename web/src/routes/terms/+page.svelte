@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DocPage from "#lib/DocPage.svelte";
+  import DocPage from "#lib/components/DocPage.svelte";
 </script>
 
 <DocPage page="terms" />

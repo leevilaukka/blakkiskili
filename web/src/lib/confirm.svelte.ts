@@ -1,5 +1,5 @@
 /**
- * Asking before something that can't be taken back, in the site's own sheet (#lib/ConfirmSheet.svelte,
+ * Asking before something that can't be taken back, in the site's own sheet (#lib/components/ConfirmSheet.svelte,
  * in the layout) rather than the browser's grey confirm() box:
  *
  *   if (!(await ask({ text: "Poistetaanko ryhmä?", ok: "Poista", danger: true }))) return;

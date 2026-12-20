@@ -14,10 +14,10 @@
   import type { YearReview, YearReviewEvent } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import CountUp from "#lib/CountUp.svelte";
+  import CountUp from "#lib/components/CountUp.svelte";
   import { saveBlob } from "#lib/download.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
   import { reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";

@@ -1,5 +1,5 @@
 // Draws the web app manifest's shortcut icons (web/static/shortcuts/): the site's own line icons
-// (web/src/lib/Icon.svelte, Feather) in white on the brand's dark red, 96 px, which Android shows
+// (web/src/lib/components/Icon.svelte, Feather) in white on the brand's dark red, 96 px, which Android shows
 // when the app's icon is held. Also the notifications' small icon (web/static/notification-badge.png,
 // the service worker's `badge`): Kili's head in white on nothing, as Android draws it from the alpha
 // channel only (the app icon there would be a grey square), and the manifest's monochrome icon

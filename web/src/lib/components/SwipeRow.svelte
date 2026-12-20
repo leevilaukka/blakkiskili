@@ -14,7 +14,7 @@
   import type { Snippet } from "svelte";
   import { T } from "#lib/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
-  import { haptic } from "./miniapp.ts";
+  import { haptic } from "#lib/miniapp.ts";
 
   interface Props {
     children: Snippet;

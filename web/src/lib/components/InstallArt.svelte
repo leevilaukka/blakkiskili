@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  // The install popup's pictures (#lib/InstallPrompt.svelte): drawn here rather than screenshots,
+  // The install popup's pictures (#lib/components/InstallPrompt.svelte): drawn here rather than screenshots,
   // so they follow the theme (the colours are the site's tokens) and stay sharp. The app icon is
   // the real one. The browsers' own screens are sketched, not copied: their labels are the ones
   // iOS, Firefox and macOS show in that language (#lib/i18n/install.ts).

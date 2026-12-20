@@ -2,7 +2,7 @@
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { around, fill, lang, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "#shared/api.ts";
@@ -10,13 +10,13 @@
   import { saveBlob, saveFile } from "#lib/download.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { date } from "#lib/format.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { logout } from "#lib/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
   import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
   import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported } from "#lib/logins.ts";
   import { session } from "#lib/session.svelte.ts";
-  import SettingRow from "#lib/SettingRow.svelte";
+  import SettingRow from "#lib/components/SettingRow.svelte";
   import { movedText, moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
@@ -441,7 +441,7 @@
     <p class="mt-1.5 mb-0 text-lg text-secondary">{around(T.settings.intro, "name")[0]}<strong>{me.name}</strong>{around(T.settings.intro, "name")[1]}</p>
   </div>
 
-  <!-- Grouped like a phone's settings: a heading over each card, a row a setting (#lib/SettingRow.svelte). -->
+  <!-- Grouped like a phone's settings: a heading over each card, a row a setting (#lib/components/SettingRow.svelte). -->
   <section aria-labelledby="g-profile">
     <h2 id="g-profile" class={GROUP}>{T.settings.group_profile}</h2>
     <form class="card card-panel p-4" onsubmit={save}>

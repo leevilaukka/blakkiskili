@@ -13,7 +13,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { readPhoto } from "#lib/barcode.ts";
-  import Icon from "#lib/Icon.svelte";
+  import Icon from "#lib/components/Icon.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
   import { takeSharedPhoto } from "#lib/sharedphoto.ts";
   import { parseShared, type Shared } from "#core/sharetarget.ts";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ErrorToast from "#lib/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { plainNumber } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   // Adding (or editing) a product for a barcode Alko doesn't know, as the bot's ➕ Lisää tuote:
