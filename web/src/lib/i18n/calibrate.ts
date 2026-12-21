@@ -88,6 +88,9 @@ const fi = {
   versus: "Arvio ja mittaus",
   versus_text: "Viivan yläpuolella arvio oli mittausta korkeampi, alapuolella matalampi.",
   versus_label: "Arvio mittauksen funktiona",
+  plot_identity: "arvio = mittaus",
+  plot_x: "mittaus ‰ →",
+  plot_y: "↑ arvio ‰",
 
   model_title: "Oma kalibroitu malli",
   model_intro: "Kaksi lukua sovitetaan mittauksiisi: kuinka paljon juomat nostavat promilleja ja kuinka nopeasti ne palavat.",
@@ -257,6 +260,9 @@ const en: typeof fi = {
   versus: "Estimate and reading",
   versus_text: "Above the line the estimate was higher than the reading, below it lower.",
   versus_label: "Estimate against reading",
+  plot_identity: "estimate = reading",
+  plot_x: "reading ‰ →",
+  plot_y: "↑ estimate ‰",
 
   model_title: "Your own calibrated model",
   model_intro: "Two numbers are fitted to your readings: how much drinks raise your BAC and how fast it burns off.",
@@ -425,6 +431,9 @@ const sv: typeof fi = {
   versus: "Uppskattning och mätning",
   versus_text: "Ovanför linjen var uppskattningen högre än mätningen, under linjen lägre.",
   versus_label: "Uppskattningen som funktion av mätningen",
+  plot_identity: "uppskattning = mätning",
+  plot_x: "mätning ‰ →",
+  plot_y: "↑ uppskattning ‰",
 
   model_title: "Egen kalibrerad modell",
   model_intro: "Två tal anpassas efter dina mätningar: hur mycket dryckerna höjer promillen och hur snabbt de förbränns.",

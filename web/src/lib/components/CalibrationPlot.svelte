@@ -161,9 +161,9 @@
       {#if kind === "scatter"}
         <!-- where the estimate and the measurement would agree -->
         <line class="stroke-secondary stroke-1 [stroke-dasharray:4_4]" x1={x(0)} y1={y(0)} x2={x(extent.y1)} y2={y(extent.y1)} />
-        <text class="fill-secondary" x={x(extent.y1) - 4} y={y(extent.y1) + 14} text-anchor="end">arvio = mittaus</text>
-        <text class="fill-muted" x={W - M.right} y={H - M.bottom - 6} text-anchor="end">mittaus ‰ →</text>
-        <text class="fill-muted" x={M.left + 6} y={M.top + 10}>↑ arvio ‰</text>
+        <text class="fill-secondary" x={x(extent.y1) - 4} y={y(extent.y1) + 14} text-anchor="end">{T.calibrate.plot_identity}</text>
+        <text class="fill-muted" x={W - M.right} y={H - M.bottom - 6} text-anchor="end">{T.calibrate.plot_x}</text>
+        <text class="fill-muted" x={M.left + 6} y={M.top + 10}>{T.calibrate.plot_y}</text>
       {/if}
 
       {#each points as p, i (p.key)}
