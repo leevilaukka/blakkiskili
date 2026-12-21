@@ -653,7 +653,7 @@ describe("Discord: a server is a group", () => {
     // A new Discord name reaches the server's group with the next interaction.
     await h.send("24", { type: 2, data: { name: "help", options: [] }, user: { id: "24", username: "uusi", global_name: "Uusi Nimi" } });
     expect(shown(server)).toEqual([["uusi", "Uusi Nimi"]]);
-    expect(JSON.parse(h.services.accounts.exportGdpr(profile.id)!.json).identities.find((i: any) => i.platform === "discord").names).toEqual({ name: "uusi", fullName: "Uusi Nimi" });
+    expect((h.services.accounts.exportGdpr(profile.id)!["logins.json"] as any).identities.find((i: any) => i.platform === "discord").names).toEqual({ name: "uusi", fullName: "Uusi Nimi" });
   });
 
   test("before anyone says /moro nothing is stored and the lists are empty; group commands need a server", async () => {

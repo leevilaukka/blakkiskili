@@ -1546,23 +1546,10 @@ describe("API: backdated drinks", () => {
 });
 
 describe("API: the account's data", () => {
-  const unzip = (bytes: Uint8Array) => {
-    // Reads the entries of our own zip (stored or DEFLATE): name → text.
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const out: Record<string, string> = {};
-    let at = 0;
-    while (view.getUint32(at, true) === 0x04034b50) {
-      const method = view.getUint16(at + 8, true);
-      const size = view.getUint32(at + 18, true);
-      const nameLength = view.getUint16(at + 26, true);
-      const name = new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLength));
-      const raw = new Uint8Array(bytes.subarray(at + 30 + nameLength, at + 30 + nameLength + size));
-      const data = method === 8 ? Bun.inflateSync(raw, { windowBits: -15 }) : raw;
-      expect(Bun.hash.crc32(data)).toBe(view.getUint32(at + 14, true));
-      out[name] = new TextDecoder().decode(data);
-      at += 30 + nameLength + size;
-    }
-    return out;
+  /** A zip's entries: name → text. */
+  const unzip = async (bytes: Uint8Array) => {
+    const entries = await new Bun.Archive(bytes).files();
+    return Object.fromEntries(await Promise.all([...entries].map(async ([name, file]) => [name, await file.text()] as const)));
   };
 
   test("export is a zip of the CSV files, importable again", async () => {
@@ -1573,7 +1560,7 @@ describe("API: the account's data", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/zip");
     expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="blakkiskili-\d{4}-\d\d-\d\d\.zip"$/);
-    const files = unzip(new Uint8Array(await res.arrayBuffer()));
+    const files = await unzip(await res.bytes());
     expect(Object.keys(files)).toEqual(expect.arrayContaining(["user.csv", "drinks.csv", "groups.csv"]));
     expect(files["user.csv"]).toContain(legacyHash(1));
     expect(files["drinks.csv"]).toContain(legacyHash(1));
@@ -1602,7 +1589,7 @@ describe("API: the account's data", () => {
       expect(file.status).toBe(200);
       expect(file.headers.get("content-type")).toBe("application/zip");
       expect(file.headers.get("content-disposition")).toBe(`attachment; filename="${fileName}"`);
-      expect(Object.keys(unzip(new Uint8Array(await file.arrayBuffer())))).toContain("drinks.csv");
+      expect(Object.keys(await unzip(await file.bytes()))).toContain("drinks.csv");
     }
     expect((await call("GET", "/api/download/" + "0".repeat(64))).status).toBe(404);
     expect((await call("GET", "/api/download/nope")).status).toBe(404);
@@ -1642,13 +1629,20 @@ describe("API: the account's data", () => {
     const res = await call("GET", "/api/account/gdpr-export", { cookie });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="blakkiskili-gdpr-\d{4}-\d\d-\d\d\.zip"$/);
-    const files = unzip(new Uint8Array(await res.arrayBuffer()));
-    const data = JSON.parse(files["personal-data.json"]!) as any;
-    expect(data.format).toBe("blakkiskili-gdpr-export");
-    expect(data.account).toMatchObject({ name: "Paikallinen nimi", weight: 71, height: 172, gender: "mies" });
-    expect(data.drinks).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma", kcal: 42 })]);
-    expect(data.favorites).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma" })]);
-    expect(data.identities).toEqual([]);
+    // One JSON file per part, each listed in account.json.
+    const entries = await new Bun.Archive(await res.bytes()).files();
+    const file = async (name: string) => JSON.parse(await entries.get(name)!.text()) as any;
+    const names = [...entries.keys()].sort();
+    expect(names).toEqual(
+      ["account.json", "calibration.json", "drinks.json", "favorites.json", "groups.json", "logins.json", "mixed-drinks.json", "mornings-after.json", "notifications.json", "products.json"],
+    );
+    const index = await file("account.json");
+    expect(index.format).toBe("blakkiskili-gdpr-export");
+    expect([...index.files].sort()).toEqual(names);
+    expect(index.account).toMatchObject({ name: "Paikallinen nimi", weight: 71, height: 172, gender: "mies" });
+    expect((await file("drinks.json")).drinks).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma", kcal: 42 })]);
+    expect((await file("favorites.json")).favorites).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma" })]);
+    expect((await file("logins.json")).identities).toEqual([]);
   });
 
   test("import takes the old bot's files, and only the person's own", async () => {

@@ -55,7 +55,7 @@ describe("installed app", () => {
     w.services.webSessions.revokeAll(w.alice.id);
     expect(w.services.stats.appUsage()).toMatchObject({ accounts: 1, active30: 1 });
     // And it's in the person's own data export.
-    const exported = w.services.accounts.exportGdpr(w.bob.id)!.json;
+    const exported = JSON.stringify(w.services.accounts.exportGdpr(w.bob.id)!["logins.json"]);
     expect(exported).toContain("lastOpenedAsAppAt");
   });
 

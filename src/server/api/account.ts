@@ -2,7 +2,6 @@
 
 import { importResultText } from "../../bot/context.ts";
 import { checkMix, MAX_MIXES } from "../../lib/mix.ts";
-import { zip } from "../../lib/zip.ts";
 import type { ImportOutcome, LocalDrink, LocalImportResult } from "../../../shared/api.ts";
 import { isAlkoProductId } from "../../lib/servings.ts";
 import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
@@ -51,10 +50,9 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     return Number.isSafeInteger(id) ? id : null;
   };
 
-  const gdprExport: Handler = (c) => {
-    const exportData = services.accounts.exportGdpr(c.user.id);
-    if (!exportData) return fail(409, "no_account");
-    const archive = zip([{ name: exportData.filename, data: exportData.json }], now());
+  const gdprExport: Handler = async (c) => {
+    const archive = await services.accounts.exportGdprZip(c.user.id);
+    if (!archive) return fail(409, "no_account");
     const day = new Date(now()).toISOString().slice(0, 10);
     return new Response(archive, {
       headers: {
@@ -65,14 +63,11 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     });
   };
 
-  const csvExport: Handler = (c) => {
+  const csvExport: Handler = async (c) => {
     const id = telegramId(c.user.id);
     const files = id === null ? null : services.accounts.exportCsv(c.user.id, id);
     if (!files) return fail(409, "no_telegram");
-    const archive = zip(
-      files.map((f) => ({ name: f.filename, data: f.csv })),
-      now(),
-    );
+    const archive = await new Bun.Archive(Object.fromEntries(files.map((f) => [f.filename, f.csv])), { format: "zip" }).bytes();
     const day = new Date(now()).toISOString().slice(0, 10);
     return new Response(archive, {
       headers: {

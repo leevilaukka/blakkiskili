@@ -56,7 +56,7 @@ describe("Restrictions", () => {
   test("are in the account's data export", () => {
     const { r, alice, clock, services } = world();
     r.set(alice.id, "products", clock.now + HOUR_MS);
-    const data = JSON.parse(services.accounts.exportGdpr(alice.id)!.json);
+    const data = services.accounts.exportGdpr(alice.id)!["account.json"] as any;
     expect(data.restrictions).toEqual([{ scope: "products", until: new Date(clock.now + HOUR_MS).toISOString(), createdAt: new Date(clock.now).toISOString() }]);
   });
 

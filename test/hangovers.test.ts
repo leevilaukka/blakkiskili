@@ -132,7 +132,7 @@ describe("the API", () => {
     expect((await call("alice", "PUT", "/api/hangovers/2026-12-21", { rating: 1 })).status).toBe(422); // hasn't begun
     expect((await call("bob", "DELETE", "/api/hangovers/2026-12-19")).status).toBe(404);
 
-    const gdpr = JSON.parse(w.services.accounts.exportGdpr(alice.id)!.json);
+    const gdpr = w.services.accounts.exportGdpr(alice.id)!["mornings-after.json"] as any;
     expect(gdpr.morningsAfter).toEqual([{ night: "2026-12-19", rating: 3, createdAt: "2026-12-20T08:00:00.000Z", updatedAt: "2026-12-20T08:00:00.000Z" }]);
 
     expect((await call("alice", "DELETE", "/api/hangovers/2026-12-19")).body).toEqual({ ok: true });

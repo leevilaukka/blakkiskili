@@ -100,7 +100,7 @@ describe("the mixes API", () => {
   test("the data export has them, and deleting the account takes them", () => {
     const w = world();
     w.services.mixes.save(w.alice.id, { name: "Gin tonic", parts: [gin, tonic] });
-    const gdpr = JSON.parse(w.services.accounts.exportGdpr(w.alice.id)!.json);
+    const gdpr = w.services.accounts.exportGdpr(w.alice.id)!["mixed-drinks.json"] as any;
     expect(gdpr.mixedDrinks).toEqual([
       { id: expect.any(Number), name: "Gin tonic", parts: [gin, tonic], alcoholMg: alcoholMgFromClPercent(4, 37.5), kcal: 144, createdAt: expect.any(String), updatedAt: expect.any(String) },
     ]);

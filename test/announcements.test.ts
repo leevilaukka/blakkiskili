@@ -240,7 +240,7 @@ describe("announcement job", () => {
     expect(services.announcements.pushCandidates()).toEqual([]);
     expect(await runAnnouncementJob({ api: silent, services }, async () => {})).toMatchObject({ accounts: 0 });
     expect(services.announcements.unseen(services.accounts.get(accountId)!)).toHaveLength(1);
-    const exported = JSON.parse(services.accounts.exportGdpr(accountId)!.json) as { account: Record<string, unknown> };
+    const exported = services.accounts.exportGdpr(accountId)!["account.json"] as { account: Record<string, unknown> };
     expect(exported.account.announcementsUndeliverableUpTo).toBe(at(30));
 
     // A newer announcement gets one more try, and only that one is attempted.
@@ -298,8 +298,9 @@ test("the personal-data export lists push subscriptions and seen announcements, 
   clock.now = T0 + 40 * 60_000;
   services.announcements.markSeen(accountId, [T0 + 30 * 60_000]);
 
-  const { json } = services.accounts.exportGdpr(accountId)!;
-  const gdpr = JSON.parse(json);
+  const exported = services.accounts.exportGdpr(accountId)!;
+  const gdpr = exported["notifications.json"] as any;
+  const json = JSON.stringify(exported);
   expect(gdpr.pushSubscriptions).toEqual([{ pushService: "fcm.googleapis.com", createdAt: expect.any(String), lastSubscribedAt: expect.any(String) }]);
   expect(gdpr.announcementsSeen).toEqual([{ announcementPublishedAt: at(30), seenAt: at(40) }]);
   for (const secret of ["secret-path", "pubkey", "authsecret"]) expect(json).not.toContain(secret);

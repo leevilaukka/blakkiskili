@@ -46,7 +46,6 @@ import { KALJA033, KALJA05 } from "../lib/catalog.ts";
 import { normalizeEan } from "../lib/ean.ts";
 import { escapeHtml, fmt, num, raw } from "../lib/format.ts";
 import { customServing, parseAmount, resolveServing } from "../lib/servings.ts";
-import { zip } from "../lib/zip.ts";
 import { describeError } from "../lib/redact.ts";
 import type { Profile } from "../services/accounts.ts";
 import { D, DISCORD_STRINGS, S } from "../strings.ts";
@@ -384,11 +383,10 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     name: "tiedot",
     description: "lataa kaikki tallennetut tietosi", en: "download all your stored data",
     needsUser: false,
-    run: (ctx) => {
+    run: async (ctx) => {
       const { profile, services } = ctx.kili;
-      const file = profile ? services.accounts.exportGdpr(profile.id) : null;
-      if (!file) return text(S.commands.data_none);
-      const archive = zip([{ name: file.filename, data: file.json }], services.deps.now());
+      const archive = profile ? await services.accounts.exportGdprZip(profile.id) : null;
+      if (!archive) return text(S.commands.data_none);
       return { ...text(S.commands.gdpr_reply), files: [{ name: "blakkiskili-tiedot.zip", data: archive, contentType: "application/zip" }] };
     },
   },

@@ -14,6 +14,9 @@ import type { Identities, IdentityRef } from "./identities.ts";
 
 export type ChartName = "full" | "username";
 
+/** The personal-data export: file name → the JSON document in it (Accounts.exportGdpr). */
+export type GdprExport = Record<`${string}.json`, Record<string, unknown>>;
+
 export interface Profile {
   id: string;
   name: string;
@@ -399,12 +402,22 @@ export class Accounts {
   }
 
   /**
-   * A complete, non-importable personal-data export. Unlike exportCsv(), this does not depend on
-   * a Telegram login and does not include a user's data held by another account or by the global
-   * catalogue. Stored credentials are represented by metadata only; token and HMAC values are not
-   * exported.
+   * The personal-data export as a zip of JSON files (exportGdpr), or null without an account.
    */
-  exportGdpr(userId: string): { filename: string; json: string } | null {
+  async exportGdprZip(userId: string): Promise<Uint8Array | null> {
+    const files = this.exportGdpr(userId);
+    if (!files) return null;
+    const entries = Object.fromEntries(Object.entries(files).map(([name, doc]) => [name, `${JSON.stringify(doc, null, 2)}\n`]));
+    return new Bun.Archive(entries, { format: "zip" }).bytes();
+  }
+
+  /**
+   * A complete, non-importable personal-data export: one JSON document per file of the zip, by
+   * file name. Unlike exportCsv(), this does not depend on a Telegram login and does not include a
+   * user's data held by another account or by the global catalogue. Stored credentials are
+   * represented by metadata only; token and HMAC values are not exported.
+   */
+  exportGdpr(userId: string): GdprExport | null {
     const row = this.deps.db
       .query(
         `SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at,
@@ -710,58 +723,69 @@ export class Accounts {
       | { version: string; granted_at: number }
       | null;
 
-    const data = {
-      format: "blakkiskili-gdpr-export",
-      exportedAt: iso(this.deps.now()),
-      account: {
-        opaqueId: row.id,
-        name: this.deps.crypto.decrypt(row.name_enc),
-        fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
-        chartName: row.chart_name,
-        ...openBody(this.deps.crypto, row.body_enc),
-        acceptedTermsAt: iso(row.accepted_terms_at),
-        createdAt: iso(row.created_at),
-        announcementsSeenAt: iso(row.announcements_seen_at),
-        announcementMessages: row.announcement_messages === 1,
-        announcementsUndeliverableUpTo: iso(row.announcements_unreachable_at || null),
-        lastActiveAt: iso(row.last_active_at),
-        inactivityWarnedAt: iso(row.inactivity_warned_at),
-        botLanguage: row.locale,
-        estimateModel: row.bac_model,
-        estimateModelTriedBeforeReady: row.bac_model_trial === 1,
-        estimateModelHistory: modelHistory(this.deps.db, userId).map((m) => ({
-          from: iso(m.from),
-          doseFactor: m.params?.doseFactor ?? null,
-          eliminationRatePermillePerHour: m.params?.eliminationRate ?? null,
-          modelVersion: m.version,
-        })),
+    const sections = {
+      "account.json": {
+        format: "blakkiskili-gdpr-export",
+        exportedAt: iso(this.deps.now()),
+        files: [] as string[],
+        account: {
+          opaqueId: row.id,
+          name: this.deps.crypto.decrypt(row.name_enc),
+          fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
+          chartName: row.chart_name,
+          ...openBody(this.deps.crypto, row.body_enc),
+          acceptedTermsAt: iso(row.accepted_terms_at),
+          createdAt: iso(row.created_at),
+          announcementsSeenAt: iso(row.announcements_seen_at),
+          announcementMessages: row.announcement_messages === 1,
+          announcementsUndeliverableUpTo: iso(row.announcements_unreachable_at || null),
+          lastActiveAt: iso(row.last_active_at),
+          inactivityWarnedAt: iso(row.inactivity_warned_at),
+          botLanguage: row.locale,
+          estimateModel: row.bac_model,
+          estimateModelTriedBeforeReady: row.bac_model_trial === 1,
+          estimateModelHistory: modelHistory(this.deps.db, userId).map((m) => ({
+            from: iso(m.from),
+            doseFactor: m.params?.doseFactor ?? null,
+            eliminationRatePermillePerHour: m.params?.eliminationRate ?? null,
+            modelVersion: m.version,
+          })),
+        },
+        pendingTypedInput: pending,
+        restrictions,
       },
-      identities,
-      drinks,
-      favorites,
-      mixedDrinks,
-      morningsAfter,
-      memberships,
-      legacyMembershipHashes: legacyMemberships,
-      pendingTypedInput: pending,
-      webSessions,
-      unusedWebLoginLinks: loginLinks,
-      activeAccountLinkCodes: linkCodes,
-      passkeys,
-      pushSubscriptions,
-      announcementsSeen,
-      activitySignIns,
-      trustedProductAdderSince: trustedAdder ? iso(trustedAdder.granted_at) : null,
-      addedProducts,
-      openProductReports: reports,
-      restrictions,
-      createdScreenLinks: screens,
-      createdGroupInvites: invites,
-      startedJams: jams,
-      calibrationObservations: calibration,
-      researchConsent: research ? { version: research.version, grantedAt: iso(research.granted_at) } : null,
+      "logins.json": {
+        identities,
+        passkeys,
+        webSessions,
+        unusedWebLoginLinks: loginLinks,
+        activeAccountLinkCodes: linkCodes,
+        activitySignIns,
+      },
+      "drinks.json": { drinks },
+      "favorites.json": { favorites },
+      "mixed-drinks.json": { mixedDrinks },
+      "mornings-after.json": { morningsAfter },
+      "calibration.json": {
+        calibrationObservations: calibration,
+        researchConsent: research ? { version: research.version, grantedAt: iso(research.granted_at) } : null,
+      },
+      "groups.json": {
+        memberships,
+        legacyMembershipHashes: legacyMemberships,
+        createdScreenLinks: screens,
+        createdGroupInvites: invites,
+        startedJams: jams,
+      },
+      "products.json": {
+        trustedProductAdderSince: trustedAdder ? iso(trustedAdder.granted_at) : null,
+        addedProducts,
+        openProductReports: reports,
+      },
+      "notifications.json": { pushSubscriptions, announcementsSeen },
     };
-    return { filename: "personal-data.json", json: JSON.stringify(data, null, 2) };
+    sections["account.json"].files = Object.keys(sections);
+    return sections;
   }
 
   private passkeysExport(userId: string): unknown[] {

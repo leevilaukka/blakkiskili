@@ -335,7 +335,7 @@ describe("Discord Activity: logging drinks", () => {
 
   test("the sign-in is in the holder's export, and deleting the account unlinks it", async () => {
     const w = await opened();
-    const gdpr = JSON.parse(w.services.accounts.exportGdpr(w.carl.id)!.json);
+    const gdpr = w.services.accounts.exportGdpr(w.carl.id)!["logins.json"] as any;
     expect(gdpr.activitySignIns).toEqual([{ groupId: w.group.id, createdAt: expect.any(String), expiresAt: expect.any(String) }]);
     expect(w.services.screens.activityViewer(w.token)).not.toBeNull();
 

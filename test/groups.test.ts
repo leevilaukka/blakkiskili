@@ -189,7 +189,7 @@ describe("Discord servers", () => {
     expect(raw.id).not.toContain(GUILD);
     expect(raw.guild_enc).not.toContain(GUILD);
     expect(id).not.toBe(services.deps.crypto.groupKey(Number(GUILD)));
-    expect(JSON.parse(services.accounts.exportGdpr(alice.id)!.json).memberships[0]).toMatchObject({ kind: "discord", discordServerId: GUILD, telegramChatId: null });
+    expect((services.accounts.exportGdpr(alice.id)!["groups.json"] as any).memberships[0]).toMatchObject({ kind: "discord", discordServerId: GUILD, telegramChatId: null });
   });
 
   test("leaving keeps the group, as for Telegram; only web groups are renamed, deleted or pruned", () => {

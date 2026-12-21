@@ -299,7 +299,7 @@ describe("the service", () => {
     const { services, alice, db } = world();
     services.calibration.add(alice.id, alice, input());
     services.calibration.add(alice.id, alice, input({ value: 0.2 }));
-    const gdpr = JSON.parse(services.accounts.exportGdpr(alice.id)!.json);
+    const gdpr = services.accounts.exportGdpr(alice.id)!["calibration.json"] as any;
     expect(gdpr.calibrationObservations).toHaveLength(2);
     expect(gdpr.calibrationObservations[0]).toMatchObject({ value: 0.3, unit: "permille", notes: "Hampaat pesty", bodyWhenAdded: { weight: 80 } });
     expect(gdpr.researchConsent).toBeNull();
@@ -328,7 +328,7 @@ describe("research opt-in", () => {
     expect(services.research.consent(alice.id, RESEARCH_CONSENT_VERSION)).toBe(true);
     expect(services.research.get(alice.id)).toEqual({ version: RESEARCH_CONSENT_VERSION, grantedAt: clock.now });
     expect(services.research.hasCurrentConsent(alice.id)).toBe(true);
-    expect(JSON.parse(services.accounts.exportGdpr(alice.id)!.json).researchConsent).toEqual({ version: RESEARCH_CONSENT_VERSION, grantedAt: new Date(clock.now).toISOString() });
+    expect(services.accounts.exportGdpr(alice.id)!["calibration.json"]!.researchConsent).toEqual({ version: RESEARCH_CONSENT_VERSION, grantedAt: new Date(clock.now).toISOString() });
 
     expect(services.research.withdraw(alice.id)).toBe(true);
     expect(services.research.withdraw(alice.id)).toBe(false);
@@ -775,7 +775,7 @@ describe("the personal model, in the service", () => {
     const { services, alice, read, db } = modelWorld();
     read(alice.id);
     services.calibration.setModel(alice.id, "calibrated");
-    const account = JSON.parse(services.accounts.exportGdpr(alice.id)!.json).account;
+    const account = (services.accounts.exportGdpr(alice.id)!["account.json"] as any).account;
     expect(account.estimateModel).toBe("calibrated");
     expect(account.estimateModelHistory).toEqual([
       { from: new Date(NOW).toISOString(), doseFactor: expect.any(Number), eliminationRatePermillePerHour: expect.any(Number), modelVersion: "1" },
