@@ -107,6 +107,12 @@ export interface PageMeta {
   imageAlt: string;
   /** Search engines may index it: a robots tag says so either way, and an indexed page names its canonical URL. */
   index: boolean;
+  /** The page's language when its address names one (?lang=): `<html lang>` and og:locale follow. */
+  lang?: "fi" | "en";
+  ogLocale?: string;
+  ogLocaleAlternate?: string;
+  /** The page in each language (hreflang), its own address among them; only on indexed pages. */
+  alternates?: { hreflang: string; href: string }[];
   /** schema.org JSON-LD for search engines (the front page's WebSite). */
   structuredData?: Record<string, unknown>;
   /**
@@ -135,10 +141,15 @@ const jsonBlock = (attrs: string, value: unknown) => `<script ${attrs}>${JSON.st
 
 /** index.html with the build's generic preview and robots tags replaced by `meta`'s. */
 export function withMeta(html: string, meta: PageMeta): string {
-  const stripped = html.replace(/[ \t]*<meta (?:property="og:(?:title|description|url|image[^"]*)"|name="(?:twitter:card|description|robots)")[^>]*>\n?/g, "");
+  let stripped = html.replace(/[ \t]*<meta (?:property="og:(?:title|description|url|image[^"]*)"|name="(?:twitter:card|description|robots)")[^>]*>\n?/g, "");
+  if (meta.ogLocale) stripped = stripped.replace(/[ \t]*<meta property="og:locale(?::alternate)?"[^>]*>\n?/g, "");
+  if (meta.lang) stripped = stripped.replace(/<html lang="[^"]*"/, `<html lang="${meta.lang}"`);
   const tags = [
+    ...(meta.ogLocale ? [`<meta property="og:locale" content="${attr(meta.ogLocale)}" />`] : []),
+    ...(meta.ogLocaleAlternate ? [`<meta property="og:locale:alternate" content="${attr(meta.ogLocaleAlternate)}" />`] : []),
     `<meta name="robots" content="${meta.index ? "index, follow, max-image-preview:large" : "noindex"}" />`,
     ...(meta.index ? [`<link rel="canonical" href="${attr(meta.url)}" />`] : []),
+    ...(meta.index ? (meta.alternates ?? []).map((a) => `<link rel="alternate" hreflang="${attr(a.hreflang)}" href="${attr(a.href)}" />`) : []),
     `<meta property="og:title" content="${attr(meta.title)}" />`,
     `<meta property="og:description" content="${attr(meta.description)}" />`,
     `<meta property="og:url" content="${attr(meta.url)}" />`,
@@ -160,7 +171,7 @@ export class StaticSite {
   private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null; hashes: string[] }>();
 
   /**
-   * `meta`: a page's link preview by its path (src/server/api/og.ts); the build's generic one without.
+   * `meta`: a page's link preview by its path and query (src/server/api/og.ts: ?lang=); the build's generic one without.
    * `activity`: the Discord application whose Activity may frame ACTIVITY_PATH (DISCORD_ACTIVITY).
    * `cast`: Google Cast is on (CAST_APP_ID), see CAST_POLICIES.
    * `label`: added to the installed app's name (WEB_APP_LABEL), so a development server's app
@@ -168,7 +179,7 @@ export class StaticSite {
    */
   constructor(
     distDir: string,
-    private readonly meta?: (pathname: string) => PageMeta,
+    private readonly meta?: (pathname: string, search: string) => PageMeta,
     private readonly activity?: { applicationId: string },
     private readonly cast = false,
     private readonly label?: string,
@@ -201,7 +212,7 @@ export class StaticSite {
       // Source maps are the server's own (src/server/sourcemaps.ts), not for browsers.
       if (file.endsWith(".map")) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (!existsSync(file) || !statSync(file).isFile()) return withSecurityHeaders(new Response("Not found", { status: 404 }));
-      if (file.endsWith(".html")) return this.page(file, pathname);
+      if (file.endsWith(".html")) return this.page(file, pathname, search);
       if (this.label && rel === `${sep}manifest.webmanifest`) {
         const manifest = labelledManifest(await Bun.file(file).text(), this.label);
         return withSecurityHeaders(new Response(manifest, { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache" } }));
@@ -217,10 +228,10 @@ export class StaticSite {
       );
     }
     // Routes of the single-page app all get index.html.
-    return this.page(join(this.root, "index.html"), pathname);
+    return this.page(join(this.root, "index.html"), pathname, search);
   }
 
-  private async page(file: string, pathname: string): Promise<Response> {
+  private async page(file: string, pathname: string, search: string): Promise<Response> {
     let cached = this.htmlCache.get(file);
     const modified = Bun.file(file).lastModified; // a rebuild during development is picked up
     if (!cached || cached.modified !== modified) {
@@ -233,7 +244,7 @@ export class StaticSite {
     }
     const shell = file === join(this.root, "index.html");
     // Only the app's shell gets the page's preview; the meta tags don't change the script hashes.
-    let html = this.meta && shell ? withMeta(cached.html, this.meta(pathname)) : cached.html;
+    let html = this.meta && shell ? withMeta(cached.html, this.meta(pathname, search)) : cached.html;
     // the name under the icon when an iPhone adds the app (the manifest's short_name elsewhere)
     if (this.label && shell) html = html.replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, `$1${attr(appShortName(this.label))}"`);
     let csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;

@@ -9,6 +9,14 @@ export type { Locale };
 export const LOCALES: readonly Locale[] = ["fi", "en"];
 
 const KEY = "kili-lang";
+/** A language from an address's ?lang= (a search result, a shared link): this tab's, until a choice. */
+const TAB_KEY = "kili-lang-tab";
+
+/** "fi" or "en" from a URL's ?lang=; null without, or anything else. */
+export function localeOfUrl(url: URL): Locale | null {
+  const l = url.searchParams.get("lang");
+  return l === "fi" || l === "en" ? l : null;
+}
 
 /** Finnish or English from the browser's languages: the first of them that is either; else English. */
 export function browserLocale(languages: readonly string[]): Locale {
@@ -20,6 +28,13 @@ export function browserLocale(languages: readonly string[]): Locale {
 }
 
 function initial(): Locale {
+  try {
+    // ?lang= wins over this browser's choice, in this tab: the address someone followed asked for it.
+    const fromUrl = typeof location === "undefined" ? null : localeOfUrl(new URL(location.href));
+    if (fromUrl) sessionStorage.setItem(TAB_KEY, fromUrl);
+    const tab = fromUrl ?? sessionStorage.getItem(TAB_KEY);
+    if (tab === "fi" || tab === "en") return tab;
+  } catch {}
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === "fi" || saved === "en") return saved;
@@ -43,8 +58,29 @@ export function setLocale(locale: Locale) {
   state.current = locale;
   try {
     localStorage.setItem(KEY, locale);
+    sessionStorage.removeItem(TAB_KEY);
   } catch {}
   if (typeof document !== "undefined") document.documentElement.lang = locale;
+}
+
+/**
+ * An address's ?lang= (the layout calls it after every navigation): the language for this tab,
+ * not remembered past it. Returns the address without it, to replace the one shown, or null when
+ * it had none. An account's own language (Me.locale) still wins once signed in.
+ */
+export function takeUrlLocale(url: URL): URL | null {
+  if (!url.searchParams.has("lang")) return null;
+  const locale = localeOfUrl(url);
+  if (locale) {
+    state.current = locale;
+    try {
+      sessionStorage.setItem(TAB_KEY, locale);
+    } catch {}
+    if (typeof document !== "undefined") document.documentElement.lang = locale;
+  }
+  const stripped = new URL(url);
+  stripped.searchParams.delete("lang");
+  return stripped;
 }
 
 /** The texts in the language in force: `T.log.title`. */

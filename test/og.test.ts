@@ -159,11 +159,58 @@ describe("link previews", () => {
     expect(await robots.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
     const sitemap = await w.get("/sitemap.xml");
     expect(sitemap.headers.get("content-type")).toStartWith("application/xml");
-    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy"].map((p) => `${ORIGIN}${p}`));
+    const xml = await sitemap.text();
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy"].flatMap((p) => [`${p}?lang=fi`, `${p}?lang=en`, p]).map((p) => `${ORIGIN}${p}`));
+    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/help"/>`);
     expect((await w.get("/api/me")).headers.get("x-robots-tag")).toBe("noindex");
     expect((await w.get("/api/nothing")).headers.get("x-robots-tag")).toBeNull(); // the fallback isn't wrapped; it is a 404 anyway
     expect((await w.get("/api/og/site")).headers.get("x-robots-tag")).toBeNull();
+  });
+
+  test("?lang= gives a page's tags, its card and <html lang> in that language; the public pages name each other as alternates", async () => {
+    const w = world();
+    const en = await (await w.get("/privacy?lang=en")).text();
+    const t = await w.tags("/privacy?lang=en");
+    expect(t["og:title"]).toBe("Privacy · Bläkkiskili");
+    expect(t["og:locale"]).toBe("en_GB");
+    expect(t["og:locale:alternate"]).toBe("fi_FI");
+    expect(t["og:url"]).toBe(`${ORIGIN}/privacy?lang=en`);
+    expect(t["og:image"]).toBe(`${ORIGIN}/api/og/site?lang=en`);
+    expect(en).toContain(`<link rel="canonical" href="${ORIGIN}/privacy?lang=en" />`);
+    expect(en.match(/og:locale"/g)).toHaveLength(1);
+    for (const [l, href] of [["fi", "/privacy?lang=fi"], ["en", "/privacy?lang=en"], ["x-default", "/privacy"]]) {
+      expect(en).toContain(`<link rel="alternate" hreflang="${l}" href="${ORIGIN}${href}" />`);
+    }
+    // Without ?lang= (or with anything else): Finnish, the address itself canonical.
+    for (const q of ["", "?lang=de"]) {
+      const fi = await w.tags(`/privacy${q}`);
+      expect(fi["og:title"]).toBe("Tietosuoja · Bläkkiskili");
+      expect(fi["og:image"]).toBe(`${ORIGIN}/api/og/site`);
+    }
+    expect(await (await w.get("/privacy?lang=de")).text()).toContain(`<link rel="canonical" href="${ORIGIN}/privacy" />`);
+
+    // A pikakutsu in English: its words, its card and the Discord embed's button; private pages get no alternates.
+    const jam = await w.tags(`/liity/${w.jam.code}?lang=en`);
+    expect(jam["og:title"]).toBe("bob invites you to join Sauna &quot;ilta&quot; &lt;3");
+    expect(jam["og:description"]).toContain("2 members");
+    expect(jam["og:image"]).toBe(`${ORIGIN}/api/og/liity/${w.jam.code}?lang=en`);
+    const jamHtml = await (await w.get(`/liity/${w.jam.code}?lang=en`)).text();
+    expect(jamHtml).toContain('"label":"Join the group"');
+    expect(jamHtml).not.toContain("hreflang");
+    w.services.groups.setScreen(w.bob.id, w.group.id, "anonymous");
+    expect((await w.tags(`/liity/${w.jam.code}?lang=en`))["og:title"]).toStartWith("A group member invites");
+  });
+
+  test("cards in each language: English and Finnish are drawn apart", async () => {
+    const w = world();
+    const png = async (path: string) => Buffer.from(await (await w.get(path)).arrayBuffer());
+    const [fi, en, de] = await Promise.all([png("/api/og/site"), png("/api/og/site?lang=en"), png("/api/og/site?lang=de")]);
+    expect(isPng(en.buffer as ArrayBuffer)).toBe(true);
+    expect(en.equals(fi)).toBe(false);
+    expect(de.equals(fi)).toBe(true);
+    const [jfi, jen] = await Promise.all([png(`/api/og/liity/${w.jam.code}`), png(`/api/og/liity/${w.jam.code}?lang=en`)]);
+    expect(jen.equals(jfi)).toBe(false);
   });
 
   test("a server that isn't production (WEB_APP_LABEL) stays out of search", async () => {
@@ -187,6 +234,12 @@ describe("helpers", () => {
     expect(wrap("Teekkarien vappupiknik ja saunailta", 18, 2)).toEqual(["Teekkarien", "vappupiknik ja…"]);
     expect(wrap("Lyhyt", 18, 2)).toEqual(["Lyhyt"]);
     expect(wrap("Ylipitkäsanaeitaivuriville", 10, 1)).toEqual(["Ylipitkäs…"]);
+  });
+
+  test("withMeta sets the page's language", () => {
+    const html = withMeta(SHELL.replace("<html>", '<html lang="fi">'), { title: "t", description: "d", url: "u", image: "i", imageWidth: 1, imageHeight: 2, imageAlt: "x", index: false, lang: "en", ogLocale: "en_GB" });
+    expect(html).toContain('<html lang="en"><head>');
+    expect(html).toContain('<meta property="og:locale" content="en_GB" />');
   });
 
   test("withMeta replaces the tags and escapes", () => {

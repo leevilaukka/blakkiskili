@@ -6,7 +6,7 @@
   import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import { fill, lang, setLocale, T } from "#lib/i18n.svelte.ts";
+  import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/Icon.svelte";
   import DrinkNote from "#lib/components/DrinkNote.svelte";
   import JuoTab from "#lib/components/JuoTab.svelte";
@@ -89,6 +89,12 @@
   $effect(() => {
     const l = session.me?.locale;
     if (l && l !== untrack(() => lang.current)) setLocale(l);
+  });
+  // ?lang= in an address (a search result, a link in another language: the server's hreflang
+  // alternates) sets this tab's language, and is then taken off the address, after any navigation.
+  afterNavigate((nav) => {
+    const stripped = nav.to ? takeUrlLocale(nav.to.url) : null;
+    if (stripped) void goto(stripped.pathname + stripped.search + stripped.hash, { replace: true, reset: false });
   });
   // An admin has suspended the account: only its data, signing out and the texts (Suspended.svelte).
   const suspension = $derived(session.me?.restrictions.find((r) => r.scope === "all") ?? null);

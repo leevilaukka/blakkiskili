@@ -9,7 +9,7 @@ import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import { isScreenPresence, type GroupJoinPreview, type JamPreview } from "../../../shared/api.ts";
+import { isScreenPresence, type GroupJoinPreview, type JamPreview, type Locale } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 import { chartPicture } from "./drinks.ts";
 import { groupChartSource } from "../../chartimage.ts";
@@ -314,7 +314,7 @@ function jamCode(data: Record<string, unknown> | null): string | null {
  * What a pikakutsu link shows anyone who has it: its /liity page, and its link preview (og.ts).
  * Null when the code is unknown or the jam is over.
  */
-export function pikakutsu(services: Services, code: string): { groupId: string; public: Omit<JamPreview, "member" | "groupId"> } | null {
+export function pikakutsu(services: Services, code: string, locale: Locale = "fi"): { groupId: string; public: Omit<JamPreview, "member" | "groupId"> } | null {
   const jam = services.groups.jamByCode(code);
   const info = jam ? services.groups.get(jam.groupId) : null;
   if (!jam || !info) return null;
@@ -322,10 +322,10 @@ export function pikakutsu(services: Services, code: string): { groupId: string; 
   return {
     groupId: jam.groupId,
     public: {
-      groupName: info.name ?? "Ryhmä",
+      groupName: info.name ?? (locale === "en" ? "Group" : "Ryhmä"),
       // Someone who appears anonymously on screens, or not at all, isn't named to people outside
       // the group either.
-      startedBy: starter?.screen === "name" ? chartLabel(starter) : "Ryhmän jäsen",
+      startedBy: starter?.screen === "name" ? chartLabel(starter) : locale === "en" ? "A group member" : "Ryhmän jäsen",
       memberCount: info.memberCount,
       expiresAt: jam.expiresAt,
     },

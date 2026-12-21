@@ -4,6 +4,11 @@
 //   GET /api/og/site           the site's card, for every page without one of its own
 //   GET /api/og/liity/:code    a pikakutsu's card: group, who invites, members, until when
 //
+// Languages: a page's ?lang=fi|en (the site applies it and takes it off the address) gives its
+// tags, and the card they point to (the same ?lang=), in that language; without, Finnish. The
+// public pages name all three addresses as alternates (hreflang; without ?lang= is x-default,
+// which the site shows in the browser's language).
+//
 // Discord also gets a pikakutsu's preview as a Components V2 container (PageMeta.discordEmbed):
 // the same text and card with a button to the page.
 //
@@ -16,67 +21,115 @@
 
 import { COLOR } from "../../discord/components.ts";
 import { escapeMarkdown } from "../../discord/markdown.ts";
-import { TIME_ZONE } from "../../lib/format.ts";
 import { HOUR_MS, MINUTE_MS } from "../../lib/units.ts";
 import { fail } from "../http.ts";
-import { inviteCardSvg, OG_HEIGHT, OG_WIDTH, ogPng, siteCardSvg, type CardFrame } from "../ogimage.ts";
+import type { Locale } from "../../../shared/api.ts";
+import { cardTexts, inviteCardSvg, OG_HEIGHT, OG_WIDTH, ogPng, siteCardSvg, untilTime, type CardFrame } from "../ogimage.ts";
 import type { PageMeta } from "../static.ts";
 import type { Api, Routes } from "./context.ts";
 import { limitByIp } from "./guards.ts";
 import { isJamCode, pikakutsu } from "./groups.ts";
 
 const SITE_TITLE = "Bläkkiskili";
-const SITE_DESCRIPTION = "Promillearvio, juomapäiväkirja ja ryhmät. Telegramissa, Discordissa ja verkossa.";
-/** The front page's title and description in search results (and its link preview). */
-const HOME_TITLE = "Bläkkiskili – promillearvio ja juomapäiväkirja";
-const HOME_DESCRIPTION =
-  "Bläkkiskili arvioi promillesi juomiesi perusteella: juomapäiväkirja, Alkon tuotteet viivakoodista ja porukan yhteinen kuvaaja. Telegramissa, Discordissa ja verkossa.";
+
+/** The previews' words in each language. Pikakutsu texts take the card's own (ogimage.ts). */
+const TEXTS = {
+  fi: {
+    description: "Promillearvio, juomapäiväkirja ja ryhmät. Telegramissa, Discordissa ja verkossa.",
+    home: {
+      title: "Bläkkiskili – promillearvio ja juomapäiväkirja",
+      description:
+        "Bläkkiskili arvioi promillesi juomiesi perusteella: juomapäiväkirja, Alkon tuotteet viivakoodista ja porukan yhteinen kuvaaja. Telegramissa, Discordissa ja verkossa.",
+    },
+    help: { title: "Ohje", description: "Näin Bläkkiskili toimii: juomien kirjaaminen, promillearvio, ryhmät ja komennot Telegramissa, Discordissa ja verkossa." },
+    terms: { title: "Käyttöehdot", description: "Bläkkiskilin käyttöehdot: Telegram- ja Discord-botit sekä verkkosivu." },
+    privacy: { title: "Tietosuoja", description: "Mitä tietoja Bläkkiskili tallentaa, mihin niitä käytetään ja miten ne poistetaan." },
+    jam: "Pikakutsu",
+    jamTitle: (name: string, group: string) => `${name} kutsuu sinut ryhmään ${group}`,
+    jamAlt: (group: string) => `Pikakutsu ryhmään ${group}`,
+    jamDescription: (members: string, until: string) => `Pikakutsu Bläkkiskiliin: ${members}, ${until}. Liity linkistä.`,
+    jamLine: "Pikakutsu Bläkkiskiliin",
+    join: "Liity ryhmään",
+    ogLocale: "fi_FI",
+  },
+  en: {
+    description: "Blood alcohol estimates, a drink diary and groups. On Telegram, Discord and the web.",
+    home: {
+      title: "Bläkkiskili – blood alcohol estimate and drink diary",
+      description:
+        "Bläkkiskili estimates your blood alcohol from what you drink: a drink diary, Alko's products by barcode and one chart for your whole group. On Telegram, Discord and the web.",
+    },
+    help: { title: "Help", description: "How Bläkkiskili works: logging drinks, the blood alcohol estimate, groups and commands on Telegram, Discord and the web." },
+    terms: { title: "Terms of use", description: "Bläkkiskili's terms of use: the Telegram and Discord bots and the website." },
+    privacy: { title: "Privacy", description: "What Bläkkiskili stores, what it is used for and how it is deleted." },
+    jam: "Quick invite",
+    jamTitle: (name: string, group: string) => `${name} invites you to join ${group}`,
+    jamAlt: (group: string) => `Quick invite to ${group}`,
+    jamDescription: (members: string, until: string) => `A quick invite to Bläkkiskili: ${members}, ${until}. Join from the link.`,
+    jamLine: "Quick invite to Bläkkiskili",
+    join: "Join the group",
+    ogLocale: "en_GB",
+  },
+} satisfies Record<Locale, unknown>;
 
 /**
  * The pages search engines may index: what anyone sees without signing in (/ sends a signed-out
  * visitor to /login, the site's front page). Every other page is noindex: group pages, screens,
  * pikakutsus and personal pages are private, and a signed-out visitor only gets the sign-in there.
  */
-const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
-  "/": { title: HOME_TITLE, description: HOME_DESCRIPTION },
-  "/login": { title: HOME_TITLE, description: HOME_DESCRIPTION },
-  "/help": { title: `Ohje · ${SITE_TITLE}`, description: "Näin Bläkkiskili toimii: juomien kirjaaminen, promillearvio, ryhmät ja komennot Telegramissa, Discordissa ja verkossa." },
-  "/terms": { title: `Käyttöehdot · ${SITE_TITLE}`, description: "Bläkkiskilin käyttöehdot: Telegram- ja Discord-botit sekä verkkosivu." },
-  "/privacy": { title: `Tietosuoja · ${SITE_TITLE}`, description: "Mitä tietoja Bläkkiskili tallentaa, mihin niitä käytetään ja miten ne poistetaan." },
+const PUBLIC_PAGES: Record<string, (l: Locale) => { title: string; description: string }> = {
+  "/": (l) => TEXTS[l].home,
+  "/login": (l) => TEXTS[l].home,
+  "/help": (l) => ({ title: `${TEXTS[l].help.title} · ${SITE_TITLE}`, description: TEXTS[l].help.description }),
+  "/terms": (l) => ({ title: `${TEXTS[l].terms.title} · ${SITE_TITLE}`, description: TEXTS[l].terms.description }),
+  "/privacy": (l) => ({ title: `${TEXTS[l].privacy.title} · ${SITE_TITLE}`, description: TEXTS[l].privacy.description }),
 };
 /** In the sitemap: the public pages except /, which sends a signed-out visitor on to /login. */
 const SITEMAP_PAGES = Object.keys(PUBLIC_PAGES).filter((p) => p !== "/");
+const LOCALES: readonly Locale[] = ["fi", "en"];
 /** A card is drawn once and reused this long (crawlers ask again when the link is shared again). */
 const CARD_TTL_MS = 5 * MINUTE_MS;
 const CARDS_KEPT = 200;
 
-const until = new Intl.DateTimeFormat("fi-FI", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
+/** ?lang=fi or ?lang=en of a query string; null without (or anything else). */
+export function langOf(search: string): Locale | null {
+  const l = new URLSearchParams(search).get("lang");
+  return l === "fi" || l === "en" ? l : null;
+}
+
+/** "?lang=en" for a card or page address in `lang`; "" without one. */
+const langQuery = (lang: Locale | null) => (lang ? `?lang=${lang}` : "");
 
 export function createOg({ services, opts, now }: Api) {
   const frame: CardFrame = { background: opts.ogBackground ?? null, host: new URL(opts.origin).host };
   // Cards are kept as promises, so crawlers asking at once (a link just shared) share one drawing.
-  let siteCard: Promise<Uint8Array> | null = null;
-  const site = () =>
-    (siteCard ??= ogPng(siteCardSvg(frame)).catch((e: unknown) => {
-      siteCard = null; // try again next time
-      throw e;
-    }));
+  const siteCards = new Map<Locale, Promise<Uint8Array>>();
+  function site(locale: Locale): Promise<Uint8Array> {
+    let png = siteCards.get(locale);
+    if (!png) {
+      png = ogPng(siteCardSvg(frame, locale));
+      siteCards.set(locale, png);
+      png.catch(() => siteCards.delete(locale)); // try again next time
+    }
+    return png;
+  }
   const cards = new Map<string, { png: Promise<Uint8Array>; at: number; key: string }>();
 
   /** The pikakutsu's card; a changed name, member count or expiry draws it again. */
-  function inviteCard(code: string): Promise<Uint8Array> | null {
-    const p = pikakutsu(services, code);
+  function inviteCard(code: string, locale: Locale): Promise<Uint8Array> | null {
+    const p = pikakutsu(services, code, locale);
     if (!p) return null;
+    const id = `${locale}:${code}`;
     const key = JSON.stringify(p.public);
-    const hit = cards.get(code);
+    const hit = cards.get(id);
     if (hit && hit.key === key && now() - hit.at < CARD_TTL_MS) return hit.png;
-    const png = ogPng(inviteCardSvg({ ...p.public, inviter: p.public.startedBy }, frame));
+    const png = ogPng(inviteCardSvg({ ...p.public, inviter: p.public.startedBy }, frame, locale));
     // A failed drawing isn't kept: the next request draws it again.
     png.catch(() => {
-      if (cards.get(code)?.png === png) cards.delete(code);
+      if (cards.get(id)?.png === png) cards.delete(id);
     });
-    cards.delete(code);
-    cards.set(code, { png, at: now(), key });
+    cards.delete(id);
+    cards.set(id, { png, at: now(), key });
     while (cards.size > CARDS_KEPT) cards.delete(cards.keys().next().value!);
     return png;
   }
@@ -87,89 +140,104 @@ export function createOg({ services, opts, now }: Api) {
   // Only production is indexed: a development or test server (WEB_APP_LABEL) stays out of search.
   const indexable = opts.indexable ?? false;
 
-  const siteMeta = (url: string, title = SITE_TITLE, description = SITE_DESCRIPTION): PageMeta => ({
+  const siteMeta = (url: string, lang: Locale | null, title = SITE_TITLE, description = TEXTS[lang ?? "fi"].description): PageMeta => ({
     title,
     description,
     url,
-    image: `${opts.origin}/api/og/site`,
+    image: `${opts.origin}/api/og/site${langQuery(lang)}`,
     imageWidth: OG_WIDTH,
     imageHeight: OG_HEIGHT,
     imageAlt: "Bläkkiskili",
     index: false,
+    ...(lang ? { lang, ogLocale: TEXTS[lang].ogLocale, ogLocaleAlternate: TEXTS[lang === "fi" ? "en" : "fi"].ogLocale } : {}),
   });
 
   /** The front page's structured data: the site's name for search results (schema.org WebSite). */
-  const website = {
+  const website = (l: Locale) => ({
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_TITLE,
     url: `${opts.origin}/`,
-    description: HOME_DESCRIPTION,
-    inLanguage: ["fi", "en"],
-  };
+    description: TEXTS[l].home.description,
+    inLanguage: [...LOCALES],
+  });
 
-  /** A page's preview tags, by its path. */
-  function meta(pathname: string): PageMeta {
+  /** A public page's three addresses: each language's, and the one without (the browser's language). */
+  const alternates = (pathname: string) => [
+    ...LOCALES.map((l) => ({ hreflang: l, href: `${opts.origin}${pathname}${langQuery(l)}` })),
+    { hreflang: "x-default", href: `${opts.origin}${pathname}` },
+  ];
+
+  /** A page's preview tags, by its path and query (only ?lang= counts). */
+  function meta(pathname: string, search = ""): PageMeta {
+    const lang = langOf(search);
+    const l = lang ?? "fi";
     const url = `${opts.origin}${pathname}`;
     const page = PUBLIC_PAGES[pathname];
     if (page) {
+      const { title, description } = page(l);
       return {
-        ...siteMeta(url, page.title, page.description),
+        // Each language's address is its own page: its own canonical, the others its alternates.
+        ...siteMeta(`${url}${langQuery(lang)}`, lang, title, description),
         index: indexable,
-        ...(pathname === "/" || pathname === "/login" ? { structuredData: website } : {}),
+        alternates: alternates(pathname),
+        ...(pathname === "/" || pathname === "/login" ? { structuredData: website(l) } : {}),
       };
     }
+    const t = TEXTS[l];
     const m = /^\/liity\/([^/]+)$/.exec(pathname);
     const code = m?.[1];
     if (code && isJamCode(code)) {
-      const p = pikakutsu(services, code);
-      if (!p) return siteMeta(url, `Pikakutsu · ${SITE_TITLE}`);
+      const p = pikakutsu(services, code, l);
+      if (!p) return siteMeta(url, lang, `${t.jam} · ${SITE_TITLE}`);
       const { groupName, startedBy, memberCount, expiresAt } = p.public;
-      const title = `${startedBy} kutsuu sinut ryhmään ${groupName}`;
-      const members = `${memberCount} ${memberCount === 1 ? "jäsen" : "jäsentä"}`;
-      const image = `${opts.origin}/api/og/liity/${code}`;
-      const imageAlt = `Pikakutsu ryhmään ${groupName}`;
+      const card = cardTexts(l);
+      const title = t.jamTitle(startedBy, groupName);
+      const members = card.members(memberCount);
+      const until = card.until(untilTime(expiresAt, l));
+      const image = `${opts.origin}/api/og/liity/${code}${langQuery(lang)}`;
+      const imageAlt = t.jamAlt(groupName);
       return {
+        ...siteMeta(url, lang),
         title,
-        description: `Pikakutsu Bläkkiskiliin: ${members}, voimassa ${until.format(expiresAt)} asti. Liity linkistä.`,
-        url,
+        description: t.jamDescription(members, until),
         image,
-        imageWidth: OG_WIDTH,
-        imageHeight: OG_HEIGHT,
         imageAlt,
-        index: false,
         // Discord draws the same card, with a button to the page: nothing the card doesn't show.
         discordEmbed: {
           type: 17,
           accent_color: COLOR,
           components: [
-            { type: 10, content: `### ${escapeMarkdown(title)}\nPikakutsu Bläkkiskiliin · ${members} · voimassa ${escapeMarkdown(until.format(expiresAt))} asti` },
+            { type: 10, content: `### ${escapeMarkdown(title)}\n${t.jamLine} · ${members} · ${escapeMarkdown(until)}` },
             { type: 12, items: [{ media: { url: image }, description: imageAlt.slice(0, 1024) }] },
-            { type: 1, components: [{ type: 2, style: 5, label: "Liity ryhmään", url }] },
+            { type: 1, components: [{ type: 2, style: 5, label: t.join, url: `${url}${langQuery(lang)}` }] },
           ],
         },
       };
     }
-    return siteMeta(url);
+    return siteMeta(url, lang);
   }
 
   const text = (body: string, type: string) => new Response(body, { headers: { "content-type": `${type}; charset=utf-8`, "cache-control": "public, max-age=3600" } });
+
+  /** Each public page's three addresses, each naming all three as alternates. */
+  const sitemap = () => {
+    const urls = SITEMAP_PAGES.flatMap((p) => {
+      const links = alternates(p)
+        .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>\n`)
+        .join("");
+      return alternates(p).map((a) => `  <url>\n    <loc>${a.href}</loc>\n${links}  </url>\n`);
+    });
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("")}</urlset>\n`;
+  };
 
   const routes: Routes = {
     // Not /api, which the pages need while a crawler draws them: private pages say noindex instead.
     "/robots.txt": {
       GET: () => text(indexable ? `User-agent: *\nAllow: /\n\nSitemap: ${opts.origin}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n", "text/plain"),
     },
-    "/sitemap.xml": {
-      GET: () =>
-        indexable
-          ? text(
-              `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITEMAP_PAGES.map((p) => `  <url><loc>${opts.origin}${p}</loc></url>\n`).join("")}</urlset>\n`,
-              "application/xml",
-            )
-          : fail(404, "not_found"),
-    },
-    "/api/og/site": { GET: limitByIp("photo", "og:")(() => image(site(), 24 * 3600)) },
+    "/sitemap.xml": { GET: () => (indexable ? text(sitemap(), "application/xml") : fail(404, "not_found")) },
+    "/api/og/site": { GET: limitByIp("photo", "og:")((c) => image(site(langOf(c.url.search) ?? "fi"), 24 * 3600)) },
     // An ended or unknown pikakutsu gets the site's card, not an error: the link was shared already.
     "/api/og/liity/:code": {
       GET: limitByIp(
@@ -178,8 +246,9 @@ export function createOg({ services, opts, now }: Api) {
       )((c) => {
         const code = c.param("code", /^[A-Za-z0-9_-]{16,64}$/);
         if (!code) return fail(404, "not_found");
-        const card = inviteCard(code);
-        return card ? image(card, CARD_TTL_MS / 1000) : image(site(), HOUR_MS / 1000);
+        const locale = langOf(c.url.search) ?? "fi";
+        const card = inviteCard(code, locale);
+        return card ? image(card, CARD_TTL_MS / 1000) : image(site(locale), HOUR_MS / 1000);
       }),
     },
   };

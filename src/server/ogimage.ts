@@ -4,6 +4,7 @@
 // A pikakutsu card shows only what its /liity page shows anyone with the link: who invites (not
 // named if they appear anonymously on screens), the group, how many members, until when.
 
+import type { Locale } from "../../shared/api.ts";
 import { escapeHtml, TIME_ZONE } from "../lib/format.ts";
 import { svgToPng } from "../lib/render.ts";
 
@@ -60,14 +61,48 @@ function frame(body: string, { background, host }: CardFrame): string {
 </svg>`;
 }
 
+/** The cards' words in each language (the page's ?lang=, Finnish without). */
+const CARD_TEXTS = {
+  fi: {
+    tagline: "Porukan promillet",
+    lines: ["Promillearvio, juomapäiväkirja ja ryhmät.", "Telegramissa, Discordissa ja verkossa."],
+    jam: "PIKAKUTSU",
+    invites: (name: string) => `${name} kutsuu sinut ryhmään`,
+    members: (n: number) => `${n} ${n === 1 ? "jäsen" : "jäsentä"}`,
+    until: (when: string) => `voimassa ${when} asti`,
+    intl: "fi-FI",
+  },
+  en: {
+    tagline: "The whole group's permille",
+    lines: ["BAC estimates, drink diary and groups.", "On Telegram, Discord and the web."],
+    jam: "QUICK INVITE",
+    invites: (name: string) => `${name} invites you to join`,
+    members: (n: number) => `${n} ${n === 1 ? "member" : "members"}`,
+    until: (when: string) => `valid until ${when}`,
+    intl: "en-GB",
+  },
+} satisfies Record<Locale, unknown>;
+
+/** The card's words in `locale`, also for the page's own preview tags (api/og.ts). */
+export const cardTexts = (locale: Locale) => CARD_TEXTS[locale];
+
+const untilFormats = new Map<Locale, Intl.DateTimeFormat>();
+/** "la 23.00" / "Sat 23:00": a pikakutsu's end, in Finnish time. */
+export function untilTime(at: number, locale: Locale): string {
+  let f = untilFormats.get(locale);
+  if (!f) untilFormats.set(locale, (f = new Intl.DateTimeFormat(CARD_TEXTS[locale].intl, { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE })));
+  return f.format(at);
+}
+
 /** The site's own card (every link without a card of its own). */
-export function siteCardSvg(f: CardFrame): string {
+export function siteCardSvg(f: CardFrame, locale: Locale = "fi"): string {
+  const t = CARD_TEXTS[locale];
   return frame(
     `<text x="${X}" y="250" font-size="100" font-weight="bold" fill="#fff">Bläkkiskili</text>
-  <text x="${X}" y="320" font-size="44" fill="#fff">Porukan promillet</text>
+  <text x="${X}" y="320" font-size="44" fill="#fff">${xml(t.tagline)}</text>
   <text font-size="28" fill="${INK_SOFT}">
-    <tspan x="${X}" y="420">Promillearvio, juomapäiväkirja ja ryhmät.</tspan>
-    <tspan x="${X}" y="460">Telegramissa, Discordissa ja verkossa.</tspan>
+    <tspan x="${X}" y="420">${xml(t.lines[0]!)}</tspan>
+    <tspan x="${X}" y="460">${xml(t.lines[1]!)}</tspan>
   </text>`,
     f,
   );
@@ -80,16 +115,15 @@ export interface InviteCard {
   expiresAt: number;
 }
 
-const until = new Intl.DateTimeFormat("fi-FI", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
-
-export function inviteCardSvg(c: InviteCard, f: CardFrame): string {
+export function inviteCardSvg(c: InviteCard, f: CardFrame, locale: Locale = "fi"): string {
+  const t = CARD_TEXTS[locale];
   const long = [...c.groupName].length > 14;
   const size = long ? 52 : 72;
   const name = wrap(c.groupName, long ? 20 : 14, 2);
-  const inviter = wrap(`${c.inviter} kutsuu sinut ryhmään`, 30, 2);
+  const inviter = wrap(t.invites(c.inviter), 30, 2);
   const nameY = 340 + (inviter.length - 1) * 44 - (name.length - 1) * size * 0.55;
   return frame(
-    `<text x="${X}" y="140" font-size="28" font-weight="bold" fill="${INK_SOFT}" letter-spacing="2">PIKAKUTSU</text>
+    `<text x="${X}" y="140" font-size="28" font-weight="bold" fill="${INK_SOFT}" letter-spacing="2">${xml(t.jam)}</text>
   <text font-size="36" fill="#fff">
     ${inviter.map((l, i) => `<tspan x="${X}" y="${200 + i * 44}">${xml(l)}</tspan>`).join("")}
   </text>
@@ -97,7 +131,7 @@ export function inviteCardSvg(c: InviteCard, f: CardFrame): string {
     ${name.map((l, i) => `<tspan x="${X}" y="${Math.round(nameY + i * size * 1.1)}">${xml(l)}</tspan>`).join("")}
   </text>
   <text x="${X}" y="${Math.round(nameY + (name.length - 1) * size * 1.1 + 64)}" font-size="28" fill="${INK_SOFT}">${xml(
-    `${c.memberCount} ${c.memberCount === 1 ? "jäsen" : "jäsentä"} · voimassa ${until.format(c.expiresAt)} asti`,
+    `${t.members(c.memberCount)} · ${t.until(untilTime(c.expiresAt, locale))}`,
   )}</text>`,
     f,
   );
