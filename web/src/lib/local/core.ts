@@ -18,6 +18,7 @@ import type {
   DrinkLog,
   Favorites,
   Gender,
+  Locale,
   LocalDrink,
   LogDrinkRequest,
   Me,
@@ -155,7 +156,7 @@ export function addDrink(data: LocalData, d: Omit<LocalDrink, "createdAt">, at: 
 export const lastDrink = (data: LocalData): StoredDrink | null => data.drinks.at(-1) ?? null;
 
 /** A custom drink's description, as the server's (S.juo.oma.description) in each language. */
-const CUSTOM_DRINK = { fi: "Oma juoma", en: "Custom drink" } as const;
+const CUSTOM_DRINK = { fi: "Oma juoma", en: "Custom drink", sv: "Egen dryck" } as const;
 
 /**
  * Logs a drink (POST /api/drinks). `serving` resolves a catalogue serving: the server knows the
@@ -167,7 +168,7 @@ export async function logDrink(
   r: LogDrinkRequest,
   now: number,
   serving: (productId: string, key: string) => Promise<ServingDrink>,
-  locale: "fi" | "en" = "fi",
+  locale: Locale = "fi",
 ): Promise<StoredDrink> {
   let at = now;
   if (r.at !== undefined) {

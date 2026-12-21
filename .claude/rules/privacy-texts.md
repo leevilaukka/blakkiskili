@@ -23,9 +23,9 @@ Update the privacy texts in `src/strings.ts` when you change data retention, the
 - mixed drinks and the mornings-after ratings (stored encrypted, shown only to the person, asked only on the home page, never by notification; the summary says ratings are shown only to the person);
 - restrictions (no reason stored, ended rows pruned), Calibrate and the personal model's history (`S.privacy_calibration`), research consent.
 
-## English
+## English and Swedish
 
-The same texts exist in English (`src/strings.en.ts`, `languages.md`), for the bots and the site's help, terms and privacy pages: change both. The English terms say the Finnish version is the one that applies.
+The same texts exist in English (`src/strings.en.ts`) and Swedish (`src/strings.sv.ts`, `languages.md`), for the bots and the site's help, terms and privacy pages: change all three. The English and Swedish terms say the Finnish version is the one that applies.
 
 ## Structure
 

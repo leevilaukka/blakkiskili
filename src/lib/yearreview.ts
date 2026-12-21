@@ -70,13 +70,14 @@ const dateOfDay = (year: number, day: number) => new Date(Date.UTC(year, 0, 1 + 
 /** Monday 0 … Sunday 6. */
 const weekday = (t: LocalTime) => (new Date(Date.UTC(t.y, t.m - 1, t.d)).getUTCDay() + 6) % 7;
 
-/** Every preset's name in either language, and the old bot's shortcuts, to the name in `locale`. */
+/** Every preset's name in any language, and the old bot's shortcuts, to the name in `locale`. */
 function presetNames(locale: string): Map<string, string> {
   const names = new Map<string, string>();
   for (const preset of CATALOG.flatMap((c) => c.presets)) {
     const shown = presetName(preset, locale);
     names.set(preset.name, shown);
     if (preset.nameEn) names.set(preset.nameEn, shown);
+    if (preset.nameSv) names.set(preset.nameSv, shown);
   }
   names.set(KALJA033.name, presetName(findPreset("b33a")!, locale));
   names.set(KALJA05.name, presetName(findPreset("b50")!, locale));

@@ -108,9 +108,9 @@ export interface PageMeta {
   /** Search engines may index it: a robots tag says so either way, and an indexed page names its canonical URL. */
   index: boolean;
   /** The page's language when its address names one (?lang=): `<html lang>` and og:locale follow. */
-  lang?: "fi" | "en";
+  lang?: "fi" | "en" | "sv";
   ogLocale?: string;
-  ogLocaleAlternate?: string;
+  ogLocaleAlternate?: readonly string[];
   /** The page in each language (hreflang), its own address among them; only on indexed pages. */
   alternates?: { hreflang: string; href: string }[];
   /** schema.org JSON-LD for search engines (the front page's WebSite). */
@@ -146,7 +146,7 @@ export function withMeta(html: string, meta: PageMeta): string {
   if (meta.lang) stripped = stripped.replace(/<html lang="[^"]*"/, `<html lang="${meta.lang}"`);
   const tags = [
     ...(meta.ogLocale ? [`<meta property="og:locale" content="${attr(meta.ogLocale)}" />`] : []),
-    ...(meta.ogLocaleAlternate ? [`<meta property="og:locale:alternate" content="${attr(meta.ogLocaleAlternate)}" />`] : []),
+    ...(meta.ogLocaleAlternate ?? []).map((l) => `<meta property="og:locale:alternate" content="${attr(l)}" />`),
     `<meta name="robots" content="${meta.index ? "index, follow, max-image-preview:large" : "noindex"}" />`,
     ...(meta.index ? [`<link rel="canonical" href="${attr(meta.url)}" />`] : []),
     ...(meta.index ? (meta.alternates ?? []).map((a) => `<link rel="alternate" hreflang="${attr(a.hreflang)}" href="${attr(a.href)}" />`) : []),

@@ -876,7 +876,7 @@ describe("Discord: command registration", () => {
     // The member's apps menu item: a user command, servers with the app only, no description.
     const member = plain.filter((c) => c.type === 2) as any[];
     expect(member).toEqual([
-      { name: "Promillet", name_localizations: { "en-US": "Permilles", "en-GB": "Permilles" }, type: 2, integration_types: [0], contexts: [0] },
+      { name: "Promillet", name_localizations: { "en-US": "Permilles", "en-GB": "Permilles", "sv-SE": "Promille" }, type: 2, integration_types: [0], contexts: [0] },
     ]);
 
     // Installed to an account too: everything but the server's group commands, also in group DMs.

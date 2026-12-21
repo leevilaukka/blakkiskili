@@ -17,6 +17,8 @@ export interface DrinkPreset {
   name: string; // also stored as the drink description
   /** The English name, for the few presets named in words; the bots store it for English accounts. */
   nameEn?: string;
+  /** The Swedish name, where it differs from the Finnish one ("Lonkero" is as Finnish as it gets in Finland's Swedish). */
+  nameSv?: string;
   mg: number;
   kcal: number; // typical energy of this amount
 }
@@ -30,10 +32,11 @@ export interface DrinkCategory {
  * `kcal100` is a typical energy per 100 ml: the median of comparable Alko products in
  * Alkometriikka's data (Nov 2026), e.g. 4.5–4.9 % lagers 40, 11.5–12.5 % wines 70, 40 % spirits 220.
  */
-const p = (id: string, name: string, abv: number, litres: number, kcal100: number, nameEn?: string): DrinkPreset => ({
+const p = (id: string, name: string, abv: number, litres: number, kcal100: number, nameEn?: string, nameSv?: string): DrinkPreset => ({
   id,
   name,
   ...(nameEn ? { nameEn } : {}),
+  ...(nameSv ? { nameSv } : {}),
   mg: alcoholMg(abv, litres),
   kcal: Math.round(kcal100 * litres * 10),
 });
@@ -49,7 +52,7 @@ export const CATALOG: DrinkCategory[] = [
       p("b50", `${EMOJI.beer} 50cl 4.7%`, 0.047, 0.5, 40),
       p("b568", `${EMOJI.beer} 56.8cl 4.7%`, 0.047, 0.568, 40),
       p("lonk", "Lonkero 33cl 5.3%", 0.053, 0.33, 60, "Long drink 33cl 5.3%"),
-      p("sid", "Siideri 33cl 4.7%", 0.047, 0.33, 50, "Cider 33cl 4.7%"),
+      p("sid", "Siideri 33cl 4.7%", 0.047, 0.33, 50, "Cider 33cl 4.7%", "Cider 33cl 4.7%"),
     ],
   },
   {
@@ -79,12 +82,15 @@ export function findPreset(id: string): DrinkPreset | undefined {
   return byId.get(id);
 }
 
-/** A preset's name in a language ("fi" or "en"; src/lib can't read the bots' language itself). */
-export const presetName = (preset: DrinkPreset, locale: string): string => (locale === "en" && preset.nameEn) || preset.name;
+/** A preset's name in a language ("fi", "en" or "sv"; src/lib can't read the bots' language itself). */
+export const presetName = (preset: DrinkPreset, locale: string): string =>
+  (locale === "en" && preset.nameEn) || (locale === "sv" && preset.nameSv) || preset.name;
 
-/** English preset names → the Finnish ones, so drinks logged in either language count as one. */
+/** English and Swedish preset names → the Finnish ones, so drinks logged in any language count as one. */
 export const FINNISH_PRESET_NAMES: ReadonlyMap<string, string> = new Map(
-  CATALOG.flatMap((c) => c.presets).flatMap((pr) => (pr.nameEn ? [[pr.nameEn, pr.name] as const] : [])),
+  CATALOG.flatMap((c) => c.presets).flatMap((pr) =>
+    [pr.nameEn, pr.nameSv].flatMap((other) => (other ? [[other, pr.name] as const] : [])),
+  ),
 );
 
 /** Shortcut commands kept from the original bot. */

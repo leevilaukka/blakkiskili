@@ -8,7 +8,7 @@
   import { activityDrinks, activityLog, activityUndo } from "#lib/activity.ts";
   import { ApiError, errorText } from "#lib/api.ts";
   import { decimal1, permille } from "#lib/format.ts";
-  import { fill, lang, T } from "#lib/i18n.svelte.ts";
+  import { fill, presetLabel, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/Icon.svelte";
 
   let { token, presets, onclose }: { token: string; presets: PresetItem[]; onclose: () => void } = $props();
@@ -135,7 +135,7 @@
       <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
         {#each presets.filter((p) => p.category === cat) as p (p.id)}
           <button type="button" class="btn justify-between text-left whitespace-normal" disabled={busy} onclick={() => log({ kind: "preset", id: p.id })}>
-            <span>{(lang.current === "en" && p.nameEn) || p.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} {T.screen.std}</span>
+            <span>{presetLabel(p)}</span> <span class="text-sm whitespace-nowrap text-secondary">{decimal1(p.standardDrinks)} {T.screen.std}</span>
           </button>
         {/each}
       </div>

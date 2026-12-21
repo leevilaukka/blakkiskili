@@ -14,7 +14,7 @@ paths:
 - Svelte components go in `web/src/lib/components/` (`#lib/components/X.svelte`; one imports another as `./X.svelte`); modules, `.svelte.ts` stores included, stay in `web/src/lib/`.
 - Web has TypeScript 5 (SvelteKit needs its JS API); the root has 7 and excludes `web/`.
 - API calls go through `#lib/api.ts`; a local account's calls go to the browser (`local-accounts.md`).
-- Every text on screen comes from `T` (`#lib/i18n.svelte.ts`), in Finnish and English; dates and numbers through `#lib/format.ts`, `#lib/fidate.ts` or `intlLocale()`, never a fixed `"fi-FI"` (`languages.md`). The Finnish names below (Juo, Asetukset, "Ladataan…") are the Finnish texts.
+- Every text on screen comes from `T` (`#lib/i18n.svelte.ts`), in Finnish, English and Swedish; dates and numbers through `#lib/format.ts`, `#lib/fidate.ts` or `intlLocale()`, never a fixed `"fi-FI"` (`languages.md`). The Finnish names below (Juo, Asetukset, "Ladataan…") are the Finnish texts.
 - A page's data is kept in memory between visits (`#lib/cache.ts`: `cached(key)` to start its state from, `keep(key, answer)` where an answer arrives), so going back to a tab draws it at once and the fresh answer updates it in place; the layout forgets it all when the account changes. Something that changes the data elsewhere keeps or `forget`s the key (leaving a group drops it and the list). A first visit fades in what arrives (`animate-fade-in`, not when it was kept), and "Ladataan…" is `animate-fade-in-late`, so a quick answer never flashes it. `api.config()` is asked once per page load.
 
 ## Styling

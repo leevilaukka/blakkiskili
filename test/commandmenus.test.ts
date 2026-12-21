@@ -8,7 +8,7 @@ import { menuLocaleFor, PersonalMenus } from "../src/bot/personalmenus.ts";
 import { testConfig } from "./helpers.ts";
 
 describe("Telegram command menus", () => {
-  test("Finnish by default, English for English Telegram, the old Finnish-only list removed", async () => {
+  test("Finnish by default, English and Swedish for their Telegram, the old Finnish-only list removed", async () => {
     const config = testConfig();
     const set: { commands: { command: string; description: string }[]; options: any }[] = [];
     const deleted: any[] = [];
@@ -20,13 +20,18 @@ describe("Telegram command menus", () => {
 
     const fi = commandMenus(config, "fi");
     const en = commandMenus(config, "en");
+    const sv = commandMenus(config, "sv");
     expect(set).toEqual([
       { commands: fi.private, options: { scope: { type: "all_private_chats" } } },
       { commands: fi.group, options: { scope: { type: "all_group_chats" } } },
       { commands: en.private, options: { scope: { type: "all_private_chats" }, language_code: "en" } },
       { commands: en.group, options: { scope: { type: "all_group_chats" }, language_code: "en" } },
+      { commands: sv.private, options: { scope: { type: "all_private_chats" }, language_code: "sv" } },
+      { commands: sv.group, options: { scope: { type: "all_group_chats" }, language_code: "sv" } },
     ]);
     expect(fi.private[0]!.description).not.toBe(en.private[0]!.description);
+    expect(sv.private[0]!.description).not.toBe(en.private[0]!.description);
+    expect(sv.private[0]!.description).not.toBe(fi.private[0]!.description);
     expect(deleted).toEqual([
       { scope: { type: "all_private_chats" }, language_code: "fi" },
       { scope: { type: "all_group_chats" }, language_code: "fi" },
@@ -61,7 +66,9 @@ describe("a person's own command menu", () => {
     expect(menuLocaleFor("en")).toBe("en");
     expect(menuLocaleFor("en-GB")).toBe("en");
     expect(menuLocaleFor("fi")).toBe("fi");
-    expect(menuLocaleFor("sv")).toBe("fi"); // Finnish is the default list
+    expect(menuLocaleFor("sv")).toBe("sv");
+    expect(menuLocaleFor("sv-FI")).toBe("sv");
+    expect(menuLocaleFor("de")).toBe("fi"); // Finnish is the default list
     expect(menuLocaleFor(undefined)).toBe("fi");
   });
 

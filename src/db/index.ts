@@ -659,6 +659,37 @@ const MIGRATIONS: Migration[] = [
     PRIMARY KEY (user_id, night)
   ) STRICT;
   `,
+
+  /* 42: Swedish */ `
+  -- users.locale (migration 36) also takes 'sv'. A CHECK can't be altered, so the table is rebuilt
+  -- (foreign keys are off while migrating, see migrate()); everything else stays as it was.
+  CREATE TABLE users_new (
+    id                    TEXT PRIMARY KEY,      -- random account id (HMAC of the Telegram id for old accounts)
+    name_enc              TEXT NOT NULL,         -- AES-GCM encrypted display name
+    full_name_enc         TEXT,                  -- AES-GCM encrypted full name
+    chart_name            TEXT NOT NULL DEFAULT 'full' CHECK (chart_name IN ('full', 'username')),
+    body_enc              TEXT NOT NULL,         -- AES-GCM encrypted weight, height and gender (src/db/body.ts)
+    accepted_terms_at     INTEGER,               -- epoch ms
+    created_at            INTEGER NOT NULL,      -- epoch ms
+    last_active_at        INTEGER NOT NULL,      -- epoch ms, drives inactivity deletion
+    inactivity_warned_at  INTEGER,               -- epoch ms, set when the deletion warning was sent
+    announcements_seen_at INTEGER NOT NULL DEFAULT 0,
+    bac_model             TEXT NOT NULL DEFAULT 'default' CHECK (bac_model IN ('default', 'calibrated')),
+    bac_model_trial       INTEGER NOT NULL DEFAULT 0 CHECK (bac_model_trial IN (0, 1)),
+    locale                TEXT CHECK (locale IN ('fi', 'en', 'sv')),
+    announcement_messages INTEGER NOT NULL DEFAULT 1 CHECK (announcement_messages IN (0, 1)),
+    announcements_unreachable_at INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  INSERT INTO users_new (id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at, created_at,
+    last_active_at, inactivity_warned_at, announcements_seen_at, bac_model, bac_model_trial, locale,
+    announcement_messages, announcements_unreachable_at)
+  SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at, created_at,
+    last_active_at, inactivity_warned_at, announcements_seen_at, bac_model, bac_model_trial, locale,
+    announcement_messages, announcements_unreachable_at FROM users;
+  DROP TABLE users;
+  ALTER TABLE users_new RENAME TO users;
+  CREATE INDEX users_last_active ON users (last_active_at);
+  `,
 ];
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

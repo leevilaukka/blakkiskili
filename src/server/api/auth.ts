@@ -43,6 +43,7 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
               id: pr.id,
               name: pr.name,
               ...(pr.nameEn ? { nameEn: pr.nameEn } : {}),
+              ...(pr.nameSv ? { nameSv: pr.nameSv } : {}),
               standardDrinks: toStandardDrinks(pr.mg / 1000),
               kcal: pr.kcal,
               category: c.id as "miedot" | "viinit" | "shotit",

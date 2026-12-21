@@ -161,7 +161,7 @@ describe("link previews", () => {
     expect(sitemap.headers.get("content-type")).toStartWith("application/xml");
     const xml = await sitemap.text();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy"].flatMap((p) => [`${p}?lang=fi`, `${p}?lang=en`, p]).map((p) => `${ORIGIN}${p}`));
+    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy"].flatMap((p) => [`${p}?lang=fi`, `${p}?lang=en`, `${p}?lang=sv`, p]).map((p) => `${ORIGIN}${p}`));
     expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/help"/>`);
     expect((await w.get("/api/me")).headers.get("x-robots-tag")).toBe("noindex");
     expect((await w.get("/api/nothing")).headers.get("x-robots-tag")).toBeNull(); // the fallback isn't wrapped; it is a 404 anyway
@@ -174,14 +174,18 @@ describe("link previews", () => {
     const t = await w.tags("/privacy?lang=en");
     expect(t["og:title"]).toBe("Privacy · Bläkkiskili");
     expect(t["og:locale"]).toBe("en_GB");
-    expect(t["og:locale:alternate"]).toBe("fi_FI");
+    expect(en).toContain('<meta property="og:locale:alternate" content="fi_FI" />');
+    expect(en).toContain('<meta property="og:locale:alternate" content="sv_SE" />');
     expect(t["og:url"]).toBe(`${ORIGIN}/privacy?lang=en`);
     expect(t["og:image"]).toBe(`${ORIGIN}/api/og/site?lang=en`);
     expect(en).toContain(`<link rel="canonical" href="${ORIGIN}/privacy?lang=en" />`);
     expect(en.match(/og:locale"/g)).toHaveLength(1);
-    for (const [l, href] of [["fi", "/privacy?lang=fi"], ["en", "/privacy?lang=en"], ["x-default", "/privacy"]]) {
+    for (const [l, href] of [["fi", "/privacy?lang=fi"], ["en", "/privacy?lang=en"], ["sv", "/privacy?lang=sv"], ["x-default", "/privacy"]]) {
       expect(en).toContain(`<link rel="alternate" hreflang="${l}" href="${ORIGIN}${href}" />`);
     }
+    const sv = await w.tags("/privacy?lang=sv");
+    expect(sv["og:title"]).toBe("Integritet · Bläkkiskili");
+    expect(sv["og:locale"]).toBe("sv_SE");
     // Without ?lang= (or with anything else): Finnish, the address itself canonical.
     for (const q of ["", "?lang=de"]) {
       const fi = await w.tags(`/privacy${q}`);

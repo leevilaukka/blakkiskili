@@ -1,0 +1,747 @@
+// The bots' texts in Swedish: the same keys and placeholders as the Finnish source in strings.ts
+// (FI), which the type checker and test/i18n.test.ts enforce. Telegram HTML, filled with fmt().
+// Command names stay Finnish (/tunnus, /moro, …): they are the same for everyone.
+// Emoji are written out here (not E): importing strings.ts would make the two modules a cycle.
+// Written in the register of Swedish in Finland: informal "du", Alko and the Finnish authorities'
+// own Swedish words (Alko, Dataskyddsombudsmannens byrå, Trafiksäkerhetsverket).
+// Copyright (C) 2017 Joonas Ulmanen, GPL-3.0-or-later; translated December 2026.
+
+import type { DiscordStrings, PlatformNames, Strings } from "./strings.ts";
+
+export const PLATFORM_NAMES_SV: PlatformNames = {
+  telegram: "Telegram",
+  discord: "Discord",
+  google: "Google",
+  microsoft: "Microsoft",
+  github: "GitHub",
+  passkey: "Passkey",
+};
+
+export const SV: Strings = {
+  drink_responses: [
+    "Bäää.",
+    "Mot nya höjder.",
+    "Kom ihåg att dricka vatten!",
+    "Morgonen börjar med A.",
+    "Kom ihåg att dricka vatten!",
+    "Drick sprit, sprit är gott.",
+    "Fart är fart.",
+    "Lörs lärä, sprit!",
+    "Kom ihåg att dricka vatten!",
+    "Bäää-ra bra!",
+  ],
+
+  jam_share: {
+    title: "Snabbinbjudan till gruppen {group}",
+    text: "Gå med i gruppen <b>{group}</b> i Bläkkiskili. Inbjudan gäller till {until}.",
+    button: "Gå med i gruppen",
+  },
+  yes: "Ja",
+  no: "Nej",
+  back: "« Tillbaka",
+  male: "Man",
+  female: "Kvinna",
+  standard_drinks: "{n} portioner",
+
+  site: {
+    discord_server: "Discord-server",
+    telegram_group: "Telegram-grupp",
+    former_member: "Tidigare medlem",
+  },
+
+  language: {
+    button: "🌐 Kieli · Language · Språk",
+    title: "Kieli · Language · Språk",
+    on_select:
+      "Valitse kieli, jolla vastaan sinulle. Ryhmissä puhun aina suomea.\n\nChoose the language I use with you. In groups I always speak Finnish.\n\nVälj vilket språk jag använder med dig. I grupper talar jag alltid finska.",
+    names: { fi: "🇫🇮 Suomi", en: "🇬🇧 English", sv: "🇸🇪 Svenska" },
+    current: "✅ {name}",
+    changed: "Språket har ändrats: svenska.",
+  },
+
+  chart: {
+    title: "Promillediagram",
+    title_of: "Promillediagram feat. {name}",
+    night_title: "{Weekday}-kväll feat. {name}",
+    prev: "‹ Föregående",
+    next: "Nästa ›",
+    all: "Alla",
+    axis_permilles: "Promille",
+    axis_time: "Tid",
+    now: "nu",
+    forecast: "prognos",
+    subtitle: "Uppskattad alkoholhalt i blodet · {date} kl. {time}",
+    subtitle_range: "Uppskattad alkoholhalt i blodet {from} – {to} · talen är toppvärden",
+    at: "{date} kl. {time}",
+  },
+
+  links: {
+    open_site: "Öppna Bläkkiskili",
+    open_group: "Öppna gruppens sida",
+    here: "här",
+  },
+
+  contact: {
+    source: " Källkod: {url}.",
+    version_link: ' Version: <a href="{url}">{short}</a>.',
+    version_code: " Version: <code>{short}</code>.",
+    maintainer: "\n\nUnderhållare: {who}.",
+    maintainer_telegram: "\n\nUnderhållare: {who}. Frågor, idéer och buggrapporter kan skickas direkt på Telegram.",
+  },
+
+  short_permilles: "<b>Nu:</b> {permilles}‰ - <b>30 min:</b> {permilles30Min}‰",
+  long_permilles:
+    "<b>Nu:</b> {permilles}‰ - <b>30 min:</b> {permilles30Min}‰.\nDet finns {grams} gram alkohol i ditt blod, vilket motsvarar {standard_drinks} portioner. Du är nykter om {hours} h {minutes} min.\n\nDe senaste tre dygnens händelser:\n{drink_list}",
+
+  header: "🐐 <b>Bäää - {title}</b> 🐐\n\n",
+  header_permilles: "<b>Nu:</b> {permilles}‰ - <b>30 min:</b> {permilles30Min}‰\n\n",
+
+  user404: "Registrera dig först: öppna /start i ett privat meddelande till mig och välj Skapa konto, eller använd kommandot /tunnus.",
+  user404_group: "Registrera dig först genom att skicka /start till mig i ett privat meddelande.",
+  terms_required: "Godkänn först användarvillkoren: skapa ditt konto på nytt med kommandot /tunnus.",
+  use_only_in_private: "Använd kommandot bara i ett privat meddelande till mig!",
+  use_only_in_chats: "Använd kommandot bara i grupper!",
+  start_in_group: "Hej! Skicka /moro till gruppen så kommer du med på dess listor. Om du inte har något konto ännu, skicka först /start till mig i ett privat meddelande.",
+  unauthorized: "Ingen behörighet.",
+  error: "Allvarligt fel! Börja om från början med kommandot, då brukar det gå över.",
+  unknown_text: "Va? Öppna menyn med /start eller läs hjälpen med /help.",
+  restricted: {
+    until: "till {date}",
+    forever: "tills vidare",
+    all: "🚫 En administratör har spärrat användningen av ditt konto {when}.\n\nDu kan ändå ladda ner alla dina uppgifter med /tiedot, läsa hjälpen och dataskyddsbeskrivningen (/help) och radera ditt konto.",
+    products: "🚫 En administratör har förbjudit dig att lägga till och redigera produkter {when}.",
+    reports: "🚫 En administratör har förbjudit dig att skicka felrapporter {when}.",
+    delete_button: "🗑 Radera kontot",
+    help_button: "ℹ Hjälp och dataskydd",
+    cooldown: "Ta det lugnt! 🐐 Du har skickat för många meddelanden gång på gång, så jag svarar igen om cirka {minutes} min.",
+    flood: "Ta det lugnt! 🐐 För många meddelanden på kort tid, försök igen om en stund.",
+  },
+
+  start: {
+    title: "Bläkkiskili",
+    web_button: "🌐 Webben",
+    on_select:
+      "Det finns {grams} gram alkohol i ditt blod, vilket motsvarar {standard_drinks} portioner. Du är nykter om {hours} h {minutes} min.{energy}{drink_list}",
+    drinks3h: "\n\n<b>De senaste tre timmarnas händelser:</b>\n{list}",
+    on_select_nonuser:
+      "Bläkkiskili hjälper dig och dina vänner att hålla koll på hur berusade ni är (läs: er promille). Skapa först ett konto genom att välja <b>Skapa konto</b>. När kontot är skapat kan du börja logga drycker från dryckesmenyn, och jag ger dig uppskattningar av din promille. Du kan också lägga till mig i en grupp, och då visar jag med kommandot /promillet allas nivåer i gruppen. Var och en i gruppen måste dock säga /moro i gruppen för att komma med på listan.\n\nAnvände du den gamla Bläkkisvuohi? Du kan ta med dina uppgifter genom att välja <b>Importera gamla uppgifter</b>.\n\nNär du har ett konto kan du använda Bläkkiskili också via <a href=\"https://blakkiskili.party\">webbgränssnittet</a>, som erbjuder några extra funktioner, till exempel en dryckesdagbok och gruppdiagram på stor skärm. Inloggningslänken får du med kommandot /web.",
+  },
+
+  juo: {
+    button: "🥂 Drick",
+    title: "Drick",
+    drinks1h: "<b>Den senaste timmens händelser:</b>\n{list}\n\n",
+    on_select:
+      "Välj din dryck i menyerna nedan. Om du inte hittar det du söker, tryck på <b>Egen dryck</b>. Om du har glömt att logga drycker kan du lägga till dem i efterhand med <b>Efterloggning</b>. Om du av misstag loggade fel dryck, välj <b>Ångra</b>. De nedersta knapparna är genvägar: dina egna <b>Favoriter</b> och de två senaste dryckerna.",
+    on_drink: "{drink_response}\n\nDrycken sparades: {drink}{energy}",
+    miedot: { button: "🍻 Öl och cider", title: "Öl och cider", on_select: "Välj en öl, cider eller long drink." },
+    viinit: { button: "🍷 Vin", title: "Vin", on_select: "Välj ett vin." },
+    shotit: { button: "🥃 Shots", title: "Shots", on_select: "Välj en shot." },
+    oma: {
+      button: "📝 Egen dryck",
+      title: "Egen dryck",
+      on_select: "Logga din egen dryck. {help}",
+      help: "Skriv drycken som centiliter och procent.\nT.ex.\n<code>33cl 5.1%</code>, eller <code>33 5.1</code>",
+      error_words: "För många eller för få ord. {help}",
+      error_cl: "Centilitrarna är inte ett tal. {help}",
+      error_vol: "Procenten är inte ett tal. {help}",
+      error_exceeds: "Mängden ren alkohol är för stor. Kontrollera siffrorna.",
+      description: "Egen dryck - {cl}cl {vol}%",
+    },
+    favorites: {
+      button: "⭐ Favoriter",
+      title: "Favoriter",
+      on_select:
+        "Favoriter är dina egna genvägar: ett tryck loggar drycken igen med samma mängd. De finns också i Drick-menyn. Du kan ha högst {max} favoriter.\n\nFör att göra den dryck du loggade senast till en favorit, välj <b>Lägg till senaste drycken</b>. Välj en favorit så kan du logga den, välja en annan mängd eller ta bort den.",
+      empty: "Du har inga favoriter ännu.",
+      add_button: "➕ Lägg till senaste drycken",
+      remove_button: "🗑 Ta bort från favoriterna",
+      log_button: "Logga",
+      detail: "<b>{name}</b>\n\nLogga drycken som den är eller välj en annan mängd av samma produkt. Du kan också ta bort favoriten.",
+      added: "Lades till i favoriterna: {name}",
+      exists: "{name} finns redan bland favoriterna.",
+      full: "Du kan ha högst {max} favoriter. Ta först bort någon.",
+      no_drinks: "Du har inte loggat några drycker ännu, så det finns inget att lägga till.",
+      removed: "Favoriten togs bort: {name}",
+      gone: "Favoriten hittades inte.",
+    },
+    mixes: {
+      button: "🍹 Mina drinkar",
+      title: "Mina drinkar",
+      on_select: "Ett tryck loggar drinken. Drinkar görs av delar och redigeras på webbplatsen: Lägg till dryck → Egen dryck → <b>Gör en drink av delar</b>.",
+      gone: "Drinken hittades inte.",
+    },
+    late: {
+      button: "⏱ Efterloggning",
+      title: "Efterloggning",
+      on_select:
+        "Med efterloggning kan du logga glömda drycker flera timmar i efterhand.\n\nHur långt bakåt vill du mata in glömda drycker? Ange tidsrymden i timmar.\n\nTill exempel två och en halv timme: <b>2.5</b>\nEn timme och 15 minuter: <b>1.25</b>",
+      hours_error: "Fel antal timmar. Ange ett värde mellan 0 och 24.",
+      input_drinks:
+        "Skriv drycker i följande form:\nCentiliter Volymprocent.\nTill exempel: <code>33 4.7</code>\n\nSkilj olika drycker åt med radbrytning, eller skriv flera meddelanden.",
+      words_error: "Antalet ord måste vara ett jämnt tal.",
+      drink_error: "Kontrollera centilitrarna och volymprocenten för drycken {drink}!",
+      out_of_limits: "Kontrollera centilitrarna och volymprocenten för drycken {drink}: mängden alkohol överskrider gränserna!",
+      drinks_correct:
+        "{count} dryck(er) inmatade. Du kan fortsätta lägga till drycker eller trycka på <b>Spara</b> för att logga de inmatade dryckerna.\n\nHittills inmatade drycker:\n{list}",
+      drink_name: "Efterloggning",
+      save: "💾 Spara",
+      saved: "{drink_response} {count} drycker efterloggades!\n\n{short}",
+      nothing_to_save: "Inga drycker att spara. Börja efterloggningen från början.",
+    },
+    undo: {
+      button: "❌ Ångra",
+      title: "Ångra",
+      on_select:
+        "Du är på väg att ångra den dryck du drack senast. Är du säker?\n\nDryck som ångras:\n<b>Namn:</b> {name}\n<b>Dracks:</b> {created}",
+      no_drinks: "Inga drycker att ångra.",
+      success:
+        "Ångrat. Du är nu bara <b>{permilles}‰</b> berusad, och om 30 min <b>{permilles30Min}‰</b>.",
+    },
+  },
+
+  search: {
+    button: "🔎 Sök hos Alko",
+    title: "Sök hos Alko",
+    prompt:
+      "Skriv dryckens namn, t.ex. <code>karhu</code>, <code>lapin kulta</code> eller <code>jallu</code>. Du kan lägga till en mängd på slutet, t.ex. <code>jallu 3 cl</code>. Sökningen täcker Alkos sortiment (uppgifter: <a href=\"https://alkometriikka.fi\">Alkometriikka</a>). Du kan också skicka en bild av streckkoden eller skriva dess siffror.",
+    results: "Träffar för <b>{q}</b>. Du kan också skriva en ny sökning.",
+    none: "Inga träffar för <b>{q}</b>. Prova ett annat namn eller använd knappen <b>Egen dryck</b>.",
+    product: "<b>{name}</b>\n{details}\n\nVälj mängd:",
+    product_link: "Mer information hos Alkometriikka",
+    alko_link: "På Alkos sida",
+    price: "Hos Alko {price} / {size}",
+    per_standard_drink: "{price} / portion",
+    gone: "Produkten finns inte längre i sortimentet. Sök på nytt.",
+    custom_button: "✏️ Annan mängd",
+    custom_prompt:
+      "<b>{name}</b> ({abv} %)\n\nSkriv mängden du dricker, t.ex. <code>3 cl</code>, <code>25</code> (= cl) eller <code>0,5 l</code>.",
+    custom_invalid: "Jag förstod inte mängden.",
+    custom_too_much: "Mängden är för stor för en enda dryck (sökning <b>{q}</b>). Kontrollera talet.",
+    more: "🔎 Sök mer",
+    to_menu: "🥂 Drick-menyn",
+    inline_register: "Skapa först ett konto",
+    inline_private: "Logga drycker privat",
+    inline_unavailable: "Sökningen är inte tillgänglig just nu",
+    feedback_off:
+      "Drycken sparades inte: botens inline-feedback är avstängd. Använd sökningen i Drick-menyn.\n\n(För administratören: BotFather → /setinlinefeedback → Enabled.)",
+  },
+
+  energy: {
+    session: "Dryckerna ikväll innehåller cirka <b>{kcal}</b> kcal.{unknown}",
+    unknown: " Energiuppgift saknas för {count} drycker.",
+  },
+
+  barcode: {
+    title: "Streckkod",
+    found: "Streckkoden <code>{ean}</code> hör till den här produkten.",
+    gone: "Streckkoden <code>{ean}</code> hör till en produkt som inte längre finns i Alkos sortiment. Om produkten säljs någon annanstans kan du lägga till den själv.",
+    found_custom: "Streckkoden <code>{ean}</code> hör till den här produkten som en användare har lagt till.",
+    alcohol_free: "Streckkoden <code>{ean}</code> hör till produkten <b>{name}</b>, men den är alkoholfri (under 1 %), så den kan inte loggas som dryck.",
+    unknown: "Alko känner inte till streckkoden <code>{ean}</code>. Du kan söka produkten på namn, eller om den till exempel är en produkt från en vanlig butik, lägga till den själv.",
+    invalid: "Jag kände inte igen streckkoden. Skicka siffrorna eller en tydlig bild av streckkoden.",
+    no_code_in_photo: "Jag hittade ingen streckkod i bilden. Försök igen närmare och i jämnt ljus, eller skriv siffrorna.",
+    photo_failed: "Det gick inte att läsa bilden. Skriv streckkodens siffror.",
+    off: "Streckkoder är inte i bruk.",
+    rate_limited: "Det har nyss sökts upp många streckkoder. Försök igen om en stund.",
+    unavailable: "Sökningen av streckkoden <code>{ean}</code> lyckades inte just nu. Försök igen senare.",
+  },
+
+  custom: {
+    add_button: "➕ Lägg till produkt",
+    edit_button: "✏️ Redigera produkten",
+    delete_button: "🗑 Ta bort produkten",
+    skip_button: "Hoppa över",
+    title_add: "Lägg till produkt",
+    title_edit: "Redigera produkten",
+    kind_prompt:
+      "Du lägger till en produkt för streckkoden <code>{ean}</code>. Produkten syns för alla som läser samma streckkod, så skriv uppgifterna från förpackningen.\n\nVilken sorts dryck är det?",
+    kind_prompt_edit: "Du redigerar produkten <b>{name}</b> med streckkoden <code>{ean}</code>.\n\nVilken sorts dryck är det?",
+    kinds: { olut: "🍺 Öl, cider eller long drink", viini: "🍷 Vin", kuohu: "🥂 Mousserande vin", vakeva: "🥃 Sprit", muu: "🍹 Annat (blandning, färdig dryck…)" },
+    name_prompt: "Skriv produktens namn, t.ex. <code>Lapin Kulta IVA</code>.{current}",
+    name_error: "Namnet ska vara 1–60 tecken.",
+    amount_prompt:
+      "Skriv storleken och alkoholhalten för en burk eller flaska, t.ex. <code>33cl 4.5%</code> eller <code>0,5l 5.3</code>.{current}",
+    amount_error: "Jag förstod inte. Skriv storlek och procent, t.ex. <code>33cl 4.5%</code>.",
+    size_error: "Storleken ska vara 1 cl – 5 l.",
+    abv_error: "Alkoholhalten ska vara 1–99 %.",
+    no_serving: "Av den här går det inte att få en rimligt stor portion. Kontrollera storleken och procenten.",
+    kcal_prompt:
+      "Om det står en energimängd på förpackningen, skriv den i kilokalorier per 100 milliliter, t.ex. <code>43</code>. Annars trycker du på Hoppa över.{current}",
+    kcal_error: "Skriv kilokalorierna per 100 ml som ett tal (0–999), eller tryck på Hoppa över.",
+    current: "\n\nNu: <b>{value}</b>",
+    saved: "Produkten sparades. Streckkoden <code>{ean}</code> öppnar den nu för alla.",
+    updated: "Produkten uppdaterades.",
+    not_allowed: "Bara den som lade till produkten eller en administratör kan ändra den.",
+    in_catalogue: "Streckkoden <code>{ean}</code> finns i Alkos sortiment, så en egen produkt kan inte läggas till för den.",
+    too_many: "Du har redan lagt till {max} produkter, fler kan inte läggas till. Administratörerna kan verifiera ditt konto, och då finns ingen gräns.",
+    full: "Så många produkter har redan lagts till att nya inte kan läggas till just nu. Säg till administratörerna.",
+    gone: "Produkten finns inte längre. Läs streckkoden på nytt.",
+    delete_confirm: "Ska produkten <b>{name}</b> med streckkoden <code>{ean}</code> tas bort för alla? Redan loggade drycker finns kvar.",
+    deleted: "Produkten togs bort.",
+    details: "{kind} · {abv} %",
+    added_by_users: "Produkt som en användare har lagt till, finns inte i Alkos sortiment. Streckkod <code>{ean}</code>",
+    kind_names: { olut: "Öl, cider eller long drink", viini: "Vin", kuohu: "Mousserande vin", vakeva: "Sprit", muu: "Annat" },
+    report_button: "⚠️ Anmäl fel",
+    title_report: "Anmäl fel",
+    report_prompt:
+      "Vad är fel med produkten <b>{name}</b> (streckkod <code>{ean}</code>)? Skriv kort, t.ex. <code>procenten är 5,5 och inte 4,5</code>. Meddelandet går till administratörerna, som rättar produkten.",
+    report_error: "Skriv ett meddelande på högst 300 tecken.",
+    report_sent: "Tack! Anmälan skickades till administratörerna.",
+    report_too_many: "Du har redan många obehandlade anmälningar. Försök igen när administratörerna har behandlat dem.",
+    report_admin:
+      "⚠️ <b>Felanmälan om en produkt som en användare lagt till</b>\n\n<b>{name}</b>\n{kind} · {size} cl · {abv} %\nStreckkod <code>{ean}</code>\n\n<b>Meddelande:</b> {message}\n\nRätta produkten genom att skanna streckkoden för boten eller på webbplatsen. Anmälningarna kvitteras på administrationssidan.",
+    limit_admin:
+      "🔒 <b>{name}</b> försökte lägga till en streckkodsprodukt, men har redan {count} produkter, så gränsen är nådd.\n\nOm hens produkter är i skick, verifiera hen på administrationssidan, så finns ingen gräns.{link}",
+    full_admin:
+      "🔒 <b>Användarna har lagt till {count} produkter</b>, så den gemensamma gränsen är nådd: bara administratörer och verifierade tillägare kan lägga till nya.\n\nGå igenom produkterna på administrationssidan.{link}",
+    admin_link: "\n{link}",
+    verified_user:
+      "✅ <b>Ditt konto har verifierats!</b>\n\nEn administratör har verifierat dig som tillägare av streckkodsprodukter, så du kan nu lägga till produkter utan gräns. Tack för de bra produkterna!",
+  },
+
+  asetukset: {
+    button: "⚙ Inställningar",
+    title: "Inställningar",
+    on_select: "I inställningarna kan du redigera ditt konto, välja språk, ladda ner dina uppgifter eller radera ditt konto.",
+    muokkaa: {
+      button: "👤 Redigera kontot",
+      on_select:
+        "Här kan du redigera kontots vikt, längd och kön samt uppdatera smeknamnet.\n\nNuvarande uppgifter:\n<b>Smeknamn:</b> {name}\n<b>Vikt:</b> {weight}kg\n<b>Längd:</b> {height}cm\n<b>Kön:</b> {gender}\n<b>Kontot skapat:</b> {created}",
+      paino: { button: "⚖ Ändra vikten", on_select: "<b>Vikt nu:</b> {weight}kg\n\nAnge din nya vikt som ett heltal.", changed: "Vikten ändrades!" },
+      pituus: { button: "📏 Ändra längden", on_select: "<b>Längd nu:</b> {height}cm\n\nAnge din nya längd som ett heltal.", changed: "Längden ändrades!" },
+      sukupuoli: {
+        button: "♀♂ Ändra könet",
+        on_select: "<b>Kön nu:</b> {gender}\n\nVälj ditt nya biologiska kön nedan:",
+        changed: "Könet ändrades!",
+      },
+      weight_error: "Vikten ska vara ett heltal mellan 20 kg och 250 kg.",
+      height_error: "Längden ska vara ett heltal mellan 120 cm och 240 cm.",
+    },
+    paivita: {
+      button: "🔃 Uppdatera namnet",
+      done: "Namnet uppdaterades! Ditt namn är nu: <b>{name}</b>. Namnet uppdateras också automatiskt när du använder boten.",
+      from_telegram:
+        "Kontots namn kommer från Telegram (<b>{name}</b>) och syns i Telegram-grupper och webbgrupper. Här i serverns grupper syns ditt Discord-namn (<b>{platform_name}</b>), och det uppdateras av sig självt.",
+    },
+    kuvaaja: {
+      button: "📊 Diagrammets namn: {choice}",
+      on_select:
+        "Välj vilket namn som syns i /kuvaaja-diagrammen.\n\n<b>Riktigt namn:</b> {full}\n<b>Användarnamn:</b> {username}\n\nNu valt: {now}. Om du inte har något användarnamn visas det riktiga namnet.",
+      full: "riktigt namn",
+      username: "användarnamn",
+      changed: "Diagrammets namn ändrades!",
+    },
+    tiedotteet: {
+      button: "📣 Meddelanden",
+      on_select:
+        "Meddelandena berättar om stora förändringar i Bläkkiskili. När meddelanden som chattmeddelanden är på skickar jag dem till dig som meddelande: på Telegram, som privat meddelande på Discord eller som webbläsarens avisering, om du har tagit aviseringar i bruk. Är de av ser du dem först nästa gång du använder boten eller webbplatsen.\n\nVarningar om ditt konto, till exempel innan ett oanvänt konto raderas, kommer i vilket fall som helst.\n\nMeddelanden som chattmeddelanden: <b>{now}</b>",
+      on: "på",
+      off: "av",
+      turn_on: "Skicka meddelanden som chattmeddelanden",
+      turn_off: "Skicka inte meddelanden som chattmeddelanden",
+      turned_on: "Meddelandena kommer nu som chattmeddelanden.",
+      turned_off: "Meddelanden skickas inte längre som chattmeddelanden.",
+    },
+    data: { button: "📥 Ladda ner mina uppgifter" },
+    nimettomyys: {
+      button: "📺 Synlighet på skärmar",
+      on_select:
+        "Med en grupps skärmlänk kan gruppmedlemmarnas namn och promille visas till exempel på en tv eller någon annan gemensam skärm. Du kan synas där under namnet <b>Namnlös 1, 2, …</b>, och då syns din promille ändå, eller lämna dig helt utanför skärmarna. Gruppmedlemmarna ser ditt namn och din promille i vilket fall som helst, t.ex. med kommandot /promillet.\n\nValet gäller per grupp och det berättas inte för gruppen. Tryck på en grupp för att byta: med namn → namnlös → inte på skärmar.",
+      none: "Du är inte med i någon grupp ännu. Säg /moro i en grupp.",
+      hidden: "🙈 {name}: namnlös",
+      absent: "🚫 {name}: inte på skärmar",
+      shown: "👤 {name}: med namn",
+      unnamed: "Grupp utan namn",
+    },
+    linkit: {
+      button: "🔗 Kopplade tjänster",
+      on_select:
+        "Du kan använda samma konto från flera tjänster (t.ex. Telegram och Discord). Till ditt konto är kopplat:\n{list}\n\nKoppla en ny tjänst genom att skapa en kod och skicka den till Bläkkiskili-boten i den andra tjänsten.",
+      item: "- {platform}",
+      item_current: "- {platform} (den här)",
+      create: "🔑 Skapa kopplingskod",
+      code:
+        "Din kopplingskod är <code>{code}</code>\n\nSkicka meddelandet <code>/yhdista {code}</code> till Bläkkiskili-boten i den andra tjänsten. Koden fungerar en gång och går ut om {minutes} minuter. Ge inte koden åt andra: med den kommer man in på ditt konto.",
+      unlink: "Koppla bort {platform}",
+      unlink_confirm:
+        "Ska {platform} kopplas bort från ditt konto? Dina uppgifter finns kvar, men du kan inte använda kontot därifrån förrän du kopplar ihop det på nytt.",
+      unlinked: "{platform} kopplades bort.",
+    },
+    poista: {
+      button: "🗑 Radera kontot",
+      on_select:
+        "Du håller på att radera ditt konto. Om du godkänner raderas alla uppgifter om dig ur Bläkkiskilis databas, och du kan inte längre listas i några listor.\n\nDu kan först ladda ner dina uppgifter med kommandot /data.\n\nÄr du säker på att du vill radera ditt konto?",
+      double_confirm: "Är du helt säker? Alla dina uppgifter <b>raderas</b> om du klickar ja.",
+      canceled: "Du avbröt raderingen av kontot.",
+      deleted: "Alla dina uppgifter har nu raderats. Ha en lugn bakfylla.",
+    },
+  },
+
+  register: {
+    button: "🌟 Skapa konto",
+    title: "Skapa konto",
+    on_select:
+      "Du behöver ett konto för att använda största delen av botens funktioner. För alkoholräknaren behöver jag följande uppgifter: vikt, längd och kön.\n\nBörja med att ange din vikt i kilogram som ett heltal:",
+    weight_error: "Ange vikten på nytt. Vikten ska vara ett heltal mellan 20 kg och 250 kg.",
+    height: "Vikten är angiven. Ange nu längden i centimeter:",
+    height_error: "Ange längden på nytt. Längden ska vara ett heltal mellan 120 cm och 240 cm.",
+    gender: "Längden är angiven. Välj nu biologiskt kön:",
+    terms: "Könet är angivet.\n\n{terms}\n\nHar du läst och godkänt användarvillkoren?",
+    terms_rejected: "Läs användarvillkoren och godkänn dem innan du kan använda andra kommandon.",
+    updated: "Du har redan registrerat dig. Uppgifterna uppdaterades.",
+    created:
+      "Hej {name}! Ditt konto skapades. Kom ihåg att alla siffror jag ger bara är uppskattningar och inte helt går att lita på.\n\nOch så var det dags att dricka!",
+  },
+
+  tilastoja: {
+    button: "📊 Statistik",
+    title: "Statistik",
+    on_select:
+      "Välj vilken statistik du vill se i menyerna nedan. <b>Konsumtion</b> ger dig siffror om din totala konsumtion och <b>Drack jag</b> listar de drycker som loggats under de senaste 3 dygnen.",
+    kulutus: {
+      button: "Konsumtion",
+      text: "Under <b>{day_count}</b> dagar har du förgjort <b>{grams}</b> gram alkohol, vilket motsvarar <b>{standard_drinks}</b> portioner. I genomsnitt har du druckit <b>{avg}</b> portioner per dag.",
+      energy: "\n\nDryckerna innehöll cirka <b>{kcal}</b> kcal energi.{unknown}",
+      hint: "\n\nOm du vill veta din konsumtion den senaste tiden, skriv antalet dagar som ett tal.",
+      days: (n: number) => (n === 1 ? "1 dag" : `${n} dagar`),
+    },
+    otinko: { button: "Drack jag", text: "De senaste tre dygnens händelser:\n\n{list}" },
+  },
+
+  import: {
+    button: "📥 Importera gamla uppgifter",
+    title: "Importera gamla uppgifter",
+    intro:
+      "Du kan ta med uppgifter från den gamla Bläkkisvuohi. Ladda ner dem från den gamla boten med kommandot /data och skicka filerna du får hit: <b>user.csv</b>, <b>drinks.csv</b> och vid behov <b>groups.csv</b>.\n\nJag kontrollerar att filerna är dina: de passar bara det Telegram-konto som de laddades ner med.\n\n{terms}\n\nHar du läst och godkänt användarvillkoren?",
+    send_files: "Tack! Skicka nu filerna (user.csv, drinks.csv, groups.csv) i den här chatten. Du kan skicka dem tillsammans eller var för sig. Avsluta med kommandot /start.",
+    not_in_flow: "Om du vill importera dina gamla uppgifter, börja med kommandot /tuo.",
+    user_created: "Kontot skapades med de gamla uppgifterna (vikt, längd, kön).",
+    user_updated: "Kontots uppgifter uppdaterades med de gamla uppgifterna (vikt, längd, kön).",
+    drinks: "Dryckeshistoriken importerades: {inserted} drycker lades till, {duplicates} fanns redan, {invalid} felaktiga rader hoppades över.",
+    groups: "{groups} gruppmedlemskap sparades. Du kommer med på gruppens listor automatiskt när den nya boten används i gruppen för första gången.",
+    waiting_for_user: "Jag fick filen, men jag behöver först filen user.csv för att kunna skapa ditt konto. Jag sparar den här tills dess.",
+    not_yours: "Filen är inte din: den har laddats ner med ett annat Telegram-konto. Ingenting importerades.",
+    unknown_format: "Jag kände inte igen filen. Skicka user.csv, drinks.csv eller groups.csv som laddats ner med den gamla Bläkkisvuohis /data-kommando.",
+    empty: "Filen är tom.",
+    invalid_profile: "Uppgifterna i user.csv (vikt, längd eller kön) är inte giltiga. Skapa kontot för hand genom att välja Skapa konto, och importera sedan drinks.csv.",
+    no_account: "Skapa först ett konto (eller skicka user.csv), så kan jag importera dryckerna.",
+    parse_error: "Det gick inte att läsa filen. Är det säkert en CSV-fil?",
+    barcodes: "Du behöver inte importera barcodes.csv: streckkodsprodukterna du har lagt till finns redan i boten för alla att använda.",
+    reports: "product_reports.csv kan inte importeras: den listar bara felanmälningar som administratörerna ännu inte har behandlat.",
+    too_big: "Filen är för stor.",
+    bad_zip: "Zip-paketet gick inte att öppna. Är det helt?",
+    nothing_to_import: "Paketet innehöll inga filer som kan importeras (user.csv, drinks.csv eller groups.csv).",
+  },
+
+  help: {
+    button: "ℹ Help",
+    title: "Help",
+    on_select: "Var behöver du hjälp?",
+    web_note:
+      "Den här hjälpen är densamma som i botens Help-meny. Kommandon som /data eller /nimeton är Telegram-kommandon: på webbplatsen finns samma funktioner på sidorna Drick, Dagbok, Grupper och Inställningar.",
+    about_title: "Om tjänsten",
+    general: {
+      button: "Allmänt",
+      title: "Help: Allmänt",
+      text:
+        "Bläkkiskili hjälper till att uppskatta mängden alkohol i blodet, alltså promillen. Du loggar drycker i boten medan du dricker dem, och boten räknar ut promillen av dryckerna du druckit, med hänsyn till förbränningen. Boten kan också läggas till i en grupp för gruppstatistik.\n\n<b>Användning</b>\n\nAtt använda boten är enkelt. Drycker du druckit loggas från /start-menyn (eller med snabbkommandon, se /komennot) och boten räknar ut promillen genast. För att använda boten <b>behöver du skapa ett konto</b>, så att promilleuppskattningen blir så exakt som möjligt.\n\n<b>Söka en dryck</b>\n\nEn dryck hittas i Alkos sortiment med namn (Sök hos Alko i Drick-menyn) eller med streckkod: skicka mig en bild av produktens streckkod eller skriv streckkodens siffror.\n\n<b>Språk</b>\n\nBotens språk kan bytas till engelska eller svenska i inställningarna (Inställningar → 🌐 Kieli · Language · Språk). I grupper talar boten alltid finska, eftersom meddelandena där är till för alla.",
+    },
+    faq: {
+      button: "FAQ",
+      title: "FAQ",
+      on_select: "Välj ett av underämnena:",
+      juominen: {
+        button: "Drickande",
+        title: "FAQ: Drickande",
+        text:
+          "<b>Ska man logga drycken när man öppnar den eller när man druckit upp den?</b>\nDrycker bör loggas när man öppnar dem. Promilleberäkningen utgår från att drycken absorberas till 99 procent på 30 minuter. Dessutom kommer man ihåg att logga drycken bättre när man öppnar den.\n\n<b>Hur exakt är promilleuppskattningen?</b>\nUngefär upp till 1,5 ‰ är den mycket exakt, därefter börjar räkneformeln spreta. Beräkningen är densamma som i den ursprungliga Bläkkisvuohi.\n\n<b>Vad är en portion?</b>\nEn portion är 12 gram ren alkohol, det finländska måttet: till exempel 33 cl öl (4,7 %), 12 cl vin eller 4 cl sprit (40 %). Annanstans är måttet ett annat: i USA är en portion 14 g och i Storbritannien är en enhet 8 g.\n\n<b>Jag glömde logga mina drycker, vad nu?</b>\nAnvänd kommandot /jalkikellotus, eller knappen Efterloggning i /start-menyn.\n\n<b>Kan jag söka en dryck med streckkod?</b>\nDet kan du. Skicka mig i ett privat meddelande en bild av streckkoden på en Alko-produkt eller skriv streckkodens siffror, så öppnar jag produkten och du kan logga drycken direkt. Bara streckkodens nummer skickas till Alkometriikka, ingenting som rör dig. Gamla produkter som har tagits bort ur Alkos sortiment hittas inte nödvändigtvis.\n\n<b>Och produkter som Alko inte säljer?</b>\nOm Alko inte känner till streckkoden (till exempel butikernas öl och cider) kan du lägga till produkten själv: namn, storlek och styrka. Den tillagda produkten öppnas med samma streckkod för alla användare. Produkterna sparas bara i den här boten, inte hos Alkometriikka. Om en produkt som någon annan lagt till har ett fel, tryck på <b>Anmäl fel</b> vid produkten, så rättar administratörerna den.",
+      },
+      ryhmat: {
+        button: "Grupper",
+        title: "FAQ: Grupper",
+        text:
+          "<b>Hur går jag med i en grupp eller lämnar den?</b>\nSkriv /moro i gruppen om du vill gå med. Skriv /poistu om du vill lämna gruppen. Om du lämnar Telegram-gruppen eller blir bortplockad därifrån tas du också bort från gruppens listor (i stora grupper säkert bara om boten är gruppens administratör). När du är med i gruppen syns din promillenivå till exempel med kommandot /promillet.\n\n<b>Jag importerade mina gamla uppgifter, måste jag säga /moro igen?</b>\nDet behövs inte om du också importerade filen groups.csv: du läggs automatiskt till i de gamla grupper där du fortfarande är med, när den nya boten används där.\n\n<b>Varför sjunker allas promille i /kuvaaja-bilden i samma takt?</b>\nPromille beskriver alkoholens andel av hela kroppens blod. Alkoholen förbränns snabbare hos tyngre personer, men då är också blodmängden i kroppen i proportion ungefär lika mycket större. Därför sjunker promillen ungefär lika fort hos alla.\n\n<b>Vad berättar /yhteenveto?</b>\nKvällens sammanfattning för nästa morgon: diagram, antalet drycker och portioner, livligaste timmen och de populäraste dryckerna (inte vem som drack vad). Kvällen börjar kl. 12 och fortsätter till nästa dag kl. 12. Före kl. 18 berättar kommandot om gårdagskvällen, från kl. 18 om den pågående.\n\n<b>Sparar Bläkkiskili gruppens meddelanden?</b>\n<b>Nej.</b> Boten ser i gruppen bara de kommandon som riktas till den.",
+        web: "\n\n<b>Kan jag dölja mitt namn på skärmlänken?</b>\nDet kan du. Med en grupps skärmlänk kan gruppmedlemmarnas namn och promille visas till exempel på en tv eller någon annan gemensam skärm. Skicka mig i ett privat meddelande /nimeton, så kan du per grupp välja om du syns där under namnet Namnlös 1, 2, … (din promille syns ändå) eller inte alls. Valet berättas inte för gruppen, och det kan också göras på webbplatsen på gruppens sida.",
+      },
+      koodi: {
+        button: "Kod",
+        title: "FAQ: Kod",
+        text:
+          "<b>Hur är Bläkkiskili kodat?</b>\nBläkkiskili är skrivet i TypeScript med körmiljön Bun och biblioteket grammY, med SQLite som databas. Det bygger på Joonas Ulmanens (@ultsi) ursprungliga Bläkkisvuohi (https://gitlab.com/ultsi-projects/blakkisvuohi), men underhålls inte av dess upphovsman. Bläkkiskili är licensierat med GPLv3 eller en senare version.{source}{version}{maintainer}",
+      },
+    },
+    privacy: {
+      button: "Integritet",
+      title: "Help: Integritet",
+      summary:
+        "<b>Personuppgiftsansvarig</b>\n{controller}\n\n<b>I korthet</b>\n- För promilleuppskattningen sparas vikt, längd, kön och drycker du loggat, samt ditt smeknamn och dina identifierare (vikt, längd, kön, namn och identifierare är krypterade)\n- Grupper du går med i (/moro) ser ditt namn, din promilleuppskattning och antalet portioner. Dina alkometermätningar och morgnarnas anteckningar syns bara för dig\n- Uppgifter om alkoholbruk är hälsouppgifter, så behandlingen grundar sig på ditt uttryckliga samtycke (dataskyddsförordningen, artikel 6.1 a och artikel 9.2 a), som du ger genom att godkänna användarvillkoren. Du kan återkalla det genom att radera ditt konto\n- Uppgifterna sparas tills du raderar dem eller ditt konto.{retention}\n- Servern finns i Finland, och de krypterade säkerhetskopiorna finns i EU\n\n<b>Dina rättigheter</b>\n/tiedot ger dig alla sparade uppgifter, och Inställningar → Radera kontot raderar dem genast. Rättelse eller begränsning av behandlingen kan du be administratören om. Du kan också lämna in ett klagomål till dataombudsmannens byrå (tietosuoja.fi).\n\n<b>Hela dataskyddsbeskrivningen</b>\n{url}",
+      prev: "« Föregående",
+      next: "Nästa »",
+      command_usage:
+        "\n\n<b>Botens kommandostatistik</b>\nOm kommandona sparas bara namnet och antalet användningar, inte användaren, gruppen, uppgifter som getts åt kommandot eller meddelandets innehåll. På samma sätt räknas färdiga produktsökningar (skickat sökord eller valt sökresultat) och streckkodssökningar per dag efter var sökningen gjordes och vad resultatet blev, men inte sökordet, streckkoden eller användaren. Administratörerna ser också de mest loggade dryckerna efter namn och antal loggningar, men bara drycker som minst tre olika användare har loggat, och inte vem som drack dem.",
+      text:
+        "<b>Personuppgiftsansvarig</b>\n{controller}\n\n<b>Vilka uppgifter samlas in?</b>\n- Smeknamnet och det fullständiga namnet som angetts på Telegram (krypterade)\n- Ett hashvärde (HMAC) av identifierarna för ditt Telegram-konto och andra tjänster du kopplat till kontot, samt identifierarna krypterade för att meddelanden ska kunna skickas\n- Vikt, längd och kön (krypterade)\n- Det språk som boten och webbplatsen talar med dig (finska, engelska eller svenska): till en början enligt språket i Telegram, Discord eller webbläsaren, och det kan ändras i inställningarna. Om det avviker från ditt Telegram-språk ställer boten in kommandolistan för din chatt på Telegram på det språket\n- Dryckernas alkoholmängder, namn och tider, uppskattad energimängd (när den är känd) och produktnumret för Alkos produkter\n- Favoritdrycker (namn, alkoholmängd, energi och eventuellt produktnummer)\n- Egna drinkar (namn, delar och deras mängder, styrkor, energier och eventuella produktnummer samt den alkohol- och energimängd som räknats ut av dem). De syns bara för dig\n- Om du på webbplatsen anger hur du mådde morgonen efter drickandet sparas anteckningen (från pigg till förskräcklig) krypterad och kvällens datum. Anteckningarna syns bara för dig, inte för grupper, på skärmlänkar eller för administrationen. Kvällens portioner och promilletopp räknas ut av dina drycker när du öppnar sidan och sparas inte. Om du hoppar över frågan på startsidan noteras det bara i din webbläsares lagringsutrymme. Ingenting frågas via avisering eller meddelande\n- Vid streckkodssökning skickas bara streckkodens nummer till Alkometriikka (och via den till Alko). Bilder sparas inte\n- Om du lägger till en produkt som Alko inte känner till för en streckkod syns dess uppgifter (streckkod, namn, storlek, styrka, energi) för alla, och de skickas inte till Alkometriikka. Till ditt konto sparas att du lade till den, så att du kan redigera den. Administratörerna ser tillägarens namn och kan verifiera kontot, och då begränsas tilläggen inte. Produkten blir kvar för andra att använda även om ditt konto raderas\n- En felanmälan om en produkt som en användare lagt till sparas kopplad till ditt konto tills en administratör behandlar den. Administratörerna ser meddelandet och produkten, men inte anmälaren\n- Om en administratör begränsar användningen av ditt konto på grund av missbruk sparas på ditt konto vad begränsningen gäller och när den upphör (orsaken sparas inte). Uppgiften raderas när begränsningen upphör\n- Hashvärden av dina gruppers identifierare samt gruppernas namn krypterade (Telegram-gruppens rubrik när du säger /moro i gruppen)\n\nGruppernas meddelanden, telefonnummer eller andra uppgifter sparas inte.\n\n<b>Grund och lagringstid</b>\nUppgifter om alkoholbruk är hälsouppgifter, så behandlingen grundar sig på ditt uttryckliga samtycke (dataskyddsförordningen, artikel 6.1 a och artikel 9.2 a), som du ger genom att godkänna användarvillkoren. Du kan återkalla det genom att radera ditt konto. Uppgifterna sparas tills du raderar dem eller ditt konto.{retention}\n\n<b>Kan jag få eller radera mina uppgifter?</b>\nJa. /tiedot eller Inställningar → Ladda ner alla uppgifter ger dig alla sparade uppgifter som JSON-filer i ett zip-paket. /data är en CSV-export som är kompatibel med den gamla Bläkkisvuohi. Inställningar → Radera kontot raderar genast alla uppgifter som rör dig. Rättelse eller begränsning av behandlingen kan du be administratören om. Du kan också lämna in ett klagomål till dataombudsmannens byrå (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Säkerhetskopior och plats</b>\nServern finns i Finland (UpCloud, Helsingfors). De krypterade säkerhetskopiorna finns i Cloudflares EU-lagring (R2), och raderade uppgifter försvinner också därifrån inom ungefär tre månader.",
+    },
+  },
+
+  privacy_logins: {
+    methods: { telegram: "med Telegram", discord: "med Discord", google: "med Google", microsoft: "med Microsoft", github: "med GitHub", passkey: "med en passkey" },
+    oidc: " När du loggar in {providers} berättar tjänsten för webbplatsen bara ditt kontos identifierare, av vilken ett hashvärde (HMAC) sparas på samma sätt som av Telegram-identifieraren. Din e-postadress, ditt namn eller din bild begärs eller sparas inte. {providers_subject} ser att du loggade in i Bläkkiskili.",
+    discord: " När du loggar in med Discord returnerar Discord grundläggande uppgifter om din profil. Webbplatsen använder av dem bara ditt kontos identifierare, sparar ett hashvärde (HMAC) av den samt en krypterad kopia som kontaktuppgift för eventuell senare kontakt via Discord; ditt namn, din bild eller din e-postadress sparas inte. Discord ser att du loggade in i Bläkkiskili.",
+    github:
+      " När du loggar in med GitHub begär webbplatsen inga behörigheter, och GitHub returnerar uppgifter ur din offentliga profil. Webbplatsen använder av dem bara kontots nummeridentifierare, av vilken ett hashvärde (HMAC) sparas på samma sätt som av Telegram-identifieraren; ditt användarnamn, ditt namn, din bild eller din e-postadress sparas inte. GitHub ser att du loggade in i Bläkkiskili.",
+    passkey: " Av en passkey sparas den offentliga nyckeln, dess identifierare samt skapande- och användningstidpunkten. Den privata nyckeln stannar på din enhet eller i din lösenordshanterare.",
+    account:
+      " För ett konto som skapats på webbplatsen sparas det smeknamn du valt, krypterat, i stället för Telegram-namnet. Utan {chat_logins} kan raderingsvarningen skickas som en webbläsaraviseringar bara om du har tagit aviseringar i bruk i inställningarna; annars raderas ett sådant konto utan varning när det inte har använts på {days} dagar.",
+    or: " eller ",
+    chat_logins: { telegram: "en Telegram-inloggning", both: "en Telegram- eller Discord-inloggning" },
+    account_forever: " För ett konto som skapats på webbplatsen sparas det smeknamn du valt, krypterat, i stället för Telegram-namnet.",
+    local:
+      " Webbplatsen kan också användas utan konto. Då sparas smeknamn, vikt, längd, kön, drycker, favoriter och egna drinkar bara i din webbläsares lagringsutrymme på den här enheten, och ingenting av dem skickas till servern. Till servern går bara sökorden i produktsökningen och numret på den valda produkten, som inte kopplas till dig. Om webbläsarens data töms försvinner uppgifterna. När du flyttar över uppgifterna till ett webbkonto skickas dryckerna, favoriterna och de egna drinkarna till servern och raderas från enheten.",
+  },
+
+  privacy_controller: {
+    named: "Bläkkiskilis personuppgiftsansvarige är dess underhållare {who}.",
+    contact: " I dataskyddsfrågor kan du kontakta på Telegram {handle}.",
+    contact_email: " I dataskyddsfrågor kan du kontakta per e-post {email}.",
+    contact_both: " I dataskyddsfrågor kan du kontakta per e-post {email} eller på Telegram {handle}.",
+    unnamed: "Bläkkiskilis personuppgiftsansvarige är dess underhållare.",
+  },
+
+  privacy_discord:
+    "\n\n<b>Discord</b>\nFrån Discord-boten sparas samma uppgifter som från Telegram: ett hashvärde (HMAC) av identifieraren för ditt Discord-konto samt identifieraren krypterad, så att boten kan skicka privata meddelanden till dig (raderingsvarningar, meddelanden och administrationens meddelanden). Meddelanden som chattmeddelanden kan stängas av i inställningarna. Om privata meddelanden från boten inte är tillåtna uteblir meddelandet. Ditt Discord-användarnamn och visningsnamn sparas krypterade och uppdateras när du använder boten; i serverns grupper visas du med dem även om ett Telegram-konto är kopplat till ditt konto. När /moro sägs på en server för första gången blir servern en grupp, som en Telegram-grupp: för den sparas ett hashvärde av serverns identifierare samt identifieraren och serverns namn krypterade. Medlemskapet kontrolleras hos Discord, och de som lämnat servern tas bort från gruppen. Gruppens listor och diagram syns på servern för alla som läser kanalen. Discord ser kommandona, uppgifterna du ger i dem och botens svar, eftersom de går via Discord. En gruppmedlems promille kan på servern också ses i hens namnmeny (Promillet): den som frågar ser samma rad som i gruppens lista, och ingenting om en servermedlem som inte gått med i gruppen. Discord berättar för Bläkkiskili när appen läggs till på en server eller ett Discord-konto eller tas bort från ett konto; av detta sparas bara antalet tillägg och borttagningar. När du tar bort Bläkkiskili från Discords auktoriserade appar upphör de webbsessioner där du loggade in med Discord.{user_install}{activity}",
+  privacy_discord_user_install:
+    " Du kan också lägga till Bläkkiskili på ditt eget Discord-konto: då fungerar dina egna kommandon också på andra servrar och i gruppchattar. Där syns svaren bara för dig, och inga grupper skapas av dem.",
+  privacy_discord_activity:
+    " Discord-aktiviteten visar namnen och promillen för medlemmarna i serverns grupp för alla som öppnar den i en röstkanal; medlemmar som syns namnlösa på skärmar visas under namnet Namnlös, och de som lämnat skärmarna syns inte alls. För aktiviteten får Bläkkiskili av Discord bara ditt kontos identifierare för att kontrollera att du är i aktiviteten. Dess hashvärde sparas så länge aktivitetens inloggning varar (en timme), så att du kan lägga till drycker från aktiviteten på ditt eget konto. Discord ser användningen av aktiviteten, och sidan går via Discords servrar.",
+
+  privacy_web:
+    "\n\n<b>Webbplatsen</b>\nPå webbplatsen loggar man in {methods} eller med botens /web-länk.{logins} När du öppnar webbplatsen på Telegram som botens app (Mini App) sker inloggningen automatiskt: Telegram ger sidan grundläggande uppgifter om ditt Telegram-konto i signerad form (identifierare, namn, användarnamn och språk), av vilka bara identifieraren används för inloggningen. Om du skapar ett konto i appen sparas ditt Telegram-smeknamn och fullständiga namn krypterade som i boten; andra av dessa uppgifter sparas inte. I appen laddas filer (till exempel nedladdningen av dina uppgifter) ner via Telegram: servern håller filen i minnet högst fem minuter bakom en slumpmässig länk som Telegram hämtar. När du delar ett diagram till Telegram i appen skickar boten bilden till din privata chatt hos Telegram, raderar den därifrån genast och förbereder av den ett meddelande som Telegram skickar till den chatt du väljer. QR-koden kan i appen läsas med Telegrams egen läsare: Telegram ger sidan bara kodens text. Av inloggningen sparas en session: en slumpmässig identifierare som hashvärde, som går ut efter 30 dagar om webbplatsen inte används. IP-adresser sparas inte på disk. Webbplatsen går via Cloudflare, som ser trafiken (till exempel din IP-adress) och kan föra logg över den. Webbplatsen använder bara den cookie som behövs för inloggningen, ingen spårning och inga annonser. Det inloggningssätt du senast använde hålls bara i din webbläsares lagringsutrymme, så att det visas först på inloggningssidan, och likaså webbplatsens språk, så att sidan öppnas på samma språk före inloggningen. Om du installerar webbplatsen som en app (på telefonens startskärm eller på datorn) noteras i din session när den senast öppnades som app: administrationen ser av det bara hur många konton som använder den installerade appen. Anteckningen försvinner med sessionen. Hur många gånger installationsuppmaningen visats, valen och installationerna räknas som dagliga antal utan uppgift om användaren. Årssammanfattningens siffror räknas ut av dina drycker när du öppnar den, och de sparas inte; hur många gånger sammanfattningen öppnas, ses till slut och delas som bild räknas på samma sätt som dagliga antal utan uppgift om användaren, och i din webbläsares lagringsutrymme noteras bara att du har sett den och att den redan har räknats. Vilka dagar du har använt webbplatsen och när du har stängt uppmaningen hålls bara i din webbläsares eget lagringsutrymme för att tajma uppmaningen, och det skickas inte till servern. Om en dryck inte kan skickas för att anslutningen saknas väntar den i din webbläsares lagringsutrymme (drycken, loggningstiden och en slumpmässig identifierare) och skickas när anslutningen kommer tillbaka; identifieraren sparas med drycken, så att samma dryck inte loggas två gånger. Väntande drycker skickas bara till samma konto, och de raderas från enheten när du loggar ut eller raderar kontot. Om du i inställningarna tar i bruk antalet drycker på den installerade appens ikon syns kvällens antal drycker på enhetens startskärm för alla som ser den; valet hålls bara i din webbläsares lagringsutrymme. Alkos produktbilder samt Telegram-gruppernas bilder och Discord-servrarnas ikoner hämtas via webbplatsens server, så din webbläsare kontaktar inte Alko, Telegram eller Discord för dem. Bilderna sparas inte på disk. Streckkodsläsaren använder kameran eller bilden bara i din webbläsare: till servern skickas bara streckkodens nummer. När du delar en länk till en produkt hos Alko eller Alkometriikka, en streckkod, en bild av en streckkod eller en text till den installerade appen läses den i din webbläsare: till servern skickas bara produktnumret, streckkodens nummer eller sökordet, som när du söker själv. Den delade bilden väntar på att läsas bara på din enhet och raderas genast när den lästs; om appen inte redan var igång och delningen hamnar på servern läses och sparas bilden inte. En delad inbjudningslänk öppnar inbjudans sida på samma sätt som när länken öppnas. I inställningarna kan du ta i bruk webbläsarens aviseringar: då sparas adressen till din webbläsares push-tjänst och krypteringsnycklarna krypterade på ditt konto, så att en varning om radering av kontot och Bläkkiskilis meddelanden kan skickas till dig. Aviseringarna går via webbläsarens push-tjänst och används inte till något annat; du kan stänga av dem när som helst. Meddelandenas lässtatus (vilka meddelanden du redan har sett) sparas på ditt konto, så att varje meddelande visas bara en gång, och likaså om meddelanden skickas till dig som chattmeddelanden (på Telegram, Discord eller som avisering) eller visas först när du använder boten eller webbplatsen. Om ett meddelande inte kan levereras på något sätt (till exempel för att du har blockerat boten) noteras det, så att man inte försöker skicka det igen. Om sidan stöter på ett programfel skickar din webbläsare till servern en beskrivning av felet (felmeddelandet, platsen i webbplatsens programkod och sidans typ, inte adressen, ditt konto eller uppgifter du skrivit). Den förmedlas till administratörerna på Telegram eller Discord för att felet ska rättas, och den sparas inte.\n\nGruppens medlemmar ser varandras diagramnamn, promilleuppskattningar och antal drunkna portioner, och /yhteenveto visar för gruppen kvällens mest drucka drycker med namn (inte vem som drack vad). Av gruppen kan man skapa en <b>skärmlänk</b> till exempel för en tv eller någon annan gemensam skärm (i en grupp som skapats på webben kan den skapas av ägaren, administratörerna och inbjudarna): innehavaren av länken ser gruppmedlemmarnas namn och promille utan inloggning, tills länken går ut (efter högst 7 dagar) eller återkallas. Länken kan återkallas av den som skapade den, av ägaren eller en administratör för en grupp som skapats på webben eller av en Telegram-grupps administratör. Ägaren, administratörerna och inbjudarna i en webbgrupp kan skapa en <b>snabbinbjudan</b> (andra medlemmar ser inte dess länk): en anslutningslänk vars innehavare ser gruppens namn, antalet medlemmar och inbjudans skapares namn (inte om denne syns namnlös på skärmar eller inte alls), och kan med sitt konto gå med i gruppen tills inbjudan går ut (efter högst 7 dagar) eller återkallas av skaparen eller av gruppens ägare eller en administratör. Samma uppgifter syns i förhandsvisningen av länken som till exempel WhatsApp, Telegram eller Discord hämtar när länken delas (Telegram och Discord hämtar den från sina egna servrar). När du delar en snabbinbjudan till Telegram i botens app (Mini App) förbereder boten för Telegram ett inbjudningsmeddelande (gruppens namn, länk och giltighetstid), som Telegram skickar till den chatt du väljer. En snabbinbjudan går ut och dess skapares skärmlänkar återkallas också om inbjudarens rätt tas ifrån denne. Var och en kan välja att synas på skärmar som namnlös eller lämna dem helt (på gruppens sida eller i botens privata meddelande med kommandot /nimeton). Gruppens sida och skärmlänken visar Telegram-gruppens bild eller Discord-serverns ikon. För Telegram-gruppens bild och för att administratörerna ska kunna identifieras genom att fråga dem av Telegram sparas gruppens Telegram-identifierare krypterad när boten används i gruppen. Man kan också gå med i en Telegram-grupp eller Discord-server som redan finns som grupp från gruppens sida (till exempel från skärmens QR-kod) utan kommandot /moro: då frågas Telegram eller Discord om den inloggningen är med i gruppen eller på servern, och först därefter läggs du till. Till frågan fogas bara gruppens eller serverns identifierare och din egen inloggnings identifierare, och svaret sparas inte. Ägaren till en grupp som skapats på webben kan utse medlemmar till administratörer och inbjudare, och administratörerna kan utse inbjudare. Rollen sparas i medlemskapet, den försvinner med medlemskapet, och gruppens medlemmar ser varandras roller. Ägaren kan ta bort vem som helst ur gruppen, en administratör andra än ägaren och administratörerna. Namnet på en grupp som skapats på webben sparas krypterat.",
+
+  privacy_cast:
+    "\n\n<b>Att skicka till skärm (Google Cast)</b>\nNär du öppnar sidan där en skärmlänk skickas till en tv eller någon annan skärm laddar din webbläsare ner Googles Cast-programvara från Googles servrar, och det gör också skärmen. Google ser då till exempel din IP-adress och enhetens uppgifter och behandlar dem enligt sina egna villkor. Skärmlänkens nyckel förmedlas till skärmen via Cast-anslutningen. På webbplatsens övriga sidor laddas Googles programvara inte.",
+
+  privacy_calibration:
+    "\n\n<b>Alkometermätningar</b>\nDu kan spara alkometervärden (/mittaus eller webbplatsens Kalibrering) för att jämföra dem med uppskattningarna. Av en mätning sparas tidpunkten, värdet och enheten, alkometerns tillverkare och modell (om du berättar) samt krypterade anteckningar och vikt, längd och kön vid tillfället då mätningen lades till. Mätningarna syns bara för dig, inte för grupper, på skärmlänkar eller för administrationen. Serverns underhållare kan tekniskt läsa dem som dina övriga uppgifter, eftersom denne har tillgång till databasen och krypteringsnyckeln. Om du tar i bruk en egen kalibrerad modell sparas på ditt konto ditt val samt de tal som räknats ut av mätningarna och tidpunkterna då de togs i bruk (så att tidigare uppskattningar inte ändras), tills du raderar ditt konto. Din promille räknas då med modellen överallt, också i grupper och på skärmlänkar.\n\nAnmälan till forskning (på webbplatsen) är frivillig, inte på som standard, och kan återkallas när som helst. Av den sparas bara versionen av den godkända texten och tidpunkten. För närvarande samlas inget forskningsmaterial in, och dina uppgifter förs inte över eller lämnas ut någonstans.",
+
+  research_consent: [
+    "Anmälan till forskning är frivillig och skild från dina egna mätningar. Den är inte på som standard, och den påverkar inte hur du kan använda Bläkkiskili.",
+    "För närvarande samlas inget forskningsmaterial in. Av anmälan sparas bara uppgiften om att du anmälde dig, versionen av den här texten och tidpunkten. Dina mätningar eller andra uppgifter förs inte över eller lämnas ut någonstans.",
+    "Om insamlingen av material inleds är avsikten att bara ta med de uppgifter som behövs för att jämföra mätningarna, utan namn eller identifierare: värdet och enheten, alkometerns modell, dryckernas alkoholmängder och tider i förhållande till mätningen (inga datum), avrundad vikt och längd, kön samt uppskattningarna och hur de räknats ut. Materialet skulle användas för att utvärdera och utveckla beräkningen av promilleuppskattningar, och resultat skulle publiceras bara som sammanfattningar.",
+    "Innan något samlas in berättas insamlingens exakta villkor (till exempel vem som behandlar materialet, var och hur länge det sparas) i en ny version av den här texten, och du blir tillfrågad på nytt. Den här anmälan tillåter ensam inte insamling av några uppgifter. Tidigare sparade mätningar förs inte in i materialet utan ett separat samtycke.",
+    "Du kan återkalla anmälan när som helst på den här sidan, och då raderas uppgiften om den. Dina egna mätningar finns kvar på ditt konto tills du raderar dem.",
+  ],
+
+  terms_where: " och på webbplatsen {url}",
+  terms:
+    "<b>Användarvillkor</b>\n\nDe här villkoren gäller Bläkkiskilis botar och webbplats. Genom att använda Bläkkiskili har du godkänt dem. Bläkkiskilis huvudsyfte är att uppskatta mängden alkohol i kroppen. Bläkkiskilis funktion kan ändras eller upphöra när som helst. Du måste vara över 18 år för att använda Bläkkiskili. Bläkkiskilis utvecklare eller underhållare ansvarar inte för någon direkt eller indirekt skada som användningen av tjänsten kan orsaka. Bläkkiskili är gratis att använda.\n\nFör funktioner som promilleuppskattning sparar Bläkkiskili uppgifter om användarna och använder dem i beräkningen. Uppgifter som kan kopplas direkt till dig hashas eller krypteras innan de sparas. Uppgifterna säljs inte, och de lämnas inte ut till någon för egna syften. De tjänsteleverantörer som behövs för att tillhandahålla tjänsten behandlar dem bara för det ändamålet: server- och säkerhetskopieringstjänster, Cloudflare som förmedlar webbplatsens trafik samt Telegram och Discord, via vilka botens meddelanden går. Dessutom ser dina uppgifter de som du själv visar dem för: medlemmarna i dina grupper samt de som tittar på skärmlänkar och Discord-aktiviteten. Närmare om saken berättas i integritetsuppgifterna. Du kan ladda ner dina uppgifter med kommandot /tiedot eller Inställningar → Ladda ner alla uppgifter och radera dem när som helst i inställningarna.{retention}\n\n<b>Delat innehåll</b>\nProdukter du lägger till för streckkoder syns för alla användare, och de blir kvar för andra att använda även om du raderar ditt konto. Skriv inte kränkande innehåll eller andras personuppgifter i produkter, gruppnamn eller annan text som syns för andra; administratörerna kan radera sådant innehåll. Den som skapar en skärmlänk eller snabbinbjudan ansvarar för vem länken delas med: innehavaren av en skärmlänk ser gruppmedlemmarnas namn och promille, och innehavaren av en snabbinbjudan kan gå med i gruppen. Återkalla länken om den hamnar i fel händer.\n\nUppskattningarna som Bläkkiskili ger är uppskattningar och går inte under några omständigheter att lita helt på. Uppskattningarna eller jämförelsen av dem med alkometervärden säger inte om du är i skick att köra eller om det är säkert eller lagligt att köra. Följ lagen när du använder alkohol.\n\nDe här användarvillkoren kan ändras när som helst utan särskilt meddelande. De senaste användarvillkoren kan alltid läsas med botens kommando /terms{where}. Den finska versionen av de här villkoren är den som tillämpas.",
+
+  retention:
+    " Kontot och alla dess uppgifter raderas automatiskt om Bläkkiskili inte har använts på {months} månader. Du får en varning om detta som privat meddelande eller webbläsaravisering {warn_days} dagar i förväg.",
+
+  inactivity_warning:
+    "🐐 <b>Bäää!</b> Du har inte använt Bläkkiskili på {months} månader, så ditt konto och alla dina uppgifter raderas om {warn_days} dagar.\n\nOm du vill behålla ditt konto, använd boten, till exempel med kommandot /start. Du kan ladda ner alla sparade uppgifter med kommandot /tiedot.",
+
+  inactivity_push_title: "Bläkkiskili",
+  inactivity_push_body:
+    "Du har inte använt Bläkkiskili på {months} månader. Ditt konto och alla dina uppgifter raderas om {warn_days} dagar. Om du vill behålla ditt konto, öppna Bläkkiskili.",
+  inactivity_push_keep: "Behåll kontot",
+  inactivity_push_data: "Ladda ner uppgifter",
+
+  announcement: "📣 <b>Meddelande {date}</b>\n{text}",
+
+  announcement_push_title: "📣 Meddelande",
+
+  about:
+    "<b>Bläkkiskili</b> uppskattar alkoholhalten i blodet utifrån dina drycker. Det bygger på Joonas Ulmanens (@ultsi) ursprungliga Bläkkisvuohi (https://gitlab.com/ultsi-projects/blakkisvuohi), men underhålls inte av den ursprunglige upphovsmannen. Bläkkiskili är fri programvara med licensen GPLv3 eller en senare version.\n\nAlkos produktuppgifter kommer från <a href=\"https://alkometriikka.fi\">Alkometriikka</a>.{source}{version}{maintainer}\n\nAnvändarvillkor: /terms",
+
+  commands: {
+    moro: "Ha en lugn bakfylla tillsammans med kompisarna i {chat_title}.",
+    moro_register: "Registrera dig först med knappen nedan. När kontot är klart lägger jag till dig i gruppen {chat_title}.",
+    moro_joined: "Jag lade till dig i gruppen {chat_title}.",
+    moro_retry: "Jag lyckades inte lägga till dig i gruppen {chat_title}: skriv /moro där igen.",
+    poistu: "Ingen mer bakfylla tillsammans med kompisarna i {chat_title}.",
+    promillet_group: "Berusningsnivån hos användarna i <b>{chat_title}</b>:\nAnvändare...‰ (portioner 12 h/24 h)\n\n{list}",
+    promillet_item: "{name}... {permilles} ({std12h}/{std24h})",
+    annokset_group: "Berusningsnivån hos användarna i <b>{chat_title}</b>:\nAnvändare...portioner (totalt 12 h/24 h)\n\n{list}",
+    annokset_item: "{name}... {standard_drinks} st ({std12h}/{std24h})",
+    nobody: "Ingen har druckit. Ännu.",
+    list_title: "<b>Kommandon</b>",
+    kuvaaja_title: "Promillediagram feat. {name}",
+    kuvaaja_empty: "Inget att rita: ingen har druckit på sistone. Ännu.",
+    yhteenveto: {
+      title: "<b>Sammanfattning av {Weekday}-kvällen</b>\n{chat_title} · från {date} kl. 12",
+      totals: "🍻 {drinks}, {standard_drinks} portioner, {people}",
+      busiest: "⏰ Livligaste timmen: kl. {hours}, {drinks}",
+      popular: "🏆 Populärast:",
+      popular_item: "{rank}. {name} ×{count}",
+      drink_one: "{n} dryck",
+      drink_many: "{n} drycker",
+      person_one: "{n} drickare",
+      person_many: "{n} drickare",
+      empty: "På {Weekday}-kvällen ({date}) loggades inga drycker i gruppen {chat_title}.",
+    },
+    adopted: "Jag tog med {count} medlemmar från den gamla Bläkkisvuohi till den här gruppens listor.",
+    stats_private:
+      "Under {day_count} dagar har du förgjort {grams} gram alkohol, vilket motsvarar {standard_drinks} portioner. I genomsnitt har du druckit {avg} portioner per dag.",
+    stats_global_count: "{n} drycker",
+    stats_global_grams: "{n} portioner",
+    stats_unit_count: "i drycker",
+    stats_unit_grams: "i portioner",
+    stats_group:
+      "Statistik:\n\nGruppens medlemmar har under {day_count} dagar förgjort {grams} gram alkohol, vilket motsvarar {standard_drinks} portioner. I genomsnitt har man druckit {avg} portioner per dag. Dessutom har alla användare globalt loggat sammanlagt {global}. Fint.\n\nTopp 10-statistik <b>{unit}</b>:\n\n{list}",
+    laatta_confirm: "Du är på väg att ta bort den dryck du drack senast ({name}, {created}). Är du säker?",
+    laatta_cancel: "Borttagningen avbröts.",
+    whoami:
+      "Användare {name}\nVikt: {weight}kg\nLängd: {height}cm\nKön: {gender}\nKontot skapat: {created}",
+    data_reply: "Här är alla uppgifter som hör till ditt användarkonto. Du kan föra tillbaka dem med kommandot /tuo.",
+    gdpr_reply: "Här är alla dina sparade uppgifter. Filerna är avsedda för att granska uppgifterna, inte för att importeras på nytt som den gamla /data-exporten.",
+    data_none: "Inga uppgifter har sparats för ditt användarkonto.",
+    yhdista: {
+      usage:
+        "Med det här kommandot kopplar du det här Telegram-kontot till ett konto som du skapat i en annan tjänst. Skapa där en kopplingskod i inställningarna och skicka <code>/yhdista KOD</code> hit.",
+      done: "Kopplat! Du kan nu använda ditt konto {name} också härifrån.",
+      invalid: "Koden är fel eller har gått ut. Skapa en ny kod och försök igen.",
+      already_linked: "Det här Telegram-kontot är redan kopplat till det här kontot.",
+      has_account:
+        "Det här Telegram-kontot har redan ett eget konto, och konton kan inte slås ihop. Om du vill använda det andra kontot, ladda ner dina uppgifter med kommandot /data och radera det här kontots konto i inställningarna.",
+      platform_taken: "Ett annat Telegram-konto är redan kopplat till kontot. Koppla bort det först i kontots inställningar.",
+    },
+    web: "Från den här länken kommer du in på webbplatsen: {link}\n\nLänken fungerar en gång och går ut om {minutes} minuter. Dela den inte med andra: med den kommer man in på ditt konto.",
+    web_group: {
+      text: "Sidan för gruppen {chat_title} på webben: {link}\n\nSidan syns bara för gruppens medlemmar.{join} Om du inte har loggat in på webbplatsen ännu, skicka mig /web i ett privat meddelande, så får du en inloggningslänk. Öppna sedan den här länken igen.",
+      join: " Gå först med i gruppen med kommandot /moro.",
+      text_app:
+        "Sidan för gruppen {chat_title}: {link}\n\nSidan öppnas i Telegram och syns bara för gruppens medlemmar.{join} I webbläsaren finns sidan {web_link}: logga först in genom att skicka mig /web i ett privat meddelande.",
+    },
+    admin_stats:
+      "Statistik:\nAntalet användare är totalt {users} st, varav {active14} aktiva inom 14 dagar och {active7} aktiva inom 7 dagar.\nAntalet grupper är totalt {groups} st, varav {groups14} aktiva inom 14 dagar och {groups7} aktiva inom 7 dagar. Dessutom har alla användare sammanlagt loggat {drinks} drycker.\nTopp 10-statistik:\n\n{list}",
+    help:
+      "Bläkkiskili hjälper dig och dina vänner att hålla koll på hur berusade ni är (läs: er promille). Börja med att skicka /start till mig i ett privat meddelande.\n\nSkapa först ett konto. Sedan kan du börja logga drycker från /start-menyn. Jag kan också läggas till i en grupp, och då visar jag med kommandot /promillet allas berusningsnivåer i gruppen. Var och en i gruppen måste dock säga /moro i gruppen för att komma med på listan.{web}\n\nAlla kommandon: /komennot",
+    mittaus: {
+      usage: "Lägg till ett värde: <code>/mittaus 0,45</code> (‰), <code>0,045 %</code> eller <code>0,21 mg/l</code>. En tidigare tidpunkt: <code>/mittaus 0,45 klo 23.10</code>.",
+      web: " Redigering och diagram: sidan Kalibrering (/web).",
+      disclaimer: "Inget av värdena säger om du är i skick att köra. Drick inte mer på grund av mätningar.",
+      saved: "Sparat: <b>{reading}</b>{converted} kl. {time}.",
+      converted: " (≈ {permilles}‰)",
+      compared: "Uppskattningen då: <b>{estimate}‰</b>, skillnad (uppskattning − mätning) {difference}‰{relative}.",
+      relative: " ({percent} %)",
+      absorption: "Uppskattningen steg fortfarande.",
+      elimination: "Uppskattningen sjönk.",
+      no_drinks: "Ingen jämförelse: det finns inga drycker under de föregående 3 dygnen.",
+      invalid: "Jag förstod inte värdet.",
+      invalid_value: "Värdet är inte giltigt: högst 5 ‰, 0,5 % eller 2,5 mg/l.",
+      invalid_time: "Mättidpunkten kan inte vara i framtiden.",
+      full: "Det finns redan det största antalet mätningar. Ta bort gamla på sidan Kalibrering.",
+      summary_title: "<b>Alkometermätningar</b>",
+      none: "Inga mätningar ännu.",
+      counts: "Mätningar {count}, jämförbara {comparable}.",
+      stats: "Uppskattning − mätning: medelfel {mean}‰, absolut fel i genomsnitt {mae}‰ ({n} mätningar).",
+      too_few: "Statistiken visas från {min} jämförbara mätningar.",
+      latest: "<b>De senaste</b>",
+      line: "{date} mätning {measured}‰, uppskattning {estimate}‰ ({difference})",
+      line_no_drinks: "{date} mätning {measured}‰, ingen jämförelse",
+      model_active: "<b>Egen modell i bruk</b> från {since}: alkohol ×{dose}, förbränning {rate}‰/h. Till standardmodellen: /mittaus oletus",
+      model_ready:
+        "<b>Egen modell klar:</b> alkohol ×{dose}, förbränning {rate}‰/h (standard {default_rate}). Absolut fel: standard {cv_default}‰, egen {cv_calibrated}‰. Ta i bruk: /mittaus oma",
+      model_no_better: "<b>Egen modell</b> är ännu inte bättre än standardmodellen (absolut fel: standard {cv_default}‰, egen {cv_calibrated}‰). Lägg till mätningar från olika dryckeskvällar.",
+      model_waiting:
+        "<b>Egen modell:</b> lämpliga mätningar {samples}/{min_samples}, dryckeskvällar {sessions}/{min_sessions}. En lämplig mätning görs när promillen redan sjunker, minst {min_minutes} min efter den senaste drycken.",
+      model_waiting_chosen: " Tas i bruk när den är klar.",
+      model_try: " Prova ändå: /mittaus kokeile",
+      model_trial_active:
+        "<b>Egen modell på prov</b> från {since}: alkohol ×{dose}, förbränning {rate}‰/h. Den har ännu inte bekräftats. Till standardmodellen: /mittaus oletus",
+      model_on_trial:
+        "Den egna modellen är på prov från och med nu (alkohol ×{dose}, förbränning {rate}‰/h), också i grupper. Den har ännu inte bekräftats, och talen ändras med mätningarna. Tidigare uppskattningar ändras inte. Till standardmodellen: /mittaus oletus",
+      model_bound_low_dose:
+        " <b>Mätningarna är klart lägre än uppskattningarna</b>, och modellen kan inte helt korrigera skillnaden. Modellen upprepar alkometerns fel, så kontrollera dryckerna, enheten och alkometern. Om du är osäker, håll dig till standardmodellen.",
+      model_bound_high_dose:
+        " <b>Mätningarna är klart högre än uppskattningarna</b>, och modellen kan inte helt korrigera skillnaden. Kontrollera att alla drycker har loggats.",
+      model_bound_burn:
+        " <b>Förbränningen avviker mycket från uppskattningen</b>, och modellen kan inte helt korrigera skillnaden. Lägg till mätningar från olika kvällar.",
+      model_on:
+        "Den egna modellen är i bruk från och med nu (alkohol ×{dose}, förbränning {rate}‰/h), också i grupper. Tidigare uppskattningar ändras inte. Modellen upprepar din alkometers fel. Till standardmodellen: /mittaus oletus",
+      model_off: "Standardmodellen ({algorithm} v{version}) är i bruk från och med nu. Tidigare uppskattningar ändras inte.",
+      model_note: "\nEgen modell: alkohol ×{dose}, förbränning {rate}‰/h.",
+    },
+    help_web: "\n\nMed webbplatsens skärmlänk kan gruppens promille också visas till exempel på en tv. Om du inte vill att ditt namn eller du själv ska synas på skärmen, skicka mig /nimeton i ett privat meddelande.",
+  },
+};
+
+export const D_SV: DiscordStrings = {
+  telegram_account: "Telegram-konto",
+  discord_account: "Discord-konto",
+  user404: "Skapa först ett konto med kommandot /tunnus (eller från menyn /start → Skapa konto).",
+  terms_required: "Godkänn först användarvillkoren: skapa kontot på nytt med kommandot /tunnus.",
+  guild_only: "Använd det här kommandot på en server.",
+  rate_limited: "Ta det lugnt: för många kommandon på kort tid.",
+  retry: "Försök igen",
+  groups: {
+    server: "Server",
+    moro_already: "Du är redan med på listorna för gruppen {chat_title}.",
+    poistu_not_member: "Du är inte med på listorna för gruppen {chat_title}.",
+  },
+  import: {
+    no_telegram:
+      "Den gamla Bläkkisvuohis filer är bundna till ett Telegram-konto. Koppla först ditt Telegram-konto till ditt konto (Inställningar → Kopplade tjänster och /yhdista), eller importera filerna på Telegram.",
+    intro:
+      "Importera den gamla Bläkkisvuohis filer med kommandot <code>/tuo tiedosto:</code> en i taget: först <b>user.csv</b>, sedan <b>drinks.csv</b> och vid behov <b>groups.csv</b>. De passar bara det Telegram-konto som de laddades ner med, så det Telegram-kontot måste vara kopplat till ditt konto.",
+  },
+  data_no_telegram:
+    "CSV-filer i den gamla Bläkkisvuohis format kräver ett Telegram-konto, och något sådant är inte kopplat till ditt konto. Alla dina uppgifter får du med kommandot /tiedot.",
+  barcode: {
+    usage: "Ange streckkodens nummer (<code>/viivakoodi numero:</code>) eller en bild av streckkoden (<code>/viivakoodi kuva:</code>).",
+    not_image: "Bilagan är inte en bild.",
+  },
+  activity: {
+    open: "🐐 Öppna skärmen",
+    unavailable: "Skärmen öppnas bara på en server där Bläkkiskili har lagts till.",
+  },
+  member: {
+    command: "Promille",
+    permilles: "<b>{chat_title}</b>\nAnvändare...‰ (portioner 12 h/24 h)\n\n{line}",
+    not_member: "{name} är inte med på listorna för gruppen <b>{chat_title}</b>. Man går med i gruppen med kommandot /moro.",
+    no_group: "Servern har ännu ingen grupp. Den uppstår när någon säger /moro.",
+  },
+  yhdista_usage:
+    "Med det här kommandot kopplar du det här Discord-kontot till ett konto som du skapat i en annan tjänst. Skapa där en kopplingskod i inställningarna och ange <code>/yhdista KOD</code> här.",
+  help:
+    "Bläkkiskili hjälper dig och dina vänner att hålla koll på hur berusade ni är (läs: er promille). Mina svar syns bara för dig, förutom serverns gemensamma listor.\n\nSkapa först ett konto med kommandot /tunnus. Sedan kan du logga drycker från menyn /start eller med kommandot /juoma, som också söker i Alkos sortiment. Servern är en egen grupp: /moro tar med dig på dess listor, och /promillet visar berusningsnivån hos alla som gått med.\n\nAlla kommandon: /komennot",
+  forms: {
+    search: { title: "Sök hos Alko", query: "Produktens namn (och vid behov mängd)", placeholder: "karhu 50 cl" },
+    amount: { title: "Annan mängd", amount: "Mängd", placeholder: "33 cl" },
+    custom_drink: { title: "Egen dryck", drink: "Mängd (cl) och styrka (%)", placeholder: "33 4.7" },
+    late: {
+      title: "Efterloggning",
+      hours: "Hur många timmar sedan började du?",
+      drinks: "Drycker: mängd (cl) och styrka (%)",
+      placeholder: "33 4.7 33 4.7 4 40",
+    },
+    weight: { title: "Vikt", weight: "Vikt (kg)" },
+    height: { title: "Längd", height: "Längd (cm)" },
+    register: {
+      title: "Skapa konto",
+      weight: "Vikt (kg)",
+      height: "Längd (cm)",
+      gender: "Kön",
+      terms: "Jag har läst och godkänner användarvillkoren",
+      terms_description: "Villkoren finns ovan. Utan godkännande skapas inget konto.",
+    },
+    barcode: {
+      title: "Streckkod",
+      number: "Streckkodens nummer",
+      photo: "Eller en bild av streckkoden",
+      photo_description: "Av bilden läses bara streckkodens nummer, och bilden sparas inte.",
+    },
+    product: {
+      title_add: "Lägg till produkt",
+      title_edit: "Redigera produkten",
+      name: "Namn",
+      amount: "Storlek (cl) och styrka (%)",
+      amount_placeholder: "33 4.7",
+      kcal: "Energi (kcal / 100 ml, frivillig)",
+    },
+    report: { title: "Anmäl fel", message: "Vad är fel med produkten?" },
+  },
+};

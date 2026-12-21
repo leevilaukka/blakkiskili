@@ -89,4 +89,48 @@ const en: typeof fi = {
   },
 };
 
-export default messages(fi, en);
+const sv: typeof fi = {
+  docs: { help: "Hjälp", terms: "Användarvillkor", privacy: "Integritet" },
+  tg: {
+    title: "Öppna Bläkkiskili i webbläsaren",
+    text: "I Telegrams webbversion kan Bläkkiskili inte logga in dig. Öppna det i webbläsaren eller i Telegram-appen på telefonen eller datorn.",
+    open: "Öppna i webbläsaren",
+  },
+  join: { title: "Gå med i gruppen", joining: "Går med…", my_groups: "Mina grupper" },
+  jam: {
+    title: "Snabbinbjudan",
+    invites: "{name} bjuder in dig till gruppen",
+    members: (n: number) => (n === 1 ? "1 medlem" : `${n} medlemmar`),
+    valid: "inbjudan gäller till {until}",
+    shared: "I gruppen ser ni varandras promilleuppskattningar och antalet drunkna portioner.",
+    member: "Du är redan med i gruppen: öppna den",
+    join: "Gå med i gruppen",
+    with_account: "Gå med med ett konto",
+    needs_account_local: "Grupper kräver ett konto. Logga in eller skapa ett konto, så flyttas den här enhetens drycker dit och du kan gå med.",
+    needs_account: "Grupper kräver ett konto. Logga in eller skapa ett konto, så kommer du tillbaka hit för att gå med.",
+    sign_in: "Logga in eller skapa ett konto",
+    home: "Till startsidan",
+  },
+  share: {
+    title: "Delat",
+    reading: "Läser streckkoden…",
+    no_barcode: "Ingen streckkod hittades i bilden",
+    no_barcode_text: "Ta bilden så att streckkoden är skarp och helt med i bilden, eller sök drycken själv.",
+    no_photo: "Bilden kom inte fram",
+    no_photo_text: "Appen var ännu inte redo att ta emot bilden. Dela bilden på nytt eller sök drycken själv.",
+    unknown: "Kändes inte igen",
+    unknown_text:
+      "Det som delades innehöll ingen inbjudningslänk till Bläkkiskili, ingen länk till en produktsida hos Alko eller Alkometriikka, inget streckkodsnummer och inget produktnamn. Du kan söka drycken själv.",
+    add: "Lägg till dryck",
+  },
+  error: {
+    not_found: "Sidan hittades inte",
+    error: "Fel",
+    failed: "Något gick snett",
+    not_found_text: "Det finns ingen sida på den här adressen. Länken kan vara gammal eller felskriven.",
+    failed_text: "Sidan kunde inte visas. Uppdatera sidan eller gå tillbaka till startsidan.",
+    home: "Till startsidan",
+  },
+};
+
+export default messages(fi, en, sv);

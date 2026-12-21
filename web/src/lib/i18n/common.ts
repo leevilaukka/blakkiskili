@@ -34,4 +34,20 @@ export default messages(
       clear: "Clear",
     },
   },
+  {
+    today: "idag",
+    tomorrow: "imorgon",
+    yesterday: "igår",
+    field: {
+      date_placeholder: "dd.mm.åååå",
+      time_placeholder: "tt.mm",
+      open_calendar: "Öppna kalendern",
+      calendar: "Kalender",
+      prev_month: "Föregående månad",
+      next_month: "Nästa månad",
+      weekdays: ["Må", "Ti", "On", "To", "Fr", "Lö", "Sö"],
+      today: "Idag",
+      clear: "Töm",
+    },
+  },
 );

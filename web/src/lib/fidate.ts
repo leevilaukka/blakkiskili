@@ -1,11 +1,13 @@
-// Date and time text for the date fields: Finnish (24.12.2026, 18.30) or British English (24/12/2026,
+// Date and time text for the date fields: Finnish and Swedish (24.12.2026, 18.30) or British English (24/12/2026,
 // 18:30); the native pickers follow the browser's language, not the page's. Reading takes either.
 // Dates are passed around as ISO days ("2026-12-24").
+
+import type { Locale } from "#shared/api.ts";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** "2026-12-24" → "24.12.2026", in English "24/12/2026" ("" stays ""). */
-export function showDate(iso: string, locale: "fi" | "en" = "fi"): string {
+export function showDate(iso: string, locale: Locale = "fi"): string {
   const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);
   if (!m) return "";
   return locale === "en" ? `${m[3]}/${m[2]}/${m[1]}` : `${Number(m[3])}.${Number(m[2])}.${m[1]}`;
@@ -35,7 +37,7 @@ export function readTime(text: string): string | null {
 }
 
 /** "18:30" → "18.30", in English as it is. */
-export const showTime = (hhmm: string, locale: "fi" | "en" = "fi") => (locale === "en" ? hhmm : hhmm.replace(":", "."));
+export const showTime = (hhmm: string, locale: Locale = "fi") => (locale === "en" ? hhmm : hhmm.replace(":", "."));
 
 /** The local day and time of `ms`, as ISO day and "HH:MM". */
 export function dayAndTime(ms: number): { day: string; time: string } {

@@ -20,6 +20,8 @@ export interface Announcement {
    * get the Finnish text under an English heading. The website's banner is always the Finnish text.
    */
   textEn?: string;
+  /** The same in Swedish, for those whose bot speaks Swedish. Optional: without it they get the Finnish text. */
+  textSv?: string;
   /** Show it as a banner on the website too (default true). The bot still sends it either way. */
   showOnWeb?: boolean;
   /** Send it at publish time too, without waiting for the next use (default false; for bigger news only). */
@@ -79,5 +81,12 @@ Kili chewed through the whole year's drinks and made a stack of cards out of the
 👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Open in Telegram</a> or at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web)
 
 Happy New Year! 🐐`,
+    textSv: `🎉 <b>Bääää! Ditt 2026 i Bläkkiskili är klart</b>
+
+Kili tuggade igenom hela årets loggningar och gjorde en kortlek av dem: hur många kvällar, vilken dryck som vann, årets största kväll och hur länge ni var uppe. Till slut får du veta vilken sorts drickare du är, och sammanfattningen kan delas som bild.
+
+👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Öppna i Telegram</a> eller på adressen <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (inloggningslänk: /web)
+
+Gott nytt år! 🐐`,
   },
 ];

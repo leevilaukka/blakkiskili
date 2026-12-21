@@ -3,20 +3,24 @@
 // PLATFORM_NAMES) answer in it. Code outside an update (the website, start-up) gets Finnish.
 //
 // Which language: the account's choice (users.locale), else the platform's language for the person
-// (Telegram's language_code, Discord's locale): Finnish for Finnish, English for anything else.
+// (Telegram's language_code, Discord's locale): Finnish for Finnish, Swedish for Swedish, English
+// for anything else.
 // What a whole group sees (Telegram groups, a server's public answers) is Finnish.
 //
 // Not in src/lib: AsyncLocalStorage is Node's, and src/lib must stay browser-safe.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-export const LOCALES = ["fi", "en"] as const;
+export const LOCALES = ["fi", "en", "sv"] as const;
 export type Locale = (typeof LOCALES)[number];
+
+/** The locale for `Intl` and `toLocale*String` in each language: Finland's Finnish, British English (24-hour clock, day first) and Finland's Swedish. */
+export const INTL_LOCALES: Record<Locale, string> = { fi: "fi-FI", en: "en-GB", sv: "sv-FI" };
 
 /** Where no one's language applies: groups, the website, background work for an account without a choice. */
 export const DEFAULT_LOCALE: Locale = "fi";
 
-export const isLocale = (v: unknown): v is Locale => v === "fi" || v === "en";
+export const isLocale = (v: unknown): v is Locale => v === "fi" || v === "en" || v === "sv";
 
 const store = new AsyncLocalStorage<{ locale: Locale }>();
 
@@ -35,10 +39,12 @@ export function switchLocale(locale: Locale): void {
 }
 
 /**
- * The language for a platform's language code (Telegram "fi", "en-GB"; Discord "fi", "en-US"):
- * Finnish for Finnish, English for any other. Without one (Telegram doesn't always send it), Finnish.
+ * The language for a platform's language code (Telegram "fi", "sv", "en-GB"; Discord "fi", "sv-SE",
+ * "en-US"): Finnish for Finnish, Swedish for Swedish, English for any other. Without one (Telegram
+ * doesn't always send it), Finnish.
  */
-export const platformLocale = (code: string | null | undefined): Locale => (!code || /^fi(\b|_|-|$)/i.test(code) ? "fi" : "en");
+export const platformLocale = (code: string | null | undefined): Locale =>
+  !code || /^fi(\b|_|-|$)/i.test(code) ? "fi" : /^sv(\b|_|-|$)/i.test(code) ? "sv" : "en";
 
 /**
  * One object that reads from the table of the current language. Its properties are looked up on

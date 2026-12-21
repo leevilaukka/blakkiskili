@@ -65,7 +65,7 @@ export interface Me {
 }
 
 /** The languages of the bots and the site. */
-export type Locale = "fi" | "en";
+export type Locale = "fi" | "en" | "sv";
 
 export interface MeRestriction {
   scope: RestrictionScope;
@@ -301,6 +301,8 @@ export interface PresetItem {
   name: string;
   /** The English name of a preset named in words ("Cider 33cl 4.7%"). */
   nameEn?: string;
+  /** The Swedish name, where it differs from the Finnish one. */
+  nameSv?: string;
   standardDrinks: number;
   kcal: number;
   category: "miedot" | "viinit" | "shotit";

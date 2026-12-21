@@ -35,9 +35,10 @@ type Scope = "private" | "group" | "all";
 
 interface CommandDef {
   name: string;
-  /** For the "/" menu and /komennot, in Finnish and English. */
+  /** For the "/" menu and /komennot, in Finnish, English and Swedish. */
   description: string;
   en: string;
+  sv: string;
   scope: Scope;
   /** What a private-only command answers in a group instead of "only in private". */
   inGroup?: string;
@@ -393,7 +394,7 @@ async function swapChartPage(ctx: BotContext, page: Awaited<ReturnType<typeof ch
 export const COMMANDS: CommandDef[] = [
   {
     name: "start",
-    description: "Bläkkiskili-valikko", en: "Bläkkiskili menu",
+    description: "Bläkkiskili-valikko", en: "Bläkkiskili menu", sv: "Bläkkiskili-meny",
     scope: "private",
     // Adding the bot to a group with a ?startgroup link (the website's button) sends /start there.
     inGroup: S.start_in_group,
@@ -410,68 +411,68 @@ export const COMMANDS: CommandDef[] = [
   },
   {
     name: "promillet",
-    description: "näytä sinun tai ryhmän promillet", en: "show your or the group's permilles",
+    description: "näytä sinun tai ryhmän promillet", en: "show your or the group's permilles", sv: "visa din eller gruppens promille",
     scope: "all",
     needsUser: false,
     run: (ctx, p) => (isPrivate(ctx) ? (p ? personalSummary(ctx, p) : sendHtml(ctx, S.user404)) : groupListing(ctx, "permilles")),
   },
   {
     name: "annokset",
-    description: "näytä ryhmän veressä olevat annokset", en: "show the standard drinks in the group's blood",
+    description: "näytä ryhmän veressä olevat annokset", en: "show the standard drinks in the group's blood", sv: "visa alkoholportionerna i gruppens blod",
     scope: "all",
     needsUser: false,
     run: (ctx, p) => (isPrivate(ctx) ? (p ? personalSummary(ctx, p) : sendHtml(ctx, S.user404)) : groupListing(ctx, "standardDrinks")),
   },
-  { name: "kuvaaja", description: "promillekuvaaja: 24 h + ennuste", en: "permille chart: 24 h + forecast", scope: "all", needsUser: false, run: (ctx, p) => chart(ctx, p) },
-  { name: "moro", description: "liity ryhmän listauksiin", en: "join the group's lists", scope: "group", needsUser: false, run: async (ctx, p) => {
+  { name: "kuvaaja", description: "promillekuvaaja: 24 h + ennuste", en: "permille chart: 24 h + forecast", sv: "promillediagram: 24 h + prognos", scope: "all", needsUser: false, run: (ctx, p) => chart(ctx, p) },
+  { name: "moro", description: "liity ryhmän listauksiin", en: "join the group's lists", sv: "gå med i gruppens listor", scope: "group", needsUser: false, run: async (ctx, p) => {
       if (!p?.acceptedTerms) return void (await askToRegister(ctx, chatTitle(ctx)));
       ctx.kili.services.groups.join(p.id, ctx.chat!.id, "title" in ctx.chat! ? ctx.chat.title : undefined);
       await sendHtml(ctx, fmt(S.commands.moro, { chat_title: chatTitle(ctx) }));
     } },
-  { name: "poistu", description: "poistu ryhmän listauksista", en: "leave the group's lists", scope: "group", needsUser: true, run: async (ctx, p) => {
+  { name: "poistu", description: "poistu ryhmän listauksista", en: "leave the group's lists", sv: "lämna gruppens listor", scope: "group", needsUser: true, run: async (ctx, p) => {
       ctx.kili.services.groups.leave(p!.id, ctx.chat!.id);
       await sendHtml(ctx, fmt(S.commands.poistu, { chat_title: chatTitle(ctx) }));
     } },
-  { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä", en: "appear anonymously on groups' screen links", scope: "private", needsUser: true,
+  { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä", en: "appear anonymously on groups' screen links", sv: "visas anonymt i gruppernas skärmlänkar", scope: "private", needsUser: true,
     enabled: (c) => c.web.enabled, run: (ctx, p) => sendView(ctx, anonymityView(ctx, p!)) },
-  { name: "yhteenveto", description: "illan yhteenveto: kuvaaja, juomat ja vilkkain tunti", en: "the night's summary: chart, drinks and busiest hour", scope: "group", needsUser: false, run: (ctx) => recap(ctx) },
-  { name: "stats", description: "kulutustilastot juomina, esim. /stats 7", en: "consumption stats in drinks, e.g. /stats 7", scope: "all", needsUser: false, run: (ctx, p, a) => stats(ctx, p, a, "count") },
-  { name: "stats2", description: "kulutustilastot annoksina, esim. /stats2 7", en: "consumption stats in standard drinks, e.g. /stats2 7", scope: "all", needsUser: false, run: (ctx, p, a) => stats(ctx, p, a, "grams") },
-  { name: "juoma", description: "lisää juoma", en: "add a drink", scope: "private", needsUser: true, run: (ctx, p) => sendView(ctx, juoView(ctx, p!)) },
-  { name: "kalja033", description: "pikanäppäin 0.33l 4.7% oluelle", en: "shortcut for a 0.33l 4.7% beer", scope: "private", needsUser: true, run: (ctx, p) => drinkShortcut(ctx, p!, KALJA033) },
-  { name: "kalja05", description: "pikanäppäin 0.5l 4.7% oluelle", en: "shortcut for a 0.5l 4.7% beer", scope: "private", needsUser: true, run: (ctx, p) => drinkShortcut(ctx, p!, KALJA05) },
-  { name: "jalkikellotus", description: "kellota unohtuneet juomat", en: "log forgotten drinks", scope: "private", needsUser: true, run: async (ctx, p) => {
+  { name: "yhteenveto", description: "illan yhteenveto: kuvaaja, juomat ja vilkkain tunti", en: "the night's summary: chart, drinks and busiest hour", sv: "kvällens sammanfattning: diagram, drycker och livligaste timme", scope: "group", needsUser: false, run: (ctx) => recap(ctx) },
+  { name: "stats", description: "kulutustilastot juomina, esim. /stats 7", en: "consumption stats in drinks, e.g. /stats 7", sv: "konsumtionsstatistik i drycker, t.ex. /stats 7", scope: "all", needsUser: false, run: (ctx, p, a) => stats(ctx, p, a, "count") },
+  { name: "stats2", description: "kulutustilastot annoksina, esim. /stats2 7", en: "consumption stats in standard drinks, e.g. /stats2 7", sv: "konsumtionsstatistik i portioner, t.ex. /stats2 7", scope: "all", needsUser: false, run: (ctx, p, a) => stats(ctx, p, a, "grams") },
+  { name: "juoma", description: "lisää juoma", en: "add a drink", sv: "lägg till en dryck", scope: "private", needsUser: true, run: (ctx, p) => sendView(ctx, juoView(ctx, p!)) },
+  { name: "kalja033", description: "pikanäppäin 0.33l 4.7% oluelle", en: "shortcut for a 0.33l 4.7% beer", sv: "genväg för en öl på 0.33l 4.7%", scope: "private", needsUser: true, run: (ctx, p) => drinkShortcut(ctx, p!, KALJA033) },
+  { name: "kalja05", description: "pikanäppäin 0.5l 4.7% oluelle", en: "shortcut for a 0.5l 4.7% beer", sv: "genväg för en öl på 0.5l 4.7%", scope: "private", needsUser: true, run: (ctx, p) => drinkShortcut(ctx, p!, KALJA05) },
+  { name: "jalkikellotus", description: "kellota unohtuneet juomat", en: "log forgotten drinks", sv: "logga glömda drycker", scope: "private", needsUser: true, run: async (ctx, p) => {
       ctx.kili.services.pending.set(ctx.kili.identityId!, { kind: "late", drinks: [] });
       await sendView(ctx, lateView(S.juo.late.on_select));
     } },
-  { name: "laatta", description: "poista viimeisin juoma", en: "remove your latest drink", scope: "private", needsUser: true, run: async (ctx) => sendView(ctx, await renderNode(ctx, "ju")) },
-  { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", scope: "private", needsUser: false, run: async (ctx) => {
+  { name: "laatta", description: "poista viimeisin juoma", en: "remove your latest drink", sv: "ta bort din senaste dryck", scope: "private", needsUser: true, run: async (ctx) => sendView(ctx, await renderNode(ctx, "ju")) },
+  { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", sv: "skapa eller uppdatera ditt konto", scope: "private", needsUser: false, run: async (ctx) => {
       ctx.kili.services.pending.set(ctx.kili.identityId!, { kind: "register", step: "weight" });
       await sendView(ctx, registerView(S.register.on_select));
     } },
-  { name: "tuo", description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", scope: "private", needsUser: false, run: (ctx) => sendView(ctx, importIntro(ctx)) },
-  { name: "data", description: "lataa vanhat CSV-tiedostot", en: "download the old CSV files", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },
-  { name: "tiedot", description: "lataa kaikki tallennetut tietosi", en: "download all your stored data", scope: "private", needsUser: false, run: (ctx) => sendGdprExport(ctx) },
-  { name: "yhdista", description: "yhdistä tunnus toisesta palvelusta koodilla", en: "link an account from another service with a code", scope: "private", needsUser: false,
+  { name: "tuo", description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi", scope: "private", needsUser: false, run: (ctx) => sendView(ctx, importIntro(ctx)) },
+  { name: "data", description: "lataa vanhat CSV-tiedostot", en: "download the old CSV files", sv: "ladda ner de gamla CSV-filerna", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },
+  { name: "tiedot", description: "lataa kaikki tallennetut tietosi", en: "download all your stored data", sv: "ladda ner alla dina lagrade uppgifter", scope: "private", needsUser: false, run: (ctx) => sendGdprExport(ctx) },
+  { name: "yhdista", description: "yhdistä tunnus toisesta palvelusta koodilla", en: "link an account from another service with a code", sv: "koppla ihop ett konto från en annan tjänst med en kod", scope: "private", needsUser: false,
     enabled: (c) => c.accountLinking, run: (ctx, _p, args) => redeemLinkCode(ctx, args) },
-  { name: "web", description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", en: "sign in to the website or open the group's page", scope: "all", needsUser: true,
+  { name: "web", description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", en: "sign in to the website or open the group's page", sv: "logga in på webbplatsen eller öppna gruppens sida", scope: "all", needsUser: true,
     enabled: (c) => c.web.enabled, run: (ctx, p) => (isPrivate(ctx) ? sendWebLogin(ctx, p!) : sendGroupPage(ctx, p!)) },
-  { name: "mittaus", description: "alkometrin lukema arvion rinnalle, esim. /mittaus 0,45", en: "a breathalyzer reading beside the estimate, e.g. /mittaus 0.45", scope: "private", needsUser: true,
+  { name: "mittaus", description: "alkometrin lukema arvion rinnalle, esim. /mittaus 0,45", en: "a breathalyzer reading beside the estimate, e.g. /mittaus 0.45", sv: "ett alkometervärde vid sidan av uppskattningen, t.ex. /mittaus 0,45", scope: "private", needsUser: true,
     run: (ctx, p, args) => sendHtml(ctx, measurementText(ctx, p!, args)) },
-  { name: "whoami", description: "näytä omat tietosi", en: "show your details", scope: "private", needsUser: true, run: (ctx, p) => sendHtml(ctx, whoamiText(p!)) },
-  { name: "help", description: "ohjeet", en: "help", scope: "all", needsUser: false, run: (ctx) =>
+  { name: "whoami", description: "näytä omat tietosi", en: "show your details", sv: "visa dina uppgifter", scope: "private", needsUser: true, run: (ctx, p) => sendHtml(ctx, whoamiText(p!)) },
+  { name: "help", description: "ohjeet", en: "help", sv: "hjälp", scope: "all", needsUser: false, run: (ctx) =>
       sendHtml(ctx, fmt(S.commands.help, { web: raw(ctx.kili.config.web.enabled ? S.commands.help_web : "") })) },
-  { name: "komennot", description: "kaikki komennot", en: "all commands", scope: "all", needsUser: false, run: (ctx) =>
+  { name: "komennot", description: "kaikki komennot", en: "all commands", sv: "alla kommandon", scope: "all", needsUser: false, run: (ctx) =>
       sendHtml(ctx, `${S.commands.list_title}\n\n` + COMMANDS.filter((c) => !c.name.startsWith("admin") && isEnabled(c, ctx.kili.config)).map((c) => `/${c.name} - ${escapeHtml(describe(c, currentLocale()))}`).join("\n")) },
-  { name: "terms", description: "käyttöehdot", en: "terms of use", scope: "all", needsUser: false, run: (ctx) => sendHtml(ctx, termsHtml(ctx.kili.config)) },
-  { name: "about", description: "tietoa botista", en: "about the bot", scope: "all", needsUser: false, run: (ctx) => sendHtml(ctx, fmt(S.about, contactExtras(ctx.kili.config))) },
-  { name: "admin_kuvaaja", description: "kuvaajan sivutuksen esimerkki (admin)", en: "chart paging example (admin)", scope: "private", needsUser: false, run: async (ctx) => {
+  { name: "terms", description: "käyttöehdot", en: "terms of use", sv: "användarvillkor", scope: "all", needsUser: false, run: (ctx) => sendHtml(ctx, termsHtml(ctx.kili.config)) },
+  { name: "about", description: "tietoa botista", en: "about the bot", sv: "om boten", scope: "all", needsUser: false, run: (ctx) => sendHtml(ctx, fmt(S.about, contactExtras(ctx.kili.config))) },
+  { name: "admin_kuvaaja", description: "kuvaajan sivutuksen esimerkki (admin)", en: "chart paging example (admin)", sv: "exempel på diagramsidor (admin)", scope: "private", needsUser: false, run: async (ctx) => {
       if (!ctx.from || !ctx.kili.config.adminIds.includes(ctx.from.id)) return sendHtml(ctx, S.unauthorized);
       const now = ctx.kili.services.deps.now();
       const page = (await chartPage(demoChartSource(now), now, 0, CB_CHART_DEMO))!;
       await ctx.replyWithPhoto(page.photo, { caption: page.caption, parse_mode: "HTML", reply_markup: { inline_keyboard: page.keyboard } });
     } },
-  { name: "admin_stats", description: "botin tilastot (admin)", en: "bot statistics (admin)", scope: "private", needsUser: false, run: async (ctx) => {
+  { name: "admin_stats", description: "botin tilastot (admin)", en: "bot statistics (admin)", sv: "botens statistik (admin)", scope: "private", needsUser: false, run: async (ctx) => {
       if (!ctx.from || !ctx.kili.config.adminIds.includes(ctx.from.id)) return sendHtml(ctx, S.unauthorized);
       return sendHtml(ctx, adminStatsText(ctx));
     } },
@@ -508,7 +509,7 @@ export function registerCommands(bot: Bot<BotContext>) {
 
 const isEnabled = (def: CommandDef, config: Config) => def.enabled?.(config) ?? true;
 
-const describe = (def: CommandDef, locale: Locale) => (locale === "en" ? def.en : def.description);
+const describe = (def: CommandDef, locale: Locale) => (locale === "en" ? def.en : locale === "sv" ? def.sv : def.description);
 
 /** /yhdista KOODI: links this Telegram login to an account made on another platform. */
 async function redeemLinkCode(ctx: BotContext, args: string) {

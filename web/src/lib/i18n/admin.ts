@@ -692,4 +692,5 @@ const en: typeof fi = {
   },
 };
 
-export default messages(fi, en);
+// The admin page is for the maintainers only (ADMIN_IDS), so Swedish shows the English texts.
+export default messages(fi, en, en);

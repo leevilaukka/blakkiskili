@@ -7,7 +7,7 @@ import type { BotContext, MenuCtx } from "./context.ts";
 import { contactExtras, privacyPages, privacySummaryHtml, retentionText, termsHtml, webPrivacyText } from "./context.ts";
 import { back, btn, editView, type View } from "./ui.ts";
 import { PLATFORM_NAMES, S, STRINGS, randomDrinkResponse } from "../strings.ts";
-import { currentLocale, isLocale, LOCALES, switchLocale, type Locale } from "../i18n.ts";
+import { currentLocale, INTL_LOCALES, isLocale, LOCALES, switchLocale, type Locale } from "../i18n.ts";
 import { rememberLanguage } from "./language.ts";
 import { formatLinkCode, LINK_CODE_TTL_MS } from "../services/identities.ts";
 import { isPlatform } from "../lib/ids.ts";
@@ -62,7 +62,7 @@ function header(title: string, profile?: Profile | null, ctx?: MenuCtx): string 
 }
 
 /** "1 450" ("1,450" in English): rounded to 10 kcal, since it's an estimate. */
-const kcalText = (kcal: number) => (Math.round(kcal / 10) * 10).toLocaleString(currentLocale() === "en" ? "en-GB" : "fi-FI");
+const kcalText = (kcal: number) => (Math.round(kcal / 10) * 10).toLocaleString(INTL_LOCALES[currentLocale()]);
 
 /** S.energy.unknown when some drinks have no energy data. */
 const unknownEnergy = (e: Energy) => raw(e.unknown > 0 ? fmt(S.energy.unknown, { count: e.unknown }) : "");

@@ -70,6 +70,24 @@ const TEXTS = {
     join: "Join the group",
     ogLocale: "en_GB",
   },
+  sv: {
+    description: "Promilleuppskattning, dryckesdagbok och grupper. På Telegram, Discord och webben.",
+    home: {
+      title: "Bläkkiskili – promilleuppskattning och dryckesdagbok",
+      description:
+        "Bläkkiskili uppskattar din promille utifrån vad du dricker: dryckesdagbok, Alkos produkter via streckkod och ett gemensamt diagram för hela gänget. På Telegram, Discord och webben.",
+    },
+    help: { title: "Hjälp", description: "Så fungerar Bläkkiskili: loggning av drycker, promilleuppskattningen, grupper och kommandon på Telegram, Discord och webben." },
+    terms: { title: "Användarvillkor", description: "Bläkkiskilis användarvillkor: Telegram- och Discord-botarna samt webbplatsen." },
+    privacy: { title: "Integritet", description: "Vilka uppgifter Bläkkiskili lagrar, vad de används till och hur de raderas." },
+    jam: "Snabbinbjudan",
+    jamTitle: (name: string, group: string) => `${name} bjuder in dig till gruppen ${group}`,
+    jamAlt: (group: string) => `Snabbinbjudan till gruppen ${group}`,
+    jamDescription: (members: string, until: string) => `Snabbinbjudan till Bläkkiskili: ${members}, ${until}. Gå med via länken.`,
+    jamLine: "Snabbinbjudan till Bläkkiskili",
+    join: "Gå med i gruppen",
+    ogLocale: "sv_SE",
+  },
 } satisfies Record<Locale, unknown>;
 
 /**
@@ -86,15 +104,15 @@ const PUBLIC_PAGES: Record<string, (l: Locale) => { title: string; description: 
 };
 /** In the sitemap: the public pages except /, which sends a signed-out visitor on to /login. */
 const SITEMAP_PAGES = Object.keys(PUBLIC_PAGES).filter((p) => p !== "/");
-const LOCALES: readonly Locale[] = ["fi", "en"];
+const LOCALES: readonly Locale[] = ["fi", "en", "sv"];
 /** A card is drawn once and reused this long (crawlers ask again when the link is shared again). */
 const CARD_TTL_MS = 5 * MINUTE_MS;
 const CARDS_KEPT = 200;
 
-/** ?lang=fi or ?lang=en of a query string; null without (or anything else). */
+/** ?lang=fi, ?lang=en or ?lang=sv of a query string; null without (or anything else). */
 export function langOf(search: string): Locale | null {
   const l = new URLSearchParams(search).get("lang");
-  return l === "fi" || l === "en" ? l : null;
+  return l === "fi" || l === "en" || l === "sv" ? l : null;
 }
 
 /** "?lang=en" for a card or page address in `lang`; "" without one. */
@@ -149,7 +167,7 @@ export function createOg({ services, opts, now }: Api) {
     imageHeight: OG_HEIGHT,
     imageAlt: "Bläkkiskili",
     index: false,
-    ...(lang ? { lang, ogLocale: TEXTS[lang].ogLocale, ogLocaleAlternate: TEXTS[lang === "fi" ? "en" : "fi"].ogLocale } : {}),
+    ...(lang ? { lang, ogLocale: TEXTS[lang].ogLocale, ogLocaleAlternate: LOCALES.filter((l) => l !== lang).map((l) => TEXTS[l].ogLocale) } : {}),
   });
 
   /** The front page's structured data: the site's name for search results (schema.org WebSite). */

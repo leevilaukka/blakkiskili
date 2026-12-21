@@ -1587,9 +1587,9 @@ describe("English", () => {
     h.setLanguage(A, "fi");
     expect(textOf(await h.send(A, "/start"))).toContain("Your blood has");
     const settings = await h.press(A, "m:a");
-    expect(buttonsOf(settings)).toContainEqual({ text: "🌐 Kieli · Language", callback_data: "m:kl" });
+    expect(buttonsOf(settings)).toContainEqual({ text: "🌐 Kieli · Language · Språk", callback_data: "m:kl" });
     const picker = await h.press(A, "m:kl");
-    expect(buttonsOf(picker).map((b) => b.text)).toEqual(["🇫🇮 Suomi", "✅ 🇬🇧 English", "« Back"]);
+    expect(buttonsOf(picker).map((b) => b.text)).toEqual(["🇫🇮 Suomi", "✅ 🇬🇧 English", "🇸🇪 Svenska", "« Back"]);
     const switched = await h.press(A, "m:kl:fi");
     expect(textOf(switched)).toContain("Kieli vaihdettu: suomi.\n\nAsetuksista voit");
     expect(h.services.accounts.get(uid)!.locale).toBe("fi");
@@ -1635,7 +1635,7 @@ describe("English", () => {
     const A = 9002; // no language from Telegram: Finnish
     const start = await h.send(A, "/start");
     expect(textOf(start)).toContain("Luo tunnus");
-    expect(buttonsOf(start)).toContainEqual({ text: "🌐 Kieli · Language", callback_data: "m:kl" });
+    expect(buttonsOf(start)).toContainEqual({ text: "🌐 Kieli · Language · Språk", callback_data: "m:kl" });
     const picked = await h.press(A, "m:kl:en");
     expect(textOf(picked)).toContain("Language changed: English.");
     expect(textOf(picked)).toContain("Create account");

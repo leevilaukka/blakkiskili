@@ -17,7 +17,8 @@ import { describeError } from "../lib/redact.ts";
 import { commandMenus } from "./commands.ts";
 
 /** The menu Telegram shows from the language lists alone: English for English Telegram, else Finnish. */
-export const menuLocaleFor = (languageCode: string | null | undefined): Locale => (languageCode && /^en\b/i.test(languageCode) ? "en" : "fi");
+export const menuLocaleFor = (languageCode: string | null | undefined): Locale =>
+  languageCode && /^en\b/i.test(languageCode) ? "en" : languageCode && /^sv\b/i.test(languageCode) ? "sv" : "fi";
 
 export class PersonalMenus {
   /** Per Telegram user: the chat's own list this run has set (a language) or removed (null). */

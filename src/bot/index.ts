@@ -205,13 +205,14 @@ function suspensionExempt(ctx: BotContext): boolean {
 }
 
 /**
- * The "/" menus: in Finnish by default and in English for English Telegram, so the bot's existing
- * (Finnish) users see no change. Telegram can't target "every language but Finnish", so other
- * languages get the Finnish menu though the bot answers them in English (src/i18n.ts platformLocale).
+ * The "/" menus: in Finnish by default, in English for English Telegram and in Swedish for Swedish
+ * Telegram, so the bot's existing (Finnish) users see no change. Telegram can't target "every
+ * language but Finnish", so other languages get the Finnish menu though the bot answers them in
+ * English (src/i18n.ts platformLocale).
  * The Finnish-only list an earlier version set is taken away, as it would no longer be kept up to date.
  */
 export async function publishCommandMenus(bot: Bot<BotContext>, config: Config) {
-  for (const [locale, language] of [["fi", {}], ["en", { language_code: "en" }]] as const) {
+  for (const [locale, language] of [["fi", {}], ["en", { language_code: "en" }], ["sv", { language_code: "sv" }]] as const) {
     const menus = commandMenus(config, locale);
     await bot.api.setMyCommands(menus.private, { scope: { type: "all_private_chats" }, ...language });
     await bot.api.setMyCommands(menus.group, { scope: { type: "all_group_chats" }, ...language });

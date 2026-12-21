@@ -322,10 +322,10 @@ export function pikakutsu(services: Services, code: string, locale: Locale = "fi
   return {
     groupId: jam.groupId,
     public: {
-      groupName: info.name ?? (locale === "en" ? "Group" : "Ryhmä"),
+      groupName: info.name ?? (locale === "en" ? "Group" : locale === "sv" ? "Grupp" : "Ryhmä"),
       // Someone who appears anonymously on screens, or not at all, isn't named to people outside
       // the group either.
-      startedBy: starter?.screen === "name" ? chartLabel(starter) : locale === "en" ? "A group member" : "Ryhmän jäsen",
+      startedBy: starter?.screen === "name" ? chartLabel(starter) : locale === "en" ? "A group member" : locale === "sv" ? "En gruppmedlem" : "Ryhmän jäsen",
       memberCount: info.memberCount,
       expiresAt: jam.expiresAt,
     },

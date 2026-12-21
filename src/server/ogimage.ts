@@ -81,13 +81,22 @@ const CARD_TEXTS = {
     until: (when: string) => `valid until ${when}`,
     intl: "en-GB",
   },
+  sv: {
+    tagline: "Hela gängets promille",
+    lines: ["Promilleuppskattning, dryckesdagbok och grupper.", "På Telegram, Discord och webben."],
+    jam: "SNABBINBJUDAN",
+    invites: (name: string) => `${name} bjuder in dig till gruppen`,
+    members: (n: number) => `${n} ${n === 1 ? "medlem" : "medlemmar"}`,
+    until: (when: string) => `giltig till ${when}`,
+    intl: "sv-FI",
+  },
 } satisfies Record<Locale, unknown>;
 
 /** The card's words in `locale`, also for the page's own preview tags (api/og.ts). */
 export const cardTexts = (locale: Locale) => CARD_TEXTS[locale];
 
 const untilFormats = new Map<Locale, Intl.DateTimeFormat>();
-/** "la 23.00" / "Sat 23:00": a pikakutsu's end, in Finnish time. */
+/** "la 23.00" / "Sat 23:00" / "lör 23.00": a pikakutsu's end, in Finnish time. */
 export function untilTime(at: number, locale: Locale): string {
   let f = untilFormats.get(locale);
   if (!f) untilFormats.set(locale, (f = new Intl.DateTimeFormat(CARD_TEXTS[locale].intl, { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE })));

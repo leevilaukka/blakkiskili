@@ -1,6 +1,6 @@
 // User-facing texts, ported from the original app/strings.js and converted to Telegram HTML.
 // Placeholders are filled with fmt(), which escapes values. Finnish (FI) is the source; English
-// (strings.en.ts) must have the same keys and placeholders, which the type checker and
+// (strings.en.ts) and Swedish (strings.sv.ts) must have the same keys and placeholders, which the type checker and
 // test/i18n.test.ts enforce. S, D and PLATFORM_NAMES answer in the language of the update being
 // handled (src/i18n.ts), so read them when the text is needed, never at module load.
 // Texts about the operator, privacy and code were rewritten for v2: review them before launch.
@@ -8,6 +8,7 @@
 
 import { localized } from "./i18n.ts";
 import { EN, D_EN, PLATFORM_NAMES_EN } from "./strings.en.ts";
+import { SV, D_SV, PLATFORM_NAMES_SV } from "./strings.sv.ts";
 
 export const E = {
   beers: "🍻",
@@ -60,7 +61,7 @@ export type Widen<T> = T extends string
       : { readonly [K in keyof T]: Widen<T[K]> };
 
 export type PlatformNames = Widen<typeof PLATFORM_NAMES_FI>;
-export const PLATFORM_NAMES: PlatformNames = localized({ fi: PLATFORM_NAMES_FI, en: PLATFORM_NAMES_EN });
+export const PLATFORM_NAMES: PlatformNames = localized({ fi: PLATFORM_NAMES_FI, en: PLATFORM_NAMES_EN, sv: PLATFORM_NAMES_SV });
 
 export const randomDrinkResponse = () => S.drink_responses[Math.floor(Math.random() * S.drink_responses.length)]!;
 
@@ -110,11 +111,11 @@ const FI = {
   // Settings → the bots' language (src/i18n.ts). The button and the prompt are in both languages,
   // so whoever doesn't read the current one finds theirs; the names are each in their own.
   language: {
-    button: "🌐 Kieli · Language",
-    title: "Kieli · Language",
+    button: "🌐 Kieli · Language · Språk",
+    title: "Kieli · Language · Språk",
     on_select:
-      "Valitse kieli, jolla vastaan sinulle. Ryhmissä puhun aina suomea.\n\nChoose the language I use with you. In groups I always speak Finnish.",
-    names: { fi: "🇫🇮 Suomi", en: "🇬🇧 English" },
+      "Valitse kieli, jolla vastaan sinulle. Ryhmissä puhun aina suomea.\n\nChoose the language I use with you. In groups I always speak Finnish.\n\nVälj vilket språk jag använder med dig. I grupper talar jag alltid finska.",
+    names: { fi: "🇫🇮 Suomi", en: "🇬🇧 English", sv: "🇸🇪 Svenska" },
     current: "✅ {name}",
     changed: "Kieli vaihdettu: suomi.",
   },
@@ -519,7 +520,7 @@ const FI = {
       button: "Yleistä",
       title: "Help: Yleistä",
       text:
-        "Bläkkiskili auttaa arvioimaan alkoholin määrää veressä eli promilleja. Botille tilastoidaan juomia sitä mukaa, kun niitä juodaan, ja botti laskee juoduista juomista promillet, palamisen huomioon ottaen. Lisäksi botin voi lisätä ryhmään ryhmätilastoja varten.\n\n<b>Käyttö</b>\n\nBotin käyttäminen on yksinkertaista. Juodut juomat tilastoidaan /start-valikosta (tai pikakomennoilla, ks. /komennot) ja botti laskee promillemäärän heti. Botin käyttö <b>vaatii tunnuksen</b> luomisen, jotta promillejen arviointi olisi mahdollisimman tarkkaa.\n\n<b>Juoman haku</b>\n\nJuoma löytyy Alkon valikoimasta nimellä (Juo-valikon Hae Alkosta) tai viivakoodilla: lähetä minulle kuva tuotteen viivakoodista tai kirjoita viivakoodin numerot.\n\n<b>Kieli</b>\n\nBotin kielen voi vaihtaa englanniksi asetuksista (Asetukset → 🌐 Kieli · Language). Ryhmissä botti puhuu aina suomea, koska viestit ovat siellä kaikille.",
+        "Bläkkiskili auttaa arvioimaan alkoholin määrää veressä eli promilleja. Botille tilastoidaan juomia sitä mukaa, kun niitä juodaan, ja botti laskee juoduista juomista promillet, palamisen huomioon ottaen. Lisäksi botin voi lisätä ryhmään ryhmätilastoja varten.\n\n<b>Käyttö</b>\n\nBotin käyttäminen on yksinkertaista. Juodut juomat tilastoidaan /start-valikosta (tai pikakomennoilla, ks. /komennot) ja botti laskee promillemäärän heti. Botin käyttö <b>vaatii tunnuksen</b> luomisen, jotta promillejen arviointi olisi mahdollisimman tarkkaa.\n\n<b>Juoman haku</b>\n\nJuoma löytyy Alkon valikoimasta nimellä (Juo-valikon Hae Alkosta) tai viivakoodilla: lähetä minulle kuva tuotteen viivakoodista tai kirjoita viivakoodin numerot.\n\n<b>Kieli</b>\n\nBotin kielen voi vaihtaa englanniksi tai ruotsiksi asetuksista (Asetukset → 🌐 Kieli · Language · Språk). Ryhmissä botti puhuu aina suomea, koska viestit ovat siellä kaikille.",
     },
     faq: {
       button: "FAQ",
@@ -560,7 +561,7 @@ const FI = {
       command_usage:
         "\n\n<b>Botin komentotilastot</b>\nKomennoista tilastoidaan vain nimi ja käyttökertojen määrä, ei käyttäjää, ryhmää, komennolle annettuja tietoja tai viestin sisältöä. Samoin valmiista tuotehauista (lähetetty hakusana tai valittu hakutulos) ja viivakoodihauista lasketaan päiväkohtaiset määrät sen mukaan, missä haku tehtiin ja mikä sen lopputulos oli, mutta ei hakusanaa, viivakoodia tai käyttäjää. Ylläpitäjät näkevät myös eniten kirjatut juomat nimen ja kirjausten määrän mukaan, mutta vain juomat, joita vähintään kolme eri käyttäjää on kirjannut, eivätkä sitä, kuka ne joi.",
       text:
-        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Mitä tietoja kerätään?</b>\n- Telegramiin määritelty nimimerkki ja koko nimi (salattuna)\n- Tiiviste (HMAC) Telegram-tilisi ja muiden tunnukseen yhdistämiesi palveluiden tunnisteista, sekä tunnisteet salattuna viestien lähettämistä varten\n- Paino, pituus ja sukupuoli (salattuna)\n- Kieli, jolla botti ja sivusto puhuvat sinulle (suomi tai englanti): aluksi Telegramin, Discordin tai selaimen kielen mukaan, ja sen voi vaihtaa asetuksista. Jos se poikkeaa Telegramisi kielestä, botti asettaa keskustelullesi Telegramissa komentolistan tällä kielellä\n- Juomien alkoholimäärät, nimet ja ajat, arvioitu energiamäärä (kun se tiedetään) ja Alkon tuotteille tuotenumero\n- Suosikkijuomat (nimi, alkoholimäärä, energia ja mahdollinen tuotenumero)\n- Omat drinkit (nimi, osat ja niiden määrät, vahvuudet, energiat ja mahdolliset tuotenumerot sekä niistä laskettu alkoholi- ja energiamäärä). Ne näkyvät vain sinulle\n- Jos merkitset verkkosivulla, millainen olo oli juomisen jälkeisenä aamuna, merkintä (raikkaasta kamalaan) salattuna ja illan päivämäärä. Merkinnät näkyvät vain sinulle, eivät ryhmille, näyttölinkeillä tai ylläpidolle. Illan annokset ja promillehuippu lasketaan juomistasi, kun avaat sivun, eikä niitä tallenneta. Jos ohitat etusivun kysymyksen, se merkitään vain selaimesi tallennustilaan. Mitään ei kysytä ilmoituksella tai viestillä\n- Viivakoodihaussa Alkometriikalle (ja sen kautta Alkolle) lähetetään vain viivakoodin numero. Kuvia ei tallenneta\n- Jos lisäät viivakoodille tuotteen, jota Alko ei tunne, sen tiedot (viivakoodi, nimi, koko, vahvuus, energia) näkyvät kaikille, eikä niitä lähetetä Alkometriikalle. Tunnukseesi tallennetaan, että lisäsit sen, jotta voit muokata sitä. Ylläpitäjät näkevät lisääjän nimen ja voivat vahvistaa tunnuksen, jolloin lisäyksiä ei rajoiteta. Tuote jää muiden käyttöön, vaikka tunnuksesi poistetaan\n- Virheilmoitus käyttäjän lisäämästä tuotteesta tallennetaan tunnukseesi liitettynä, kunnes ylläpitäjä käsittelee sen. Ylläpitäjät näkevät viestin ja tuotteen, mutta eivät ilmoittajaa\n- Jos ylläpitäjä rajoittaa tunnuksesi käyttöä väärinkäytön takia, tunnukseesi tallennetaan, mitä rajoitus koskee ja milloin se päättyy (syytä ei tallenneta). Tieto poistetaan, kun rajoitus päättyy\n- Tiivisteet ryhmiesi tunnisteista sekä ryhmien nimet salattuna (Telegram-ryhmän otsikko, kun sanot ryhmässä /moro)\n\nRyhmien viestejä, puhelinnumeroa tai muita tietoja ei tallenneta.\n\n<b>Peruste ja säilytys</b>\nAlkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi. Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n\n<b>Voinko saada tai poistaa tietoni?</b>\nKyllä. /tiedot tai Asetukset → Lataa kaikki tiedot antaa kaikki tallennetut tietosi JSON-tiedostoina zip-paketissa. /data on vanhan Bläkkisvuohen kanssa yhteensopiva CSV-vienti. Asetukset → Poista tunnus poistaa kaiken sinuun liittyvän tiedon heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Varmuuskopiot ja sijainti</b>\nPalvelin on Suomessa (UpCloud, Helsinki). Salatut varmuuskopiot ovat Cloudflaren EU-tallennustilassa (R2), ja poistetut tiedot häviävät niistäkin noin kolmessa kuukaudessa.",
+        "<b>Rekisterinpitäjä</b>\n{controller}\n\n<b>Mitä tietoja kerätään?</b>\n- Telegramiin määritelty nimimerkki ja koko nimi (salattuna)\n- Tiiviste (HMAC) Telegram-tilisi ja muiden tunnukseen yhdistämiesi palveluiden tunnisteista, sekä tunnisteet salattuna viestien lähettämistä varten\n- Paino, pituus ja sukupuoli (salattuna)\n- Kieli, jolla botti ja sivusto puhuvat sinulle (suomi, englanti tai ruotsi): aluksi Telegramin, Discordin tai selaimen kielen mukaan, ja sen voi vaihtaa asetuksista. Jos se poikkeaa Telegramisi kielestä, botti asettaa keskustelullesi Telegramissa komentolistan tällä kielellä\n- Juomien alkoholimäärät, nimet ja ajat, arvioitu energiamäärä (kun se tiedetään) ja Alkon tuotteille tuotenumero\n- Suosikkijuomat (nimi, alkoholimäärä, energia ja mahdollinen tuotenumero)\n- Omat drinkit (nimi, osat ja niiden määrät, vahvuudet, energiat ja mahdolliset tuotenumerot sekä niistä laskettu alkoholi- ja energiamäärä). Ne näkyvät vain sinulle\n- Jos merkitset verkkosivulla, millainen olo oli juomisen jälkeisenä aamuna, merkintä (raikkaasta kamalaan) salattuna ja illan päivämäärä. Merkinnät näkyvät vain sinulle, eivät ryhmille, näyttölinkeillä tai ylläpidolle. Illan annokset ja promillehuippu lasketaan juomistasi, kun avaat sivun, eikä niitä tallenneta. Jos ohitat etusivun kysymyksen, se merkitään vain selaimesi tallennustilaan. Mitään ei kysytä ilmoituksella tai viestillä\n- Viivakoodihaussa Alkometriikalle (ja sen kautta Alkolle) lähetetään vain viivakoodin numero. Kuvia ei tallenneta\n- Jos lisäät viivakoodille tuotteen, jota Alko ei tunne, sen tiedot (viivakoodi, nimi, koko, vahvuus, energia) näkyvät kaikille, eikä niitä lähetetä Alkometriikalle. Tunnukseesi tallennetaan, että lisäsit sen, jotta voit muokata sitä. Ylläpitäjät näkevät lisääjän nimen ja voivat vahvistaa tunnuksen, jolloin lisäyksiä ei rajoiteta. Tuote jää muiden käyttöön, vaikka tunnuksesi poistetaan\n- Virheilmoitus käyttäjän lisäämästä tuotteesta tallennetaan tunnukseesi liitettynä, kunnes ylläpitäjä käsittelee sen. Ylläpitäjät näkevät viestin ja tuotteen, mutta eivät ilmoittajaa\n- Jos ylläpitäjä rajoittaa tunnuksesi käyttöä väärinkäytön takia, tunnukseesi tallennetaan, mitä rajoitus koskee ja milloin se päättyy (syytä ei tallenneta). Tieto poistetaan, kun rajoitus päättyy\n- Tiivisteet ryhmiesi tunnisteista sekä ryhmien nimet salattuna (Telegram-ryhmän otsikko, kun sanot ryhmässä /moro)\n\nRyhmien viestejä, puhelinnumeroa tai muita tietoja ei tallenneta.\n\n<b>Peruste ja säilytys</b>\nAlkoholinkäyttöä koskevat tiedot ovat terveystietoja, joten käsittely perustuu nimenomaiseen suostumukseesi (tietosuoja-asetus, 6 art. 1 a ja 9 art. 2 a), jonka annat hyväksymällä käyttöehdot. Voit perua sen poistamalla tunnuksesi. Tiedot säilyvät, kunnes poistat ne tai tunnuksesi.{retention}\n\n<b>Voinko saada tai poistaa tietoni?</b>\nKyllä. /tiedot tai Asetukset → Lataa kaikki tiedot antaa kaikki tallennetut tietosi JSON-tiedostoina zip-paketissa. /data on vanhan Bläkkisvuohen kanssa yhteensopiva CSV-vienti. Asetukset → Poista tunnus poistaa kaiken sinuun liittyvän tiedon heti. Oikaisua tai käsittelyn rajoittamista voit pyytää ylläpitäjältä. Voit myös tehdä valituksen tietosuojavaltuutetun toimistolle (tietosuoja.fi).{calibration}{discord}{web}\n\n<b>Varmuuskopiot ja sijainti</b>\nPalvelin on Suomessa (UpCloud, Helsinki). Salatut varmuuskopiot ovat Cloudflaren EU-tallennustilassa (R2), ja poistetut tiedot häviävät niistäkin noin kolmessa kuukaudessa.",
     },
   },
 
@@ -778,7 +779,7 @@ const FI = {
 export type Strings = Widen<typeof FI>;
 
 /** The bots' texts in the language of the update being handled (Finnish outside one). */
-export const S: Strings = localized({ fi: FI, en: EN });
+export const S: Strings = localized({ fi: FI, en: EN, sv: SV });
 
 /**
  * The Discord bot's own texts (src/discord/): only what differs from Telegram, e.g. where a text
@@ -871,8 +872,8 @@ const D_FI = {
 export type DiscordStrings = Widen<typeof D_FI>;
 
 /** The Discord bot's own texts in the language of the interaction being handled. */
-export const D: DiscordStrings = localized({ fi: D_FI, en: D_EN });
+export const D: DiscordStrings = localized({ fi: D_FI, en: D_EN, sv: D_SV });
 
 /** Both languages' tables, for what must carry every language at once (Discord's command descriptions, tests). */
-export const STRINGS = { fi: FI, en: EN } as const;
-export const DISCORD_STRINGS = { fi: D_FI, en: D_EN } as const;
+export const STRINGS = { fi: FI, en: EN, sv: SV } as const;
+export const DISCORD_STRINGS = { fi: D_FI, en: D_EN, sv: D_SV } as const;

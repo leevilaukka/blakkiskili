@@ -1,6 +1,6 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
-  import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
+  import { fill, intlLocale, presetLabel, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
@@ -117,7 +117,6 @@
   const TABS = $derived((["miedot", "viinit", "shotit", "oma"] as const).map((id) => ({ id, title: T.log.tabs[id] })));
   let tab = $state(0);
   /** A preset's name in the site's language (the few named in words have an English one). */
-  const presetLabel = (p: PresetItem) => (lang.current === "en" && p.nameEn) || p.name;
   /** The tab bar's breakpoint (max-[40rem]): only there are the panels a row of tabs. */
   const narrow = () => matchMedia("(width < 40rem)").matches;
   /** The space (px) between the panels in the row, wider than the frame's padding so a neighbour never peeks in. */

@@ -1,6 +1,6 @@
-// The bots' two languages (src/i18n.ts, src/strings.ts, src/strings.en.ts): the English table must
-// say the same things as the Finnish one, with the same placeholders and markup, and the language
-// in force must follow the update being handled.
+// The bots' languages (src/i18n.ts, src/strings.ts, src/strings.en.ts, src/strings.sv.ts): the
+// English and Swedish tables must say the same things as the Finnish one, with the same
+// placeholders and markup, and the language in force must follow the update being handled.
 
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
@@ -43,17 +43,20 @@ test("announcements are valid Telegram HTML in both languages", () => {
   for (const a of ANNOUNCEMENTS) {
     assertTelegramHtml(a.text, a.publishedAt);
     if (a.textEn) assertTelegramHtml(a.textEn, `${a.publishedAt} en`);
+    if (a.textSv) assertTelegramHtml(a.textSv, `${a.publishedAt} sv`);
   }
 });
 
-describe("the English texts", () => {
-  for (const [name, tables] of [
-    ["S", STRINGS],
-    ["D", DISCORD_STRINGS],
+describe("the translated texts", () => {
+  for (const [name, tables, lang] of [
+    ["S", STRINGS, "en"],
+    ["D", DISCORD_STRINGS, "en"],
+    ["S", STRINGS, "sv"],
+    ["D", DISCORD_STRINGS, "sv"],
   ] as const) {
-    test(`${name}: the same texts as the Finnish, with the same placeholders and markup`, () => {
+    test(`${name} in ${lang}: the same texts as the Finnish, with the same placeholders and markup`, () => {
       const fi = leaves(tables.fi as Tree);
-      const en = leaves(tables.en as Tree);
+      const en = leaves(tables[lang] as Tree);
       // The drink responses are jokes of their own in each language; everything else pairs up.
       const paired = (m: Map<string, string>) => [...m.keys()].filter((k) => !k.startsWith("drink_responses[")).sort();
       expect(paired(en)).toEqual(paired(fi));
@@ -67,7 +70,7 @@ describe("the English texts", () => {
         // Line breaks are part of the layout (paragraphs, list items).
         expect(e.split("\n").length, key).toBe(f.split("\n").length);
       }
-      if (name === "S") expect(STRINGS.en.drink_responses.length).toBeGreaterThan(3);
+      if (name === "S") expect(STRINGS[lang].drink_responses.length).toBeGreaterThan(3);
     });
   }
 
@@ -75,6 +78,7 @@ describe("the English texts", () => {
     // Words that are names (Alko's, the bot's, commands) or quoted on purpose.
     const allowed = /Bläkkis|Bäää|Kili|Kieli|Nimetön|Juo|Päiväkirja|Ryhmät|Asetukset|Kalibrointi|Ryhmissä|Valitse|tietosuoja\.fi|Suomi|Tiedote|suomea|kieli|jolla|vastaan|sinulle|puhun|aina|\/[a-z_0-9]+|<code>[^<]*<\/code>/g;
     for (const [key, text] of leaves(STRINGS.en as Tree)) {
+      if (key === "language.on_select") continue; // the picker's prompt is in all three languages
       expect(text.replace(allowed, "").match(/[äöÄÖ]/), key).toBeNull();
     }
     for (const [key, text] of leaves(DISCORD_STRINGS.en as Tree)) {
@@ -94,6 +98,9 @@ describe("the language in force", () => {
       expect(PLATFORM_NAMES.passkey).toBe("Passkey");
       switchLocale("fi");
       expect(S.yes).toBe("Kyllä");
+      switchLocale("sv");
+      expect(S.yes).toBe("Ja");
+      expect(D.retry).toBe("Försök igen");
     });
     expect(S.juo.title).toBe("Juo");
   });
@@ -104,7 +111,10 @@ describe("the language in force", () => {
     expect(platformLocale(undefined)).toBe("fi");
     expect(platformLocale("en")).toBe("en");
     expect(platformLocale("en-US")).toBe("en");
-    expect(platformLocale("sv")).toBe("en");
+    expect(platformLocale("sv")).toBe("sv");
+    expect(platformLocale("sv-FI")).toBe("sv"); // Finland's Swedish
+    expect(platformLocale("sv-SE")).toBe("sv");
+    expect(platformLocale("de")).toBe("en");
     expect(platformLocale("fil")).toBe("en"); // Filipino isn't Finnish
   });
 
@@ -113,6 +123,8 @@ describe("the language in force", () => {
     expect(personalLocale(profile, "id", "en-GB", 0)).toBe("fi");
     expect(personalLocale({ ...profile!, locale: null }, "id", "en-GB", 0)).toBe("en");
     expect(personalLocale(null, null, "de", 0)).toBe("en");
+    expect(personalLocale(null, null, "sv", 0)).toBe("sv");
+    expect(personalLocale({ ...profile!, locale: "sv" }, "id", "fi", 0)).toBe("sv");
   });
 });
 
@@ -128,5 +140,37 @@ describe("migration 36: the bots' language", () => {
     // New accounts may leave it open, and only the two languages fit.
     db.run(`INSERT INTO users (id, name_enc, body_enc, created_at, last_active_at) VALUES ('v', 'x', 'y', 1, 1)`);
     expect(() => db.run(`UPDATE users SET locale = 'de' WHERE id = 'v'`)).toThrow();
+  });
+});
+
+describe("migration 42: Swedish", () => {
+  test("the language column takes 'sv' and keeps what was there", () => {
+    const db = new Database(":memory:", { strict: true });
+    migrate(db, { to: 41, crypto: createCrypto(TEST_SECRET) });
+    db.run(`INSERT INTO users (id, name_enc, body_enc, accepted_terms_at, created_at, last_active_at, locale) VALUES ('u', 'x', 'y', 1, 1, 1, 'en')`);
+    expect(() => db.run(`UPDATE users SET locale = 'sv' WHERE id = 'u'`)).toThrow();
+    migrate(db);
+    expect(db.query("SELECT id, locale, accepted_terms_at FROM users").all()).toEqual([{ id: "u", locale: "en", accepted_terms_at: 1 }]);
+    db.run(`UPDATE users SET locale = 'sv' WHERE id = 'u'`);
+    expect(() => db.run(`UPDATE users SET locale = 'de' WHERE id = 'u'`)).toThrow();
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+});
+
+describe("Swedish catalogue and announcements", () => {
+  test("a preset's Swedish name falls back to the Finnish one, and counts as the Finnish one in recaps", async () => {
+    const { CATALOG, findPreset, presetName, FINNISH_PRESET_NAMES } = await import("../src/lib/catalog.ts");
+    const cider = findPreset("sid")!;
+    expect(presetName(cider, "sv")).toBe("Cider 33cl 4.7%");
+    expect(FINNISH_PRESET_NAMES.get("Cider 33cl 4.7%")).toBe("Siideri 33cl 4.7%");
+    const lonkero = CATALOG.flatMap((c) => c.presets).find((p) => !p.nameSv)!;
+    expect(presetName(lonkero, "sv")).toBe(lonkero.name);
+  });
+
+  test("an announcement without a Swedish text is read in Finnish", async () => {
+    const { announcementIn } = await import("../src/services/announcements.ts");
+    expect(announcementIn({ text: "fi", textEn: "en", textSv: null }, "sv")).toBe("fi");
+    expect(announcementIn({ text: "fi", textEn: "en", textSv: "sv" }, "sv")).toBe("sv");
+    expect(announcementIn({ text: "fi", textEn: "en", textSv: "sv" }, "en")).toBe("en");
   });
 });

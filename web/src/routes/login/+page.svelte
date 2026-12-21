@@ -1,6 +1,6 @@
 <script lang="ts">
   import ErrorToast from "#lib/components/ErrorToast.svelte";
-  import { fill, lang, setLocale, T } from "#lib/i18n.svelte.ts";
+  import { fill, LANGUAGE_LINKS, lang, LOCALES, setLocale, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { LoginProvider } from "#shared/api.ts";
@@ -293,8 +293,10 @@
         {T.auth.estimates} <a href="/help">{T.auth.help}</a>.
       </p>
       <!-- Signed out, the site follows the browser's languages; this switches it (remembered here). -->
-      <p class="mb-0 mt-3 text-sm">
-        <button class="btn btn-ghost btn-sm" lang={lang.current === "fi" ? "en" : "fi"} onclick={() => setLocale(lang.current === "fi" ? "en" : "fi")}>🌐 {T.auth.other_language}</button>
+      <p class="mb-0 mt-3 flex flex-wrap gap-x-1 text-sm">
+        {#each LOCALES.filter((l) => l !== lang.current) as l (l)}
+          <button class="btn btn-ghost btn-sm" lang={l} onclick={() => setLocale(l)}>🌐 {LANGUAGE_LINKS[l]}</button>
+        {/each}
       </p>
     </section>
   </div>

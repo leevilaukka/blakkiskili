@@ -23,9 +23,10 @@ export interface BacAlgorithm {
   version: string;
   /** Shown to users. */
   name: string;
-  /** What it is, in a sentence, for the website (Finnish, and English in `descriptionEn`). */
+  /** What it is, in a sentence, for the website (Finnish, with English in `descriptionEn` and Swedish in `descriptionSv`). */
   description: string;
   descriptionEn: string;
+  descriptionSv: string;
   /** How far before a moment it looks for drinks; with none there, there is nothing to compare. */
   windowMs: number;
   /**
@@ -52,9 +53,14 @@ export const BLAKKISVUOHI_V1: BacAlgorithm = {
   name: "Bläkkisvuohi",
   description: "Alkuperäisen Bläkkisvuohen laskenta (Widmarkin kaava imeytymisellä), kuten Bläkkiskilin omat arviot.",
   descriptionEn: "The original Bläkkisvuohi calculation (the Widmark formula with absorption), as Bläkkiskili's own estimates.",
+  descriptionSv: "Den ursprungliga Bläkkisvuohi-beräkningen (Widmarks formel med absorption), som Bläkkiskilis egna uppskattningar.",
   windowMs: 3 * DAY_MS,
   estimate: (body, drinks, at) => calculateEbac(body, drinksBefore(drinks, at, 3 * DAY_MS), at).permilles,
 };
+
+/** An algorithm's description in a language ("fi", "en" or "sv"). */
+export const algorithmDescription = (a: BacAlgorithm, locale: string): string =>
+  locale === "en" ? a.descriptionEn : locale === "sv" ? a.descriptionSv : a.description;
 
 /** Every algorithm comparisons are made with, the default first. */
 export const ALGORITHMS: readonly BacAlgorithm[] = [BLAKKISVUOHI_V1];

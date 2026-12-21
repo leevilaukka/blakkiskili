@@ -100,4 +100,53 @@ const en: typeof fi = {
   not_now: "Not now",
 };
 
-export default messages(fi, en);
+const sv: typeof fi = {
+  labels: {
+    hero: "Bläkkiskili flyttar från webbläsaren till telefonens hemskärm som en egen app.",
+    "ios-share": "Safaris nedre fält: knappen ⋯ bredvid adressfältet är öppnad, och Dela är markerat i dess meny.",
+    "ios-add": "Delningsmenyn, där Lägg till på hemskärmen är markerat.",
+    "ios-confirm": "Vyn Lägg till på hemskärmen, med Bläkkiskilis ikon och den markerade knappen Lägg till.",
+    menu: "Webbläsarens ⋮-meny, där Lägg till på startskärmen är markerat.",
+    mac: "Safaris Arkiv-meny, där Lägg till i Dock är markerat.",
+  },
+  art: {
+    copy: "Kopiera",
+    share: "Dela",
+    bookmark: "Lägg till bokmärke",
+    add_home: "Lägg till på hemskärmen",
+    print: "Skriv ut",
+    cancel: "Avbryt",
+    add: "Lägg till",
+    icon_added: "Ikonen läggs till på hemskärmen.",
+    new_tab: "Ny flik",
+    add_home_android: "Lägg till på startskärmen",
+    file: "Arkiv",
+    edit: "Redigera",
+    view: "Visa",
+    history: "Historik",
+    new_window: "Nytt fönster",
+    add_dock: "Lägg till i Dock…",
+    close_window: "Stäng fönster",
+  },
+  steps: {
+    ios_share: "Tryck i Safari på ⋯ bredvid adressfältet och välj Dela. I äldre iOS-versioner finns knappen Dela direkt i det nedre fältet.",
+    ios_add: "Välj Lägg till på hemskärmen. Rulla nedåt vid behov.",
+    ios_confirm: "Tryck på Lägg till. Bläkkiskili finns nu på din hemskärm.",
+    menu: "Öppna webbläsarens meny ⋮ och välj Lägg till på startskärmen eller Installera. Tryck sedan på Lägg till.",
+    mac: "Välj i menyraden Arkiv → Lägg till i Dock och sedan Lägg till. Bläkkiskili öppnas från Dock i ett eget fönster.",
+  },
+  title: "Installera Bläkkiskili som en app",
+  own_window: "Öppnas i ett eget fönster från Dock eller aktivitetsfältet, utan webbläsarens flikar.",
+  one_tap: "Öppnas från hemskärmen med ett tryck, på hela skärmen utan webbläsarens fält.",
+  shortcuts_desktop: "Från ikonens meny (högerklick) kommer du direkt till att lägga till en dryck, till dagboken eller till grupperna.",
+  shortcuts_touch: "När du håller ikonen nedtryckt kommer du direkt till att lägga till en dryck, till dagboken eller till grupperna.",
+  no_store: "Ingen appbutik och ingen nedladdning: appen är samma webbplats som den här och uppdateras av sig själv.",
+  separate_local: "Den installerade appen ser inte den här Safaris uppgifter: dryckerna på den här enheten flyttas inte dit. Flytta dem först till nätet i Inställningar.",
+  separate: "Appen öppnas första gången utan inloggning: logga in i den en gång på samma sätt som här.",
+  install: "Installera",
+  ok: "Klart",
+  close: "Stäng",
+  not_now: "Inte nu",
+};
+
+export default messages(fi, en, sv);

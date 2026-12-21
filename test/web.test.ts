@@ -943,7 +943,10 @@ describe("API: language", () => {
     expect(await (await call("GET", "/api/me", { cookie })).json()).toMatchObject({ locale: "fi" });
     expect(await (await call("PATCH", "/api/me", { cookie, body: { locale: "en" } })).json()).toMatchObject({ locale: "en" });
     expect(services.accounts.get(alice.id)!.locale).toBe("en");
-    expect((await call("PATCH", "/api/me", { cookie, body: { locale: "sv" } })).status).toBe(422);
+    expect((await call("PATCH", "/api/me", { cookie, body: { locale: "sv" } })).status).toBe(200);
+    expect(services.accounts.get(alice.id)!.locale).toBe("sv");
+    expect((await call("PATCH", "/api/me", { cookie, body: { locale: "de" } })).status).toBe(422);
+    await call("PATCH", "/api/me", { cookie, body: { locale: "en" } });
 
     // A preset and a custom drink are saved by their names in the account's language, as the bots save them.
     await call("POST", "/api/drinks", { cookie, body: { kind: "preset", id: "sid" } });

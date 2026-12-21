@@ -86,9 +86,10 @@ export interface Reply extends View {
 
 type Option = {
   name: string;
-  /** In Finnish and English: Discord shows the one of the person's language (commandPayload). */
+  /** In Finnish, English and Swedish: Discord shows the one of the person's language (commandPayload). */
   description: string;
   en: string;
+  sv: string;
   type: ApplicationCommandOptionType;
   required?: boolean;
   autocomplete?: boolean;
@@ -100,9 +101,10 @@ type Option = {
 
 export interface DiscordCommand {
   name: string;
-  /** In Finnish and English: Discord shows the one of the person's language (commandPayload), /komennot the interaction's. */
+  /** In Finnish, English and Swedish: Discord shows the one of the person's language (commandPayload), /komennot the interaction's. */
   description: string;
   en: string;
+  sv: string;
   options?: Option[];
   /** Only on a server (Telegram's group scope). */
   guildOnly?: boolean;
@@ -286,14 +288,14 @@ const asDiscord = (html: string) => html.replaceAll(D.telegram_account, D.discor
 const O = ApplicationCommandOptionType;
 
 export const DISCORD_COMMANDS: DiscordCommand[] = [
-  { name: "start", description: "Bläkkiskili-valikko", en: "Bläkkiskili menu", needsUser: false, run: (ctx) => startView(ctx) },
-  { name: "promillet", description: "näytä sinun tai ryhmän promillet", en: "show your or the group's permilles", needsUser: false, isPublic: onServer, run: listing("permilles") },
-  { name: "annokset", description: "näytä ryhmän veressä olevat annokset", en: "show the standard drinks in the group's blood", needsUser: false, isPublic: onServer, run: listing("standardDrinks") },
-  { name: "kuvaaja", description: "promillekuvaaja: 24 h + ennuste", en: "permille chart: 24 h + forecast", needsUser: false, isPublic: onServer, run: (ctx) => chartFor(ctx, 0) },
-  { name: "yhteenveto", description: "illan yhteenveto: kuvaaja, juomat ja vilkkain tunti", en: "the night's summary: chart, drinks and busiest hour", guildOnly: true, needsUser: false, isPublic: onServer, run: recapFor },
+  { name: "start", description: "Bläkkiskili-valikko", en: "Bläkkiskili menu", sv: "Bläkkiskili-meny", needsUser: false, run: (ctx) => startView(ctx) },
+  { name: "promillet", description: "näytä sinun tai ryhmän promillet", en: "show your or the group's permilles", sv: "visa din eller gruppens promille", needsUser: false, isPublic: onServer, run: listing("permilles") },
+  { name: "annokset", description: "näytä ryhmän veressä olevat annokset", en: "show the standard drinks in the group's blood", sv: "visa alkoholportionerna i gruppens blod", needsUser: false, isPublic: onServer, run: listing("standardDrinks") },
+  { name: "kuvaaja", description: "promillekuvaaja: 24 h + ennuste", en: "permille chart: 24 h + forecast", sv: "promillediagram: 24 h + prognos", needsUser: false, isPublic: onServer, run: (ctx) => chartFor(ctx, 0) },
+  { name: "yhteenveto", description: "illan yhteenveto: kuvaaja, juomat ja vilkkain tunti", en: "the night's summary: chart, drinks and busiest hour", sv: "kvällens sammanfattning: diagram, drycker och livligaste timme", guildOnly: true, needsUser: false, isPublic: onServer, run: recapFor },
   {
     name: "moro",
-    description: "liity ryhmän listauksiin", en: "join the group's lists",
+    description: "liity ryhmän listauksiin", en: "join the group's lists", sv: "gå med i gruppens listor",
     guildOnly: true,
     needsUser: true,
     // Joining is announced; "you already are in" is only for the person.
@@ -310,7 +312,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
   {
     name: "poistu",
-    description: "poistu ryhmän listauksista", en: "leave the group's lists",
+    description: "poistu ryhmän listauksista", en: "leave the group's lists", sv: "lämna gruppens listor",
     guildOnly: true,
     needsUser: true,
     run: async (ctx) => {
@@ -319,60 +321,60 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
       return text(fmt(S.commands.poistu, { chat_title: group.name }));
     },
   },
-  { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä tai ei lainkaan", en: "appear anonymously on groups' screen links, or not at all", needsUser: true, enabled: (c) => c.web.enabled, run: (ctx) => anonymityView(ctx, ctx.kili.profile!) },
+  { name: "nimeton", description: "näy ryhmien näyttölinkeissä nimettömänä tai ei lainkaan", en: "appear anonymously on groups' screen links, or not at all", sv: "visas anonymt i gruppernas skärmlänkar, eller inte alls", needsUser: true, enabled: (c) => c.web.enabled, run: (ctx) => anonymityView(ctx, ctx.kili.profile!) },
   {
     name: "stats",
-    description: "kulutustilastot juomina", en: "consumption stats in drinks",
-    options: [{ name: "paivat", description: "montako päivää taaksepäin", en: "how many days back", type: O.Integer, min_value: 1, max_value: 3650 }],
+    description: "kulutustilastot juomina", en: "consumption stats in drinks", sv: "konsumtionsstatistik i drycker",
+    options: [{ name: "paivat", description: "montako päivää taaksepäin", en: "how many days back", sv: "hur många dagar bakåt", type: O.Integer, min_value: 1, max_value: 3650 }],
     needsUser: false,
     isPublic: onServer,
     run: stats("count"),
   },
   {
     name: "stats2",
-    description: "kulutustilastot annoksina", en: "consumption stats in standard drinks",
-    options: [{ name: "paivat", description: "montako päivää taaksepäin", en: "how many days back", type: O.Integer, min_value: 1, max_value: 3650 }],
+    description: "kulutustilastot annoksina", en: "consumption stats in standard drinks", sv: "konsumtionsstatistik i portioner",
+    options: [{ name: "paivat", description: "montako päivää taaksepäin", en: "how many days back", sv: "hur många dagar bakåt", type: O.Integer, min_value: 1, max_value: 3650 }],
     needsUser: false,
     isPublic: onServer,
     run: stats("grams"),
   },
   {
     name: "juoma",
-    description: "lisää juoma", en: "add a drink",
+    description: "lisää juoma", en: "add a drink", sv: "lägg till en dryck",
     options: [
-      { name: "tuote", description: "hae Alkon valikoimasta, esim. karhu tai jallu 4 cl", en: "search Alko's range, e.g. karhu or jallu 4 cl", type: O.String, autocomplete: true, max_length: 100 },
-      { name: "maara", description: "määrä, esim. 33 cl", en: "amount, e.g. 33 cl", type: O.String, autocomplete: true, max_length: 30 },
+      { name: "tuote", description: "hae Alkon valikoimasta, esim. karhu tai jallu 4 cl", en: "search Alko's range, e.g. karhu or jallu 4 cl", sv: "sök i Alkos sortiment, t.ex. karhu eller jallu 4 cl", type: O.String, autocomplete: true, max_length: 100 },
+      { name: "maara", description: "määrä, esim. 33 cl", en: "amount, e.g. 33 cl", sv: "mängd, t.ex. 33 cl", type: O.String, autocomplete: true, max_length: 30 },
     ],
     needsUser: true,
     run: (ctx, input) => drinkCommand(ctx, ctx.kili.profile!, input),
   },
-  { name: "kalja033", description: "pikanäppäin 0.33l 4.7% oluelle", en: "shortcut for a 0.33l 4.7% beer", needsUser: true, run: (ctx) => text(drinkShortcutText(ctx, ctx.kili.profile!, KALJA033)) },
-  { name: "kalja05", description: "pikanäppäin 0.5l 4.7% oluelle", en: "shortcut for a 0.5l 4.7% beer", needsUser: true, run: (ctx) => text(drinkShortcutText(ctx, ctx.kili.profile!, KALJA05)) },
-  { name: "jalkikellotus", description: "kellota unohtuneet juomat", en: "log forgotten drinks", needsUser: true, form: "jk", run: (ctx) => renderNode(ctx, "j") },
-  { name: "laatta", description: "poista viimeisin juoma", en: "remove your latest drink", needsUser: true, run: (ctx) => renderNode(ctx, "ju") },
+  { name: "kalja033", description: "pikanäppäin 0.33l 4.7% oluelle", en: "shortcut for a 0.33l 4.7% beer", sv: "genväg för en öl på 0.33l 4.7%", needsUser: true, run: (ctx) => text(drinkShortcutText(ctx, ctx.kili.profile!, KALJA033)) },
+  { name: "kalja05", description: "pikanäppäin 0.5l 4.7% oluelle", en: "shortcut for a 0.5l 4.7% beer", sv: "genväg för en öl på 0.5l 4.7%", needsUser: true, run: (ctx) => text(drinkShortcutText(ctx, ctx.kili.profile!, KALJA05)) },
+  { name: "jalkikellotus", description: "kellota unohtuneet juomat", en: "log forgotten drinks", sv: "logga glömda drycker", needsUser: true, form: "jk", run: (ctx) => renderNode(ctx, "j") },
+  { name: "laatta", description: "poista viimeisin juoma", en: "remove your latest drink", sv: "ta bort din senaste dryck", needsUser: true, run: (ctx) => renderNode(ctx, "ju") },
   {
     name: "viivakoodi",
-    description: "hae juoma viivakoodilla", en: "find a drink by its barcode",
+    description: "hae juoma viivakoodilla", en: "find a drink by its barcode", sv: "hitta en dryck med streckkoden",
     options: [
-      { name: "numero", description: "viivakoodin numerot", en: "the barcode's digits", type: O.String, max_length: 20 },
-      { name: "kuva", description: "kuva viivakoodista", en: "a photo of the barcode", type: O.Attachment },
+      { name: "numero", description: "viivakoodin numerot", en: "the barcode's digits", sv: "streckkodens siffror", type: O.String, max_length: 20 },
+      { name: "kuva", description: "kuva viivakoodista", en: "a photo of the barcode", sv: "en bild av streckkoden", type: O.Attachment },
     ],
     needsUser: true,
     // Without options, a form with both: the number or a photo.
     form: "vk",
     run: barcodeCommand,
   },
-  { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", needsUser: false, form: "r", run: (ctx) => startView(ctx) },
+  { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", sv: "skapa eller uppdatera ditt konto", needsUser: false, form: "r", run: (ctx) => startView(ctx) },
   {
     name: "tuo",
-    description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi",
-    options: [{ name: "tiedosto", description: "user.csv, drinks.csv tai groups.csv", en: "user.csv, drinks.csv or groups.csv", type: O.Attachment }],
+    description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi",
+    options: [{ name: "tiedosto", description: "user.csv, drinks.csv tai groups.csv", en: "user.csv, drinks.csv or groups.csv", sv: "user.csv, drinks.csv eller groups.csv", type: O.Attachment }],
     needsUser: true,
     run: (ctx, input) => importCommand(ctx, ctx.kili.profile!, input),
   },
   {
     name: "data",
-    description: "lataa vanhat CSV-tiedostot", en: "download the old CSV files",
+    description: "lataa vanhat CSV-tiedostot", en: "download the old CSV files", sv: "ladda ner de gamla CSV-filerna",
     needsUser: false,
     run: (ctx) => {
       const out = legacyExport(ctx);
@@ -381,7 +383,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
   {
     name: "tiedot",
-    description: "lataa kaikki tallennetut tietosi", en: "download all your stored data",
+    description: "lataa kaikki tallennetut tietosi", en: "download all your stored data", sv: "ladda ner alla dina lagrade uppgifter",
     needsUser: false,
     run: async (ctx) => {
       const { profile, services } = ctx.kili;
@@ -392,8 +394,8 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
   {
     name: "yhdista",
-    description: "yhdistä tunnus toisesta palvelusta koodilla", en: "link an account from another service with a code",
-    options: [{ name: "koodi", description: "yhdistämiskoodi, esim. ABCD-EFGH", en: "link code, e.g. ABCD-EFGH", type: O.String, max_length: 20 }],
+    description: "yhdistä tunnus toisesta palvelusta koodilla", en: "link an account from another service with a code", sv: "koppla ihop ett konto från en annan tjänst med en kod",
+    options: [{ name: "koodi", description: "yhdistämiskoodi, esim. ABCD-EFGH", en: "link code, e.g. ABCD-EFGH", sv: "kopplingskod, t.ex. ABCD-EFGH", type: O.String, max_length: 20 }],
     needsUser: false,
     enabled: (c) => c.accountLinking,
     run: (ctx, input) => {
@@ -404,7 +406,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
   {
     name: "web",
-    description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", en: "sign in to the website or open the group's page",
+    description: "kirjaudu verkkosivulle tai avaa ryhmän sivu", en: "sign in to the website or open the group's page", sv: "logga in på webbplatsen eller öppna gruppens sida",
     needsUser: true,
     enabled: (c) => c.web.enabled,
     run: async (ctx) => {
@@ -415,33 +417,33 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   },
   {
     name: "mittaus",
-    description: "alkometrin lukema arvion rinnalle, esim. 0,45", en: "a breathalyzer reading beside the estimate, e.g. 0.45",
-    options: [{ name: "lukema", description: "esim. 0,45 tai 0,45 klo 23.10, tai oma / kokeile / oletus", en: "e.g. 0.45 or 0.45 23:10, or own / try / default", type: O.String, max_length: 40 }],
+    description: "alkometrin lukema arvion rinnalle, esim. 0,45", en: "a breathalyzer reading beside the estimate, e.g. 0.45", sv: "ett alkometervärde vid sidan av uppskattningen, t.ex. 0,45",
+    options: [{ name: "lukema", description: "esim. 0,45 tai 0,45 klo 23.10, tai oma / kokeile / oletus", en: "e.g. 0.45 or 0.45 23:10, or own / try / default", sv: "t.ex. 0,45 eller 0,45 kl. 23.10, eller own / try / default", type: O.String, max_length: 40 }],
     needsUser: true,
     run: (ctx, input) => text(measurementText(ctx, ctx.kili.profile!, typeof input.options.lukema === "string" ? input.options.lukema : "")),
   },
-  { name: "whoami", description: "näytä omat tietosi", en: "show your details", needsUser: true, run: (ctx) => text(whoamiText(ctx.kili.profile!)) },
-  { name: "help", description: "ohjeet", en: "help", needsUser: false, run: () => text(D.help) },
+  { name: "whoami", description: "näytä omat tietosi", en: "show your details", sv: "visa dina uppgifter", needsUser: true, run: (ctx) => text(whoamiText(ctx.kili.profile!)) },
+  { name: "help", description: "ohjeet", en: "help", sv: "hjälp", needsUser: false, run: () => text(D.help) },
   {
     name: "komennot",
-    description: "kaikki komennot", en: "all commands",
+    description: "kaikki komennot", en: "all commands", sv: "alla kommandon",
     needsUser: false,
     run: (ctx) =>
       text(
         `${S.commands.list_title}\n\n` +
           DISCORD_COMMANDS.filter((c) => c.name !== "admin" && (c.enabled?.(ctx.kili.config) ?? true))
-            .map((c) => `/${c.name} - ${escapeHtml(currentLocale() === "en" ? c.en : c.description)}`)
+            .map((c) => `/${c.name} - ${escapeHtml(currentLocale() === "en" ? c.en : currentLocale() === "sv" ? c.sv : c.description)}`)
             .join("\n"),
       ),
   },
-  { name: "terms", description: "käyttöehdot", en: "terms of use", needsUser: false, run: (ctx) => text(termsHtml(ctx.kili.config)) },
-  { name: "about", description: "tietoa botista", en: "about the bot", needsUser: false, run: (ctx) => text(fmt(S.about, contactExtras(ctx.kili.config))) },
+  { name: "terms", description: "käyttöehdot", en: "terms of use", sv: "användarvillkor", needsUser: false, run: (ctx) => text(termsHtml(ctx.kili.config)) },
+  { name: "about", description: "tietoa botista", en: "about the bot", sv: "om boten", needsUser: false, run: (ctx) => text(fmt(S.about, contactExtras(ctx.kili.config))) },
   {
     name: "admin",
-    description: "ylläpito (admin)", en: "administration (admin)",
+    description: "ylläpito (admin)", en: "administration (admin)", sv: "administration (admin)",
     options: [
-      { name: "stats", description: "botin tilastot", en: "bot statistics", type: O.Subcommand },
-      { name: "kuvaaja", description: "kuvaajan sivutuksen esimerkki", en: "chart paging example", type: O.Subcommand },
+      { name: "stats", description: "botin tilastot", en: "bot statistics", sv: "botens statistik", type: O.Subcommand },
+      { name: "kuvaaja", description: "kuvaajan sivutuksen esimerkki", en: "chart paging example", sv: "exempel på diagramsidor", type: O.Subcommand },
     ],
     needsUser: false,
     run: async (ctx, input) => {
@@ -463,7 +465,11 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
 export const ENTRY_POINT_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] = {
   name: "näyttö",
   description: "Ryhmän promillekuvaaja äänikanavalle",
-  description_localizations: { "en-US": "The group's permille chart for the voice channel", "en-GB": "The group's permille chart for the voice channel" },
+  description_localizations: {
+    "en-US": "The group's permille chart for the voice channel",
+    "en-GB": "The group's permille chart for the voice channel",
+    "sv-SE": "Gruppens promillediagram för röstkanalen",
+  },
   type: ApplicationCommandType.PrimaryEntryPoint,
   handler: EntryPointCommandHandlerType.DiscordLaunchActivity,
   integration_types: [ApplicationIntegrationType.GuildInstall],
@@ -477,7 +483,11 @@ export const ENTRY_POINT_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] 
 export const MEMBER_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] = {
   // Interactions carry this name whatever the person's language.
   name: DISCORD_STRINGS.fi.member.command,
-  name_localizations: { "en-US": DISCORD_STRINGS.en.member.command, "en-GB": DISCORD_STRINGS.en.member.command },
+  name_localizations: {
+    "en-US": DISCORD_STRINGS.en.member.command,
+    "en-GB": DISCORD_STRINGS.en.member.command,
+    "sv-SE": DISCORD_STRINGS.sv.member.command,
+  },
   type: ApplicationCommandType.User,
   integration_types: [ApplicationIntegrationType.GuildInstall],
   contexts: [InteractionContextType.Guild],
@@ -485,16 +495,17 @@ export const MEMBER_COMMAND: RESTPutAPIApplicationCommandsJSONBody[number] = {
 
 /**
  * A command's or option's description: Finnish by default, so the bot's existing (Finnish) users
- * see no change, and English for English clients. As on Telegram, other languages get Finnish.
+ * see no change, English for English clients and Swedish for Swedish ones. As on Telegram, other
+ * languages get Finnish.
  */
-const describedIn = (c: { description: string; en: string }) => ({
+const describedIn = (c: { description: string; en: string; sv: string }) => ({
   description: c.description.slice(0, 100),
-  description_localizations: { "en-US": c.en.slice(0, 100), "en-GB": c.en.slice(0, 100) },
+  description_localizations: { "en-US": c.en.slice(0, 100), "en-GB": c.en.slice(0, 100), "sv-SE": c.sv.slice(0, 100) },
 });
 
-const optionPayload = ({ description, en, options, ...rest }: Option): Record<string, unknown> => ({
+const optionPayload = ({ description, en, sv, options, ...rest }: Option): Record<string, unknown> => ({
   ...rest,
-  ...describedIn({ description, en }),
+  ...describedIn({ description, en, sv }),
   ...(options ? { options: options.map(optionPayload) } : {}),
 });
 
@@ -506,7 +517,7 @@ export function commandPayload(config: Config): RESTPutAPIApplicationCommandsJSO
     const personal = userInstall && !c.guildOnly;
     return {
       name: c.name,
-      // English for everyone but Finnish clients, as the bots' language (src/i18n.ts platformLocale).
+      // Finnish by default, English and Swedish for those clients (src/i18n.ts platformLocale).
       ...describedIn(c),
       type: ApplicationCommandType.ChatInput,
       integration_types: personal ? [ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall] : [ApplicationIntegrationType.GuildInstall],

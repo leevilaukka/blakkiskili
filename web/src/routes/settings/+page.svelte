@@ -1,6 +1,6 @@
 <script lang="ts">
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
-  import { around, fill, lang, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
+  import { around, fill, LANGUAGE_NAMES, lang, LOCALES, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -36,10 +36,7 @@
   ]);
 
   // The language: the account's, for the site and the bots (a local account's is this browser's).
-  const LANGUAGES: { id: Locale; label: string }[] = [
-    { id: "fi", label: "Suomi" },
-    { id: "en", label: "English" },
-  ];
+  const LANGUAGES: { id: Locale; label: string }[] = LOCALES.map((id) => ({ id, label: LANGUAGE_NAMES[id] }));
   let languageError = $state("");
   async function chooseLanguage(locale: Locale) {
     const before = lang.current;

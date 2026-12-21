@@ -168,4 +168,87 @@ export default messages(
       sent: (n: number) => (n === 1 ? "The waiting drink was sent." : `${n} waiting drinks were sent.`),
     },
   },
+  {
+    chart: {
+      label: "Uppskattad promillekurva. {summary}. Med piltangenterna kan du bläddra bland tidpunkterna.",
+      line_now: "{name} {value} promille",
+      line_peak: "{name} topp {value} promille",
+      now: "nu",
+      table: "Tabell",
+      name: "Namn",
+      current: "Nu",
+      peak: "Topp",
+    },
+    share: {
+      nothing: "Diagrammet har just nu inget att dela.",
+      file: "diagram.png",
+      ready: "Bilden är klar: dela",
+      drawing: "Ritar…",
+      share: "Dela som bild",
+    },
+    float: {
+      hint: "Visar diagrammet i ett litet fönster ovanpå andra fönster.",
+      close: "Stäng fönstret",
+      open: "Flytande fönster",
+    },
+    note: {
+      undo: "Ångra",
+      undo_title: "Ångra (Ctrl+Z)",
+      added: "Tillagd: {drink}",
+      queued: "Sparad, skickas när anslutningen kommer tillbaka: {drink}",
+    },
+    juo: {
+      tab: "Drick",
+      no_choices: "Inga snabbval ännu. Lägg till favoriter på sidan Lägg till dryck.",
+      let_go: "{n} port. · släpp",
+      slide: "Dra för att dricka och släpp",
+    },
+    close: "Stäng",
+    cancel: "Avbryt",
+    delete: "Radera",
+    shortcuts: {
+      title: "Kortkommandon",
+      add: "Lägg till dryck",
+      search: "Till sökfältet",
+      undo: "Ångra den nyss tillagda drycken",
+      help: "Den här hjälpen",
+    },
+    update: {
+      text: "Det finns en ny version av Bläkkiskili.",
+      reload: "Uppdatera",
+    },
+    suspended: {
+      title: "Användningen av ditt konto är spärrad",
+      text: "En administratör har spärrat användningen av ditt konto {until}. Du kan ändå ladda ner alla dina uppgifter och radera ditt konto.",
+      for_now: "tills vidare",
+      until: "till {date} kl. {time}",
+      help: "Hjälp",
+      terms: "Användarvillkor",
+      privacy: "Dataskyddsbeskrivning",
+      download: "Ladda ner alla uppgifter",
+    },
+    delete_account: {
+      title: "Radera kontot",
+      text: "När kontot raderas raderas genast alla uppgifter som rör dig. Det går inte att ångra.",
+      open: "Jag vill radera mitt konto",
+      type_before: "Skriv",
+      type_after: "för att bekräfta",
+      word: "radera",
+      button: "Radera kontot och alla mina uppgifter",
+    },
+    logout: {
+      waiting: (n: number) =>
+        n === 1
+          ? "En dryck väntar fortfarande på anslutning. Om du loggar ut nu raderas den från den här enheten och loggas inte."
+          : `${n} drycker väntar fortfarande på anslutning. Om du loggar ut nu raderas de från den här enheten och loggas inte.`,
+      ok: "Logga ut",
+    },
+    moved: "Den här enhetens uppgifter flyttades till kontot: {drinks} drycker{favorites}.",
+    moved_favorites: " och {n} favoriter",
+    passkey: "Passkey",
+    outbox: {
+      refused: "{drink} loggades inte: {error}",
+      sent: (n: number) => (n === 1 ? "Den väntande drycken skickades." : `${n} väntande drycker skickades.`),
+    },
+  },
 );
