@@ -15,8 +15,8 @@
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 
-  type AdminTab = "overview" | "analytics" | "products" | "adders" | "restrictions";
-  const TAB_ORDER: AdminTab[] = ["overview", "analytics", "products", "adders", "restrictions"];
+  type AdminTab = "overview" | "usage" | "features" | "analytics" | "products" | "adders" | "restrictions";
+  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "products", "adders", "restrictions"];
   let view = $state<AdminView | null>(null);
   let error = $state("");
   let busy = $state(false);
@@ -291,12 +291,25 @@
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if view}
+    {@const badges: Partial<Record<AdminTab, { n: number; label: string }>> = {
+      products: { n: view.reported.length, label: T.admin.reported_count },
+      restrictions: { n: view.restricted.length, label: T.admin.restricted_count },
+    }}
     <div class="mb-4 flex gap-1 overflow-x-auto overscroll-x-contain border-b border-line" role="tablist" aria-label={T.admin.tabs_label}>
-      <button id="admin-tab-overview" role="tab" aria-selected={activeTab === "overview"} aria-controls="admin-panel-overview" tabindex={activeTab === "overview" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "overview" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "overview")} onkeydown={(event) => moveTab(event, "overview")}>{T.admin.tabs.overview}</button>
-      <button id="admin-tab-analytics" role="tab" aria-selected={activeTab === "analytics"} aria-controls="admin-panel-analytics" tabindex={activeTab === "analytics" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "analytics" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "analytics")} onkeydown={(event) => moveTab(event, "analytics")}>{T.admin.tabs.analytics}</button>
-      <button id="admin-tab-products" role="tab" aria-selected={activeTab === "products"} aria-controls="admin-panel-products" tabindex={activeTab === "products" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "products" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "products")} onkeydown={(event) => moveTab(event, "products")}>{T.admin.tabs.products}{#if view.reported.length}<span class={count} aria-label={fill(T.admin.reported_count, { n: n.format(view.reported.length) })}>{n.format(view.reported.length)}</span>{/if}</button>
-      <button id="admin-tab-adders" role="tab" aria-selected={activeTab === "adders"} aria-controls="admin-panel-adders" tabindex={activeTab === "adders" ? 0 : -1} class={["border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "adders" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "adders")} onkeydown={(event) => moveTab(event, "adders")}>{T.admin.tabs.adders}</button>
-      <button id="admin-tab-restrictions" role="tab" aria-selected={activeTab === "restrictions"} aria-controls="admin-panel-restrictions" tabindex={activeTab === "restrictions" ? 0 : -1} class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === "restrictions" ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]} onclick={() => (activeTab = "restrictions")} onkeydown={(event) => moveTab(event, "restrictions")}>{T.admin.tabs.restrictions}{#if view.restricted.length}<span class={count} aria-label={fill(T.admin.restricted_count, { n: n.format(view.restricted.length) })}>{n.format(view.restricted.length)}</span>{/if}</button>
+      {#each TAB_ORDER as tab (tab)}
+        {@const badge = badges[tab]}
+        <button
+          id="admin-tab-{tab}"
+          role="tab"
+          aria-selected={activeTab === tab}
+          aria-controls="admin-panel-{tab}"
+          tabindex={activeTab === tab ? 0 : -1}
+          class={["flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", activeTab === tab ? "border-brand-2 text-fg" : "border-transparent text-secondary hover:text-fg"]}
+          onclick={() => (activeTab = tab)}
+          onkeydown={(event) => moveTab(event, tab)}
+          >{T.admin.tabs[tab]}{#if badge?.n}<span class={count} aria-label={fill(badge.label, { n: n.format(badge.n) })}>{n.format(badge.n)}</span>{/if}</button
+        >
+      {/each}
     </div>
 
     {#if activeTab === "overview"}
@@ -337,6 +350,16 @@
         </div>
 
         <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.trends.daily}</h2>
+          <div class="grid gap-5 md:grid-cols-2">
+            <AdminTrend label={T.admin.trends.drinks_per_day} points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />
+            <AdminTrend label={T.admin.trends.users_per_day} points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.newUsers }))} />
+          </div>
+        </section>
+      </div>
+    {:else if activeTab === "usage"}
+      <div id="admin-panel-usage" role="tabpanel" aria-labelledby="admin-tab-usage" tabindex="0" class="grid gap-4">
+        <section class="card">
           <h2 class="flex items-center gap-2">{T.admin.trends.hourly}</h2>
           <div class="grid gap-5 md:grid-cols-2">
             <AdminTrend label={T.admin.trends.drinks_per_hour} kind="hour" points={view.bot.hourlyActivity.map((point) => ({ hour: point.hour, value: point.drinks }))} />
@@ -345,13 +368,78 @@
         </section>
 
         <section class="card">
-          <h2 class="flex items-center gap-2">{T.admin.trends.daily}</h2>
-          <div class="grid gap-5 md:grid-cols-2">
-            <AdminTrend label={T.admin.trends.drinks_per_day} points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />
-            <AdminTrend label={T.admin.trends.users_per_day} points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.newUsers }))} />
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="m-0">{T.admin.top_drinks.title}</h2>
+            <div class="flex gap-1" role="group" aria-label={T.admin.top_drinks.period}>
+              <button class={["btn btn-sm", drinksWindow === "last30" ? "btn-primary" : "btn-ghost"]} aria-pressed={drinksWindow === "last30"} onclick={() => (drinksWindow = "last30")}>{T.admin.top_drinks.last30}</button>
+              <button class={["btn btn-sm", drinksWindow === "total" ? "btn-primary" : "btn-ghost"]} aria-pressed={drinksWindow === "total"} onclick={() => (drinksWindow = "total")}>{T.admin.top_drinks.total}</button>
+            </div>
           </div>
+          <p class="text-[0.9rem] text-secondary">{fill(T.admin.top_drinks.text, { n: view.bot.topDrinks.minAccounts })}</p>
+          {#if topDrinks.length}
+            <ol class="grid gap-x-6 md:grid-cols-2">
+              {#each topDrinks as d, i (d.name)}
+                <li class={[productRow, "items-center"]}>
+                  <span class="flex min-w-0 gap-2"><span class="text-muted tabular-nums">{i + 1}.</span><span class="wrap-anywhere">{d.name}</span></span>
+                  <span class="flex-none text-right tabular-nums"><strong>{n.format(d.drinks)}</strong> <span class="text-[0.9rem] text-secondary">· {plural(d.accounts, T.admin.top_drinks.accounts)}</span></span>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="text-secondary">{T.admin.top_drinks.none}</p>
+          {/if}
         </section>
 
+        <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.commands.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.commands.text}</p>
+          {#if view.bot.commandUsage.length}
+            <ol class="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+              {#each view.bot.commandUsage as command (command.name)}
+                <li class={[productRow, "items-center"]}>
+                  <code>/{command.name}</code>
+                  <strong class="tabular-nums">{n.format(command.count)}</strong>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="text-secondary">{T.admin.commands.none}</p>
+          {/if}
+        </section>
+
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="card">
+            <h2 class="flex items-center gap-2">{T.admin.logins.title}</h2>
+            <p class="text-[0.9rem] text-secondary">{T.admin.logins.text}</p>
+            {#if view.bot.identityPlatforms.length}
+              <ul>
+                {#each view.bot.identityPlatforms as p (p.platform)}
+                  <li class={productRow}><span>{PLATFORMS[p.platform] ?? p.platform}</span><strong class="tabular-nums">{n.format(p.count)}</strong></li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="text-secondary">{T.admin.logins.none}</p>
+            {/if}
+          </section>
+          <section class="card">
+            <h2 class="flex items-center gap-2">{T.admin.top.title}</h2>
+            <p class="text-secondary">{T.admin.top.text}</p>
+            {#if view.bot.top.length}
+              <ol>
+                {#each view.bot.top as value, i (i)}
+                  <li class="grid grid-cols-[2rem_1fr] gap-2 border-t border-line-soft py-1.25 first:border-t-0">
+                    <span class="text-muted tabular-nums">{i + 1}.</span><span class="tabular-nums">{n.format(value)}</span>
+                  </li>
+                {/each}
+              </ol>
+            {:else}
+              <p class="text-secondary">{T.admin.top.none}</p>
+            {/if}
+          </section>
+        </div>
+      </div>
+    {:else if activeTab === "features"}
+      <div id="admin-panel-features" role="tabpanel" aria-labelledby="admin-tab-features" tabindex="0" class="grid gap-4">
         <section class="card">
           <h2 class="flex items-center gap-2">{T.admin.searches.title}</h2>
           <p class="text-[0.9rem] text-secondary">{T.admin.searches.text}</p>
@@ -443,82 +531,6 @@
           {:else}
             <p class="text-secondary">{T.admin.announcements.none}</p>
           {/if}
-        </section>
-
-        <section class="card">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="m-0">{T.admin.top_drinks.title}</h2>
-            <div class="flex gap-1" role="group" aria-label={T.admin.top_drinks.period}>
-              <button class={["btn btn-sm", drinksWindow === "last30" ? "btn-primary" : "btn-ghost"]} aria-pressed={drinksWindow === "last30"} onclick={() => (drinksWindow = "last30")}>{T.admin.top_drinks.last30}</button>
-              <button class={["btn btn-sm", drinksWindow === "total" ? "btn-primary" : "btn-ghost"]} aria-pressed={drinksWindow === "total"} onclick={() => (drinksWindow = "total")}>{T.admin.top_drinks.total}</button>
-            </div>
-          </div>
-          <p class="text-[0.9rem] text-secondary">{fill(T.admin.top_drinks.text, { n: view.bot.topDrinks.minAccounts })}</p>
-          {#if topDrinks.length}
-            <ol class="grid gap-x-6 md:grid-cols-2">
-              {#each topDrinks as d, i (d.name)}
-                <li class={[productRow, "items-center"]}>
-                  <span class="flex min-w-0 gap-2"><span class="text-muted tabular-nums">{i + 1}.</span><span class="wrap-anywhere">{d.name}</span></span>
-                  <span class="flex-none text-right tabular-nums"><strong>{n.format(d.drinks)}</strong> <span class="text-[0.9rem] text-secondary">· {plural(d.accounts, T.admin.top_drinks.accounts)}</span></span>
-                </li>
-              {/each}
-            </ol>
-          {:else}
-            <p class="text-secondary">{T.admin.top_drinks.none}</p>
-          {/if}
-        </section>
-
-        <section class="card">
-          <h2 class="flex items-center gap-2">{T.admin.commands.title}</h2>
-          <p class="text-[0.9rem] text-secondary">{T.admin.commands.text}</p>
-          {#if view.bot.commandUsage.length}
-            <ol class="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-              {#each view.bot.commandUsage as command (command.name)}
-                <li class={[productRow, "items-center"]}>
-                  <code>/{command.name}</code>
-                  <strong class="tabular-nums">{n.format(command.count)}</strong>
-                </li>
-              {/each}
-            </ol>
-          {:else}
-            <p class="text-secondary">{T.admin.commands.none}</p>
-          {/if}
-        </section>
-
-        <div class="grid gap-4 md:grid-cols-2">
-          <section class="card">
-            <h2 class="flex items-center gap-2">{T.admin.logins.title}</h2>
-            <p class="text-[0.9rem] text-secondary">{T.admin.logins.text}</p>
-            {#if view.bot.identityPlatforms.length}
-              <ul>
-                {#each view.bot.identityPlatforms as p (p.platform)}
-                  <li class={productRow}><span>{PLATFORMS[p.platform] ?? p.platform}</span><strong class="tabular-nums">{n.format(p.count)}</strong></li>
-                {/each}
-              </ul>
-            {:else}
-              <p class="text-secondary">{T.admin.logins.none}</p>
-            {/if}
-          </section>
-          <section class="card">
-            <h2 class="flex items-center gap-2">{T.admin.top.title}</h2>
-            <p class="text-secondary">{T.admin.top.text}</p>
-            {#if view.bot.top.length}
-              <ol>
-                {#each view.bot.top as value, i (i)}
-                  <li class="grid grid-cols-[2rem_1fr] gap-2 border-t border-line-soft py-1.25 first:border-t-0">
-                    <span class="text-muted tabular-nums">{i + 1}.</span><span class="tabular-nums">{n.format(value)}</span>
-                  </li>
-                {/each}
-              </ol>
-            {:else}
-              <p class="text-secondary">{T.admin.top.none}</p>
-            {/if}
-          </section>
-        </div>
-        <section class="card card-panel">
-          <h2 class="flex items-center gap-2">{T.admin.tools.title}</h2>
-          <!-- our own markup only (the texts' <code>) -->
-          <p class="text-secondary">{@html T.admin.tools.text_html}</p>
         </section>
       </div>
     {:else if activeTab === "products"}
@@ -709,6 +721,11 @@
             />
           {/each}
         </div>
+        <section class="card card-panel">
+          <h2 class="flex items-center gap-2">{T.admin.tools.title}</h2>
+          <!-- our own markup only (the texts' <code>) -->
+          <p class="text-secondary">{@html T.admin.tools.text_html}</p>
+        </section>
       </div>
     {/if}
   {:else if !error}
