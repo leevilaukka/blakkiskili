@@ -3,7 +3,7 @@ import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminAppUsage, AdminFeatureUsage, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, YearReviewEvent } from "../../shared/api.ts";
+import type { AdminAppUsage, AdminLocaleCounts, AdminFeatureUsage, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, YearReviewEvent } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -55,6 +55,14 @@ export type FeatureUsage = AdminFeatureUsage;
 
 export class Stats {
   constructor(private readonly deps: Deps) {}
+
+  /** Accounts per bot language; "none" is an account that has not chosen one (the platform's language decides). */
+  private usersByLocale(): AdminLocaleCounts {
+    const out: AdminLocaleCounts = { fi: 0, en: 0, sv: 0, none: 0 };
+    const rows = this.deps.db.query("SELECT locale, count(*) AS n FROM users GROUP BY locale").all() as { locale: string | null; n: number }[];
+    for (const r of rows) out[r.locale === "fi" || r.locale === "en" || r.locale === "sv" ? r.locale : "none"] += r.n;
+    return out;
+  }
 
   /** Increment the anonymous lifetime total for one recognized bot command. */
   recordCommand(command: string): void {
@@ -360,6 +368,7 @@ export class Stats {
       );
     return {
       users: one("SELECT count(*) AS n FROM users"),
+      usersByLocale: this.usersByLocale(),
       activeUsers7: activeUsers(7),
       activeUsers14: activeUsers(14),
       groups: one("SELECT count(*) AS n FROM groups"),

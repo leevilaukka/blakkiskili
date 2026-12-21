@@ -496,6 +496,7 @@ describe("API: admin", () => {
     const view = (await (await call("GET", "/api/admin", { cookie })).json()) as any;
     expect(view.bot).toMatchObject({
       users: 2,
+      usersByLocale: { fi: 0, en: 0, sv: 0, none: 2 },
       newUsers7: 2,
       activeUsers7: 1,
       drinks: 1,

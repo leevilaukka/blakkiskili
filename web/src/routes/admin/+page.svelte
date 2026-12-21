@@ -321,6 +321,7 @@
             <h2 class="flex items-center gap-2">{b.title}</h2>
             <div class={stats}>
               <Stat label={b.users} value={n.format(view.bot.users)} />
+              <Stat label={b.users_by_language} value={n.format(view.bot.usersByLocale.fi)} sub={fill(b.users_by_language_sub, { en: n.format(view.bot.usersByLocale.en), sv: n.format(view.bot.usersByLocale.sv), none: n.format(view.bot.usersByLocale.none) })} />
               <Stat label={b.new_users7} value={n.format(view.bot.newUsers7)} sub={fill(T.admin.d30_n, { n: n.format(view.bot.newUsers30) })} />
               <Stat label={b.active_users7} value={n.format(view.bot.activeUsers7)} sub={fill(b.active_users30, { n: n.format(view.bot.activeUsers30) })} />
               <Stat label={b.groups} value={n.format(view.bot.groups)} sub={fill(b.groups_split, { telegram: n.format(view.bot.telegramGroups), discord: n.format(view.bot.discordGroups), web: n.format(view.web.webGroups) })} />

@@ -166,6 +166,7 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
       now: now(),
       bot: {
         users: g.users,
+        usersByLocale: g.usersByLocale,
         newUsers7: g.newUsers7,
         newUsers30: g.newUsers30,
         activeUsers7: g.activeUsers7,

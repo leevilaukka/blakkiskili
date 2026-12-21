@@ -32,6 +32,8 @@ const fi = {
   bot: {
     title: "Botin käyttö",
     users: "Käyttäjätilit",
+    users_by_language: "Suomenkielisiä tilejä",
+    users_by_language_sub: "englanti {en} · ruotsi {sv} · ei valittu {none}",
     new_users7: "Uusia tilejä · 7 vrk",
     active_users7: "Aktiivisia käyttäjiä · 7 vrk",
     active_users30: "Juoman kirjanneet · 30 vrk: {n}",
@@ -377,6 +379,8 @@ const en: typeof fi = {
   bot: {
     title: "Bot usage",
     users: "User accounts",
+    users_by_language: "Finnish accounts",
+    users_by_language_sub: "English {en} · Swedish {sv} · not chosen {none}",
     new_users7: "New accounts · 7 d",
     active_users7: "Active users · 7 d",
     active_users30: "Logged a drink · 30 d: {n}",

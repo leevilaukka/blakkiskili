@@ -1040,10 +1040,19 @@ export interface AdminAppUsage {
 }
 
 /** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
+/** Accounts per bot language; `none`: not chosen. */
+export interface AdminLocaleCounts {
+  fi: number;
+  en: number;
+  sv: number;
+  none: number;
+}
+
 export interface AdminView {
   now: number;
   bot: {
     users: number;
+    usersByLocale: AdminLocaleCounts;
     newUsers7: number;
     newUsers30: number;
     activeUsers7: number;
