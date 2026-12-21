@@ -468,6 +468,17 @@ export interface ImportOutcome {
   message: string;
 }
 
+/**
+ * POST /api/account/import-zip: what happened to each CSV file in a zip (the site's CSV export),
+ * by its path in the zip. A zip that can't be read or holds nothing to import has no files, only
+ * the message.
+ */
+export interface ImportZipOutcome {
+  ok: boolean;
+  message?: string;
+  files: (ImportOutcome & { name: string })[];
+}
+
 
 // ---------- barcodes ----------
 

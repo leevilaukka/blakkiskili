@@ -2,8 +2,9 @@
 
 import { importResultText } from "../../bot/context.ts";
 import { checkMix, MAX_MIXES } from "../../lib/mix.ts";
-import type { ImportOutcome, LocalDrink, LocalImportResult } from "../../../shared/api.ts";
+import type { ImportOutcome, ImportZipOutcome, LocalDrink, LocalImportResult } from "../../../shared/api.ts";
 import { isAlkoProductId } from "../../lib/servings.ts";
+import { S } from "../../strings.ts";
 import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Handler, Routes } from "./context.ts";
@@ -103,6 +104,23 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         const result = services.importer.import(text, id, c.user.name);
         // Importing user.csv may change the name or body data; the open pages follow.
         return json({ ok: result.ok, message: importResultText(result) } satisfies ImportOutcome);
+      }),
+    },
+
+    // The CSV export's zip (or any zip of those files), as the raw bytes. Its declared sizes are
+    // checked before it is unpacked (importer.ts, IMPORT_ZIP_LIMITS).
+    "/api/account/import-zip": {
+      POST: user(async (c) => {
+        const length = Number(c.req.headers.get("content-length") ?? 0);
+        if (length > MAX_IMPORT_BYTES) return fail(413, "too_big");
+        const bytes = await c.req.bytes();
+        if (bytes.length > MAX_IMPORT_BYTES) return fail(413, "too_big");
+        const id = telegramId(c.user.id);
+        if (id === null) return fail(409, "no_telegram");
+        const result = await services.importer.importZip(bytes, id, c.user.name);
+        if (!result.ok) return json({ ok: false, message: S.import[result.reason], files: [] } satisfies ImportZipOutcome);
+        const files = result.files.map((f) => ({ name: f.name, ok: f.result.ok, message: importResultText(f.result) }));
+        return json({ ok: files.every((f) => f.ok), files } satisfies ImportZipOutcome);
       }),
     },
 

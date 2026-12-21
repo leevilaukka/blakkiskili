@@ -18,6 +18,49 @@ export type ImportResult =
   | { ok: true; kind: "groups"; groups: number }
   | { ok: false; reason: "unknown_format" | "not_yours" | "empty" | "invalid_profile" | "no_account" | "parse_error" | "too_big" | "barcodes" | "reports" };
 
+export type ZipImportResult =
+  | { ok: true; files: { name: string; result: ImportResult }[] }
+  | { ok: false; reason: "bad_zip" | "too_big" | "nothing_to_import" };
+
+/** An imported zip (the site's CSV export), checked before anything in it is unpacked. */
+export const IMPORT_ZIP_LIMITS = { maxEntries: 32, maxEntryBytes: 10 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024 };
+
+/**
+ * The entries of a zip as its central directory declares them, or null if it isn't a zip we read
+ * (not a zip, ZIP64, malformed). Bun.Archive unpacks every entry at once, so these sizes are
+ * checked first: it refuses an entry that inflates past its declared size or whose local header
+ * says otherwise, so they bound what an upload can take.
+ */
+export function zipDirectory(bytes: Uint8Array): { name: string; size: number }[] | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const n = bytes.length;
+  let end = -1;
+  // The end record is the last 22 bytes, unless an archive comment (at most 64 KiB) follows it.
+  for (let i = n - 22; i >= Math.max(0, n - 22 - 0xffff); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return null;
+  const count = view.getUint16(end + 10, true);
+  const size = view.getUint32(end + 12, true);
+  const offset = view.getUint32(end + 16, true);
+  if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff || offset + size > end) return null;
+  const entries: { name: string; size: number }[] = [];
+  let at = offset;
+  for (let k = 0; k < count; k++) {
+    if (at + 46 > offset + size || view.getUint32(at, true) !== 0x02014b50) return null;
+    const declared = view.getUint32(at + 24, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const next = at + 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    if (declared === 0xffffffff || next > offset + size) return null; // 0xffffffff: the size is in a ZIP64 field
+    entries.push({ name: new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength)), size: declared });
+    at = next;
+  }
+  return at === offset + size ? entries : null;
+}
+
 export function detectKind(columns: readonly string[]): CsvKind | null {
   const has = (...c: string[]) => c.every((x) => columns.includes(x));
   if (has("userid", "nick", "weight", "gender", "height")) return "user";
@@ -74,6 +117,46 @@ export class Importer {
     const accountId = this.identities.accountOf(this.identities.key(ref));
     if (!accountId) return { ok: false, reason: "no_account" };
     return kind === "drinks" ? this.importDrinks(parsed.rows, accountId) : this.importGroups(parsed.rows, accountId);
+  }
+
+  /**
+   * A zip of CSV files, such as the site's CSV export: user.csv, drinks.csv and groups.csv are
+   * imported in that order (user.csv can create the account the others need). The export's other
+   * files (barcodes, calibration, product reports) can't be imported and are passed over.
+   */
+  async importZip(bytes: Uint8Array, telegramUserId: number, fallbackName: string): Promise<ZipImportResult> {
+    const directory = zipDirectory(bytes);
+    if (!directory) return { ok: false, reason: "bad_zip" };
+    const limits = IMPORT_ZIP_LIMITS;
+    const total = directory.reduce((sum, e) => sum + e.size, 0);
+    if (directory.length > limits.maxEntries || total > limits.maxTotalBytes || directory.some((e) => e.size > limits.maxEntryBytes)) {
+      return { ok: false, reason: "too_big" };
+    }
+    let entries: Map<string, File>;
+    try {
+      entries = await new Bun.Archive(bytes, { format: "zip" }).files();
+    } catch {
+      return { ok: false, reason: "bad_zip" };
+    }
+    const order: Record<CsvKind, number> = { user: 0, drinks: 1, groups: 2 };
+    const csvs: { name: string; text: string; kind: CsvKind }[] = [];
+    for (const [path, file] of entries) {
+      const base = path.slice(path.lastIndexOf("/") + 1);
+      // macOS adds __MACOSX/ and ._ files when it zips a folder again.
+      if (path.startsWith("__MACOSX/") || base.startsWith("._") || !base.toLowerCase().endsWith(".csv")) continue;
+      const text = await file.text();
+      const kind = this.peek(text);
+      if (kind) csvs.push({ name: path, text, kind });
+    }
+    csvs.sort((a, b) => order[a.kind] - order[b.kind]);
+    const files: { name: string; result: ImportResult }[] = [];
+    for (const c of csvs) {
+      const result = this.import(c.text, telegramUserId, fallbackName);
+      // The export always has groups.csv, often with no rows: nothing to say about it.
+      if (!result.ok && result.reason === "empty") continue;
+      files.push({ name: c.name, result });
+    }
+    return files.length ? { ok: true, files } : { ok: false, reason: "nothing_to_import" };
   }
 
   private importUser(row: CsvRow, ref: IdentityRef, fallbackName: string): ImportResult {

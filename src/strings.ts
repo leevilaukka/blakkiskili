@@ -502,6 +502,8 @@ const FI = {
     barcodes: "barcodes.csv:tä ei tarvitse tuoda: lisäämäsi viivakoodituotteet ovat jo botissa kaikkien käytössä.",
     reports: "product_reports.csv:tä ei voi tuoda: se listaa vain virheilmoitukset, joita ylläpitäjät eivät ole vielä käsitelleet.",
     too_big: "Tiedosto on liian suuri.",
+    bad_zip: "Zip-paketti ei auennut. Onko se ehjä?",
+    nothing_to_import: "Paketissa ei ollut tuotavia tiedostoja (user.csv, drinks.csv tai groups.csv).",
   },
 
   help: {

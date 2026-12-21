@@ -103,7 +103,7 @@ export default messages(
     download: "Lataa tietoni",
     import: "Tuo tietoja",
     import_html:
-      "Valitse tiedostot <code>user.csv</code>, <code>drinks.csv</code> ja halutessasi <code>groups.csv</code>. Tiedostot käyvät vain sille Telegram-tilille, jolla ne on ladattu. user.csv päivittää myös painon, pituuden ja sukupuolen. Tuotuja juomia ei lisätä kahdesti.",
+      "Valitse tiedostot <code>user.csv</code>, <code>drinks.csv</code> ja halutessasi <code>groups.csv</code>, tai yllä ladattu zip-paketti sellaisenaan. Tiedostot käyvät vain sille Telegram-tilille, jolla ne on ladattu. user.csv päivittää myös painon, pituuden ja sukupuolen. Tuotuja juomia ei lisätä kahdesti.",
     choose_files: "Valitse tiedostot",
     delete_local: "Poistaa tältä laitteelta kaikki tiedot: juomat, suosikit ja kehon tiedot. Sitä ei voi perua.",
     delete_account: "Tunnuksen poistaminen poistaa kaiken sinuun liittyvän tiedon heti: juomat, suosikit, ryhmäjäsenyydet ja kirjautumiset. Sitä ei voi perua. Lataa tietosi ensin talteen, jos haluat pitää ne.",
@@ -210,7 +210,7 @@ export default messages(
     download: "Download my data",
     import: "Import data",
     import_html:
-      "Choose the files <code>user.csv</code>, <code>drinks.csv</code> and, if you like, <code>groups.csv</code>. The files work only for the Telegram account they were downloaded with. user.csv also updates your weight, height and sex. Imported drinks aren't added twice.",
+      "Choose the files <code>user.csv</code>, <code>drinks.csv</code> and, if you like, <code>groups.csv</code>, or the zip downloaded above as it is. The files work only for the Telegram account they were downloaded with. user.csv also updates your weight, height and sex. Imported drinks aren't added twice.",
     choose_files: "Choose files",
     delete_local: "Deletes all the data on this device: drinks, favourites and body details. It can't be undone.",
     delete_account: "Deleting your account deletes everything about you at once: drinks, favourites, group memberships and sign-ins. It can't be undone. Download your data first if you want to keep it.",

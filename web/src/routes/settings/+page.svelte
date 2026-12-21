@@ -303,6 +303,8 @@
   let deleteBusy = $state(false);
   let deleteError = $state("");
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+  // The site's CSV export comes as a zip, which can be imported as it is.
+  const isZip = (f: File) => f.name.toLowerCase().endsWith(".zip") || f.type === "application/zip";
 
   async function download() {
     exportBusy = true;
@@ -368,8 +370,10 @@
   });
 
   async function importList(chosen: File[]) {
-    // user.csv first: it can create or update the body data the others are checked against.
-    const files = [...chosen].sort((a, b) => Number(b.name.startsWith("user")) - Number(a.name.startsWith("user")));
+    // user.csv (or a zip, which holds one) first: it can create or update the body data the
+    // others are checked against.
+    const first = (f: File) => f.name.startsWith("user") || isZip(f);
+    const files = [...chosen].sort((a, b) => Number(first(b)) - Number(first(a)));
     if (!files.length || importBusy) return;
     importBusy = true;
     dataError = "";
@@ -378,6 +382,13 @@
       for (const file of files) {
         if (file.size > MAX_IMPORT_BYTES) {
           importResults = [...importResults, { name: file.name, ok: false, message: T.settings.too_big }];
+          continue;
+        }
+        if (isZip(file)) {
+          // One line per CSV file in it, or one for the zip when it couldn't be imported at all.
+          const r = await api.importZip(file);
+          const lines = r.files.length ? r.files.map((f) => ({ ...f, name: `${f.name} (${file.name})` })) : [{ name: file.name, ok: r.ok, message: r.message ?? "" }];
+          importResults = [...importResults, ...lines];
           continue;
         }
         const r = await api.importFile(await file.text());
@@ -682,7 +693,7 @@
           >
             <Icon name="upload" /> {T.settings.choose_files}
             <!-- The real input stays in the page for keyboards and screen readers, but invisible. -->
-            <input class="absolute inset-0 size-full cursor-[inherit] opacity-0" type="file" accept=".csv,text/csv" multiple disabled={importBusy || !me.telegram} onchange={importFiles} />
+            <input class="absolute inset-0 size-full cursor-[inherit] opacity-0" type="file" accept=".csv,text/csv,.zip,application/zip" multiple disabled={importBusy || !me.telegram} onchange={importFiles} />
           </label>
           {#if importResults.length}
             <ul class="mt-3" aria-live="polite">

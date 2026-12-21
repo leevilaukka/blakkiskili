@@ -34,7 +34,8 @@ export function serveTestApp(opts: WebAppOptions) {
     const url = new URL(req.url);
     const headers = new Headers(req.headers);
     headers.set("cf-connecting-ip", ip);
-    const body = req.body && req.method !== "GET" && req.method !== "HEAD" ? await req.text() : undefined;
+    // As bytes: a text round trip would mangle a binary body (an imported zip).
+    const body = req.body && req.method !== "GET" && req.method !== "HEAD" ? await req.bytes() : undefined;
     return fetch(`http://127.0.0.1:${server.port}${url.pathname}${url.search}`, { method: req.method, headers, body, redirect: "manual" });
   };
   return Object.assign(call, {

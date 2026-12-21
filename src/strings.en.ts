@@ -425,6 +425,8 @@ export const EN: Strings = {
     barcodes: "No need to import barcodes.csv: the barcode products you added are already in the bot for everyone.",
     reports: "product_reports.csv can't be imported: it only lists the error reports the admins haven't handled yet.",
     too_big: "The file is too big.",
+    bad_zip: "The zip archive couldn't be opened. Is it intact?",
+    nothing_to_import: "The archive had no files to import (user.csv, drinks.csv or groups.csv).",
   },
 
   help: {

@@ -29,6 +29,7 @@ import type {
   DrinkLog,
   Favorites,
   ImportOutcome,
+  ImportZipOutcome,
   GroupSummary,
   GroupView,
   AssignableRole,
@@ -103,6 +104,13 @@ async function postText<T>(path: string, text: string): Promise<T> {
   return (await res.json().catch(() => ({}))) as T;
 }
 
+/** POST of a file as it is (an imported zip). */
+async function postFile<T>(path: string, file: Blob): Promise<T> {
+  const res = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/zip", "x-kili": "1" }, body: file });
+  if (!res.ok) throw await responseError(res);
+  return (await res.json().catch(() => ({}))) as T;
+}
+
 // The same for everyone and fixed until a deploy (which the update banner tells of), and several
 // pages ask for it: one answer per page load, asked again only after a failure.
 let config: Promise<Config> | null = null;
@@ -124,6 +132,7 @@ const server = {
   rateNight: (night: string, rating: HangoverRating) => request<{ ok: true }>("PUT", `/api/hangovers/${night}`, { rating }),
   unrateNight: (night: string) => request<{ ok: true }>("DELETE", `/api/hangovers/${night}`),
   importFile: (text: string) => postText<ImportOutcome>("/api/account/import", text),
+  importZip: (file: Blob) => postFile<ImportZipOutcome>("/api/account/import-zip", file),
   deleteAccount: () => request<{ ok: true }>("DELETE", "/api/account", { confirm: true }),
   me: () => request<Me>("GET", "/api/me"),
   patchMe: (changes: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender" | "locale" | "announcementMessages">>) => request<Me>("PATCH", "/api/me", changes),

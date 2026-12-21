@@ -6,6 +6,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { docsByLocale } from "../src/bot/context.ts";
 import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
+import { IMPORT_ZIP_LIMITS, zipDirectory } from "../src/services/importer.ts";
+import { S } from "../src/strings.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { contentSecurityPolicy, inlineScriptHashes, StaticSite } from "../src/server/static.ts";
 import { LOGIN_MAX_AGE_S, MINI_APP_MAX_AGE_S, verifyMiniAppInitData, verifyTelegramLogin } from "../src/server/telegram.ts";
@@ -74,13 +76,13 @@ function world(
     `__Host-kili=${w.services.webSessions.createSession(accountId, identityId).sessionToken}`;
   /** A session signed in with Telegram user `telegramId` (as the widget and /web links make them). */
   const telegramCookie = (accountId: string, telegramId: number) => cookieOf(accountId, w.services.identities.key(tg(telegramId)));
-  const call = (method: string, path: string, opts: { cookie?: string; body?: unknown; text?: string; origin?: string | null; csrf?: boolean; ip?: string } = {}) => {
+  const call = (method: string, path: string, opts: { cookie?: string; body?: unknown; text?: string; bytes?: Uint8Array; origin?: string | null; csrf?: boolean; ip?: string } = {}) => {
     const headers: Record<string, string> = {};
     if (opts.cookie) headers.cookie = opts.cookie;
     if (opts.origin !== null && method !== "GET") headers.origin = opts.origin ?? ORIGIN;
     if (opts.csrf !== false && method !== "GET") headers["x-kili"] = "1";
     return app(
-      new Request(`${ORIGIN}${path}`, { method, headers, body: opts.text ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)) }),
+      new Request(`${ORIGIN}${path}`, { method, headers, body: opts.bytes ?? opts.text ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)) }),
       opts.ip ?? "1.2.3.4",
     );
   };
@@ -1570,6 +1572,55 @@ describe("API: the account's data", () => {
     expect(back.ok).toBe(true);
     expect(back.message).toContain("1 oli jo tallessa");
     expect(services.drinks.since(alice.id, 0)).toHaveLength(1);
+  });
+
+  test("the export's zip imports as it is: user.csv first, the files that can't be imported passed over", async () => {
+    const { call, alice, cookieOf, services } = world();
+    const cookie = cookieOf(alice.id);
+    await call("POST", "/api/drinks", { cookie, body: { kind: "preset", id: "b33a" } });
+    const exported = await (await call("GET", "/api/account/export", { cookie })).bytes();
+    const drink = services.drinks.since(alice.id, 0)[0]!;
+    services.drinks.delete(alice.id, drink.id);
+
+    // Listed with drinks.csv before user.csv: the import still takes user.csv first.
+    const files = await unzip(exported);
+    const reordered = await new Bun.Archive({ "drinks.csv": files["drinks.csv"]!, "groups.csv": files["groups.csv"]!, "user.csv": files["user.csv"]!, "notes.txt": "x" }, { format: "zip" }).bytes();
+    for (const zip of [exported, reordered]) {
+      services.drinks.delete(alice.id, services.drinks.since(alice.id, 0)[0]?.id ?? -1);
+      const r = (await (await call("POST", "/api/account/import-zip", { cookie, bytes: zip })).json()) as any;
+      expect(r.ok).toBe(true);
+      // groups.csv has no rows: nothing is said about it.
+      expect(r.files.map((f: any) => f.name)).toEqual(["user.csv", "drinks.csv"]);
+      expect(r.files[1].message).toContain("1 juomaa lisätty");
+      expect(services.drinks.since(alice.id, 0)).toHaveLength(1);
+    }
+  });
+
+  test("a zip is checked before it is unpacked: too big, not a zip, lying sizes, nothing to import", async () => {
+    const { call, alice, cookieOf, services } = world();
+    const cookie = cookieOf(alice.id);
+    const importZip = async (bytes: Uint8Array) => (await (await call("POST", "/api/account/import-zip", { cookie, bytes })).json()) as any;
+    const zipOf = (files: Record<string, string | Uint8Array>) => new Bun.Archive(files, { format: "zip" }).bytes();
+
+    // 11 MiB of zeros packs into a few kilobytes; its declared size gives it away.
+    const bomb = await zipOf({ "drinks.csv": new Uint8Array(11 * 1024 * 1024) });
+    expect(bomb.length).toBeLessThan(100_000);
+    expect(await importZip(bomb)).toEqual({ ok: false, message: "Tiedosto on liian suuri.", files: [] });
+    const many = await zipOf(Object.fromEntries(Array.from({ length: IMPORT_ZIP_LIMITS.maxEntries + 1 }, (_, i) => [`${i}.csv`, "a\n"])));
+    expect((await importZip(many)).message).toBe("Tiedosto on liian suuri.");
+
+    // A declared size smaller than the data: Bun.Archive refuses it rather than unpack it.
+    const honest = await zipOf({ "drinks.csv": "x".repeat(5000) });
+    const lying = new Uint8Array(honest);
+    const view = new DataView(lying.buffer);
+    for (let i = 0; i < lying.length - 4; i++) if ([0x04034b50, 0x02014b50].includes(view.getUint32(i, true))) view.setUint32(i + (view.getUint32(i, true) === 0x04034b50 ? 22 : 24), 10, true);
+    expect(zipDirectory(lying)).toEqual([{ name: "drinks.csv", size: 10 }]);
+    expect((await importZip(lying)).message).toBe(S.import.bad_zip);
+
+    expect(zipDirectory(new TextEncoder().encode("userid,alcohol,created\n"))).toBeNull();
+    expect((await importZip(new TextEncoder().encode("userid,alcohol,created\n"))).message).toBe(S.import.bad_zip);
+    expect((await importZip(await zipOf({ "barcodes.csv": "ean,kind,name,size_l,abv\n1,olut,x,0.33,4.7\n", "readme.txt": "hi" }))).message).toBe(S.import.nothing_to_import);
+    expect(services.drinks.since(alice.id, 0)).toHaveLength(0);
   });
 
   test("in the Mini App a POST holds the file for Telegram's downloader, a few minutes and without a cookie", async () => {
