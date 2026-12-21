@@ -19,8 +19,11 @@ RUN bun run build
 # The bot compiled ahead of time (`bun compile`) into one executable, which starts on a third of
 # the CPU and runs in about half the memory of `bun src/index.ts`. AoT builds only for the machine
 # it runs on, so this stage runs on the image's platform. The compiler type checks, so it needs
-# the dev dependencies too. The arm64 image (built under QEMU in CI) gets a plain executable
-# instead (`--no-aot`): the same program, run by the JIT as from source.
+# the dev dependencies too.
+# resvg (a native addon) stays out of the executable and loads from node_modules: an embedded
+# addon is written to /tmp before it is loaded, and the container's /tmp is noexec
+# (docker-compose.yml), so the bot would not start. --aot-allow-code-from-disk lets it load.
+# The arm64 image (built under QEMU in CI) isn't compiled: its /app/kili runs the source.
 FROM oven/bun:1.5-alpine AS build
 ARG TARGETARCH
 WORKDIR /app
@@ -28,7 +31,11 @@ COPY package.json bun.lock tsconfig.json ./
 RUN bun install --frozen-lockfile
 COPY src ./src
 COPY shared ./shared
-RUN bun compile $([ "$TARGETARCH" = arm64 ] && echo --no-aot) src/index.ts --outfile /app/kili
+RUN if [ "$TARGETARCH" = arm64 ]; then \
+      printf '#!/bin/sh\nexec bun /app/src/index.ts "$@"\n' > /app/kili && chmod +x /app/kili; \
+    else \
+      bun compile --aot-allow-code-from-disk --external @resvg/resvg-js src/index.ts --outfile /app/kili; \
+    fi
 
 FROM oven/bun:1.5-alpine
 WORKDIR /app
