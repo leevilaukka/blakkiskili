@@ -200,7 +200,7 @@
   {/if}
 {/snippet}
 
-<svelte:head><title>{T.auth.title} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.auth.page_title}</title></svelte:head>
 <svelte:window onhashchange={onHashChange} />
 <svelte:document onvisibilitychange={onVisible} />
 

@@ -29,7 +29,7 @@ afterEach(() => {
   for (const f of cleanup.splice(0)) f();
 });
 
-function world() {
+function world({ indexable = true } = {}) {
   const w = setup();
   const user = (id: number, name: string) => w.services.accounts.register(tg(id), { name, weight: 75, height: 178, gender: "mies" }).profile;
   const alice = user(1, "alice");
@@ -41,7 +41,7 @@ function world() {
 
   const dir = mkdtempSync(join(tmpdir(), "kili-og-"));
   writeFileSync(join(dir, "index.html"), SHELL);
-  const app = createWebApp({ services: w.services, botToken: "1:x", botUsername: "b", origin: ORIGIN });
+  const app = createWebApp({ services: w.services, botToken: "1:x", botUsername: "b", origin: ORIGIN, indexable });
   const server = serveWebApp(app, { port: 0, site: new StaticSite(dir, app.meta) });
   cleanup.push(() => {
     app.close();
@@ -118,11 +118,60 @@ describe("link previews", () => {
     const w = world();
     expect((await w.tags("/terms"))["og:title"]).toBe("Käyttöehdot · Bläkkiskili");
     expect((await w.tags("/privacy"))["og:title"]).toBe("Tietosuoja · Bläkkiskili");
-    for (const path of [`/groups/${w.group.id}`, "/screen", "/", "/logbook"]) {
+    expect((await w.tags("/"))["og:title"]).toBe("Bläkkiskili – promillearvio ja juomapäiväkirja");
+    for (const path of [`/groups/${w.group.id}`, "/screen", "/logbook"]) {
       const t = await w.tags(path);
       expect({ path, title: t["og:title"], image: t["og:image"] }).toEqual({ path, title: "Bläkkiskili", image: `${ORIGIN}/api/og/site` });
     }
     expect(isPng(await (await w.get("/api/og/site")).arrayBuffer())).toBe(true);
+  });
+
+  test("search engines: only the public pages are indexed, with a canonical link; private ones say noindex", async () => {
+    const w = world();
+    for (const path of ["/", "/login", "/help", "/terms", "/privacy"]) {
+      const html = await (await w.get(path)).text();
+      expect({ path, robots: (await w.tags(path))["robots"] }).toEqual({ path, robots: "index, follow, max-image-preview:large" });
+      expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${path}" />`);
+      expect(html.match(/name="robots"/g)).toHaveLength(1);
+    }
+    for (const path of [`/groups/${w.group.id}`, "/screen", "/logbook", `/liity/${w.jam.code}`, "/settings", "/help/", "/login/x"]) {
+      const html = await (await w.get(path)).text();
+      expect({ path, robots: (await w.tags(path))["robots"] }).toEqual({ path, robots: "noindex" });
+      expect(html).not.toContain("canonical");
+    }
+    expect((await w.tags("/privacy"))["description"]).toContain("tallentaa");
+  });
+
+  test("the front page names the site for search results (JSON-LD), and the script hashes don't change", async () => {
+    const w = world();
+    const res = await w.get("/login");
+    const html = await res.text();
+    const m = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html);
+    expect(JSON.parse(m![1]!)).toMatchObject({ "@type": "WebSite", name: "Bläkkiskili", url: `${ORIGIN}/` });
+    expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(inlineScriptHashes(SHELL)));
+    expect(await (await w.get("/help")).text()).not.toContain("ld+json");
+  });
+
+  test("robots.txt and the sitemap list the public pages; the API is noindex, the cards aren't", async () => {
+    const w = world();
+    const robots = await w.get("/robots.txt");
+    expect(robots.headers.get("content-type")).toStartWith("text/plain");
+    expect(await robots.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+    const sitemap = await w.get("/sitemap.xml");
+    expect(sitemap.headers.get("content-type")).toStartWith("application/xml");
+    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy"].map((p) => `${ORIGIN}${p}`));
+    expect((await w.get("/api/me")).headers.get("x-robots-tag")).toBe("noindex");
+    expect((await w.get("/api/nothing")).headers.get("x-robots-tag")).toBeNull(); // the fallback isn't wrapped; it is a 404 anyway
+    expect((await w.get("/api/og/site")).headers.get("x-robots-tag")).toBeNull();
+  });
+
+  test("a server that isn't production (WEB_APP_LABEL) stays out of search", async () => {
+    const w = world({ indexable: false });
+    expect(await (await w.get("/robots.txt")).text()).toBe("User-agent: *\nDisallow: /\n");
+    expect((await w.get("/sitemap.xml")).status).toBe(404);
+    for (const path of ["/", "/login", "/help"]) expect((await w.tags(path))["robots"]).toBe("noindex");
+    expect(await (await w.get("/login")).text()).not.toContain("canonical");
   });
 
   test("cards are rate limited per address", async () => {
@@ -141,7 +190,7 @@ describe("helpers", () => {
   });
 
   test("withMeta replaces the tags and escapes", () => {
-    const html = withMeta(SHELL, { title: 'a"<b>', description: "d", url: "u", image: "i", imageWidth: 1, imageHeight: 2, imageAlt: "x" });
+    const html = withMeta(SHELL, { title: 'a"<b>', description: "d", url: "u", image: "i", imageWidth: 1, imageHeight: 2, imageAlt: "x", index: false });
     expect(html).toContain('<meta property="og:title" content="a&quot;&lt;b&gt;" />');
     expect(html).toContain("<title>a&quot;&lt;b&gt;</title>");
     expect(html.match(/og:image"/g)).toHaveLength(1);

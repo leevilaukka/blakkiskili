@@ -7,6 +7,7 @@
          interactive-widget: on Android the keyboard shortens the page, so a sheet with a text field
          rises above it instead of under it (#lib/keyboard.ts hides the tab bar meanwhile). -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- the server replaces it per page (src/server/api/og.ts): only the public pages are indexed -->
     <meta name="robots" content="noindex" />
     <!-- the browser bar matches the header -->
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -40,12 +41,14 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bläkkiskili" />
     <meta property="og:locale" content="fi_FI" />
+    <meta property="og:locale:alternate" content="en_GB" />
     <meta property="og:title" content="Bläkkiskili" />
     <meta property="og:description" content="Promillearvio, juomapäiväkirja ja ryhmät. Telegramissa, Discordissa ja verkossa." />
     <meta property="og:url" content="https://blakkiskili.party/" />
     <meta property="og:image" content="https://blakkiskili.party/api/og/site" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Bläkkiskili" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="description" content="Promillearvio, juomapäiväkirja ja ryhmät. Telegramissa, Discordissa ja verkossa." />
     <link rel="icon" href="%sveltekit.assets%/favicon.png" type="image/png" />

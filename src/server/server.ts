@@ -105,6 +105,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     docs: docsByLocale(config),
     auth: config.auth,
     ogBackground: readOgBackground(config.web.distDir),
+    indexable: !config.web.appLabel,
     pushPublicKey,
     castAppId: config.web.castAppId,
     version: config.version,

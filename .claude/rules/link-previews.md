@@ -12,3 +12,9 @@ paths:
 - Crawlers don't run the SPA, so `StaticSite` writes each page's Open Graph tags into index.html (`withMeta`, given `app.meta`), and `/api/og/*` draws 1200×630 cards with resvg (`src/server/ogimage.ts`: text over the build's `og-background.jpg`, made by `scripts/og-background.sh` from `deploy/miniapp/logo-512.webp`; text stays left of the goat).
 - Only `/liity/<code>` (what its page shows anyone with the link; Discord also gets it as a Components V2 card, `PageMeta.discordEmbed`, a `discord:component-embed` JSON block of at most 3000 bytes) and `/help`, `/terms`, `/privacy` get their own; group pages, screens and personal pages keep the site's card on purpose.
 - Keep any new preview to what the page already shows without signing in.
+
+# Search engines
+
+- Only the pages anyone sees signed out are indexed: `PUBLIC_PAGES` in `og.ts` (`/`, `/login`, `/help`, `/terms`, `/privacy`), each with its own title and description; `withMeta` gives them `robots: index` and a canonical link, every other page `noindex` (`app.html`'s own `noindex` is the fallback when no meta is written). `/` sends signed-out visitors to `/login`, so the sitemap leaves it out; both carry the WebSite JSON-LD that gives search results the site's name.
+- `/robots.txt` and `/sitemap.xml` come from `og.ts`. robots.txt blocks nothing on production: Googlebot must fetch `/api` to draw a page (a blocked `/api/me` reads as offline, not signed out), so the API's answers carry `x-robots-tag: noindex` instead (`app.ts`), except the cards.
+- Only production is indexed (`WebAppOptions.indexable`, off when `WEB_APP_LABEL` is set): a labelled server's robots.txt disallows everything, it has no sitemap, and every page is `noindex`.

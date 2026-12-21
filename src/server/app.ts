@@ -124,7 +124,11 @@ export function createWebApp(opts: WebAppOptions) {
     (h: Handler, where: string): BunHandler =>
     async (req, server) => {
       try {
-        return withSecurityHeaders(await sameOrigin(h)(new Ctx(api, req, server)));
+        const res = withSecurityHeaders(await sameOrigin(h)(new Ctx(api, req, server)));
+        // The API's answers are never search results (crawlers may still fetch them to draw a page);
+        // the link preview cards may show up in image search.
+        if (/^\w+ \/api\/(?!og\/)/.test(where)) res.headers.set("x-robots-tag", "noindex");
+        return res;
       } catch (e) {
         if (opts.errors) opts.errors.report("web", e, where);
         else console.error(`Web request failed (${where}):`, describeError(e));

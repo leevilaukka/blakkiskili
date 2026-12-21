@@ -85,6 +85,8 @@ export interface WebAppOptions {
   githubFetch?: typeof fetch;
   /** The background of link preview cards (og-background.jpg, api/og.ts); plain red without it. */
   ogBackground?: Uint8Array;
+  /** Search engines may index the public pages (api/og.ts): production only, not a labelled server (WEB_APP_LABEL). */
+  indexable?: boolean;
   /** Web Push's VAPID public key (Config.web.push); undefined when Web Push is off. */
   pushPublicKey?: string;
   /** The Google Cast receiver's application id (Config.web.castAppId); undefined when casting is off. */

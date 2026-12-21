@@ -105,6 +105,10 @@ export interface PageMeta {
   imageWidth: number;
   imageHeight: number;
   imageAlt: string;
+  /** Search engines may index it: a robots tag says so either way, and an indexed page names its canonical URL. */
+  index: boolean;
+  /** schema.org JSON-LD for search engines (the front page's WebSite). */
+  structuredData?: Record<string, unknown>;
   /**
    * Discord's link preview drawn as a Components V2 container (Discord's "component embeds"):
    * one Container of text, media and link buttons. Discord falls back to the Open Graph tags.
@@ -118,18 +122,23 @@ const DISCORD_EMBED_MAX_BYTES = 3000;
 /** The component embed's script element, or "" when there is none or it is too big for Discord. */
 function discordEmbedTag(component: Record<string, unknown> | undefined): string {
   if (!component) return "";
-  // A data block: never run, so the CSP's script hashes don't concern it. "<" can't end it early.
-  const json = JSON.stringify({ component }).replace(/</g, "\\u003c");
+  const tag = jsonBlock('id="discord:component-embed" type="application/json"', { component });
+  const json = tag.slice(tag.indexOf(">") + 1, -"</script>".length);
   if (new TextEncoder().encode(json).length > DISCORD_EMBED_MAX_BYTES) return "";
-  return `<script id="discord:component-embed" type="application/json">${json}</script>`;
+  return tag;
 }
 
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** index.html with the build's generic preview tags replaced by `meta`'s. */
+/** A JSON data block (never run, so the CSP's script hashes don't concern it); "<" can't end it early. */
+const jsonBlock = (attrs: string, value: unknown) => `<script ${attrs}>${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
+
+/** index.html with the build's generic preview and robots tags replaced by `meta`'s. */
 export function withMeta(html: string, meta: PageMeta): string {
-  const stripped = html.replace(/[ \t]*<meta (?:property="og:(?:title|description|url|image[^"]*)"|name="(?:twitter:card|description)")[^>]*>\n?/g, "");
+  const stripped = html.replace(/[ \t]*<meta (?:property="og:(?:title|description|url|image[^"]*)"|name="(?:twitter:card|description|robots)")[^>]*>\n?/g, "");
   const tags = [
+    `<meta name="robots" content="${meta.index ? "index, follow, max-image-preview:large" : "noindex"}" />`,
+    ...(meta.index ? [`<link rel="canonical" href="${attr(meta.url)}" />`] : []),
     `<meta property="og:title" content="${attr(meta.title)}" />`,
     `<meta property="og:description" content="${attr(meta.description)}" />`,
     `<meta property="og:url" content="${attr(meta.url)}" />`,
@@ -142,7 +151,8 @@ export function withMeta(html: string, meta: PageMeta): string {
   ];
   const title = `<title>${attr(meta.title)}</title>`;
   const discord = discordEmbedTag(meta.discordEmbed);
-  return stripped.replace("</head>", `    ${[...tags, title, ...(discord ? [discord] : [])].join("\n    ")}\n  </head>`);
+  const ld = meta.structuredData ? jsonBlock('type="application/ld+json"', meta.structuredData) : "";
+  return stripped.replace("</head>", `    ${[...tags, title, ...(ld ? [ld] : []), ...(discord ? [discord] : [])].join("\n    ")}\n  </head>`);
 }
 
 export class StaticSite {

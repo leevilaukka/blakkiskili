@@ -9,6 +9,8 @@ export default messages(
     with_passkey: "Pääsyavaimella",
     with_oauth: { discord: "Discordilla", google: "Googlella", microsoft: "Microsoftilla", github: "GitHubilla" },
     title: "Kirjaudu",
+    /** The sign-in page is the site's front page for search engines and visitors: its tab title. */
+    page_title: "Bläkkiskili – promillearvio ja juomapäiväkirja",
     tagline: "Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.",
     signing_in: "Kirjaudutaan…",
     moving: "Kirjaudu tai luo tunnus siirtääksesi tämän laitteen juomat ja suosikit.",
@@ -80,6 +82,7 @@ export default messages(
     with_passkey: "With a passkey",
     with_oauth: { discord: "With Discord", google: "With Google", microsoft: "With Microsoft", github: "With GitHub" },
     title: "Sign in",
+    page_title: "Bläkkiskili – blood alcohol estimate and drink diary",
     tagline: "Permille estimates, tonight's drinks and your group's chart in the browser.",
     signing_in: "Signing in…",
     moving: "Sign in or create an account to move this device's drinks and favourites.",
