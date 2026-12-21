@@ -9,7 +9,7 @@ export type { Locale };
 export const LOCALES: readonly Locale[] = ["fi", "en"];
 
 const KEY = "kili-lang";
-/** A language from an address's ?lang= (a search result, a shared link): this tab's, until a choice. */
+/** A language from an address's ?lang= (a search result, a shared link): this tab's, unless one was chosen. */
 const TAB_KEY = "kili-lang-tab";
 
 /** "fi" or "en" from a URL's ?lang=; null without, or anything else. */
@@ -27,17 +27,28 @@ export function browserLocale(languages: readonly string[]): Locale {
   return languages.length ? "en" : "fi";
 }
 
-function initial(): Locale {
+/** The language chosen in this browser (Settings, or the account's, which the layout saves); null if none. */
+function chosen(): Locale | null {
   try {
-    // ?lang= wins over this browser's choice, in this tab: the address someone followed asked for it.
+    const saved = localStorage.getItem(KEY);
+    if (saved === "fi" || saved === "en") return saved;
+  } catch {}
+  return null;
+}
+
+/**
+ * The language to start in: one chosen in this browser first, so a link or search result in the
+ * other language never overrides it; else the address's ?lang= (kept for this tab), then the
+ * browser's languages. A crawler has no choice saved, so ?lang= decides what it sees.
+ */
+function initial(): Locale {
+  const saved = chosen();
+  if (saved) return saved;
+  try {
     const fromUrl = typeof location === "undefined" ? null : localeOfUrl(new URL(location.href));
     if (fromUrl) sessionStorage.setItem(TAB_KEY, fromUrl);
     const tab = fromUrl ?? sessionStorage.getItem(TAB_KEY);
     if (tab === "fi" || tab === "en") return tab;
-  } catch {}
-  try {
-    const saved = localStorage.getItem(KEY);
-    if (saved === "fi" || saved === "en") return saved;
   } catch {}
   if (typeof navigator === "undefined") return "fi";
   return browserLocale(navigator.languages?.length ? navigator.languages : [navigator.language]);
@@ -65,13 +76,14 @@ export function setLocale(locale: Locale) {
 
 /**
  * An address's ?lang= (the layout calls it after every navigation): the language for this tab,
- * not remembered past it. Returns the address without it, to replace the one shown, or null when
- * it had none. An account's own language (Me.locale) still wins once signed in.
+ * not remembered past it, unless one was chosen in this browser, which always wins (as does an
+ * account's own, Me.locale, once signed in). Returns the address without it, to replace the one
+ * shown, or null when it had none.
  */
 export function takeUrlLocale(url: URL): URL | null {
   if (!url.searchParams.has("lang")) return null;
   const locale = localeOfUrl(url);
-  if (locale) {
+  if (locale && !chosen()) {
     state.current = locale;
     try {
       sessionStorage.setItem(TAB_KEY, locale);
