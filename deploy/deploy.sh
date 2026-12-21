@@ -2,7 +2,7 @@
 # Deploys the latest main on the server: run it as `kili` in ~/blakkiskili (RUNBOOK §5).
 #
 #   deploy/deploy.sh            pull main, wait for CI's image of that commit, restart, check it started
-#   deploy/deploy.sh --build    build the image here instead of waiting for CI
+#   deploy/deploy.sh --build    build the image here instead of waiting for CI (checked as CI checks it)
 #   deploy/deploy.sh --yes      don't ask before deploying
 #   deploy/deploy.sh --auto     unattended, for the kili-deploy timer (deploy/systemd/, RUNBOOK §5)
 #
@@ -165,6 +165,13 @@ git merge --ff-only --quiet "$NEW"
 if [ "$BUILD" = 1 ]; then
   say "Building the image here"
   docker compose build --pull --build-arg GIT_COMMIT="$NEW" kili
+  # CI checks its images the same way before publishing them.
+  say "Checking that it starts as in production"
+  if ! deploy/imagecheck.sh "$IMAGE"; then
+    if [ -n "$CID" ]; then docker tag "$REPO:previous" "$IMAGE"; fi
+    git reset --quiet --keep "$OLD" || true
+    fail "the new image didn't start under docker-compose.yml's restrictions (above). Nothing was restarted; the checkout is back at ${OLD:0:7}."
+  fi
 else
   say "Waiting for CI's image of ${NEW:0:7}"
   deadline=$((SECONDS + WAIT_MINUTES * 60))

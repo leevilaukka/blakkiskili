@@ -1,6 +1,7 @@
 name: Image
 
-# Tests the bot, builds its Docker image on every push and publishes it to GitHub Container
+# Tests the bot, builds its Docker image on every push, checks that the amd64 image starts as
+# production runs it (deploy/imagecheck.sh) and publishes it to GitHub Container
 # Registry. Pull it on the server with:
 #   docker pull ghcr.io/<owner>/blakkiskili:latest
 
@@ -81,6 +82,24 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=Bläkkiskili Telegram bot
+
+      # Before anything is published: the amd64 image (the server's) must start the way production
+      # runs it, under docker-compose.yml's restrictions. A plain test run once passed while the
+      # compiled bot couldn't start there. The push below reuses these layers.
+      - name: Build the amd64 image to check
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: blakkiskili:check
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            GIT_REPO_URL=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+
+      - name: Check that it starts as in production
+        run: deploy/imagecheck.sh blakkiskili:check
 
       - name: Build and push
         uses: docker/build-push-action@v6
