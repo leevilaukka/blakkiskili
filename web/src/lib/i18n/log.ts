@@ -64,7 +64,7 @@ export default messages(
   {
     title: "Drink",
     heading: "Add a drink",
-    intro: "Choose a favourite or a ready drink, search Alko's range by name or barcode, or type your own. The drink is logged at the time you choose, by default right now.",
+    intro: "Choose a favourite or a preset drink, search Alko's range by name or barcode, or type your own. The drink is logged at the time you choose, by default right now.",
     when: "When",
     ago: {
       now: "Now",

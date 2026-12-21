@@ -254,7 +254,7 @@ const sv: typeof fi = {
   group_page: "Gruppens sida",
   qr_label: "QR-kod till gruppens sida",
   shown_to_all: "Namn och promille syns för alla som tittar på den här skärmen.",
-  anonymous_html: "Du kan bli namnlös eller helt utesluten från skärmen genom att skicka <code>/nimeton</code> som privat meddelande till boten eller genom att välja det på gruppens sida ({host}).",
+  anonymous_html: "Du kan visas som namnlös eller döljas helt från skärmen genom att skicka <code>/nimeton</code> som privat meddelande till boten eller genom att välja det på gruppens sida ({host}).",
   auto_update: "Promillevärdena är beräknade uppskattningar. Uppdateras automatiskt.",
   obs: "OBS-inbäddning",
   scroll_title: "Rullar läget av sig självt när det har fler rader än det får plats.",
@@ -281,7 +281,7 @@ const sv: typeof fi = {
     reconnecting: "Anslutningen bröts, försöker igen…",
     add: "Lägg till dryck",
     invite: "Bjud in",
-    footer_html: "Namn och promille syns för alla i den här kanalens aktivitet. Du blir namnlös med kommandot <code>/nimeton</code>. Promillevärdena är beräknade uppskattningar.",
+    footer_html: "Namn och promille syns för alla i den här kanalens aktivitet. Du kan vara anonym med kommandot <code>/nimeton</code>. Promillevärdena är beräknade uppskattningar.",
     expired: "Anslutningen gick ut. Stäng det här och försök igen om en stund.",
     added: "Tillagd: {drink}",
     check_amount: "Kontrollera mängden och procenten.",
@@ -300,7 +300,7 @@ const sv: typeof fi = {
   },
 
   cast_receiver: {
-    anonymous_html: "Du blir namnlös genom att skicka <code>/nimeton</code> som privat meddelande till boten eller på gruppens sida ({host}).",
+    anonymous_html: "Du kan vara anonym genom att skicka <code>/nimeton</code> som privat meddelande till boten eller på gruppens sida ({host}).",
     ended: "Skärmlänken har upphört.",
     off: "Att skicka till skärm är inte i bruk.",
     waiting: "Väntar på något att visa…",

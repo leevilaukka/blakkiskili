@@ -357,7 +357,7 @@ const sv: typeof fi = {
   model_trial: "Din egen modell är på prov. Talen ändras i takt med mätningarna.",
   model_on: "Din egen kalibrerade modell används.",
   at: "{date} kl. {time}",
-  phase: { absorption: "upptas (uppskattningen steg)", elimination: "bryts ned (uppskattningen sjönk)" },
+  phase: { absorption: "upptas (uppskattningen steg)", elimination: "förbränns (uppskattningen sjönk)" },
   readings: (n: number) => (n === 1 ? "1 mätning" : `${n} mätningar`),
   need_min: "{readings}, minst {min} behövs",
   from_n: (n: number) => (n === 1 ? "från 1 mätning" : `från ${n} mätningar`),
@@ -367,8 +367,8 @@ const sv: typeof fi = {
 
   read_first: "Läs det här först",
   limits:
-    "Alkometerns värde är en mätning, Bläkkiskilis tal är en beräknad uppskattning. Ingetdera är blodets verkliga alkoholhalt: konsumentalkometrars noggrannhet varierar, och resultatet påverkas till exempel av kalibreringen, alkohol i munnen (vänta minst 15 minuter efter att du druckit), tidpunkten och din egen kropp. Skillnaden visar bara hur långt talen ligger från varandra, inte vilket som har rätt.",
-  not_driving: "Ingetdera talet visar om du är körduglig.",
+    "Alkometerns värde är en mätning, Bläkkiskilis tal är en beräknad uppskattning. Inget av dem är blodets verkliga alkoholhalt: konsumentalkometrars noggrannhet varierar, och resultatet påverkas till exempel av kalibreringen, alkohol i munnen (vänta minst 15 minuter efter att du druckit), tidpunkten och din egen kropp. Skillnaden visar bara hur långt talen ligger från varandra, inte vilket som har rätt.",
+  not_driving: "Inget av talen visar om du är körduglig.",
   not_driving_rest: "Kör inte om du har druckit. Drick inte heller mer på grund av mätningarna: en enda mätning en vanlig kväll räcker.",
   how_compared: "Så räknas jämförelsen",
   compared: [
@@ -414,7 +414,7 @@ const sv: typeof fi = {
   by_phase: "Enligt uppskattningens fas: uppskattningen steg ännu (alkohol upptas) eller hade redan sjunkit vid mätningen.",
   phase_col: "Fas",
   absorbing: "Upptas",
-  burning: "Bryts ned",
+  burning: "Förbränns",
   zero: "Uppskattning 0",
   plot_keys: "Med piltangenterna kan du bläddra bland mätningarna.",
 
@@ -427,15 +427,15 @@ const sv: typeof fi = {
   versus_label: "Uppskattningen som funktion av mätningen",
 
   model_title: "Egen kalibrerad modell",
-  model_intro: "Två tal anpassas efter dina mätningar: hur mycket dryckerna höjer promillen och hur snabbt de bryts ned.",
+  model_intro: "Två tal anpassas efter dina mätningar: hur mycket dryckerna höjer promillen och hur snabbt de förbränns.",
   dose: "Alkoholfaktor",
   dose_sub: "{p} % av standard",
-  burn: "Nedbrytning",
+  burn: "Förbränning",
   burn_sub: "standard {v}",
   error_default: "Fel, standard",
   error_own: "Fel, egen",
   on_average: "i genomsnitt",
-  need_more: "För att säkerställa modellen behövs minst {samples} lämpliga mätningar från minst {sessions} olika dryckestillfällen. Nu:",
+  need_more: "För att bekräfta modellen behövs minst {samples} lämpliga mätningar från minst {sessions} olika dryckestillfällen. Nu:",
   samples_word: (n: number): string => (n === 1 ? "mätning" : "mätningar"),
   sessions_word: (n: number): string => (n === 1 ? "dryckestillfälle" : "dryckestillfällen"),
   can_try: "Du kan ändå prova modellen redan nu.",
@@ -457,20 +457,20 @@ const sv: typeof fi = {
   choose_legend: "Min promilleuppskattning räknas härefter",
   with_default: "Med standardmodellen ({name} v{version})",
   with_own: "Med den egna kalibrerade modellen",
-  trial_note: "(på prov, ännu inte säkerställd)",
+  trial_note: "(på prov, ännu inte bekräftad)",
   in_use_since: "I bruk sedan {when}.",
   trial_since: "På prov sedan {when}.",
   when_ready: "Tas i bruk när modellen är klar.",
   applies: "Valet gäller din uppskattning överallt, också i grupper, men bara härefter. Ingen av modellerna visar om du är körduglig.",
   how_model: "Så fungerar modellen",
   model_base:
-    "Modellen är beräkningen {name} (version {version}), där dryckernas alkohol multipliceras med en faktor och nedbrytningen (standard {rate} ‰ per timme) ersätts med din egen. Resten av beräkningen är densamma.",
+    "Modellen är beräkningen {name} (version {version}), där dryckernas alkohol multipliceras med en faktor och förbränningen (standard {rate} ‰ per timme) ersätts med din egen. Resten av beräkningen är densamma.",
   model_used:
     "Med räknas mätningar vars uppskattning vid tidpunkten redan sjönk och var minst {min} ‰, och där det gått minst {minutes} minuter sedan sista drycken.",
   model_shrink:
-    "När det finns få mätningar håller sig talen nära standardvärdena. Ett enskilt avvikande värde eller ett enda dryckestillfälle med många mätningar rubbar dem inte mycket. Faktorn ligger mellan {doseMin} och {doseMax} och nedbrytningen mellan {rateMin} och {rateMax} ‰ per timme.",
+    "När det finns få mätningar håller sig talen nära standardvärdena. Ett enskilt avvikande värde eller ett enda dryckestillfälle med många mätningar rubbar dem inte mycket. Faktorn ligger mellan {doseMin} och {doseMax} och förbränningen mellan {rateMin} och {rateMax} ‰ per timme.",
   model_cv:
-    "Felen är räknade genom att ta bort ett dryckestillfälle i taget ur anpassningen och jämföra dess mätningar med modellen som anpassats utan det. Modellen är säkerställd när den räknat så är minst {pct} % och {abs} ‰ bättre än standardmodellen. Innan dess kan du prova den när det finns minst {trial} lämpliga mätningar.",
+    "Felen är räknade genom att ta bort ett dryckestillfälle i taget ur anpassningen och jämföra dess mätningar med modellen som anpassats utan det. Modellen är bekräftad när den, räknat på det här sättet, är minst {pct} % och {abs} ‰ bättre än standardmodellen. Innan dess kan du prova den när det finns minst {trial} lämpliga mätningar.",
   model_refit: "Talen räknas om när du lägger till eller ändrar mätningar eller drycker. Ändringarna gäller bara uppskattningar därefter; tidigare ändras inte.",
   model_device:
     "Modellen anpassar sig efter din alkometers värden: om apparaten visar för höga eller för låga värden blir också modellens uppskattningar för höga eller för låga. Använd samma alkometer, en som fungerar bra.",
@@ -493,8 +493,8 @@ const sv: typeof fi = {
   empty: "Inga mätningar ännu. Lägg till den första ovan nästa gång du mäter.",
 
   research: "Deltagande i forskning",
-  research_text: "Ett separat och frivilligt val. Dina mätningar förblir privata på ditt konto i vilket fall.",
-  not_collecting: "Något forskningsmaterial samlas för tillfället inte in.",
+  research_text: "Ett separat och frivilligt val. Dina mätningar förblir privata på ditt konto i vilket fall som helst.",
+  not_collecting: "Just nu samlas inget forskningsmaterial in.",
   read_what: "Läs vad du anmäler dig till (version {version})",
   older_version: "Du godkände en tidigare version av texten. Den omfattar inte den nuvarande texten.",
   signed_up: "Du anmälde dig {date}.",

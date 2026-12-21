@@ -89,7 +89,7 @@ export const EN: Strings = {
 
   short_permilles: "<b>Now:</b> {permilles}‰ - <b>30min:</b> {permilles30Min}‰",
   long_permilles:
-    "<b>Now:</b> {permilles}‰ - <b>30min:</b> {permilles30Min}‰.\nYour blood has {grams} grams of alcohol, which equals {standard_drinks} standard drinks. You'll be sober in {hours}h {minutes}min.\n\nThe last three days:\n{drink_list}",
+    "<b>Now:</b> {permilles}‰ - <b>30min:</b> {permilles30Min}‰.\nThere are {grams} grams of alcohol in your blood, which equals {standard_drinks} standard drinks. You'll be sober in {hours}h {minutes}min.\n\nThe last three days:\n{drink_list}",
 
   header: "🐐 <b>Bäää - {title}</b> 🐐\n\n",
   header_permilles: "<b>Now:</b> {permilles}‰ - <b>30min:</b> {permilles30Min}‰\n\n",
@@ -101,7 +101,7 @@ export const EN: Strings = {
   use_only_in_chats: "Use this command only in groups!",
   start_in_group: "Hi! Send /moro to the group to get on its lists. If you don't have an account yet, first send me /start in a private chat.",
   unauthorized: "Not allowed.",
-  error: "Serious error! Start the command again, that usually fixes it.",
+  error: "Serious error! Start the command again; that usually fixes it.",
   unknown_text: "What? Open the menu with /start or read the help with /help.",
   restricted: {
     until: "until {date}",
@@ -119,7 +119,7 @@ export const EN: Strings = {
     title: "Bläkkiskili",
     web_button: "🌐 Web",
     on_select:
-      "Your blood has {grams} grams of alcohol, which equals {standard_drinks} standard drinks. You'll be sober in {hours}h {minutes}min.{energy}{drink_list}",
+      "There are {grams} grams of alcohol in your blood, which equals {standard_drinks} standard drinks. You'll be sober in {hours}h {minutes}min.{energy}{drink_list}",
     drinks3h: "\n\n<b>The last three hours:</b>\n{list}",
     on_select_nonuser:
       "Bläkkiskili helps you and your friends keep track of how drunk you are (read: your blood alcohol in permille). First create an account by choosing <b>Create account</b>. Then you can start logging drinks from the drink menu, and I'll give you estimates of your blood alcohol in permille (‰). You can also add me to a group, and then /promillet shows the levels of everyone in the group. Each member must say /moro in the group to get on its list, though.\n\nDid you use the old Bläkkisvuohi? You can bring your data over by choosing <b>Import old data</b>.\n\nOnce you have an account, you can also use Bläkkiskili on the <a href=\"https://blakkiskili.party\">website</a>, which has a few extras, such as a drink diary and group charts on a big screen. Get a sign-in link with /web.",
@@ -174,7 +174,7 @@ export const EN: Strings = {
       title: "Late entry",
       on_select:
         "With a late entry you can log forgotten drinks many hours afterwards.\n\nHow far back do you want to enter forgotten drinks? Give the time in hours.\n\nFor example two and a half hours: <b>2.5</b>\nOne hour and 15 minutes: <b>1.25</b>",
-      hours_error: "Wrong hours. Enter a value between 0 and 24.",
+      hours_error: "Invalid hours. Enter a value between 0 and 24.",
       input_drinks:
         "Write the drinks like this:\nCentilitres Percent.\nFor example: <code>33 4.7</code>\n\nPut each drink on its own line, or send several messages.",
       words_error: "The number of words must be even.",
@@ -190,7 +190,7 @@ export const EN: Strings = {
     undo: {
       button: "❌ Undo",
       title: "Undo",
-      on_select: "You're about to undo the drink you had last. Are you sure?\n\nDrink to undo:\n<b>Name:</b> {name}\n<b>Drunk:</b> {created}",
+      on_select: "You're about to undo the drink you had last. Are you sure?\n\nDrink to undo:\n<b>Name:</b> {name}\n<b>Had:</b> {created}",
       no_drinks: "No drinks to undo.",
       success: "Undone. You're now only <b>{permilles}‰</b> drunk, and in 30 min <b>{permilles30Min}‰</b>.",
     },
@@ -369,7 +369,7 @@ export const EN: Strings = {
         "You're about to delete your account. Accepting deletes everything about you from Bläkkiskili's database, and you can no longer be listed anywhere.\n\nYou can first download your data with /data.\n\nAre you sure you want to delete your account?",
       double_confirm: "Are you absolutely sure? All your data is <b>deleted</b> if you click yes.",
       canceled: "You cancelled deleting your account.",
-      deleted: "All your data is now deleted. Drink in peace.",
+      deleted: "All your data is now deleted. Nurse your hangover in peace.",
     },
   },
 
@@ -470,7 +470,7 @@ export const EN: Strings = {
       button: "Privacy",
       title: "Help: Privacy",
       summary:
-        "<b>Controller</b>\n{controller}\n\n<b>In short</b>\n- For the estimates, your weight, height, sex and the drinks you log are stored, along with your nickname and identifiers (weight, height, sex, names and identifiers encrypted)\n- Groups you join (/moro) see your name, your estimate and your number of standard drinks. Your breathalyzer readings and morning notes are shown only to you\n- Data on alcohol use is health data, so it is processed on the basis of your explicit consent (GDPR, art. 6(1)(a) and 9(2)(a)), which you give by accepting the terms of use. You can withdraw it by deleting your account\n- The data is kept until you delete it or your account.{retention}\n- The server is in Finland, and the encrypted backups are in the EU\n\n<b>Your rights</b>\n/tiedot gives you all your stored data, and Settings → Delete account deletes it at once. You can ask the maintainer to correct it or to restrict its processing. You can also lodge a complaint with the Office of the Data Protection Ombudsman (tietosuoja.fi).\n\n<b>The full privacy notice</b>\n{url}",
+        "<b>Controller</b>\n{controller}\n\n<b>In short</b>\n- For the estimates, your weight, height, sex and the drinks you log are stored, along with your nickname and identifiers (weight, height, sex, names and identifiers encrypted)\n- Groups you join (/moro) see your name, your estimate and your number of standard drinks. Your breathalyser readings and morning notes are shown only to you\n- Data on alcohol use is health data, so it is processed on the basis of your explicit consent (GDPR, art. 6(1)(a) and 9(2)(a)), which you give by accepting the terms of use. You can withdraw it by deleting your account\n- The data is kept until you delete it or your account.{retention}\n- The server is in Finland, and the encrypted backups are in the EU\n\n<b>Your rights</b>\n/tiedot gives you all your stored data, and Settings → Delete account deletes it at once. You can ask the maintainer to correct it or to restrict its processing. You can also lodge a complaint with the Office of the Data Protection Ombudsman (tietosuoja.fi).\n\n<b>The full privacy notice</b>\n{url}",
       prev: "« Previous",
       next: "Next »",
       command_usage:
@@ -519,19 +519,19 @@ export const EN: Strings = {
     "\n\n<b>Casting to a screen (Google Cast)</b>\nWhen you open the page from which a screen link is cast to a TV or another screen, your browser loads Google's Cast software from Google's servers, and so does the screen. Google then sees, for example, your IP address and the device's details and processes them under its own terms. The screen link's key is passed to the screen over the Cast connection. On the site's other pages, Google's software isn't loaded.",
 
   privacy_calibration:
-    "\n\n<b>Breathalyzer readings</b>\nYou can store breathalyzer readings (/mittaus or the website's Kalibrointi page) to compare them with the estimates. A reading stores the time, the value and the unit, the breathalyzer's maker and model (if you tell them), and encrypted the notes and your weight, height and sex at the time it was added. The readings are shown only to you, not to groups, on screen links or to the maintainer. The server's maintainer can technically read them like your other data, since they have access to the database and the encryption key. If you take a personal calibrated model into use, your account stores your choice and the figures computed from the readings and when they were taken into use (so that earlier estimates don't change), until you delete your account. Your permilles are then calculated with the model everywhere, in groups and on screen links too.\n\nSigning up for research (on the website) is voluntary, not on by default, and can be withdrawn at any time. Only the version of the text accepted and the time are stored of it. At the moment no research data is collected, and your data isn't transferred or disclosed anywhere.",
+    "\n\n<b>Breathalyser readings</b>\nYou can store breathalyser readings (/mittaus or the website's Kalibrointi page) to compare them with the estimates. A reading stores the time, the value and the unit, the breathalyser's maker and model (if you tell them), and encrypted the notes and your weight, height and sex at the time it was added. The readings are shown only to you, not to groups, on screen links or to the maintainer. The server's maintainer can technically read them like your other data, since they have access to the database and the encryption key. If you take a personal calibrated model into use, your account stores your choice and the figures computed from the readings and when they were taken into use (so that earlier estimates don't change), until you delete your account. Your permilles are then calculated with the model everywhere, in groups and on screen links too.\n\nSigning up for research (on the website) is voluntary, not on by default, and can be withdrawn at any time. Only the version of the text accepted and the time are stored of it. At the moment no research data is collected, and your data isn't transferred or disclosed anywhere.",
 
   research_consent: [
     "Signing up for research is voluntary and separate from your own readings. It isn't on by default, and it doesn't affect how you can use Bläkkiskili.",
     "At the moment no research data is collected. Only the fact that you signed up, the version of this text and the time are stored. Your readings or other data aren't transferred or disclosed anywhere.",
-    "If data collection starts, the intention is to take only what is needed to compare the readings, without names or identifiers: the value and unit, the breathalyzer's model, the drinks' alcohol amounts and times relative to the reading (no dates), rounded weight and height, sex, and the estimates and how they were calculated. The data would be used to evaluate and improve how the estimates are calculated, and results would be published only as summaries.",
+    "If data collection starts, the intention is to take only what is needed to compare the readings, without names or identifiers: the value and unit, the breathalyser's model, the drinks' alcohol amounts and times relative to the reading (no dates), rounded weight and height, sex, and the estimates and how they were calculated. The data would be used to evaluate and improve how the estimates are calculated, and results would be published only as summaries.",
     "Before anything is collected, the exact terms of the collection (for example who processes the data, where and for how long it is kept) are told in a new version of this text, and you are asked again. This sign-up alone doesn't allow collecting any data. Readings stored earlier aren't moved into the data without separate consent.",
     "You can withdraw your sign-up at any time on this page, and the record of it is then deleted. Your own readings stay in your account until you delete them.",
   ],
 
   terms_where: " and on the website {url}",
   terms:
-    "<b>Terms of use</b>\n\nThese terms apply to Bläkkiskili's bots and website. By using Bläkkiskili you have accepted them. Bläkkiskili's main purpose is to estimate the amount of alcohol in the body. Bläkkiskili may change or stop at any time. You must be over 18 to use Bläkkiskili. Bläkkiskili's developers and maintainers are not responsible for any direct or indirect harm that using the service may cause. Bläkkiskili is free to use.\n\nFor its features, such as estimating permilles, Bläkkiskili stores data about its users and uses it in its calculations. Data directly linkable to you is hashed or encrypted before it is stored. The data isn't sold or given to anyone for their own purposes. The providers needed to run the service process it only for that: the server and backup services, Cloudflare, which carries the website's traffic, and Telegram and Discord, through which the bot's messages go. Your data is also seen by those you show it to yourself: the members of your groups and the viewers of screen links and of the Discord Activity. The privacy notice tells more about this. You can download your data with /tiedot or Settings → Download my data and delete it at any time in the settings.{retention}\n\n<b>Shared content</b>\nThe products you add for barcodes are shown to all users, and they stay for others even if you delete your account. Don't write offensive content or other people's personal data in products, group names or other text others see; the admins can remove such content. Whoever creates a screen link or a quick invite is responsible for whom they share it with: the holder of a screen link sees the names and permilles of the group's members, and the holder of a quick invite can join the group. Revoke the link if it ends up in the wrong hands.\n\nThe estimates Bläkkiskili gives are estimates, and you can't fully rely on them in any case. The estimates, or comparing them with breathalyzer readings, don't tell whether you are fit to drive or whether driving is safe or legal. Follow the law when you use alcohol.\n\nThese terms may change at any time without separate notice. The latest terms can always be read with the bot's /terms command{where}. The Finnish version of these terms is the one that applies.",
+    "<b>Terms of use</b>\n\nThese terms apply to Bläkkiskili's bots and website. By using Bläkkiskili you have accepted them. Bläkkiskili's main purpose is to estimate the amount of alcohol in the body. Bläkkiskili may change or stop at any time. You must be over 18 to use Bläkkiskili. Bläkkiskili's developers and maintainers are not responsible for any direct or indirect harm that using the service may cause. Bläkkiskili is free to use.\n\nFor its features, such as estimating permilles, Bläkkiskili stores data about its users and uses it in its calculations. Data directly linkable to you is hashed or encrypted before it is stored. The data isn't sold or given to anyone for their own purposes. The providers needed to run the service process it only for that: the server and backup services, Cloudflare, which carries the website's traffic, and Telegram and Discord, through which the bot's messages go. Your data is also seen by those you show it to yourself: the members of your groups and the viewers of screen links and of the Discord Activity. The privacy notice tells more about this. You can download your data with /tiedot or Settings → Download my data and delete it at any time in the settings.{retention}\n\n<b>Shared content</b>\nThe products you add for barcodes are shown to all users, and they stay for others even if you delete your account. Don't write offensive content or other people's personal data in products, group names or other text others see; the admins can remove such content. Whoever creates a screen link or a quick invite is responsible for whom they share it with: the holder of a screen link sees the names and permilles of the group's members, and the holder of a quick invite can join the group. Revoke the link if it ends up in the wrong hands.\n\nThe estimates Bläkkiskili gives are estimates, and you can't fully rely on them in any case. The estimates, or comparing them with breathalyser readings, don't tell whether you are fit to drive or whether driving is safe or legal. Follow the law when you use alcohol.\n\nThese terms may change at any time without separate notice. The latest terms can always be read with the bot's /terms command{where}. The Finnish version of these terms is the one that applies.",
 
   retention:
     " The account and all its data are deleted automatically if Bläkkiskili hasn't been used for {months} months. You get a warning about it in a private message or as a browser notification {warn_days} days in advance.",
@@ -553,11 +553,11 @@ export const EN: Strings = {
     "<b>Bläkkiskili</b> estimates your blood alcohol content from your drinks. It's based on Joonas Ulmanen's (@ultsi) original Bläkkisvuohi (https://gitlab.com/ultsi-projects/blakkisvuohi), but isn't maintained by the original author. Bläkkiskili is free software under the GPLv3 license or any later version.\n\nAlko's product data comes from <a href=\"https://alkometriikka.fi\">Alkometriikka</a>.{source}{version}{maintainer}\n\nTerms of use: /terms",
 
   commands: {
-    moro: "Drink in peace with the {chat_title} crew.",
+    moro: "Nurse your hangover in peace with the {chat_title} crew.",
     moro_register: "Register first with the button below. Once your account is ready, I'll add you to {chat_title}.",
     moro_joined: "I added you to {chat_title}.",
     moro_retry: "I couldn't add you to {chat_title}: write /moro there again.",
-    poistu: "No more drinking with the {chat_title} crew.",
+    poistu: "No more shared hangovers with the {chat_title} crew.",
     promillet_group: "<b>{chat_title}</b> levels:\nUser...‰ (standard drinks 12h/24h)\n\n{list}",
     promillet_item: "{name}... {permilles} ({std12h}/{std24h})",
     annokset_group: "<b>{chat_title}</b> levels:\nUser...standard drinks (total 12h/24h)\n\n{list}",
@@ -600,7 +600,7 @@ export const EN: Strings = {
       invalid: "The code is wrong or has expired. Create a new code and try again.",
       already_linked: "This Telegram account is already linked to this account.",
       has_account:
-        "This Telegram account already has its own account, and accounts can't be merged. If you want to use the other account, download your data with /data and delete this login's account in the settings.",
+        "This Telegram account already has its own account, and accounts can't be merged. If you want to use the other account, download your data with /data and delete the account this Telegram login has in the settings.",
       platform_taken: "Another Telegram account is already linked to the account. Unlink it first in the account's settings.",
     },
     web: "This link signs you in to the website: {link}\n\nThe link works once and expires in {minutes} minutes. Don't share it: it gets into your account.",
@@ -628,8 +628,8 @@ export const EN: Strings = {
       invalid: "I didn't understand the reading.",
       invalid_value: "The reading isn't valid: at most 5‰, 0.5 % or 2.5 mg/l.",
       invalid_time: "The time of the reading can't be in the future.",
-      full: "You already have the most readings allowed. Delete old ones on the Kalibrointi page.",
-      summary_title: "<b>Breathalyzer readings</b>",
+      full: "You already have the maximum number of readings. Delete old ones on the Kalibrointi page.",
+      summary_title: "<b>Breathalyser readings</b>",
       none: "No readings yet.",
       counts: "{count} readings, {comparable} comparable.",
       stats: "Estimate − reading: mean error {mean}‰, mean absolute error {mae}‰ ({n} readings).",
@@ -639,25 +639,25 @@ export const EN: Strings = {
       line_no_drinks: "{date} reading {measured}‰, no comparison",
       model_active: "<b>Personal model in use</b> since {since}: alcohol ×{dose}, burn-off {rate}‰/h. Back to the default: /mittaus oletus",
       model_ready:
-        "<b>Personal model ready:</b> alcohol ×{dose}, burn-off {rate}‰/h (default {default_rate}). Mean absolute error: default {cv_default}‰, personal {cv_calibrated}‰. Take it into use: /mittaus oma",
+        "<b>Personal model ready:</b> alcohol ×{dose}, burn-off {rate}‰/h (default {default_rate}). Mean absolute error: default {cv_default}‰, personal {cv_calibrated}‰. Switch to it: /mittaus oma",
       model_no_better:
         "<b>The personal model</b> isn't better than the default yet (mean absolute error: default {cv_default}‰, personal {cv_calibrated}‰). Add readings from different drinking sessions.",
       model_waiting:
         "<b>Personal model:</b> suitable readings {samples}/{min_samples}, drinking sessions {sessions}/{min_sessions}. A suitable reading is taken when your permilles are already falling, at least {min_minutes} min after your last drink.",
-      model_waiting_chosen: " It's taken into use when it's ready.",
+      model_waiting_chosen: " It starts being used once it's ready.",
       model_try: " Try it anyway: /mittaus kokeile",
       model_trial_active:
         "<b>Personal model on trial</b> since {since}: alcohol ×{dose}, burn-off {rate}‰/h. It hasn't been confirmed yet. Back to the default: /mittaus oletus",
       model_on_trial:
         "The personal model is on trial from now on (alcohol ×{dose}, burn-off {rate}‰/h), in groups too. It hasn't been confirmed yet, and the figures change as you add readings. Earlier estimates don't change. Back to the default: /mittaus oletus",
       model_bound_low_dose:
-        " <b>The readings are clearly lower than the estimates</b>, and the model can't correct the difference fully. The model repeats the breathalyzer's errors, so check the drinks, the unit and the breathalyzer. If you're unsure, stay with the default model.",
+        " <b>The readings are clearly lower than the estimates</b>, and the model can't correct the difference fully. The model repeats the breathalyser's errors, so check the drinks, the unit and the breathalyser. If you're unsure, stay with the default model.",
       model_bound_high_dose:
         " <b>The readings are clearly higher than the estimates</b>, and the model can't correct the difference fully. Check that all your drinks are logged.",
       model_bound_burn:
         " <b>The burn-off differs a lot from the estimate</b>, and the model can't correct the difference fully. Add readings from different nights.",
       model_on:
-        "The personal model is in use from now on (alcohol ×{dose}, burn-off {rate}‰/h), in groups too. Earlier estimates don't change. The model repeats your breathalyzer's errors. Back to the default: /mittaus oletus",
+        "The personal model is in use from now on (alcohol ×{dose}, burn-off {rate}‰/h), in groups too. Earlier estimates don't change. The model repeats your breathalyser's errors. Back to the default: /mittaus oletus",
       model_off: "The default model ({algorithm} v{version}) is in use from now on. Earlier estimates don't change.",
       model_note: "\nPersonal model: alcohol ×{dose}, burn-off {rate}‰/h.",
     },

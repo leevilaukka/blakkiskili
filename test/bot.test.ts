@@ -1585,7 +1585,7 @@ describe("English", () => {
 
     // The account's choice wins over Telegram's language, both ways.
     h.setLanguage(A, "fi");
-    expect(textOf(await h.send(A, "/start"))).toContain("Your blood has");
+    expect(textOf(await h.send(A, "/start"))).toContain("alcohol in your blood");
     const settings = await h.press(A, "m:a");
     expect(buttonsOf(settings)).toContainEqual({ text: "🌐 Kieli · Language · Språk", callback_data: "m:kl" });
     const picker = await h.press(A, "m:kl");
