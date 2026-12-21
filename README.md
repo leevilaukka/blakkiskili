@@ -66,13 +66,13 @@ A SvelteKit single-page app (`web/`) served by the bot's own process (`src/serve
 
 ## Running
 
-Requires [Bun](https://bun.sh) ≥ 1.4.
+Requires [Bun](https://bun.sh) ≥ 1.5.
 
 ```sh
 bun install
 cp .env.example .env          # set BOT_TOKEN and APP_SECRET (openssl rand -base64 48)
 bun run dev                   # long polling, restarts on file changes
-bun test                      # unit + end-to-end tests (fake Telegram and Discord APIs)
+bun test --parallel           # unit + end-to-end tests (fake Telegram and Discord APIs)
 bun check                     # type check
 ```
 

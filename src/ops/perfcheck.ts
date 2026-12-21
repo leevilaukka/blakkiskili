@@ -70,11 +70,15 @@ function cpuTimes() {
   return { total: user! + nice! + system! + idle! + iowait! + irq! + softirq! + steal!, idle: idle!, iowait: iowait!, steal: steal! };
 }
 
-/** The bot's own process: the one running src/index.ts (PID 1 in the container). */
+/**
+ * The bot's own process (PID 1 in the container): the compiled executable (`/app/kili`, the
+ * Dockerfile's build stage), or src/index.ts when run from source.
+ */
 function botPid(): number | null {
   for (const entry of readdirSync("/proc")) {
     if (!/^\d+$/.test(entry) || Number(entry) === process.pid) continue;
-    if (read(`/proc/${entry}/cmdline`)?.includes("src/index.ts")) return Number(entry);
+    const cmdline = read(`/proc/${entry}/cmdline`);
+    if (cmdline?.includes("src/index.ts") || /^(\S*\/)?kili\0/.test(cmdline ?? "")) return Number(entry);
   }
   return null;
 }
@@ -109,7 +113,7 @@ async function system() {
     const rss = read(`/proc/${pid}/status`)?.match(/VmRSS:\s+(\d+)/)?.[1];
     if (rss) report("bot_rss_mb", "Bot process memory (RSS)", Number(rss) / 1024, " MB", undefined, 0);
   } else {
-    note("The bot's process (src/index.ts) wasn't found: is this inside the kili container?");
+    note("The bot's process (kili or src/index.ts) wasn't found: is this inside the kili container?");
   }
   // The container's memory limit (cgroup v2); going over it gets the bot killed (RUNBOOK §7, Capacity).
   const current = read("/sys/fs/cgroup/memory.current");

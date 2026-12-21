@@ -8,7 +8,7 @@
   "scripts": {
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts",
-    "test": "bun test",
+    "test": "bun test --parallel",
     "typecheck": "bun check",
     "web:dev": "cd web && bun run dev",
     "web:build": "cd web && bun install && bun run build",

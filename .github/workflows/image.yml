@@ -26,6 +26,9 @@ jobs:
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          # The same as the Dockerfile's, so CI tests what the server runs.
+          bun-version: "1.5"
 
       - name: Install
         run: bun install --frozen-lockfile
@@ -34,7 +37,7 @@ jobs:
         run: bun check
 
       - name: Test
-        run: bun test
+        run: bun test --parallel
 
       - name: "Website: install, check and build"
         working-directory: web

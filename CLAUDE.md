@@ -4,7 +4,7 @@ Telegram and Discord BAC-estimation bot with a website (SvelteKit SPA in `web/`)
 
 ## Commands
 
-- `bun test`: unit tests plus `test/bot.test.ts`, which drives the real bot against a fake Telegram API and checks that every message is valid Telegram HTML
+- `bun test --parallel` (or `bun run test`): unit tests plus `test/bot.test.ts`, which drives the real bot against a fake Telegram API and checks that every message is valid Telegram HTML
 - `bun check`: type check (use this rather than `tsc`)
 - `bun run dev`: run locally with long polling (needs `.env`)
 - `bun run web:build`, `web:check`, `web:demo`: build, type check or demo the website (`web/` has its own `package.json`)

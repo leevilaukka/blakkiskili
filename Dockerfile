@@ -1,4 +1,4 @@
-FROM oven/bun:1.4-alpine AS deps
+FROM oven/bun:1.5-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
@@ -6,7 +6,7 @@ RUN bun install --frozen-lockfile --production
 # The website is built once, here, into plain files. The server never builds or runs a
 # front-end toolchain. The output is the same on every architecture, so this stage always runs on
 # the build machine's own (no QEMU for the arm64 image).
-FROM --platform=$BUILDPLATFORM oven/bun:1.4-alpine AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.5-alpine AS web
 WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
@@ -16,7 +16,21 @@ COPY src/lib /app/src/lib
 COPY web ./
 RUN bun run build
 
-FROM oven/bun:1.4-alpine
+# The bot compiled ahead of time (`bun compile`) into one executable, which starts on a third of
+# the CPU and runs in about half the memory of `bun src/index.ts`. AoT builds only for the machine
+# it runs on, so this stage runs on the image's platform. The compiler type checks, so it needs
+# the dev dependencies too. The arm64 image (built under QEMU in CI) gets a plain executable
+# instead (`--no-aot`): the same program, run by the JIT as from source.
+FROM oven/bun:1.5-alpine AS build
+ARG TARGETARCH
+WORKDIR /app
+COPY package.json bun.lock tsconfig.json ./
+RUN bun install --frozen-lockfile
+COPY src ./src
+COPY shared ./shared
+RUN bun compile $([ "$TARGETARCH" = arm64 ] && echo --no-aot) src/index.ts --outfile /app/kili
+
+FROM oven/bun:1.5-alpine
 WORKDIR /app
 ENV NODE_ENV=production TZ=Europe/Helsinki DB_PATH=/app/data/kili.sqlite \
     BACKUP_DIR=/app/backups BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 WEB_DIST=/app/web-dist
@@ -26,6 +40,7 @@ COPY package.json ./
 COPY src ./src
 COPY shared ./shared
 COPY --from=web /app/web/build ./web-dist
+COPY --from=build /app/kili ./kili
 RUN mkdir -p /app/data /app/backups && chown bun:bun /app/data /app/backups
 USER bun
 VOLUME ["/app/data", "/app/backups"]
@@ -33,4 +48,6 @@ VOLUME ["/app/data", "/app/backups"]
 # Last, so a new commit only changes this layer. CI passes both; `deploy.sh --build` the commit.
 ARG GIT_COMMIT="" GIT_REPO_URL=""
 ENV GIT_COMMIT=$GIT_COMMIT GIT_REPO_URL=$GIT_REPO_URL
-CMD ["bun", "src/index.ts"]
+# The source and node_modules stay for the runbook's tools (`bun src/ops/perfcheck.ts`, `bun -e`)
+# and as a fallback: `command: ["bun", "src/index.ts"]` in docker-compose.yml runs the bot from source.
+CMD ["./kili"]
