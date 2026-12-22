@@ -7,6 +7,7 @@ import { SCREEN_DEFAULT_TTL_MS } from "../../services/screens.ts";
 import { fail, json, photoResponse } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { limitByIp, screen, user } from "./guards.ts";
+import { screenOpenRequest } from "../schemas.ts";
 
 /** A screen link's lifetime from the request's `hours`. */
 export const lifetime = (hours: unknown) => (typeof hours === "number" && Number.isFinite(hours) ? hours * HOUR_MS : SCREEN_DEFAULT_TTL_MS);
@@ -17,8 +18,8 @@ export function screenRoutes({ services, views, live, cookies, pictures }: Api):
   return {
     "/api/screen/open": {
       POST: limitByIp("signIn")(async (c) => {
-        const data = await c.body();
-        if (!data || typeof data.token !== "string" || data.token.length > 200) return fail(400, "bad_request");
+        const data = await c.parse(screenOpenRequest);
+        if (!data) return fail(400, "bad_request");
         const access = screens.authenticate(data.token);
         if (!access) return fail(404, "invalid_screen");
         return json({ ok: true }, 200, { "set-cookie": cookies.set(cookies.screen, data.token, access.expiresAt) });

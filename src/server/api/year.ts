@@ -2,10 +2,11 @@
 
 import { currentLocale } from "../../i18n.ts";
 import { kindOfProduct, yearBounds, yearOf, yearReview, yearsWithDrinks } from "../../lib/yearreview.ts";
-import { YEAR_REVIEW_EVENTS, type YearReview, type YearReviewEvent } from "../../../shared/api.ts";
+import type { YearReview } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user, userOrVisitor } from "./guards.ts";
+import { yearEventRequest } from "../schemas.ts";
 
 export function yearRoutes({ services, auth }: Api): Routes {
   const { drinks } = services;
@@ -35,9 +36,9 @@ export function yearRoutes({ services, auth }: Api): Routes {
       POST: userOrVisitor(auth.local)(async (c) => {
         const raw = c.param("year", /^\d{4}$/);
         const year = raw === null ? NaN : Number(raw);
-        const event = (await c.body())?.event;
-        if (!(year >= 2000 && year <= yearOf(services.deps.now())) || !(YEAR_REVIEW_EVENTS as readonly unknown[]).includes(event)) return fail(400, "bad_request");
-        services.stats.recordYearReview(year, event as YearReviewEvent);
+        const data = await c.parse(yearEventRequest);
+        if (!data || !(year >= 2000 && year <= yearOf(services.deps.now()))) return fail(400, "bad_request");
+        services.stats.recordYearReview(year, data.event);
         return json({ ok: true });
       }),
     },

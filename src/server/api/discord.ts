@@ -18,10 +18,10 @@ import { activityDrinkRoutes } from "./activitydrinks.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { external, fromActivity, limitByIp } from "./guards.ts";
+import { activitySignInRequest } from "../schemas.ts";
 
 const SNOWFLAKE = /^\d{1,20}$/;
 /** The SDK's authorize codes are short; anything long isn't one. */
-const MAX_CODE = 200;
 
 export function discordRoutes(api: Api): Routes {
   const { opts, auth, services, limits } = api;
@@ -53,12 +53,9 @@ export function discordRoutes(api: Api): Routes {
     // address budget is the general one, and each instance has its own on top.
     POST: fromActivity(
       limitByIp("api", "activity:")(async (c) => {
-        const data = await c.body();
-        const code = data?.code;
-        const instanceId = data?.instanceId;
-        if (typeof code !== "string" || !code || code.length > MAX_CODE || typeof instanceId !== "string" || !/^[\w.:-]{1,100}$/.test(instanceId)) {
-          return fail(400, "bad_request");
-        }
+        const data = await c.parse(activitySignInRequest);
+        if (!data) return fail(400, "bad_request");
+        const { code, instanceId } = data;
         if (limits.api.hit(`activity-instance:${instanceId}`) !== "ok") return fail(429, "rate_limited");
 
         const signedIn = await client.activity(code);

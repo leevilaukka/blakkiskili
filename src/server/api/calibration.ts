@@ -12,6 +12,7 @@ import type { CalibrationView, ResearchConsentView } from "../../../shared/api.t
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { user } from "./guards.ts";
+import { confirmRequest } from "../schemas.ts";
 
 export function calibrationRoutes({ services }: Api): Routes {
   const { calibration, research } = services;
@@ -70,8 +71,7 @@ export function calibrationRoutes({ services }: Api): Routes {
 
       // Deletes all of the account's measurements. The body must confirm. The research opt-in is separate.
       DELETE: user(async (c) => {
-        const data = await c.body();
-        if (data?.confirm !== true) return fail(400, "bad_request");
+        if (!(await c.parse(confirmRequest))) return fail(400, "bad_request");
         return json({ ok: true, deleted: calibration.deleteAll(c.user.id) });
       }),
     },

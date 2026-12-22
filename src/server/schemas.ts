@@ -1,0 +1,70 @@
+// Request bodies of the website's API as Zod schemas, read with `c.parse(schema)` (api/context.ts).
+// A body that doesn't fit is the same 400 bad_request as one that isn't JSON. Values that are the
+// right shape but not allowed (a drink dated a month back, an amount of 500 cl) are not decided
+// here: their routes answer them with a specific 4xx code the site shows.
+//
+// Where a type for the body already exists in shared/api.ts, the schema `satisfies z.ZodType<…>` of it.
+// Zod stays on the server: shared/ and src/lib/ are used in the browser and stay dependency-free.
+
+import { z } from "zod";
+import { isPushEndpoint } from "./webpush.ts";
+import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
+import { ASSIGNABLE_ROLES } from "../services/groups.ts";
+import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type LogDrinkRequest, type ScreenPresence, type YearReviewEvent } from "../../shared/api.ts";
+
+/**
+ * A number whose type the route checks itself, because a wrong one has its own answer there (a
+ * drink id that isn't a number is a 404 not_found, a bad `at` a 422 invalid_time), not a 400.
+ */
+const routeChecked = () => z.custom<number>(() => true);
+const oneOf = <T extends string>(values: readonly T[]) => z.custom<T>((v) => (values as readonly unknown[]).includes(v));
+
+/** What every drink request may carry besides its kind. */
+const drinkExtras = {
+  /** Against the clock by the route (422 invalid_time). */
+  at: routeChecked().optional(),
+  key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
+};
+
+export const logDrinkRequest = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("preset"), id: z.string(), ...drinkExtras }),
+  z.object({ kind: z.literal("product"), productId: z.string(), serving: z.string(), ...drinkExtras }),
+  // The amounts' limits are the route's 422 invalid_amount.
+  z.object({ kind: z.literal("custom"), cl: z.number(), percent: z.number(), ...drinkExtras }),
+  z.object({ kind: z.literal("repeat"), ...drinkExtras }),
+  z.object({ kind: z.literal("favorite"), id: routeChecked(), ...drinkExtras }),
+  z.object({ kind: z.literal("again"), drinkId: routeChecked(), ...drinkExtras }),
+  z.object({ kind: z.literal("mix"), id: routeChecked(), ...drinkExtras }),
+]) satisfies z.ZodType<LogDrinkRequest>;
+
+export const pinFavoriteRequest = z.object({ drinkId: z.number().refine(Number.isSafeInteger) });
+export const rateNightRequest = z.object({ rating: z.custom<HangoverRating>(isHangoverRating) });
+export const yearEventRequest = z.object({ event: oneOf<YearReviewEvent>(YEAR_REVIEW_EVENTS) });
+
+export const codeRequest = z.object({ code: z.string().max(100) });
+export const screenOpenRequest = z.object({ token: z.string().max(200) });
+export const loginLinkRequest = z.object({ token: z.string().max(200) });
+export const screenPresenceRequest = z.object({ screen: oneOf<ScreenPresence>(SCREEN_PRESENCES) });
+export const memberRoleRequest = z.object({ role: oneOf<AssignableRole>(ASSIGNABLE_ROLES) });
+export const startJamRequest = z.object({ hours: z.number().positive() });
+export const confirmRequest = z.object({ confirm: z.literal(true) });
+export const trustAdderRequest = z.object({ trusted: z.boolean() });
+export const unsubscribeRequest = z.object({ endpoint: z.string().max(2000) });
+export const subscribeRequest = z.object({
+  endpoint: z.string().max(2000).refine(isPushEndpoint), // only a browser's own push service
+  keys: z.object({ p256dh: z.string().max(300), auth: z.string().max(300) }),
+});
+export const installEventRequest = z.object({
+  event: oneOf(APP_INSTALL_EVENTS),
+  source: oneOf(APP_INSTALL_SOURCES),
+  method: oneOf(APP_INSTALL_METHODS),
+}) satisfies z.ZodType<AppInstallEventRequest>;
+
+/** Discord's Activity sign-in: the OAuth code and the voice channel's instance. */
+export const activitySignInRequest = z.object({ code: z.string().min(1).max(200), instanceId: z.string().regex(/^[\w.:-]{1,100}$/) });
+/** What the Activity may log: no catalogue products, no backdating (`at` is refused, not ignored). */
+export const activityDrinkRequest = z.union(
+  logDrinkRequest.options
+    .filter((o) => ["preset", "custom", "repeat", "favorite"].includes(o.shape.kind.value))
+    .map((o) => o.extend({ at: z.undefined().optional() })) as unknown as [z.ZodType<ActivityDrinkRequest>, z.ZodType<ActivityDrinkRequest>],
+);

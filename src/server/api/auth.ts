@@ -6,6 +6,7 @@ import type { Config } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import { verifyMiniAppInitData, verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Routes } from "./context.ts";
+import { loginLinkRequest } from "../schemas.ts";
 import { limitByIp, user, whileSuspended } from "./guards.ts";
 import { withHeaders } from "./logins.ts";
 
@@ -103,8 +104,8 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
 
     "/api/auth/link": {
       POST: signInLimit(async (c) => {
-        const data = await c.body();
-        if (!data || typeof data.token !== "string" || data.token.length > 200) return fail(400, "bad_request");
+        const data = await c.parse(loginLinkRequest);
+        if (!data) return fail(400, "bad_request");
         const redeemed = services.webSessions.redeemLoginLink(data.token);
         if (!redeemed) return fail(401, "invalid_link");
         return signedIn(redeemed.sessionToken, redeemed.expiresAt);

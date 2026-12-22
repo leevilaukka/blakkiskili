@@ -2,12 +2,13 @@
 // person sees them; the home page asks about last night (GET /api/hangovers/prompt), and nothing
 // is ever sent to them unasked.
 
-import { hangoverLimit, INSIGHT_MIN_NIGHTS, isHangoverRating, isNightKey, ratingAverages } from "../../lib/hangover.ts";
+import { hangoverLimit, INSIGHT_MIN_NIGHTS, isNightKey, ratingAverages } from "../../lib/hangover.ts";
 import type { NightView } from "../../services/hangovers.ts";
 import type { HangoverNight, HangoverPrompt, HangoverRatings, HangoverView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { user } from "./guards.ts";
+import { rateNightRequest } from "../schemas.ts";
 
 const toNight = (n: NightView): HangoverNight => ({
   night: n.night.key,
@@ -58,9 +59,9 @@ export function hangoverRoutes({ services }: Api): Routes {
       PUT: user(async (c) => {
         const night = nightParam(c);
         if (!night) return fail(404, "not_found");
-        const rating = (await c.body())?.rating;
-        if (!isHangoverRating(rating)) return fail(400, "bad_request");
-        return hangovers.rate(c.user.id, night, rating) ? json({ ok: true }) : fail(422, "invalid_time");
+        const data = await c.parse(rateNightRequest);
+        if (!data) return fail(400, "bad_request");
+        return hangovers.rate(c.user.id, night, data.rating) ? json({ ok: true }) : fail(422, "invalid_time");
       }),
       DELETE: user((c) => {
         const night = nightParam(c);

@@ -1,15 +1,16 @@
 // Groups: listing, creating and joining them, and everything under /api/groups/<id>, which only
 // members reach.
 
-import { ASSIGNABLE_ROLES, canInvite, canMakeScreens, canManage, cleanGroupName, type AssignableRole, type GroupInfo, type GroupRole } from "../../services/groups.ts";
+import { canInvite, canMakeScreens, canManage, cleanGroupName, type GroupInfo, type GroupRole } from "../../services/groups.ts";
 import { fail, json, photoResponse } from "../http.ts";
 import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
+import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import { isScreenPresence, type GroupJoinPreview, type JamPreview, type Locale } from "../../../shared/api.ts";
+import type { GroupJoinPreview, JamPreview, Locale } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 import { chartPicture } from "./drinks.ts";
 import { groupChartSource } from "../../chartimage.ts";
@@ -84,16 +85,16 @@ export function groupRoutes(api: Api): Routes {
 
     "/api/jam/join": {
       POST: user(async (c) => {
-        const code = jamCode(await c.body());
-        if (!code) return fail(400, "bad_request");
-        return joined(groups.joinJam(code, c.user.id));
+        const data = await c.parse(codeRequest);
+        if (!data || !isJamCode(data.code)) return fail(400, "bad_request");
+        return joined(groups.joinJam(data.code, c.user.id));
       }),
     },
 
     "/api/groups/join": {
       POST: user(async (c) => {
-        const data = await c.body();
-        if (!data || typeof data.code !== "string" || data.code.length > 100) return fail(400, "bad_request");
+        const data = await c.parse(codeRequest);
+        if (!data) return fail(400, "bad_request");
         const r = groups.redeemInvite(data.code, c.user.id);
         if (r.ok) return json({ id: r.groupId });
         if (r.reason === "invalid") return fail(404, "invalid_invite");
@@ -170,10 +171,9 @@ export function groupRoutes(api: Api): Routes {
 
     "/api/groups/:group/me": {
       PATCH: member(async (c, g) => {
-        const data = await c.body();
-        const screen = data?.screen;
-        if (!isScreenPresence(screen)) return fail(400, "bad_request");
-        groups.setScreen(c.user.id, g.id, screen);
+        const data = await c.parse(screenPresenceRequest);
+        if (!data) return fail(400, "bad_request");
+        groups.setScreen(c.user.id, g.id, data.screen);
         return view(c, g);
       }),
     },
@@ -198,13 +198,14 @@ export function groupRoutes(api: Api): Routes {
       // { role }: the owner gives any role but its own; an admin makes members inviters and back.
       PATCH: manager(async (c, g) => {
         if (g.info.kind !== "web") return fail(409, "telegram_group");
-        const role = (await c.body())?.role;
-        if (!ASSIGNABLE_ROLES.includes(role as AssignableRole)) return fail(400, "bad_request");
+        const data = await c.parse(memberRoleRequest);
+        if (!data) return fail(400, "bad_request");
+        const { role } = data;
         const target = otherMember(c, g);
         if (target instanceof Response) return target;
         if (target.role === "owner") return fail(403, "not_owner");
         if (g.role !== "owner" && (canManage(target.role) || role === "admin")) return fail(403, "not_owner");
-        groups.setRole(g.id, target.userId, role as AssignableRole);
+        groups.setRole(g.id, target.userId, role);
         return view(c, g);
       }),
     },
@@ -214,9 +215,9 @@ export function groupRoutes(api: Api): Routes {
       POST: member(async (c, g) => {
         if (g.info.kind !== "web") return fail(409, "telegram_group");
         if (!canInvite(g.role)) return fail(403, "not_inviter");
-        const hours = (await c.body())?.hours;
-        if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0) return fail(400, "bad_request");
-        groups.startJam(g.id, c.user.id, hours * HOUR_MS);
+        const data = await c.parse(startJamRequest);
+        if (!data) return fail(400, "bad_request");
+        groups.startJam(g.id, c.user.id, data.hours * HOUR_MS);
         services.bus.emit({ groupId: g.id });
         return view(c, g);
       }),

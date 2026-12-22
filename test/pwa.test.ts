@@ -6,7 +6,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DAY_MS, MINUTE_MS } from "../src/lib/units.ts";
-import { installEvent } from "../src/server/api/app.ts";
+import { installEventRequest } from "../src/server/schemas.ts";
+
+const installEvent = (x: unknown) => {
+  const r = installEventRequest.safeParse(x);
+  return r.success ? r.data : null;
+};
 import { withFontPreloads } from "../src/server/static.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 

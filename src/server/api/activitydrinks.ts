@@ -3,7 +3,7 @@
 // quick drinks, log one and take it back. Nothing else of the account: no logbook, body data or
 // settings, and an ordinary screen link can do none of this.
 
-import type { ActivityDrinkItem, ActivityDrinkRequest, ActivityDrinks, ActivityLogged } from "../../../shared/api.ts";
+import type { ActivityDrinkItem, ActivityDrinks, ActivityLogged } from "../../../shared/api.ts";
 import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { estimateFor } from "../../lib/bac.ts";
 import { MINUTE_MS } from "../../lib/units.ts";
@@ -14,6 +14,7 @@ import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import { addDrink } from "./drinks.ts";
 import { toFavoriteItem } from "./favorites.ts";
 import { fromActivity, limitByIp } from "./guards.ts";
+import { activityDrinkRequest } from "../schemas.ts";
 import { toItem } from "./views.ts";
 
 // Without the product: the popup shows no photos, and its answers hold only what it shows.
@@ -25,7 +26,6 @@ const activityItem = (d: Drink): ActivityDrinkItem => {
 /** Only a drink logged this recently can be taken back: the token is no way into the logbook. */
 export const ACTIVITY_UNDO_MS = 15 * MINUTE_MS;
 
-const KINDS: ReadonlySet<unknown> = new Set(["preset", "custom", "repeat", "favorite"] satisfies ActivityDrinkRequest["kind"][]);
 
 export function activityDrinkRoutes({ services, limits, now }: Api): Routes {
   const { accounts, drinks, favorites, groups, screens } = services;
@@ -71,10 +71,10 @@ export function activityDrinkRoutes({ services, limits, now }: Api): Routes {
       POST: fromActivity(
         viewer(async (c, v) => {
           if (!v.profile) return fail(404, "no_account");
-          const data = await c.body();
           // No catalogue products and no backdating from here.
-          if (!data || !KINDS.has(data.kind) || data.at !== undefined) return fail(400, "bad_request");
-          const added = addDrink(services, v.profile.id, data as unknown as ActivityDrinkRequest);
+          const data = await c.parse(activityDrinkRequest);
+          if (!data) return fail(400, "bad_request");
+          const added = addDrink(services, v.profile.id, data);
           if (added instanceof Response) return added;
           return json({ drink: activityItem(added), state: state(v) } satisfies ActivityLogged, 201);
         }),

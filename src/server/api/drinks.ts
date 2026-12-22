@@ -13,6 +13,7 @@ import type { DrinkLog, LogDrinkRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { user } from "./guards.ts";
+import { logDrinkRequest } from "../schemas.ts";
 import { toItem } from "./views.ts";
 import { servingDrink } from "./products.ts";
 import { chartImage, personalChartSource, type ChartSource } from "../../chartimage.ts";
@@ -131,22 +132,20 @@ export function drinkRoutes(api: Api): Routes {
   };
 
   async function logDrink(c: Ctx) {
-    const data = await c.body();
-    if (!data) return fail(400, "bad_request");
+    const r = await c.parse(logDrinkRequest);
+    if (!r) return fail(400, "bad_request");
     const id = c.user.id;
-    const r = data as unknown as LogDrinkRequest;
     // A forgotten drink: dated now by default, at most a week back, never ahead of the clock.
     let at: number | undefined;
     if (r.at !== undefined) {
       const t = services.deps.now();
-      if (typeof r.at !== "number" || !Number.isSafeInteger(r.at) || r.at < t - MAX_BACKDATE_MS || r.at > t + MINUTE_MS) {
+      if (!Number.isSafeInteger(r.at) || r.at < t - MAX_BACKDATE_MS || r.at > t + MINUTE_MS) {
         return fail(422, "invalid_time");
       }
       at = Math.min(r.at, t);
     }
     // The website's key (its offline outbox): the same drink sent again answers with the one logged.
     const key = r.key;
-    if (key !== undefined && (typeof key !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(key))) return fail(400, "bad_request");
     if (key) {
       const logged = drinks.byKey(id, key);
       if (logged) return json(toItem(logged), 200);

@@ -17,6 +17,7 @@ import type { InlineQueryResult } from "grammy/types";
 import type { Profile } from "../../services/accounts.ts";
 import type { Services } from "../../services/index.ts";
 import type { WebSession } from "../../services/websessions.ts";
+import type { z } from "zod";
 import { readJsonBody, type Cookies } from "../http.ts";
 import type { GroupAdmins } from "../groupadmins.ts";
 import type { GroupJoin } from "../groupjoin.ts";
@@ -246,5 +247,12 @@ export class Ctx {
   /** The JSON object body, or null (see readJsonBody). `max`: a larger limit than 4 KiB (passkeys). */
   body(max?: number): Promise<Record<string, unknown> | null> {
     return (this.#body ??= readJsonBody(this.req, max));
+  }
+
+  /** The body as `schema` (src/server/schemas.ts) reads it, or null: answer that with 400 bad_request. */
+  async parse<S extends z.ZodType>(schema: S, max?: number): Promise<z.output<S> | null> {
+    const data = await this.body(max);
+    const r = data && schema.safeParse(data);
+    return r?.success ? r.data : null;
   }
 }

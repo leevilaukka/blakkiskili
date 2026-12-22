@@ -10,6 +10,7 @@ import { fail, json } from "../http.ts";
 import type { Api, Handler, Routes } from "./context.ts";
 import { asDownloadLink } from "./downloads.ts";
 import { user, whileSuspended } from "./guards.ts";
+import { confirmRequest } from "../schemas.ts";
 
 /** Telegram's import limit in the bot; the same here. */
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -165,8 +166,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     // Deletes the account and everything with it, for good. The body must confirm.
     "/api/account": {
       DELETE: user(whileSuspended(async (c) => {
-        const data = await c.body();
-        if (data?.confirm !== true) return fail(400, "bad_request");
+        if (!(await c.parse(confirmRequest))) return fail(400, "bad_request");
         services.accounts.delete(c.user.id);
         downloads.drop(c.user.id);
         return json({ ok: true }, 200, { "set-cookie": cookies.clear(cookies.session) });

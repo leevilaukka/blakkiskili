@@ -16,6 +16,7 @@ import { fail, json } from "../http.ts";
 import { productInput } from "./barcodes.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { admin } from "./guards.ts";
+import { trustAdderRequest } from "../schemas.ts";
 
 /** Adders show up on the admin page from this many products (80 % of the limit), to be verified. */
 export const ADDERS_SHOWN_FROM = Math.ceil(PRODUCTS_PER_ACCOUNT * 0.8);
@@ -88,8 +89,9 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
     "/api/admin/adders/:ref": {
       PUT: admin(async (c) => {
         const ref = c.param("ref", /^[0-9a-f]{16}$/);
-        const trusted = (await c.body())?.trusted;
-        if (typeof trusted !== "boolean") return fail(400, "bad_request");
+        const data = await c.parse(trustAdderRequest);
+        if (!data) return fail(400, "bad_request");
+        const { trusted } = data;
         const adder = ref ? customProducts.adders().find((a) => accountRef(services, a.accountId) === ref) : undefined;
         if (!adder) return fail(404, "not_found");
         // Newly verified: they hear it from the bot, so they know they can add more.

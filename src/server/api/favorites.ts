@@ -6,6 +6,7 @@ import type { FavoriteItem, Favorites } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user } from "./guards.ts";
+import { pinFavoriteRequest } from "../schemas.ts";
 
 export const toFavoriteItem = (f: Favorite): FavoriteItem => ({
   id: f.id,
@@ -26,10 +27,9 @@ export function favoriteRoutes({ services }: Api): Routes {
 
       // Pins a drink from the logbook (any logged drink, as the bot pins the latest).
       POST: user(async (c) => {
-        const data = await c.body();
-        const id = data?.drinkId;
-        if (typeof id !== "number" || !Number.isSafeInteger(id)) return fail(400, "bad_request");
-        const drink = drinks.get(c.user.id, id);
+        const data = await c.parse(pinFavoriteRequest);
+        if (!data) return fail(400, "bad_request");
+        const drink = drinks.get(c.user.id, data.drinkId);
         if (!drink) return fail(404, "not_found");
         return answer(c.user.id, favorites.add(c.user.id, drink));
       }),
