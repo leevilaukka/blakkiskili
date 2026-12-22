@@ -3,6 +3,7 @@
 // can't reach them. New notification types call notifyAccount instead of reimplementing the fallbacks.
 
 import { GrammyError, type Api } from "grammy";
+import type { InlineKeyboardButton } from "grammy/types";
 import type { Services } from "../services/index.ts";
 import type { PushMessage, PushSender } from "../server/webpush.ts";
 import type { DiscordApi } from "../discord/api.ts";
@@ -11,6 +12,10 @@ import { dmAccount } from "../discord/notify.ts";
 /** What can be sent to one account: a Telegram HTML message and/or a Web Push notification. */
 export interface AccountNotification {
   telegram?: string;
+  /** Buttons under the Telegram message and the Discord DM. */
+  keyboard?: InlineKeyboardButton[][];
+  /** Telegram's own buttons where they differ (Mini App links); defaults to `keyboard`. */
+  telegramKeyboard?: InlineKeyboardButton[][];
   push?: PushMessage;
 }
 
@@ -33,6 +38,8 @@ export interface NotifyDeps {
   push?: PushSender;
   /** Undefined when the Discord bot is not configured. */
   discord?: DiscordApi;
+  /** A Mini App link for a page of the site (Telegram's startapp), null where there is none. */
+  appLink?: (path: string) => string | null;
 }
 
 /**
@@ -49,8 +56,12 @@ export async function notifyAccount(deps: NotifyDeps, accountId: string, message
 
   if (telegram && message.telegram) {
     telegramAttempted = true;
+    const keyboard = message.telegramKeyboard ?? message.keyboard;
     try {
-      await api.sendMessage(Number(telegram.address), message.telegram, { parse_mode: "HTML" });
+      await api.sendMessage(Number(telegram.address), message.telegram, {
+        parse_mode: "HTML",
+        ...(keyboard?.length ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+      });
       return { status: "ok", channel: "telegram", telegramAttempted };
     } catch (err) {
       // 403: blocked the bot / deactivated; 400: chat not found. Anything else may work next time.
@@ -60,7 +71,7 @@ export async function notifyAccount(deps: NotifyDeps, accountId: string, message
 
   // Discord gets the same text (converted to markdown); closed DMs are like a blocked bot.
   if (discord && message.telegram) {
-    const dm = await dmAccount(discord, services, accountId, message.telegram);
+    const dm = await dmAccount(discord, services, accountId, message.telegram, message.keyboard);
     if (dm === "ok") return { status: "ok", channel: "discord", telegramAttempted };
     if (dm === "failed") transient = true;
   }

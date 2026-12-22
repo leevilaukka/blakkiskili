@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GrammyError, type Api } from "grammy";
+import { announcementKeyboard } from "../src/services/announcements.ts";
 import { runAnnouncementJob } from "../src/bot/announcements.ts";
 import { announcementRuns, announcementText } from "../src/server/announcements.ts";
 import type { PushMessage, PushSender } from "../src/server/webpush.ts";
@@ -161,6 +162,55 @@ describe("announcement job", () => {
     const again = await runAnnouncementJob({ api: silent, services, push: pushSender("ok", sent) }, async () => {});
     expect(again).toEqual({ accounts: 0, sent: 0, undeliverable: 0, failed: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  test("buttons go under the pushed Telegram message, in the account's language", async () => {
+    const { services, clock } = setup(T0, [
+      {
+        publishedAt: at(30),
+        text: "Uutta",
+        push: true,
+        buttons: [
+          { text: "Avaa", textEn: "Open", url: "https://kili.test/year" },
+          { text: "Tilastot", node: "stats" },
+        ],
+      },
+    ]);
+    services.accounts.register(tg(1), profile);
+    clock.now = T0 + 40 * 60_000;
+
+    const messages: unknown[][] = [];
+    const api = { sendMessage: async (...args: unknown[]) => void messages.push(args) } as unknown as Api;
+    await runAnnouncementJob({ api, services }, async () => {});
+    expect(messages[0]![2]).toMatchObject({
+      reply_markup: { inline_keyboard: [[{ text: "Avaa", url: "https://kili.test/year" }], [{ text: "Tilastot", callback_data: "m:stats" }]] },
+    });
+  });
+
+  test("a miniapp button opens in the Mini App on Telegram and keeps its url on Discord", async () => {
+    const { services, clock } = setup(T0, [
+      { publishedAt: at(30), text: "Uutta", push: true, buttons: [{ text: "Avaa", url: "https://kili.test/year", miniapp: "/year" }] },
+    ]);
+    services.accounts.register(tg(1), profile);
+    clock.now = T0 + 40 * 60_000;
+    const messages: unknown[][] = [];
+    const api = { sendMessage: async (...args: unknown[]) => void messages.push(args) } as unknown as Api;
+    await runAnnouncementJob({ api, services, appLink: (path) => `https://t.me/kili_bot?startapp=${path.slice(1)}` }, async () => {});
+    expect(messages[0]![2]).toMatchObject({ reply_markup: { inline_keyboard: [[{ text: "Avaa", url: "https://t.me/kili_bot?startapp=year" }]] } });
+    expect(announcementKeyboard(services.announcements.reach().map((a) => a), "fi")).toEqual([[{ text: "Avaa", url: "https://kili.test/year" }]]);
+    // Without a Main Mini App the link is the site's.
+    expect(announcementKeyboard(services.announcements.reach(), "fi", () => null)).toEqual([[{ text: "Avaa", url: "https://kili.test/year" }]]);
+  });
+
+  test("a button needs text and exactly one of url (https) or node", () => {
+    const make = (button: object) => () => setup(T0, [{ publishedAt: at(1), text: "x", buttons: [button as never] }]);
+    expect(make({ text: "a" })).toThrow();
+    expect(make({ text: "a", url: "http://x.test", })).toThrow();
+    expect(make({ text: "a", url: "https://x.test", node: "stats" })).toThrow();
+    expect(make({ text: "a", node: "stats" })).not.toThrow();
+    expect(make({ text: "a", url: "https://x.test", miniapp: "/year" })).not.toThrow();
+    expect(make({ text: "a", url: "https://x.test", miniapp: "/nowhere" })).toThrow();
+    expect(make({ text: "a", node: "stats", miniapp: "/year" })).toThrow();
   });
 
   test("a transient failure is retried, and a dead subscription is forgotten", async () => {

@@ -27,7 +27,7 @@ import type { Services } from "../services/index.ts";
 import { D, DISCORD_STRINGS, S } from "../strings.ts";
 import { currentLocale, DEFAULT_LOCALE, withLocale, type Locale } from "../i18n.ts";
 import { personalLocale } from "../bot/language.ts";
-import { announcementIn } from "../services/announcements.ts";
+import { announcementIn, announcementKeyboard } from "../services/announcements.ts";
 import type { DiscordApi } from "./api.ts";
 import {
   ACTIVITY_BUTTON,
@@ -210,7 +210,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     if (unseen.length === 0) return;
     services.announcements.markSeen(p.id, unseen.map((a) => a.id));
     const html = unseen.map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(announcementIn(a, currentLocale())) })).join("\n\n");
-    await api.followUp(i.token, htmlMessage(html, [], { flags: privately(i) }) as never).catch((e) => console.error("Could not send announcements:", describeError(e)));
+    await api.followUp(i.token, htmlMessage(html, announcementKeyboard(unseen, currentLocale()), { flags: privately(i) }) as never).catch((e) => console.error("Could not send announcements:", describeError(e)));
   }
 
   const failed = (i: Interaction) => (e: unknown) => {

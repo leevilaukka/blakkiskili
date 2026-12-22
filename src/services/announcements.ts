@@ -1,5 +1,6 @@
 import type { Locale } from "../i18n.ts";
-import type { Announcement } from "../announcements.ts";
+import type { Announcement, AnnouncementButton } from "../announcements.ts";
+import { startParam } from "../../shared/startapp.ts";
 import type { Profile } from "./accounts.ts";
 import type { Deps } from "./index.ts";
 
@@ -14,11 +15,43 @@ export interface DatedAnnouncement {
   textSv: string | null;
   showOnWeb: boolean;
   push: boolean;
+  buttons: AnnouncementButton[];
+}
+
+const MAX_BUTTONS = 5;
+
+/** The buttons of `announcements` as keyboard rows (one button each) in `locale`; for both bots. */
+export function announcementKeyboard(
+  announcements: readonly Pick<DatedAnnouncement, "buttons">[],
+  locale: Locale,
+  /** Telegram's: a Mini App link for a page of the site, or null where there is none (Discord, no Main Mini App). */
+  appLink: (path: string) => string | null = () => null,
+): ({ text: string; url: string } | { text: string; callback_data: string })[][] {
+  return announcements
+    .flatMap((a) => a.buttons)
+    .slice(0, MAX_BUTTONS)
+    .map((b) => {
+      const text = (locale === "en" && b.textEn) || (locale === "sv" && b.textSv) || b.text;
+      if (!b.url) return [{ text, callback_data: `m:${b.node}` }];
+      return [{ text, url: (b.miniapp && appLink(b.miniapp)) || b.url }];
+    });
 }
 
 /** An announcement's text in `locale`: that language's when there is one, else the Finnish. */
 export const announcementIn = (a: Pick<DatedAnnouncement, "text" | "textEn" | "textSv">, locale: Locale) =>
   (locale === "en" && a.textEn) || (locale === "sv" && a.textSv) || a.text;
+
+function checkButtons(a: Announcement): AnnouncementButton[] {
+  const buttons = a.buttons ?? [];
+  if (buttons.length > MAX_BUTTONS) throw new Error(`Announcement ${a.publishedAt} has over ${MAX_BUTTONS} buttons`);
+  for (const b of buttons) {
+    if (!b.text || !!b.url === !!b.node) throw new Error(`Announcement ${a.publishedAt}: a button needs text and one of url, node`);
+    if (b.url && !/^https:\/\//.test(b.url)) throw new Error(`Announcement ${a.publishedAt}: button url must be https`);
+    if (b.miniapp && (!b.url || !startParam(b.miniapp))) throw new Error(`Announcement ${a.publishedAt}: miniapp needs a url and a page startapp links know`);
+    if (b.node && `m:${b.node}`.length > 64) throw new Error(`Announcement ${a.publishedAt}: button node too long`);
+  }
+  return buttons;
+}
 
 export class Announcements {
   private readonly list: DatedAnnouncement[];
@@ -31,7 +64,7 @@ export class Announcements {
       .map((a) => {
         const publishedAt = Date.parse(a.publishedAt);
         if (!Number.isFinite(publishedAt)) throw new Error(`Bad announcement date: ${a.publishedAt}`);
-        return { id: publishedAt, publishedAt, text: a.text, textEn: a.textEn ?? null, textSv: a.textSv ?? null, showOnWeb: a.showOnWeb !== false, push: a.push === true };
+        return { id: publishedAt, publishedAt, text: a.text, textEn: a.textEn ?? null, textSv: a.textSv ?? null, showOnWeb: a.showOnWeb !== false, push: a.push === true, buttons: checkButtons(a) };
       })
       .sort((a, b) => a.publishedAt - b.publishedAt);
     const ids = new Set<number>();

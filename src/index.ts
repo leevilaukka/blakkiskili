@@ -26,6 +26,7 @@ import { DiscordApi } from "./discord/api.ts";
 import { createDiscordBot } from "./discord/bot.ts";
 import { commandPayload } from "./discord/commands.ts";
 import { APP_EMOJIS, useAppEmojis } from "./discord/emojis.ts";
+import { miniAppLink } from "../shared/startapp.ts";
 import { dmAccount, notifyDiscordAdmins } from "./discord/notify.ts";
 
 // Everything this process creates (database, WAL, snapshots) is readable by its owner only.
@@ -163,7 +164,16 @@ jobs.push({
   everyMs: 5 * 60_000,
   firstDelayMs: 45_000,
   run: async () => {
-    const r = await runAnnouncementJob({ api: bot.api, services, push: webPush, discord: discordApi }, Bun.sleep);
+    const r = await runAnnouncementJob(
+      {
+        api: bot.api,
+        services,
+        push: webPush,
+        discord: discordApi,
+        appLink: (path) => (bot.isInited() && bot.botInfo.has_main_web_app ? miniAppLink(bot.botInfo.username, path) : null),
+      },
+      Bun.sleep,
+    );
     if (r.sent || r.undeliverable || r.failed) console.log("Announcements:", r);
   },
 });

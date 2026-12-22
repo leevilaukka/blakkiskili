@@ -3,6 +3,7 @@
 
 import type { Services } from "../services/index.ts";
 import type { DiscordApi, DmResult } from "./api.ts";
+import type { InlineKeyboardButton } from "grammy/types";
 import { htmlMessage } from "./components.ts";
 
 /** DMs every Discord admin (ADMIN_IDS entries discord:<id>). Never throws. */
@@ -14,8 +15,8 @@ export async function notifyDiscordAdmins(api: DiscordApi, adminDiscordIds: read
 }
 
 /** DMs the account's Discord login. "closed" also when it has none. Never throws. */
-export async function dmAccount(api: DiscordApi, services: Services, accountId: string, html: string): Promise<DmResult> {
+export async function dmAccount(api: DiscordApi, services: Services, accountId: string, html: string, keyboard: InlineKeyboardButton[][] = []): Promise<DmResult> {
   const contact = services.identities.contacts(accountId).find((c) => c.platform === "discord");
   if (!contact) return "closed";
-  return api.dm(contact.address, htmlMessage(html));
+  return api.dm(contact.address, htmlMessage(html, keyboard));
 }

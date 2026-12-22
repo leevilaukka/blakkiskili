@@ -8,9 +8,39 @@
 // time, as one message: Telegram, else Discord DM, else Web Push. A delivery on any channel counts,
 // so a notice isn't repeated elsewhere. Keep publishedAt unique: it is the announcement's id.
 //
+// `buttons` (max 5, one row each) put link buttons (https `url`) or menu buttons (`node`, e.g.
+// "stats") under the message in Telegram and Discord, with `textEn`/`textSv` labels. The site's
+// banner doesn't show them; `miniapp: "/year"` next to a `url` opens that page in the Mini App in
+// Telegram (where the bot has one) and the url elsewhere. The banner doesn't show them; keep the important link in the text too.
+//
 // Examples:
 //   { publishedAt: "2026-12-01T12:00:00+02:00", text: "Uutta: /kuvaaja piirtää nyt myös ennusteen!" },
 //   { publishedAt: "2026-12-02T18:00:00+02:00", text: "Bläkkiskili täyttää vuosia!", push: true },
+
+import type { StartPage } from "../shared/startapp.ts";
+
+/**
+ * A button under the announcement in Telegram and Discord (not on the website's banner, whose text
+ * keeps its links): a link (`url`, https), optionally opening in the Mini App in Telegram
+ * (`miniapp`), or a menu button (`node`, as in `m:<node>`, e.g. "stats"). The label falls back to
+ * the Finnish `text` where a translation is missing.
+ */
+export type AnnouncementButton = {
+  text: string;
+  textEn?: string;
+  textSv?: string;
+} & (
+  | {
+      url: string;
+      /**
+       * A page of the site with a fixed Mini App link (StartPage in shared/startapp.ts, e.g. "/year") that Telegram opens in the Mini
+       * App instead of `url`, when the bot has a Main Mini App. `url` is for Discord and the rest.
+       */
+      miniapp?: StartPage;
+      node?: never;
+    }
+  | { node: string; url?: never; miniapp?: never }
+);
 
 export interface Announcement {
   publishedAt: string; // ISO 8601 with offset, unique
@@ -22,6 +52,8 @@ export interface Announcement {
   textEn?: string;
   /** The same in Swedish, for those whose bot speaks Swedish. Optional: without it they get the Finnish text. */
   textSv?: string;
+  /** Buttons under the message in the bots, one row each, at most 5. */
+  buttons?: AnnouncementButton[];
   /** Show it as a banner on the website too (default true). The bot still sends it either way. */
   showOnWeb?: boolean;
   /** Send it at publish time too, without waiting for the next use (default false; for bigger news only). */
@@ -67,6 +99,16 @@ Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
     publishedAt: "2027-01-01T11:00:00+02:00",
     showOnWeb: false,
     push: true,
+    // The Mini App in Telegram, the site elsewhere.
+    buttons: [
+      {
+        text: "🎉 Avaa vuosikatsaus",
+        textEn: "🎉 Open your year review",
+        textSv: "🎉 Öppna din årssammanfattning",
+        url: "https://blakkiskili.party/year",
+        miniapp: "/year",
+      },
+    ],
     text: `🎉 <b>Bäää! Vuotesi 2026 Bläkkiskilissä on valmis</b>
 
 Kili pureskeli koko vuoden kirjaukset ja kokosi niistä korttipinon: montako iltaa, mikä juoma vei voiton, mikä oli vuoden isoin ilta ja kuinka pitkään valvottiin. Lopuksi selviää, millainen juoja olet, ja yhteenvedon voi jakaa kuvana.

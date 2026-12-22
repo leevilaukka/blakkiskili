@@ -4,21 +4,24 @@
 // name a page: what it shows still depends on who opens it. Telegram allows A-Z, a-z, 0-9, _ and -,
 // at most 512 characters. Dependency-free: the bot and the site both use it.
 
-const PAGES: Record<string, string> = {
+const PAGES = {
   home: "/",
   log: "/log",
   logbook: "/logbook",
   groups: "/groups",
   settings: "/settings",
   year: "/year",
-};
+} as const;
+
+/** The pages with a fixed link (not a group's or a pikakutsu's): "/year", "/log", … */
+export type StartPage = (typeof PAGES)[keyof typeof PAGES];
 
 const GROUP = /^[0-9a-f]{32,64}$/; // a group's id, as in /groups/<id> (api/groups.ts)
 const JAM = /^[A-Za-z0-9_-]{16,64}$/; // a pikakutsu's code, as in /liity/<code>
 
 /** The start parameter for a page of the site; null for a page no link may open. */
 export function startParam(path: string): string | null {
-  for (const [param, page] of Object.entries(PAGES)) if (page === path) return param;
+  for (const [param, page] of Object.entries(PAGES) as [string, string][]) if (page === path) return param;
   const group = /^\/groups\/([^/]+)$/.exec(path)?.[1];
   if (group && GROUP.test(group)) return `g_${group}`;
   const jam = /^\/liity\/([^/]+)$/.exec(path)?.[1];
@@ -28,7 +31,7 @@ export function startParam(path: string): string | null {
 
 /** The page a start parameter opens; null for anything else. */
 export function startPath(param: string): string | null {
-  if (Object.hasOwn(PAGES, param)) return PAGES[param]!;
+  if (Object.hasOwn(PAGES, param)) return (PAGES as Record<string, string>)[param]!;
   const [kind, rest] = [param.slice(0, 2), param.slice(2)];
   if (kind === "g_" && GROUP.test(rest)) return `/groups/${rest}`;
   if (kind === "j_" && JAM.test(rest)) return `/liity/${rest}`;

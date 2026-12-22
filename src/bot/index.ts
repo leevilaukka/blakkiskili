@@ -16,7 +16,7 @@ import { registerMembershipUpdates } from "./groupmembers.ts";
 import { barcodeFromText, defaultBarcodeIO, handleBarcodePhoto, type BarcodeIO } from "./barcode.ts";
 import { S } from "../strings.ts";
 import { currentLocale, DEFAULT_LOCALE, withLocale } from "../i18n.ts";
-import { announcementIn } from "../services/announcements.ts";
+import { announcementIn, announcementKeyboard } from "../services/announcements.ts";
 import { personalLocale } from "./language.ts";
 import { splitAmount } from "../lib/servings.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
@@ -135,7 +135,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
         const text = unseen
           .map((a) => fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(announcementIn(a, currentLocale())) }))
           .join("\n\n");
-        await sendHtml(ctx, text).catch((e) => console.error("Could not send announcements:", describeError(e)));
+        await sendHtml(ctx, text, announcementKeyboard(unseen, currentLocale(), ctx.kili.platform.appLink)).catch((e) => console.error("Could not send announcements:", describeError(e)));
       }
     }
     await next();
