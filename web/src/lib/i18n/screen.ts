@@ -1,5 +1,6 @@
 // The group's screen (/screen), the Discord Activity (/discord, ActivityDrinks) and Cast (/cast,
-// /cast/send). These follow the viewer's language: the browser's, or the signed-in account's.
+// /cast/send). These follow the viewer's language: the browser's, or the signed-in account's;
+// the TV's (/cast) is chosen on /cast/send.
 import { messages } from "./messages.ts";
 
 const fi = {
@@ -103,6 +104,10 @@ const fi = {
     stop: "Lopeta lähetys",
     choose_text: "Valitse tv tai näyttö. Sen katsojat näkevät näyttölinkin nimet ja promillet.",
     choose: "Valitse näyttö",
+    language: "Näytön kieli",
+    oled_saver: "OLED-suojaus",
+    oled_saver_text: "Siirtää kuvaa hieman minuutin välein, ettei se pala kiinni näyttöön.",
+    change_failed: "Muutos ei mennyt näytölle: yhteys katkesi.",
     no_link: "Näyttölinkki puuttuu. Aloita lähetys uudelleen ryhmän sivulta.",
     back: "Takaisin ryhmiin",
   },
@@ -209,6 +214,10 @@ const en: typeof fi = {
     stop: "Stop casting",
     choose_text: "Choose a TV or screen. Its viewers see the screen link's names and BAC figures.",
     choose: "Choose a screen",
+    language: "Language on the screen",
+    oled_saver: "OLED saver",
+    oled_saver_text: "Moves the picture slightly every minute so it doesn't burn into the screen.",
+    change_failed: "The change didn't reach the screen: the connection was lost.",
     no_link: "The screen link is missing. Start casting again from the group's page.",
     back: "Back to groups",
   },
@@ -315,6 +324,10 @@ const sv: typeof fi = {
     stop: "Avsluta sändningen",
     choose_text: "Välj en tv eller skärm. Dess tittare ser namnen och promillen från skärmlänken.",
     choose: "Välj skärm",
+    language: "Skärmens språk",
+    oled_saver: "OLED-skydd",
+    oled_saver_text: "Flyttar bilden lite varje minut så att den inte bränns in i skärmen.",
+    change_failed: "Ändringen nådde inte skärmen: anslutningen bröts.",
     no_link: "Skärmlänken saknas. Börja sändningen på nytt från gruppens sida.",
     back: "Tillbaka till grupperna",
   },

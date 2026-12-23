@@ -6,7 +6,7 @@
   import { api } from "#lib/api.ts";
   import { CAST_NAMESPACE, loadScript, type CastScreenMessage } from "#lib/cast.ts";
   import Icon from "#lib/components/Icon.svelte";
-  import { fill, T } from "#lib/i18n.svelte.ts";
+  import { fill, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";
 
   const SDK = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
 
@@ -17,6 +17,10 @@
   let token: string | null = null;
   let hasToken = $state(false);
   let context: any;
+  // How the TV shows it. It has no account, so its language is sent too: this page's (the account's)
+  // unless another is picked, which changes the TV only.
+  let locale = $state<Locale>(lang.current);
+  let oledSaver = $state(true);
 
   function unavailable(text: string) {
     status = "unavailable";
@@ -59,6 +63,20 @@
     };
   });
 
+  const sendScreen = (cast: any): Promise<void> =>
+    cast.sendMessage(CAST_NAMESPACE, { type: "screen", token: token!, locale, oledSaver } satisfies CastScreenMessage);
+
+  /** A choice changed: a TV already showing the screen follows at once. */
+  async function changed() {
+    if (status !== "casting") return;
+    message = "";
+    try {
+      await sendScreen(context.getCurrentSession());
+    } catch {
+      message = T.screen.cast_send.change_failed;
+    }
+  }
+
   /** Asks which display (unless one is connected already) and sends it the screen. */
   async function send() {
     if (!token) return;
@@ -67,7 +85,7 @@
     try {
       if (!context.getCurrentSession()) await context.requestSession();
       const cast = context.getCurrentSession();
-      await cast.sendMessage(CAST_NAMESPACE, { type: "screen", token } satisfies CastScreenMessage);
+      await sendScreen(cast);
       device = cast.getCastDevice().friendlyName;
       status = "casting";
     } catch (e) {
@@ -82,6 +100,26 @@
     status = "ready";
   }
 </script>
+
+{#snippet options()}
+  <fieldset class="m-0 grid gap-2 border-0 p-0">
+    <legend class="mb-2 p-0 font-medium">{T.screen.cast_send.language}</legend>
+    <div class="flex flex-wrap gap-1.5">
+      {#each LOCALES as l (l)}
+        <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent" lang={l}>
+          <input type="radio" name="language" value={l} bind:group={locale} onchange={changed} /> {LANGUAGE_NAMES[l]}
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+  <label class="flex cursor-pointer items-center justify-between gap-4">
+    <span class="grid gap-0.5">
+      <span class="font-medium">{T.screen.cast_send.oled_saver}</span>
+      <span class="text-sm text-secondary">{T.screen.cast_send.oled_saver_text}</span>
+    </span>
+    <input type="checkbox" switch bind:checked={oledSaver} onchange={changed} />
+  </label>
+{/snippet}
 
 <svelte:head>
   <title>{T.screen.cast_send.title} · Bläkkiskili</title>
@@ -100,9 +138,12 @@
       <p class="m-0 animate-fade-in-late text-center text-secondary">{T.layout.loading}</p>
     {:else if status === "casting"}
       <p class="m-0" role="status">{fill(T.screen.cast_send.showing, { device })}</p>
+      {@render options()}
+      {#if message}<ErrorToast message={message} />{/if}
       <button class="btn" onclick={stop}><Icon name="x" /> {T.screen.cast_send.stop}</button>
     {:else if hasToken}
       <p class="m-0 text-secondary">{T.screen.cast_send.choose_text}</p>
+      {@render options()}
       <button class="btn btn-primary" disabled={busy} onclick={send}><Icon name="cast" /> {T.screen.cast_send.choose}</button>
       {#if message}<ErrorToast message={message} />{/if}
     {:else}

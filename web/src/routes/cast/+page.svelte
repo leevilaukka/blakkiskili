@@ -9,7 +9,7 @@
   import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
   import Chart from "#lib/components/Chart.svelte";
   import { clock } from "#lib/format.ts";
-  import { around, fill, T } from "#lib/i18n.svelte.ts";
+  import { around, fill, isLocale, showLocale, T } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
 
   const SDK = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
@@ -19,7 +19,8 @@
   /** Everyone at zero this long: the party is over, so the TV goes back to its own screensaver. */
   const SOBER_MS = 60 * 60_000;
   // Against burn-in (Google's terms ask for it): the picture moves every minute, and the heading and
-  // notes change sides now and then. The padding around the picture is wider than the largest move.
+  // notes change sides now and then, unless the sender turned that off (oledSaver). The padding
+  // around the picture is wider than the largest move.
   const SHIFTS = [[0, 0], [-16, -12], [16, -12], [16, 12], [-16, 12]] as const;
   const FLIP_MINUTES = 7;
 
@@ -28,8 +29,9 @@
   let view = $state<ScreenView | null>(null);
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
   let minutes = $state(0);
-  const shift = $derived(SHIFTS[minutes % SHIFTS.length]!);
-  const flipped = $derived(Math.floor(minutes / FLIP_MINUTES) % 2 === 1);
+  let oledSaver = $state(true);
+  const shift = $derived(oledSaver ? SHIFTS[minutes % SHIFTS.length]! : SHIFTS[0]);
+  const flipped = $derived(oledSaver && Math.floor(minutes / FLIP_MINUTES) % 2 === 1);
   let innerWidth = $state(1280);
   let innerHeight = $state(720);
   const scale = $derived(Math.min(1 + Math.max(Math.min(innerWidth / 1280, innerHeight / 800) - 1, 0) / 2, 2));
@@ -38,6 +40,7 @@
   onMount(() => {
     document.documentElement.setAttribute("data-theme", "dark");
     let context: any;
+    let shown: string | undefined;
     let stopWatching: (() => void) | undefined;
     let closing: ReturnType<typeof setTimeout> | undefined;
     let soberSince: number | undefined;
@@ -49,6 +52,7 @@
     function show(token: string) {
       stopWatching?.();
       clearTimeout(closing);
+      shown = token;
       view = null;
       soberSince = undefined;
       status = "waiting";
@@ -61,6 +65,7 @@
         status: (s) => (status = s),
         end: () => {
           status = "ended";
+          shown = undefined;
           view = null;
           closeIn(ENDED_MS);
         },
@@ -70,9 +75,12 @@
     loadScript(SDK, () => (status = "failed"), () => {
       const { framework } = (window as any).cast;
       context = framework.CastReceiverContext.getInstance();
-      context.addCustomMessageListener(CAST_NAMESPACE, (e: { data?: { type?: unknown; token?: unknown } }) => {
-        const { type, token } = e.data ?? {};
-        if (type === "screen" && typeof token === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(token)) show(token);
+      context.addCustomMessageListener(CAST_NAMESPACE, (e: { data?: { type?: unknown; token?: unknown; locale?: unknown; oledSaver?: unknown } }) => {
+        const { type, token, locale, oledSaver: saver } = e.data ?? {};
+        if (type !== "screen" || typeof token !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(token)) return;
+        if (isLocale(locale)) showLocale(locale);
+        oledSaver = saver !== false;
+        if (token !== shown) show(token); // the same screen again: only the language or saver changed
       });
       const options = new framework.CastReceiverOptions();
       options.disableIdleTimeout = true; // no media plays, and the sender may leave

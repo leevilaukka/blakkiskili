@@ -17,7 +17,7 @@ const KEY = "kili-lang";
 /** A language from an address's ?lang= (a search result, a shared link): this tab's, unless one was chosen. */
 const TAB_KEY = "kili-lang-tab";
 
-const isLocale = (v: unknown): v is Locale => v === "fi" || v === "en" || v === "sv";
+export const isLocale = (v: unknown): v is Locale => v === "fi" || v === "en" || v === "sv";
 
 /** "fi", "en" or "sv" from a URL's ?lang=; null without, or anything else. */
 export function localeOfUrl(url: URL): Locale | null {
@@ -72,14 +72,19 @@ export const lang = {
   },
 };
 
+/** Switches this page's language without remembering it (the Cast receiver stores nothing). */
+export function showLocale(locale: Locale) {
+  state.current = locale;
+  if (typeof document !== "undefined") document.documentElement.lang = locale;
+}
+
 /** Switches the site's language and remembers it in this browser (the account's is saved by the caller). */
 export function setLocale(locale: Locale) {
-  state.current = locale;
+  showLocale(locale);
   try {
     localStorage.setItem(KEY, locale);
     sessionStorage.removeItem(TAB_KEY);
   } catch {}
-  if (typeof document !== "undefined") document.documentElement.lang = locale;
 }
 
 /**
@@ -92,11 +97,10 @@ export function takeUrlLocale(url: URL): URL | null {
   if (!url.searchParams.has("lang")) return null;
   const locale = localeOfUrl(url);
   if (locale && !chosen()) {
-    state.current = locale;
+    showLocale(locale);
     try {
       sessionStorage.setItem(TAB_KEY, locale);
     } catch {}
-    if (typeof document !== "undefined") document.documentElement.lang = locale;
   }
   const stripped = new URL(url);
   stripped.searchParams.delete("lang");

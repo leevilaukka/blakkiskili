@@ -3,14 +3,19 @@
 // which only those two paths' Content-Security-Policy allows (src/server/static.ts), so go to the
 // sender page with a full page load, never with SvelteKit's router.
 
+import type { Locale } from "#shared/api.ts";
 import { api } from "./api.ts";
 
 export const CAST_NAMESPACE = "urn:x-cast:party.blakkiskili.screen";
 
-/** The only message: which screen to show. */
+/** The only message: which screen to show and how. Sent again with the same token, it changes how. */
 export interface CastScreenMessage {
   type: "screen";
   token: string;
+  /** The TV's language; without it the TV's own (it has no account to take one from). */
+  locale?: Locale;
+  /** Moving the picture against burn-in: on unless false. */
+  oledSaver?: boolean;
 }
 
 /** Google casts from Chrome on computers and Android, not from iOS (or Firefox). */

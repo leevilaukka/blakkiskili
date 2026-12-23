@@ -376,7 +376,7 @@
     >
       {#if !data.history}
         <rect class="fill-surface-2 opacity-70" x={nowX} y={M.top} width={Math.max(0, W - M.right - nowX)} height={H - M.top - M.bottom} />
-        <text class="fill-muted" x={W - M.right - 6 * k} y={M.top + 16 * k} text-anchor="end">ennuste</text>
+        <text class="fill-muted" x={W - M.right - 6 * k} y={M.top + 16 * k} text-anchor="end">{T.parts.chart.forecast}</text>
       {/if}
 
       {#each yTicks as v}
@@ -437,7 +437,7 @@
         style:left="{tipLeft}px"
         role="status"
       >
-        <div class="text-[0.78rem] text-secondary">{clock(cursorT)}{cursorT > data.now ? " · ennuste" : ""}</div>
+        <div class="text-[0.78rem] text-secondary">{clock(cursorT)}{cursorT > data.now ? ` · ${T.parts.chart.forecast}` : ""}</div>
         {#each [...drawn].sort((a, b) => valueAt(b.line, cursorT!) - valueAt(a.line, cursorT!)) as d (d.line.id)}
           <div class="flex items-center gap-1.5">
             <svg class="block flex-none series" style:--c-light={d.light} style:--c-dark={d.dark} width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"
