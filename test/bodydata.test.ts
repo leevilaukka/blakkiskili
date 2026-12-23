@@ -18,7 +18,7 @@ describe("body data is stored encrypted", () => {
     const { db, services } = setup();
     const { profile } = services.accounts.register(tg(1), { name: "a", weight: 81, height: 179, gender: "nainen" });
     const stored = db.query("SELECT body_enc FROM users").get() as { body_enc: string };
-    expect(stored.body_enc).not.toContain("81");
+    expect(stored.body_enc).not.toContain('"weight"'); // not the number: random ciphertext holds any two characters now and then
     expect(stored.body_enc).not.toContain("nainen");
     expect(openBody(crypto, stored.body_enc)).toEqual({ weight: 81, height: 179, gender: "nainen" });
 
