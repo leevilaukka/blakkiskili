@@ -211,7 +211,9 @@ export class StaticSite {
     // A path that escapes the build directory (../, encoded, absolute) is never served.
     if (file !== this.root && !file.startsWith(this.root + sep)) return withSecurityHeaders(new Response("Not found", { status: 404 }));
 
-    if (rel !== sep && rel !== "." && /\.[a-z0-9]+$/i.test(rel)) {
+    // Under /.well-known a client asks whether a file exists: never the app's shell with a 200.
+    const wellKnown = rel.startsWith(`${sep}.well-known${sep}`);
+    if (rel !== sep && rel !== "." && (wellKnown || /\.[a-z0-9]+$/i.test(rel))) {
       // Source maps are the server's own (src/server/sourcemaps.ts), not for browsers.
       if (file.endsWith(".map")) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (!existsSync(file) || !statSync(file).isFile()) return withSecurityHeaders(new Response("Not found", { status: 404 }));

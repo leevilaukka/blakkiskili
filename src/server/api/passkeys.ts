@@ -88,7 +88,14 @@ export function passkeyRoutes(api: Api): Routes {
   const withChallenge = (options: object, key: string) =>
     json(options, 200, { "set-cookie": cookies.set(cookies.passkey, key, now() + flows.ttlMs) });
 
+  // Tells password managers where a passkey is added and removed (W3C "Passkey Endpoints").
+  const settings = `${opts.origin}/settings`;
+
   return {
+    "/.well-known/passkey-endpoints": {
+      GET: () => json({ enroll: settings, manage: settings }, 200, { "cache-control": "public, max-age=3600" }),
+    },
+
     "/api/auth/passkey/login/options": {
       POST: signInLimit(async () => {
         const options = await generateAuthenticationOptions({ rpID: auth.rpId, userVerification: "required" });

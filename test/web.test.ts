@@ -1359,6 +1359,16 @@ describe("static site", () => {
     expect((await s.serve("/manifest.webmanifest")).headers.get("content-type")).toContain("application/manifest+json");
   });
 
+  test("/.well-known answers 404 for what is not there, never the app", async () => {
+    const { dir, site: s } = site();
+    mkdirSync(join(dir, ".well-known"));
+    writeFileSync(join(dir, ".well-known", "security.txt"), "Contact: x");
+    expect(await (await s.serve("/.well-known/security.txt")).text()).toBe("Contact: x");
+    for (const p of ["/.well-known/change-password", "/.well-known/passkey-endpoints", "/.well-known/missing.json"]) {
+      expect((await s.serve(p)).status).toBe(404);
+    }
+  });
+
   test("a development server's installed app has a label in its name", async () => {
     const { dir } = site('<html><head><meta name="apple-mobile-web-app-title" content="Bläkkiskili" /></head><body></body></html>');
     writeFileSync(join(dir, "manifest.webmanifest"), JSON.stringify({ name: "Bläkkiskili", short_name: "Bläkkiskili", display: "standalone" }));
@@ -1450,6 +1460,21 @@ describe("API: config", () => {
       apps.push(app);
       expect(((await (await app(new Request(`${ORIGIN}/api/config`))).json()) as { version: unknown }).version).toEqual(expected);
     }
+  });
+});
+
+describe("API: passkey endpoints", () => {
+  test("points password managers to the settings page, only when passkeys are on", async () => {
+    const w = setup();
+    const get = async (passkeys: boolean) => {
+      const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth: { passkeys, local: false } });
+      apps.push(app);
+      return app(new Request(`${ORIGIN}/.well-known/passkey-endpoints`));
+    };
+    const res = await get(true);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({ enroll: `${ORIGIN}/settings`, manage: `${ORIGIN}/settings` });
+    expect((await get(false)).status).toBe(404);
   });
 });
 
