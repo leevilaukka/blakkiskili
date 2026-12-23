@@ -8,19 +8,21 @@
 // held in the mode's lightness band and to 3:1 contrast against that mode's surface. The legend
 // and the direct labels carry identity too, so large groups never depend on colour alone.
 
-export type ColorMode = "light" | "dark";
+/** "card" is dark mode on the event screen's and Cast's lighter card (#1d1d21). */
+export type ColorMode = "light" | "dark" | "card";
 
 const FIXED: Record<ColorMode, readonly string[]> = {
   light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948", "#8c564b", "#17becf"],
   dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767", "#8c564b", "#17becf"],
+  card: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767", "#925c51", "#17becf"],
 };
 /** How many slots are the validated palette; a chart of at most this many people uses only these. */
 export const FIXED_COLORS = FIXED.light.length;
 
-const SURFACE: Record<ColorMode, string> = { light: "#fcfcfb", dark: "#1a1a19" };
+const SURFACE: Record<ColorMode, string> = { light: "#fcfcfb", dark: "#1a1a19", card: "#1d1d21" };
 // OKLCH lightness steps (cycled) and the band they're clamped to while reaching 3:1 contrast.
-const STEPS: Record<ColorMode, readonly number[]> = { light: [0.55, 0.45, 0.63], dark: [0.6, 0.52, 0.66] };
-const BAND: Record<ColorMode, readonly [number, number]> = { light: [0.43, 0.77], dark: [0.48, 0.67] };
+const STEPS: Record<ColorMode, readonly number[]> = { light: [0.55, 0.45, 0.63], dark: [0.6, 0.52, 0.66], card: [0.6, 0.52, 0.66] };
+const BAND: Record<ColorMode, readonly [number, number]> = { light: [0.43, 0.77], dark: [0.48, 0.67], card: [0.48, 0.67] };
 const CHROMA = 0.16;
 const GOLDEN_ANGLE = 137.508;
 const FIRST_HUE = 330; // the first generated hue (a magenta), away from the fixed palette's blues
@@ -76,7 +78,7 @@ function generated(index: number, mode: ColorMode): string {
   return hex;
 }
 
-const cache: Record<ColorMode, string[]> = { light: [], dark: [] };
+const cache: Record<ColorMode, string[]> = { light: [], dark: [], card: [] };
 
 /** The colour of chart slot `slot` (0-based) in the given mode. Any slot has one. */
 export function seriesColor(slot: number, mode: ColorMode): string {

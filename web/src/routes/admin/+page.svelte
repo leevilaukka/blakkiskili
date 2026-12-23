@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -280,12 +281,12 @@
 <svelte:head><title>{T.admin.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page [&_code]:text-[0.9em]">
-  <div class="mb-5">
+  <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span>
     <h1>{T.admin.title}</h1>
-    <p class="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-secondary">
+    <p class="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-white/80">
       {T.admin.intro}
       {#if view}{fill(T.admin.updated, { time: clock(view.now) })}{/if}
-      <button class="btn btn-ghost btn-sm" disabled={busy} onclick={load}><Icon name="repeat" /> {T.admin.refresh}</button>
+      <button class="btn btn-ghost btn-sm text-white hover:bg-white/14" disabled={busy} onclick={load}><Icon name="repeat" /> {T.admin.refresh}</button>
     </p>
   </div>
   {#if error}<ErrorToast message={error} />{/if}
@@ -730,7 +731,7 @@
       </div>
     {/if}
   {:else if !error}
-    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+    <Loading text={T.loading.admin} tall />
   {/if}
 </main>
 

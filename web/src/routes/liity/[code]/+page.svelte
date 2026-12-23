@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
@@ -109,7 +110,7 @@
         </section>
       {/if}
     {:else if !error}
-      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+      <Loading text={T.loading.invite} />
     {/if}
     {#if error}
       <ErrorToast message={error} />

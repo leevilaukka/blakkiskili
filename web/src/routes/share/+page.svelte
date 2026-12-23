@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { T } from "#lib/i18n.svelte.ts";
   // The manifest's share target: an invite link, an Alko or Alkometriikka product link, a barcode
   // number, some words or a photo of a barcode shared to the installed app (Android's share sheet).
@@ -54,9 +55,9 @@
 
 <main class="page">
   {#if photoEan === undefined}
-    <p class="text-secondary animate-fade-in-late">{T.pages.share.reading}</p>
+    <Loading text={T.pages.share.reading} />
   {:else if shared}
-    <p class="text-secondary animate-fade-in-late">Avataan…</p>
+    <Loading text={T.loading.shared} />
   {:else if photo === "1"}
     <h1>{T.pages.share.no_barcode}</h1>
     <p class="text-secondary">{T.pages.share.no_barcode_text}</p>

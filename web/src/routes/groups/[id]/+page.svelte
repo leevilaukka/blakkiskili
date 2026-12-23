@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import FloatChart from "#lib/components/FloatChart.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
@@ -280,10 +281,22 @@
 <svelte:head><title>{view?.group.name ?? T.group.group} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
-  <nav class="mb-3.5 flex items-center gap-1.5 text-base text-secondary" aria-label={T.group.breadcrumb}>
-    <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-fg hover:underline" href="/groups"><Icon name="users" /> {T.groups.title}</a>
-    {#if view || listed}<Icon name="chevron-right" /><span class="text-fg" aria-current="page">{(view?.group ?? listed)?.name}</span>{/if}
-  </nav>
+  <div class={["page-top", (offer || notFound) && "page-top-low"]}><span class="page-red" aria-hidden="true"></span>
+    <nav class="flex items-center gap-1.5 text-base text-white/80" aria-label={T.group.breadcrumb}>
+      <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-white hover:underline" href="/groups"><Icon name="users" /> {T.groups.title}</a>
+      {#if view || listed}<Icon name="chevron-right" /><span class="text-white" aria-current="page">{(view?.group ?? listed)?.name}</span>{/if}
+    </nav>
+    {#if !offer && !notFound && (view || listed)}
+      {@const group = view?.group ?? listed!}
+      <div class={["mt-3.5 flex items-center gap-3.5", !kept && !listed && "animate-fade-in"]}>
+        {#if group.photo}<GroupAvatar {group} large />{/if}
+        <div class="min-w-0">
+          <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
+          <p class="mt-1.5 mb-0 text-lg text-white/80">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}{#if view}{" · "}{fill(T.group.updates, { time: clock(view.now) })}{/if}</p>
+        </div>
+      </div>
+    {/if}
+  </div>
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if offer}
@@ -305,17 +318,8 @@
       <a class="btn" href="/groups">{T.group.own_groups}</a>
     </section>
   {:else if view || listed}
-    {@const group = view?.group ?? listed!}
-    <div class={["mb-5 flex items-center gap-3.5", !kept && !listed && "animate-fade-in"]}>
-      {#if group.photo}<GroupAvatar {group} large />{/if}
-      <div class="min-w-0">
-        <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
-        <p class="mt-1.5 mb-0 text-lg text-secondary">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}{#if view}{" · "}{fill(T.group.updates, { time: clock(view.now) })}{/if}</p>
-      </div>
-    </div>
-
     {#if !view}
-      {#if !error}<p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>{/if}
+      {#if !error}<Loading text={T.loading.group} tall />{/if}
     {:else}
     <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
@@ -515,7 +519,7 @@
     </div>
     {/if}
   {:else if !error}
-    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+    <Loading text={T.loading.group} tall />
   {/if}
 </main>
 

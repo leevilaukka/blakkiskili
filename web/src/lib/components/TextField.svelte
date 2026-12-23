@@ -115,7 +115,7 @@
     >
     {#if open}
       <div
-        class="absolute top-[calc(100%+0.3rem)] left-0 z-20 w-[17rem] max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface-1 p-2.5 shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
+        class="absolute top-[calc(100%+0.3rem)] left-0 z-20 w-[17rem] max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface-1 p-2.5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
         role="dialog"
         aria-label={T.common.field.calendar}
       >

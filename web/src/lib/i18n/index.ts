@@ -11,6 +11,7 @@ import hangovers from "./hangovers.ts";
 import home from "./home.ts";
 import install from "./install.ts";
 import layout from "./layout.ts";
+import loading from "./loading.ts";
 import log from "./log.ts";
 import logbook from "./logbook.ts";
 import mixes from "./mixes.ts";
@@ -21,7 +22,7 @@ import screen from "./screen.ts";
 import settings from "./settings.ts";
 import year from "./year.ts";
 
-export const AREAS = { admin, auth, calibrate, common, errors, group, groups, hangovers, home, install, layout, log, logbook, mixes, pages, parts, products, screen, settings, year };
+export const AREAS = { admin, auth, calibrate, common, errors, group, groups, hangovers, home, install, layout, loading, log, logbook, mixes, pages, parts, products, screen, settings, year };
 
 /** The texts of every area in one language. */
 export type Texts = { [A in keyof typeof AREAS]: (typeof AREAS)[A]["fi"] };

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
@@ -226,9 +227,9 @@
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
-    <div class="mb-5">
+    <div class="page-top"><span class="page-red" aria-hidden="true"></span>
       <h1 use:largeTitle={T.calibrate.title}>{T.calibrate.title}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-secondary">
+      <p class="mt-1.5 mb-0 text-lg text-white/80">
         {T.calibrate.intro}
       </p>
     </div>
@@ -525,7 +526,7 @@
         </section>
       {/if}
     {:else if !error}
-      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+      <Loading text={T.loading.readings} />
     {/if}
   </div>
 </main>

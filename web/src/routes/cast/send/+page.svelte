@@ -89,12 +89,15 @@
 </svelte:head>
 
 <main class="page">
+  <div class="page-top mx-auto max-w-[28rem]">
+    <span class="page-red" aria-hidden="true"></span>
+    <h1 class="flex items-center gap-2.5"><Icon name="cast" /> {T.screen.cast_send.title}</h1>
+  </div>
   <section class="card card-panel mx-auto grid max-w-[28rem] gap-3">
-    <h1 class="flex items-center gap-2 text-xl"><Icon name="cast" /> {T.screen.cast_send.title}</h1>
     {#if status === "unavailable"}
       <p class="m-0" role="alert">{message}</p>
     {:else if status === "loading"}
-      <p class="m-0 animate-fade-in-late text-secondary">{T.layout.loading}</p>
+      <p class="m-0 animate-fade-in-late text-center text-secondary">{T.layout.loading}</p>
     {:else if status === "casting"}
       <p class="m-0" role="status">{fill(T.screen.cast_send.showing, { device })}</p>
       <button class="btn" onclick={stop}><Icon name="x" /> {T.screen.cast_send.stop}</button>

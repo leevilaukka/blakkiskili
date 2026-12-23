@@ -105,7 +105,7 @@
   </div>
 
   {#if !drinks}
-    {#if !error}<p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>{/if}
+    {#if !error}<p class="animate-fade-in-late text-center text-secondary">{T.layout.loading}</p>{/if}
   {:else if !drinks.account}
     <p>{@html T.screen.activity.no_account_html}</p>
   {:else}

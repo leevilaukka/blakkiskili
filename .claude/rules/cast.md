@@ -15,4 +15,7 @@ paths:
 - The receiver gets the screen token in a Cast message, keeps it in memory and uses it as a Bearer token (`watchScreen`), stores nothing (no service worker) and shows no ranked list. Against burn-in it moves the picture, swaps the heading's side and closes after an hour with everyone at zero.
 - Changing what Google gets means updating `S.privacy_cast`.
 - The Chromecast runs old Chromium (Chrome 92 on a Chromecast 4K): `web/postcss.config.js` flattens Tailwind's `@layer`s (without it TVs show unstyled pages), so check newer CSS features against that. The receiver covers the whole screen to hide the SDK's unstyled overlay.
+- The look is the site's (red top, dark page, the chart on a card), in a scope of its own: `data-cast` on `<html>`, `tv` on the receiver and `send` on the sender (`app.html` before the first paint, then the layout; tokens in `app.css`). Text sizes and the chart's place are what they were before it: it is read across a room.
+- `#app` is isolated for the sender only: on the receiver that would trap its top z-index under Google's overlay. The red (`.page-red`, and the waiting screen's) reaches past the screen's edges, so the burn-in moves show no gap.
+- On the TV the forecast is darker than the card (`--color-surface-2` under `data-cast="tv"`, also `data-screen`); the site's lighter wash can't be told apart from a distance. Line colours are `seriesColor`'s `card` mode (`Chart`'s `onCard`), see `charts.md`.
 - The chart's `animate` glides on `requestAnimationFrame` with plain numbers so the Chromecast keeps up (see `charts.md`).

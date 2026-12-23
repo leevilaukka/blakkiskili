@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -145,7 +146,7 @@
   <div class="mx-auto max-w-[30rem] pt-8">
     <h1>{T.auth.signup.title}</h1>
     {#if loading}
-      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+      <Loading text={T.loading.sign_up} class="mt-4" />
     {:else if missing}
       <section class="card card-panel mt-4">
         {#if session.miniApp}

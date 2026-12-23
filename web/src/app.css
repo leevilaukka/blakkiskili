@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* The look follows Alkometriikka (it started as its subdomain): its four brand reds,
-   gray (light) and zinc (dark) neutrals, Inter, 4px corners and bordered buttons with a 1px
-   shadow. Chart series colours live in shared/colors.ts (light steps validated on near-white, dark
+   gray (light) and zinc (dark) neutrals, Inter and bordered buttons with a 1px shadow. The site
+   itself (data-site below) adds the red page top, the tinted page and solid cards. Chart series colours live in shared/colors.ts (light steps validated on near-white, dark
    steps on #1a1a19, which zinc-900 matches); see Chart.svelte. Colour never carries meaning alone.
 
    Tailwind's own palette, type scale and radii are replaced with these, so a utility like
@@ -34,7 +34,8 @@
   --color-brand-3: #960f0f;
   --color-brand-4: #52000a;
 
-  --color-surface-1: #ffffff; /* page, cards, chart */
+  --color-page: var(--color-surface-1); /* behind the cards; tinted on the site (data-site below) */
+  --color-surface-1: #ffffff; /* cards, chart */
   --color-surface-2: #f3f4f6; /* panels, hover, forecast wash */
   --color-raised: #ffffff; /* buttons and inputs */
   --color-line: #d1d5db;
@@ -84,6 +85,15 @@
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
+  --radius-control: 4px; /* buttons, inputs, chips */
+  --radius-card: 4px;
+
+  /* A card's edge and panel fill: outlined and flat here, solid with a soft shadow on the site. */
+  --card-line: var(--color-line);
+  --card-panel: var(--color-surface-2);
+  --shadow-card: 0 0 #0000;
+  /* Under the red: the page top's lower edge and the scrolled header. */
+  --shadow-red: 0 2px 10px rgb(20 0 0 / 30%);
 
   --shadow-edge: 0 1px 0 var(--color-edge);
 
@@ -159,6 +169,82 @@
   @keyframes nudge {
     50% {
       translate: 4px 0;
+    }
+  }
+  /* the loading drinks (LoadingGlass.svelte, which knows the loops' length): a glass fills, stands a
+     moment and is drunk; a wine is swirled; bubbles rise; shots go one by one; two glasses clink */
+  --animate-pour: pour 2200ms ease-in-out infinite;
+  @keyframes pour {
+    0%,
+    100% {
+      transform: translateY(36px);
+    }
+    55%,
+    70% {
+      transform: none;
+    }
+  }
+  --animate-swirl: swirl 2200ms ease-in-out infinite;
+  @keyframes swirl {
+    0%,
+    100% {
+      transform: rotate(-13deg);
+    }
+    50% {
+      transform: rotate(13deg);
+    }
+  }
+  --animate-bubble: bubble 2200ms linear infinite;
+  @keyframes bubble {
+    0% {
+      transform: translateY(5px);
+      opacity: 0;
+    }
+    25%,
+    70% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-7px);
+      opacity: 0;
+    }
+  }
+  --animate-shot: shot 2200ms ease-in-out infinite;
+  @keyframes shot {
+    0%,
+    75%,
+    100% {
+      transform: translateY(15px);
+    }
+    25%,
+    60% {
+      transform: none;
+    }
+  }
+  --animate-clink: clink 2200ms ease-in-out infinite;
+  @keyframes clink {
+    0%,
+    25%,
+    75%,
+    100% {
+      transform: none;
+    }
+    45%,
+    52% {
+      transform: translateX(1.5px) rotate(6deg);
+    }
+  }
+  --animate-spark: spark 2200ms ease-out infinite;
+  @keyframes spark {
+    0%,
+    43%,
+    72%,
+    100% {
+      opacity: 0;
+    }
+    47%,
+    58% {
+      opacity: 1;
     }
   }
   --animate-breathe: breathe 1.8s ease-in-out infinite;
@@ -362,6 +448,65 @@ html {
   --color-star: #fbbf24;
 }
 
+/* The site's own look: a dark red page top (.page-top) with solid cards on a tinted page. data-site
+   is set on <html> by app.html before the first paint and kept by the layout; the event screen
+   (data-screen) and the Cast pages (data-cast, "tv" or "send") have the look in scopes of their own.
+   The Discord Activity and the screen as a transparent overlay have none of the three and keep the
+   plain colours above. The dark half is written twice, as above: the system's setting, and a fixed
+   theme. The receiver's #app is not isolated: its top z-index must beat Google's overlay. */
+:root[data-site],
+:root[data-screen],
+:root[data-cast] {
+  --color-page: #eceef1;
+  --color-muted: #5b6270; /* 4.5:1 on the tinted page too */
+  --radius-control: 7px;
+  --radius-card: 10px;
+  --card-line: transparent;
+  --card-panel: var(--color-surface-1);
+  --shadow-card: 0 1px 2px rgb(20 0 0 / 7%), 0 6px 18px -8px rgb(20 0 0 / 20%);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-site]:where(:not([data-theme="light"])),
+  :root[data-screen]:where(:not([data-theme="light"])),
+  :root[data-cast]:where(:not([data-theme="light"])) {
+    --color-page: #0d0d0f;
+    --color-surface-1: #1d1d21;
+    --color-surface-2: #26262b;
+    --color-raised: #2a2a30;
+    --color-line: #43434b;
+    --color-line-soft: #2e2e34;
+    --color-muted: #9797a1;
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / 5%), 0 8px 20px -10px rgb(0 0 0 / 80%);
+    --shadow-red: 0 3px 12px rgb(0 0 0 / 70%);
+  }
+}
+:root[data-site][data-theme="dark"],
+:root[data-screen][data-theme="dark"],
+:root[data-cast][data-theme="dark"] {
+  --color-page: #0d0d0f;
+  --color-surface-1: #1d1d21;
+  --color-surface-2: #26262b;
+  --color-raised: #2a2a30;
+  --color-line: #43434b;
+  --color-line-soft: #2e2e34;
+  --color-muted: #9797a1;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 5%), 0 8px 20px -10px rgb(0 0 0 / 80%);
+  --shadow-red: 0 3px 12px rgb(0 0 0 / 70%);
+}
+
+/* On a TV (the event screen, the Cast receiver) the dark forecast stays darker than the card, as it
+   always was there: the site's lighter wash is too faint to tell apart from across a room. */
+@media (prefers-color-scheme: dark) {
+  :root[data-screen]:where(:not([data-theme="light"])),
+  :root[data-cast="tv"]:where(:not([data-theme="light"])) {
+    --color-surface-2: #121214;
+  }
+}
+:root[data-screen][data-theme="dark"],
+:root[data-cast="tv"][data-theme="dark"] {
+  --color-surface-2: #121214;
+}
+
 /* A chart line's colour: Chart.svelte sets both steps of the line's colour (shared/colors.ts) on
    the element, and the theme picks one into --c. */
 .series {
@@ -380,7 +525,7 @@ html {
 
 @layer base {
   html {
-    background: var(--color-surface-1);
+    background: var(--color-page);
     color: var(--color-fg);
     font-family: var(--font-sans);
     font-weight: 500;
@@ -425,7 +570,7 @@ html {
 
   body {
     min-height: 100vh;
-    background: var(--color-surface-1);
+    background: var(--color-page);
     /* clear of a notch in landscape (viewport-fit=cover in app.html); zero elsewhere */
     padding-left: var(--inset-left);
     padding-right: var(--inset-right);
@@ -441,6 +586,14 @@ html {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+  }
+  /* .page-red lies behind the page's content but over the body's background, and is wider
+     than the window: cut off here, not on the body, which would hand it to the window. */
+  :root[data-site] #app,
+  :root[data-screen] #app,
+  :root[data-cast="send"] #app {
+    isolation: isolate;
+    overflow-x: clip;
   }
 
   h1,
@@ -496,7 +649,7 @@ html {
   select,
   textarea {
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-control);
     padding: 0.45rem 0.65rem;
     background: var(--color-raised);
     min-height: 38px;
@@ -573,15 +726,48 @@ html {
     flex: 1;
   }
 
+  /* The top of a page: its heading (and what belongs to it) in white on brand-4, one with the
+     header above. The red is the .page-red in it (an element, so the layout can slide it between pages): behind, across the window. It runs --over past the gap below,
+     so the first card overlaps its edge; page-top-low ends it before the first card. It reaches far
+     up, behind the layout's notices. Text in it is white or text-white/80, fields keep their own. */
+  .page-top {
+    --gap: 1.25rem;
+    --over: 3.5rem;
+    position: relative;
+    margin-bottom: var(--gap);
+    color: var(--color-white);
+    & > .page-red {
+      position: absolute;
+      z-index: -1;
+      top: -100vh;
+      bottom: calc(-1 * (var(--gap) + var(--over)));
+      left: -100vw;
+      right: -100vw;
+      background: var(--color-brand-4);
+      box-shadow: var(--shadow-red);
+    }
+    & :is(input, select) {
+      color: var(--color-fg);
+    }
+    & :focus-visible {
+      outline-color: var(--color-white);
+    }
+  }
+  .page-top-low {
+    margin-bottom: 2.25rem;
+    --over: 0rem;
+  }
+
   .card {
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--card-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
     padding: 1.25rem;
     background: var(--color-surface-1);
   }
   /* A form or settings block: grey panel, white inputs. */
   .card-panel {
-    background: var(--color-surface-2);
+    background: var(--card-panel);
   }
   .card > h2:first-child {
     margin-bottom: 0.75rem;
@@ -599,7 +785,7 @@ html {
     margin: 0;
     padding: 0.6rem 0.8rem;
     border: 1px solid var(--color-ok-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-card);
     background: var(--color-ok-bg);
     color: var(--color-ok-text);
   }
@@ -618,7 +804,7 @@ html {
     border: 1px solid var(--color-line);
     background: var(--color-raised);
     color: var(--color-fg);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-control);
     padding: 0.45rem 0.8rem;
     min-height: 38px;
     box-shadow: var(--shadow-edge);
@@ -767,33 +953,32 @@ html {
 }
 
 /* ---- going from page to page (+layout.svelte's onNavigate, where View Transitions work) ----
-   On phones the page slides a little and fades, towards where it came from going back
-   (data-nav="back") and onwards otherwise; between the tabs, by their order. Wider screens only
-   cross-fade (below). What stays (the header, the tab bar,
-   the drink note, the toasts) is named only while navigating (the `navigating:` variant) and kept
-   still: its new state shows at once, without the old one fading under it. */
+   The window crossfades quickly, and what moves is the new page itself, not a picture of it: its red
+   (.page-red) slides from the old page's height to its own, and on phones its content comes in a
+   little from the side it lies on (the layout animates both). Pictures of text are smoothed more
+   coarsely than text, which showed until the transition ended, so it ends as soon as it can. What
+   stays (the header, the tab bar, the drink note, the toasts) is named only while navigating (the
+   `navigating:` variant) and kept still: its new state shows at once, without the old one fading
+   under it. */
 @custom-variant navigating (:root[data-nav] &);
 
+/* Both at once and added up (plus-lighter), so what the pages share never dips. */
 ::view-transition-old(root) {
-  animation:
-    90ms linear both vt-fade-out,
-    300ms cubic-bezier(0.2, 0, 0, 1) both vt-to-start;
+  mix-blend-mode: plus-lighter;
+  animation: 130ms linear both vt-fade-out;
 }
 ::view-transition-new(root) {
-  animation:
-    210ms linear 90ms both vt-fade-in,
-    300ms cubic-bezier(0.2, 0, 0, 1) both vt-from-end;
-}
-:root[data-nav="back"]::view-transition-old(root) {
-  animation-name: vt-fade-out, vt-to-end;
-}
-:root[data-nav="back"]::view-transition-new(root) {
-  animation-name: vt-fade-in, vt-from-start;
+  mix-blend-mode: plus-lighter;
+  animation: 130ms linear both vt-fade-in;
 }
 /* Back through the history where the browser drew nothing (data-nav="pop": Android's right-edge
    swipe, the back key): as Chrome's predictive back preview, which the left-edge swipe gets
    instead of ours, the page slides off to the right over the previous one, which comes in a
    little from the left. */
+:root[data-nav="pop"]::view-transition-old(root),
+:root[data-nav="pop"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
 :root[data-nav="pop"]::view-transition-old(root) {
   z-index: 1;
   box-shadow: 0 0 24px rgb(0 0 0 / 0.18);
@@ -801,22 +986,6 @@ html {
 }
 :root[data-nav="pop"]::view-transition-new(root) {
   animation: 280ms cubic-bezier(0.2, 0, 0, 1) both vt-from-start-far;
-}
-/* Wider screens (the header instead of the phones' tab bar, 40rem as max-[40rem]): a desktop app's
-   page doesn't slide, so the pages only cross-fade, quickly. */
-@media (width >= 40rem) {
-  ::view-transition-old(root),
-  :root[data-nav="back"]::view-transition-old(root),
-  :root[data-nav="pop"]::view-transition-old(root) {
-    z-index: auto;
-    box-shadow: none;
-    animation: 120ms linear both vt-fade-out;
-  }
-  ::view-transition-new(root),
-  :root[data-nav="back"]::view-transition-new(root),
-  :root[data-nav="pop"]::view-transition-new(root) {
-    animation: 160ms linear 40ms both vt-fade-in;
-  }
 }
 ::view-transition-group(site-header),
 ::view-transition-group(tab-bar),
@@ -851,26 +1020,6 @@ html {
     opacity: 0;
   }
 }
-@keyframes vt-to-start {
-  to {
-    transform: translateX(-30px);
-  }
-}
-@keyframes vt-to-end {
-  to {
-    transform: translateX(30px);
-  }
-}
-@keyframes vt-from-end {
-  from {
-    transform: translateX(30px);
-  }
-}
-@keyframes vt-from-start {
-  from {
-    transform: translateX(-30px);
-  }
-}
 @keyframes vt-off-end {
   to {
     transform: translateX(100%);
@@ -885,7 +1034,7 @@ html {
 /* While the on-screen keyboard is up (#lib/keyboard.ts): the phones' tab bar steps aside. */
 @custom-variant keyboard (:root[data-keyboard] &);
 
-/* The page is scrolled down (+layout.svelte): the sticky header shows its bottom line. */
+/* The page is scrolled down (+layout.svelte): the sticky header casts a shadow and turns translucent. */
 @custom-variant scrolled (:root[data-scrolled] &);
 
 /* The app installed on a computer with its title bar folded away (the manifest's display_override,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
@@ -106,9 +107,9 @@
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
-  <div class="mb-5">
+  <div class="page-top"><span class="page-red" aria-hidden="true"></span>
     <h1 use:largeTitle={T.groups.title}>{T.groups.title}</h1>
-    <p class="mt-1.5 mb-0 text-lg text-secondary">{T.groups.intro}</p>
+    <p class="mt-1.5 mb-0 text-lg text-white/80">{T.groups.intro}</p>
   </div>
   {#if session.local}
     <!-- Groups show people's promilles to each other, so they live on the server. -->
@@ -123,7 +124,7 @@
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if groups === null}
-    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+    <Loading text={T.loading.groups} class="mb-6" />
   {:else if groups.length === 0}
     <p class={["card text-secondary", !kept && "animate-fade-in"]}>{T.groups.none}</p>
   {:else}
@@ -131,7 +132,7 @@
       {#each groups as g (g.id)}
         <li>
           <a
-            class="flex items-center gap-3.5 rounded-sm border border-line bg-surface-1 px-4 py-3.25 text-secondary no-underline shadow-edge transition-colors hover:bg-surface-2 press"
+            class="card flex items-center gap-3.5 px-4 py-3.25 text-secondary no-underline transition-colors hover:bg-surface-2 press"
             href="/groups/{g.id}"
           >
             <GroupAvatar group={g} />

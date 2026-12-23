@@ -100,40 +100,42 @@
 
 <!-- Over the whole screen: on TVs Google's SDK adds a media controls overlay to the page, which our
      policy leaves unstyled, as plain text under the picture. -->
-<div class="fixed inset-0 z-[2147483647] cursor-none overflow-hidden bg-surface-1">
+<div class="fixed inset-0 z-[2147483647] cursor-none overflow-hidden bg-page">
 <main
-  class="flex h-full flex-col gap-4 p-[clamp(1.5rem,2.5vw,2rem)]"
+  class="flex h-full flex-col p-[clamp(1.5rem,2.5vw,2rem)]"
   style:--k={scale}
   style:transform="translate({shift[0]}px, {shift[1]}px)"
 >
   {#if view}
-    <header class={[flipped ? "text-right" : "text-left"]}>
+    <header class={["page-top [--gap:1rem] [--over:calc(3.25rem*var(--k,1))]", flipped ? "text-right" : "text-left"]}>
+      <span class="page-red" aria-hidden="true"></span>
       <h1 class={["flex items-center gap-[0.4em] text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere", flipped ? "flex-row-reverse" : "flex-row"]}>
         <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="48" height="48" />
         {view.title}
       </h1>
-      <p class="mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-secondary">
+      <p class="mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-white/85">
         {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
     </header>
-    <section class="min-h-0 flex-1">
+    <section class="card min-h-0 flex-1 px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]">
       {#if view.chart.lines.length}
-        <Chart data={view.chart} big legend fill {scale} mouseIdle animate />
+        <Chart data={view.chart} big legend fill {scale} mouseIdle animate onCard />
       {:else}
         <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
       {/if}
     </section>
-    <footer class={["text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
+    <footer class={["mt-4 text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
       {T.screen.estimates}
       {#if view.kind === "group"}
         {@html anonymous[0]}{host}{@html anonymous[1]}
       {/if}
     </footer>
   {:else}
-    <div class="m-auto text-center">
+    <div class="absolute -inset-x-10 -top-10 bottom-1/2 bg-brand-4 shadow-(--shadow-red)" aria-hidden="true"></div>
+    <div class="card relative m-auto min-w-[32rem] px-14 py-10 text-center">
       <img class="mx-auto size-32 rounded-md" src="/kili-256.jpg" alt="" width="128" height="128" />
-      <h1 class="mt-4 tracking-normal">Bläkkiskili</h1>
-      <p class="text-secondary">
+      <h1 class="mt-5 text-[calc(2.6rem*var(--k,1))] tracking-normal">Bläkkiskili</h1>
+      <p class="mt-2 mb-0 text-[calc(1.6rem*var(--k,1))] text-secondary">
         {status === "ended"
           ? T.screen.cast_receiver.ended
           : status === "failed"

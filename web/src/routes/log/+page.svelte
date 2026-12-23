@@ -392,10 +392,11 @@
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
+  <div class="page-top"><span class="page-red" aria-hidden="true"></span>
   <div class="mb-5 max-[40rem]:mb-3">
     <h1 use:largeTitle={T.log.heading}>{T.log.heading}</h1>
     <!-- Phones: hidden, so the first screen holds drinks, not instructions. -->
-    <p class="mt-1.5 mb-0 text-lg text-secondary max-[40rem]:hidden">{T.log.intro}</p>
+    <p class="mt-1.5 mb-0 text-lg text-white/80 max-[40rem]:hidden">{T.log.intro}</p>
   </div>
 
   <!-- Phones: one row (narrower select, Toista takes what is left, the star and Kumoa as icons), unless the date fields are open. -->
@@ -431,6 +432,7 @@
       {#if lastFavorite}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
     </button>
     <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label={T.log.undo_last} title={T.log.undo_last}><Icon name="undo" /> <span class="max-[40rem]:hidden">{T.log.undo_last}</span></button>
+  </div>
   </div>
 
   <!-- What was logged shows in the note above the tab bar (#lib/components/DrinkNote.svelte, in the layout). -->
@@ -508,14 +510,14 @@
         {/if}
       </div>
       {#if scanning && config.barcodes && !session.local}
-        <div class="mt-3 scroll-mt-4 rounded-sm border border-line bg-surface-1 px-3.5 py-3" id="viivakoodi">
+        <div class="mt-3 scroll-mt-4 rounded-(--radius-control) border border-line bg-surface-1 px-3.5 py-3" id="viivakoodi">
           <BarcodePanel {busy} {log} code={sharedEan && /^\d{8,13}$/.test(sharedEan) ? sharedEan : null} />
         </div>
       {/if}
       {#if products.length}
         {@const recentOnly = !query.trim()}
         {#if recentOnly}<p class="mt-3 mb-1.5 text-sm text-secondary">{T.log.recent}</p>{/if}
-        <ul class={["rounded-sm border border-line bg-surface-1", !recentOnly && "mt-3"]}>
+        <ul class={["rounded-(--radius-control) border border-line bg-surface-1", !recentOnly && "mt-3"]}>
           {#each products as p, i (p.id)}
             <li class={["border-t border-line-soft px-3.5 py-3 first:border-t-0", recentOnly && !allRecent && i >= RECENT_ON_PHONE && "max-[40rem]:hidden"]}>
               <ProductCard product={p} {busy} onLog={(serving) => log({ kind: "product", productId: p.id, serving }, productLabel(p, serving))} />

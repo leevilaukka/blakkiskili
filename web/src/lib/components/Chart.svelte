@@ -27,6 +27,7 @@
     scale = 1,
     mouseIdle = false,
     animate = false,
+    onCard = false,
   }: {
     data: ChartData;
     big?: boolean;
@@ -40,6 +41,8 @@
     mouseIdle?: boolean;
     /** New data glides in from what is shown instead of jumping (the event screens, which update live). */
     animate?: boolean;
+    /** Drawn on the event screen's or Cast's card: its dark line colours (shared/colors.ts). */
+    onCard?: boolean;
   } = $props();
 
   const HOUR = 3_600_000;
@@ -170,7 +173,7 @@
   const reorderMs = $derived(animate && !reducedMotion() ? REORDER_MS : 0);
   // The legend's list follows the data, not each frame of the glide: a list rebuilt every frame
   // would restart (so cancel) the entries' slide. Only the values are read from the frame.
-  const legendItems = $derived(data.lines.map((l) => ({ id: l.id, name: l.name, light: seriesColor(l.slot, "light"), dark: seriesColor(l.slot, "dark") })));
+  const legendItems = $derived(data.lines.map((l) => ({ id: l.id, name: l.name, light: seriesColor(l.slot, "light"), dark: seriesColor(l.slot, onCard ? "card" : "dark") })));
   const shownCurrent = $derived(new Map(lines.map((l) => [l.id, l.current])));
   // In one row, an entry moving forward passes through the others: on a live screen it passes over
   // them on the page's colour (none in a transparent embed). Only it gets the colour: on every entry,
@@ -214,7 +217,7 @@
       return {
         line: l,
         light: seriesColor(l.slot, "light"),
-        dark: seriesColor(l.slot, "dark"),
+        dark: seriesColor(l.slot, onCard ? "card" : "dark"),
         past: path(pts.filter((p) => p[0] <= shown.now)),
         future: path(pts.filter((p) => p[0] >= shown.now)),
         hasPast: pts.filter((p) => p[0] <= shown.now).length > 1,
@@ -416,6 +419,7 @@
             class={[
               "fill-fg stroke-surface-1 [paint-order:stroke] [stroke-linejoin:round]",
               big ? "text-[calc(17px*var(--k,1))] [stroke-width:calc(4px*var(--k,1))]" : "stroke-4 text-[13px]",
+              onCard && "max-[40rem]:text-[13px]", // a phone: the card leaves less room
             ]}
             x={l.lx}
             y={l.y}

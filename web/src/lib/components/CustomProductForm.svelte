@@ -80,7 +80,7 @@
     <legend class="mb-1.5">{T.products.form.kind}</legend>
     <div class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-1.5">
       {#each KINDS as k (k.id)}
-        <label class="flex cursor-pointer items-center gap-2 rounded-sm border border-line bg-raised px-2.75 py-1.75 has-checked:border-accent"><input type="radio" name="kind" value={k.id} bind:group={kind} /> {k.label}</label>
+        <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.75 py-1.75 has-checked:border-accent"><input type="radio" name="kind" value={k.id} bind:group={kind} /> {k.label}</label>
       {/each}
     </div>
   </fieldset>

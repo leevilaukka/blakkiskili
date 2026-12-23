@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { pageTitle } from "#lib/pagetitle.svelte.ts";
   import "#lib/polyfills.ts";
   import "../app.css";
@@ -24,7 +25,7 @@
   import InstallPrompt from "#lib/components/InstallPrompt.svelte";
   import UpdateBanner from "#lib/components/UpdateBanner.svelte";
   import { install, noteUse, openPopup, popupDue, watchInstall } from "#lib/install.svelte.ts";
-  import { applyTheme } from "#lib/theme.ts";
+  import { applyTheme, setBar } from "#lib/theme.ts";
   import Suspended from "#lib/components/Suspended.svelte";
   import Toasts from "#lib/components/Toasts.svelte";
   import { showError } from "#lib/toasts.svelte.ts";
@@ -122,14 +123,30 @@
     const group = /^\/groups\/([0-9a-f]{32,64})$/.exec(page.url.pathname)?.[1];
     if (group && session.me && !session.local) noteGroup(group);
   });
-  const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
+  const navButton = "btn gap-1.75 border-transparent bg-transparent px-2.5 text-white shadow-none hover:bg-white/14 aria-[current=page]:bg-white/14 aria-expanded:bg-white/14 [&_svg]:size-[1.3rem]";
   // Holding the logo or a link here shows no text selection or iOS's link preview, as in an app's bar.
-  // It stays at the top as an app's bar does, the page showing through it blurred; its bottom line
-  // appears once the page is scrolled (data-scrolled). Clear of the Mini App's full-screen buttons.
+  // It stays at the top as an app's bar does, one with the page top's red (.page-top). Once the page is
+  // scrolled (data-scrolled) it casts a shadow and lets the page show through, blurred and darkened first:
+  // white cards would otherwise turn the red pink. Solid during a page change, whose picture of the header
+  // has no blur behind it. Clear of the Mini App's full-screen buttons.
   const header =
-    "sticky top-0 z-20 flex items-center gap-3 border-b border-transparent bg-surface-1/85 px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 backdrop-blur-md transition-colors duration-200 select-none [-webkit-touch-callout:none] scrolled:border-line navigating:[view-transition-name:site-header]";
+    "sticky top-0 z-20 flex items-center gap-3 bg-brand-4 px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 text-white backdrop-blur-md backdrop-brightness-55 backdrop-saturate-140 transition-[background-color,box-shadow] duration-200 select-none [-webkit-touch-callout:none] scrolled:not-navigating:bg-brand-4/82 scrolled:shadow-(--shadow-red) navigating:transition-none navigating:[view-transition-name:site-header] [&_:focus-visible]:outline-white";
   let headerHeight = $state(0);
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
+
+  // The site's own look (app.css), and the browser's bars in the header's red where there is one.
+  const hasHeader = $derived(!onScreen && (!!session.me || loadingFrame || (session.ready && onDocs)));
+  $effect.pre(() => {
+    const root = document.documentElement;
+    const path = page.url.pathname;
+    // the event screen, but not as a transparent overlay (OBS), which keeps the plain colours
+    const screen = path === "/screen" && page.url.searchParams.get("bg") !== "transparent";
+    root.toggleAttribute("data-site", !onScreen);
+    root.toggleAttribute("data-screen", screen);
+    if (path === "/cast" || path === "/cast/send") root.setAttribute("data-cast", path === "/cast" ? "tv" : "send");
+    else root.removeAttribute("data-cast");
+    setBar(hasHeader || screen || path === "/cast/send" ? "red" : onScreen ? "plain" : "page");
+  });
 
   // The pages' kept answers (#lib/cache.ts) belong to the account they were asked for: signing
   // out, deleting the account or moving a local account online forgets them.
@@ -254,6 +271,20 @@
   function noteBrowserAnimation(e: PopStateEvent) {
     browserAnimated = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true;
   }
+  /** How far down the window the page top's red (.page-red) reaches: negative once scrolled away, 0 without one. */
+  const redBottom = () => document.querySelector(".page-red")?.getBoundingClientRect().bottom ?? 0;
+  /** The new page moves in: its red like a blind from the old page's height, on phones the page from its side. */
+  function moveIn(oldRed: number, back: boolean) {
+    const red = document.querySelector(".page-red");
+    if (red) {
+      // `bottom`, not a transform: a transform makes the red a layer of its own, and the text over it
+      // is then smoothed more coarsely until it stops, and snaps
+      const end = parseFloat(getComputedStyle(red).bottom);
+      const by = Math.max(0, oldRed) - redBottom(); // from under the header if the old page was scrolled
+      red.animate({ bottom: [`${end - by}px`, `${end}px`] }, { duration: 340, easing: "cubic-bezier(0.3, 0, 0.1, 1)" });
+    }
+    if (narrow()) document.querySelector("main.page")?.animate({ transform: [`translateX(${back ? -30 : 30}px)`, "none"] }, { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+  }
   onNavigate((nav) => {
     // only for the popstate it came with: SvelteKit doesn't navigate on a shallow or cancelled one,
     // so the flag could otherwise outlive it and skip a later tap's transition
@@ -268,11 +299,12 @@
     const pop = nav.type === "popstate" && (nav.delta ?? -1) < 0;
     const back = a >= 0 && b >= 0 && a !== b ? b < a : nav.type === "popstate" ? pop : from.startsWith(`${to}/`);
     const root = document.documentElement;
-    root.dataset.nav = pop ? "pop" : back ? "back" : "forward";
+    root.dataset.nav = pop && narrow() ? "pop" : back ? "back" : "forward";
     const token = ++transitions;
     const morph = morphKey(from, to);
     const named: HTMLElement[] = [];
     nameMorphs(morph, named); // the old page's, before it is captured
+    const red = redBottom();
     return new Promise<void>((resolve) => {
       const transition = document.startViewTransition(async () => {
         resolve();
@@ -281,6 +313,7 @@
         // the old page's are gone; the new page's (if it is drawn already, from its kept answer)
         for (const el of named.splice(0)) el.style.viewTransitionName = "";
         nameMorphs(morph, named);
+        if (root.dataset.nav !== "pop") moveIn(red, back);
       });
       // a skipped one (another navigation, a hidden tab) rejects these: nothing to report
       transition.ready.catch(() => {});
@@ -331,7 +364,7 @@
     // Without a touch listener Safari on iOS never applies :active, so rows wouldn't darken (`press`).
     document.addEventListener("touchstart", () => {}, { passive: true });
     watchKeyboard();
-    // the sticky header's line (the `scrolled:` variant)
+    // the sticky header's shadow (the `scrolled:` variant)
     const scrolled = () => document.documentElement.toggleAttribute("data-scrolled", window.scrollY > 2);
     window.addEventListener("scroll", scrolled, { passive: true });
     scrolled();
@@ -470,14 +503,14 @@
     <span class="grid min-w-0 items-center">
       <span
         class={[
-          "col-start-1 row-start-1 text-[1.75rem] leading-none font-brand tracking-tight text-wordmark transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
+          "col-start-1 row-start-1 text-[1.75rem] leading-none font-brand tracking-tight text-white transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
           titleInHeader && "max-[40rem]:-translate-y-2 max-[40rem]:opacity-0",
         ]}>Bläkkiskili</span
       >
       {#if pageTitle.text}
         <span
           class={[
-            "col-start-1 row-start-1 hidden truncate text-lg leading-tight font-bold text-fg transition-[opacity,translate] duration-300 max-[40rem]:block",
+            "col-start-1 row-start-1 hidden truncate text-lg leading-tight font-bold text-white transition-[opacity,translate] duration-300 max-[40rem]:block",
             titleInHeader ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
           ]}
           aria-hidden="true">{pageTitle.text}</span
@@ -542,46 +575,51 @@
   </header>
 {/if}
 
-{#if session.notice}
-  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem]" role="status">
-    <span>{session.notice}</span>
-    <button class="btn btn-ghost btn-sm ml-auto" onclick={() => (session.notice = "")} aria-label={T.layout.close}><Icon name="x" /></button>
-  </div>
-{/if}
-
-{#if !onScreen && session.announcements.length > 0}
-  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] items-start" role="region" aria-label={T.layout.announcements}>
-    <div class="min-w-0 flex-1 space-y-1">
-      {#each session.announcements as announcement (announcement.id)}
-        <p class="whitespace-pre-line">{#each announcement.runs as run, i (i)}{#if run.href}<a href={run.href} rel="noopener">{run.text}</a>{:else if run.code}<code>{run.text}</code>{:else if run.bold && run.italic}<b><i>{run.text}</i></b>{:else if run.bold}<b>{run.text}</b>{:else if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}</p>
-        {#if announcement.links.length}
-          <div class="flex flex-wrap gap-2 pb-1">
-            {#each announcement.links as link (link.href)}
-              <a class="btn btn-sm" href={link.href} rel="noopener">{link.text}</a>
-            {/each}
-          </div>
-        {/if}
-      {/each}
-    </div>
-    <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label={T.layout.close_announcements}><Icon name="x" /></button>
-  </div>
-{/if}
-
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
-{#if offlineNotice}
-  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] animate-fade-in [&_svg]:shrink-0" role="status">
-    <Icon name="cloud-off" />
-    <span>{T.layout.offline}</span>
-  </div>
-{/if}
-{#if !onScreen && outbox.waiting.length > 0}
-  <!-- Drinks logged without a connection (#lib/outbox.svelte.ts): they go by themselves, dated when tapped. -->
-  <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">
-    <Icon name="cloud-off" />
-    <span>
-      {T.layout.waiting(outbox.waiting.length)} {fill(T.layout.waiting_rest, { drinks: outbox.waiting.map((d) => d.label).join(", ") })}
-    </span>
-    <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush("manual")}>{T.layout.send_now}</button>
+<!-- the notices, over the page top's red -->
+{#if !onScreen || session.notice}
+  <div class="relative z-1">
+    {#if session.notice}
+      <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem]" role="status">
+        <span>{session.notice}</span>
+        <button class="btn btn-ghost btn-sm ml-auto" onclick={() => (session.notice = "")} aria-label={T.layout.close}><Icon name="x" /></button>
+      </div>
+    {/if}
+
+    {#if !onScreen && session.announcements.length > 0}
+      <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] items-start" role="region" aria-label={T.layout.announcements}>
+        <div class="min-w-0 flex-1 space-y-1">
+          {#each session.announcements as announcement (announcement.id)}
+            <p class="whitespace-pre-line">{#each announcement.runs as run, i (i)}{#if run.href}<a href={run.href} rel="noopener">{run.text}</a>{:else if run.code}<code>{run.text}</code>{:else if run.bold && run.italic}<b><i>{run.text}</i></b>{:else if run.bold}<b>{run.text}</b>{:else if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}</p>
+            {#if announcement.links.length}
+              <div class="flex flex-wrap gap-2 pb-1">
+                {#each announcement.links as link (link.href)}
+                  <a class="btn btn-sm" href={link.href} rel="noopener">{link.text}</a>
+                {/each}
+              </div>
+            {/if}
+          {/each}
+        </div>
+        <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label={T.layout.close_announcements}><Icon name="x" /></button>
+      </div>
+    {/if}
+
+    {#if offlineNotice}
+      <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] animate-fade-in [&_svg]:shrink-0" role="status">
+        <Icon name="cloud-off" />
+        <span>{T.layout.offline}</span>
+      </div>
+    {/if}
+    {#if !onScreen && outbox.waiting.length > 0}
+      <!-- Drinks logged without a connection (#lib/outbox.svelte.ts): they go by themselves, dated when tapped. -->
+      <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">
+        <Icon name="cloud-off" />
+        <span>
+          {T.layout.waiting(outbox.waiting.length)} {fill(T.layout.waiting_rest, { drinks: outbox.waiting.map((d) => d.label).join(", ") })}
+        </span>
+        <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush("manual")}>{T.layout.send_now}</button>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -596,15 +634,17 @@
 <ShortcutHelp open={helpOpen} pages={helpPages} ondismiss={() => (helpOpen = false)} />
 
 {#if !session.ready && loadingFrame}
-  <!-- the frame is up: the page's place holds grey blocks until it can be drawn -->
-  <div class="page grid animate-fade-in-late content-start gap-4" role="status">
-    <span class="sr-only">{T.layout.loading}</span>
-    <div class="h-24 rounded-md bg-surface-2" aria-hidden="true"></div>
-    <div class="h-64 rounded-md bg-surface-2" aria-hidden="true"></div>
-    <div class="h-16 rounded-md bg-surface-2" aria-hidden="true"></div>
+  <!-- the frame is up: the page's place holds the red top and a loading card until it can be drawn -->
+  <div class="page" role="status">
+    <div class="page-top h-20" aria-hidden="true"><span class="page-red" aria-hidden="true"></span></div>
+    <Loading text={T.loading.account} tall />
   </div>
 {:else if !session.ready}
-  <p class="page animate-fade-in-late text-secondary">{T.layout.loading}</p>
+  {#if onScreen}
+    <p class="page animate-fade-in-late text-center text-secondary">{T.layout.loading}</p>
+  {:else}
+    <div class="page"><Loading text={T.loading.sign_in} tall /></div>
+  {/if}
 {:else if session.offline && !session.me && !onLogin && !onScreen && !onDocs}
   <p class="page text-danger">{T.layout.server_down}</p>
 {:else if suspension && !onDocs && !onScreen && !onLogin}

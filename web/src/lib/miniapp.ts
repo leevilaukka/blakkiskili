@@ -14,7 +14,7 @@
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
 
 import { startPath } from "#shared/startapp.ts";
-import { barColor, onThemeChange, setPlatformTheme } from "./theme.ts";
+import { barColor, barIsRed, onThemeChange, setPlatformTheme } from "./theme.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";
 const STORE = "kili-miniapp";
@@ -159,13 +159,14 @@ function applyTheme(theme: ThemeParams | null) {
   paintTelegram();
 }
 
-/** Paints Telegram's header and background to match the page. */
+/** Paints Telegram's header as ours (red, or the page's where there is none), its background as the page, its bottom bar as the tab bar. */
 function paintTelegram() {
-  const surface = getComputedStyle(document.documentElement).getPropertyValue("--color-surface-1").trim();
-  if (/^#[0-9a-f]{6}$/i.test(surface)) {
+  const style = getComputedStyle(document.documentElement);
+  const [red, back, surface] = ["--color-brand-4", "--color-page", "--color-surface-1"].map((name) => style.getPropertyValue(name).trim()) as [string, string, string];
+  if ([red, back, surface].every((color) => /^#[0-9a-f]{6}$/i.test(color))) {
     // darker while a sheet is open (theme.ts dimBars); the background stays the page's own
-    postEvent("web_app_set_header_color", { color: barColor(surface) });
-    postEvent("web_app_set_background_color", { color: surface });
+    postEvent("web_app_set_header_color", { color: barColor(barIsRed() ? red : back) });
+    postEvent("web_app_set_background_color", { color: back });
     postEvent("web_app_set_bottom_bar_color", { color: barColor(surface) });
   }
 }

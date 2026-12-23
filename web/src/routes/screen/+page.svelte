@@ -73,6 +73,8 @@
   let showTitle = $state(true);
   let showLegend = $state(true);
   let qrParam = $state(false);
+  /** A transparent overlay: no red top or cards, only the plain chart (and board) over the video. */
+  let bare = $state(false);
   /** A QR code to the group's page (members can open it, e.g. to hide their name) in the footer. */
   const showQr = $derived(!!view?.groupId && (!embed || qrParam));
   const groupUrl = $derived(view?.groupId && typeof location !== "undefined" ? `${location.origin}/groups/${view.groupId}` : "");
@@ -202,10 +204,10 @@
   });
   /** The anonymity note, with the site's address put in as text. */
   const anonymous = $derived(around(T.screen.anonymous_html, "host"));
-  const subtitle = "mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-secondary";
-  const headerButton = "btn flex-none text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
+  const subtitle = "mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]";
+  const headerButton = "btn flex-none border-transparent bg-white/14 text-white shadow-none hover:bg-white/22 text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
   const themeButton =
-    "rounded-sm border border-line bg-raised px-2.5 py-1 text-secondary aria-expanded:bg-surface-2 aria-expanded:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg";
+    "rounded-(--radius-control) border border-line bg-raised px-2.5 py-1 text-secondary aria-expanded:bg-surface-2 aria-expanded:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg";
   const host = typeof location === "undefined" ? "" : location.host;
 
   function applyTheme(t: Theme, save = true) {
@@ -233,7 +235,8 @@
     showTitle = params.get("title") !== "0";
     showLegend = params.get("legend") !== "0";
     qrParam = params.get("qr") === "1";
-    if (params.get("bg") === "transparent") document.documentElement.setAttribute("data-bg", "transparent");
+    bare = params.get("bg") === "transparent";
+    if (bare) document.documentElement.setAttribute("data-bg", "transparent");
     try {
       boardOpen = localStorage.getItem("kili-screen-board") === "open";
       const saved = localStorage.getItem("kili-screen-theme");
@@ -386,15 +389,18 @@
   ondblclick={() => presenting && stopPresenting()}
 >
   {#if status === "ended"}
-    <div class="m-auto max-w-[30rem] text-center">
+    <div class="absolute inset-x-0 top-0 bottom-1/2 -z-1 bg-brand-4 shadow-(--shadow-red)" aria-hidden="true"></div>
+    <div class="card m-auto max-w-[34rem] px-10 py-8 text-center">
       <h1 class="tracking-normal">{T.screen.ended_title}</h1>
       <p>{T.screen.ended_text}</p>
     </div>
   {:else if !view}
-    <p class="text-secondary">{status === "reconnecting" ? T.screen.reconnecting : T.layout.loading}</p>
+    <p class="text-center text-secondary">{status === "reconnecting" ? T.screen.reconnecting : T.layout.loading}</p>
   {:else}
     {#if showTitle || !embed}
-      <header class="flex items-start justify-between gap-4">
+      <!-- the red reaches past the gap below (main's gap-4), so the cards overlap its edge -->
+      <header class={["flex items-start justify-between gap-4 max-[40rem]:flex-wrap", !bare && "page-top [--gap:0rem] [--over:calc(1rem+3.25rem*var(--k,1))]"]}>
+        {#if !bare}<span class="page-red" aria-hidden="true"></span>{/if}
         <div class="min-w-0">
           <h1 class="flex items-center gap-[0.4em] text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere">
             {#if view.photo && !photoFailed}
@@ -405,7 +411,7 @@
             {/if}
             {view.title}
           </h1>
-          <p class={subtitle}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
+          <p class={[subtitle, bare ? "text-secondary" : "text-white/85"]}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
         </div>
         {#if !embed}
           <!-- presenting: only the board toggle and the way out, and only while the mouse moves;
@@ -413,7 +419,7 @@
           <!-- the fade: visibility flips at the end of a fade-out and at the start of a fade-in -->
           <div
             class={[
-              "flex flex-none flex-wrap justify-end gap-2 transition-[opacity,visibility] duration-200 motion-reduce:transition-none",
+              "flex flex-none flex-wrap justify-end gap-2 max-[40rem]:flex-initial max-[40rem]:justify-start transition-[opacity,visibility] duration-200 motion-reduce:transition-none",
               presenting && !cursorShown && "invisible opacity-0",
             ]}
           >
@@ -453,9 +459,9 @@
         fit ? "min-h-0 grid-rows-[minmax(0,1fr)] items-stretch" : "items-start",
       ]}
     >
-      <section class={[fit && "min-h-0"]}>
+      <section class={[fit && "min-h-0", !bare && "card px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]"]}>
         {#if view.chart.lines.length}
-          <Chart data={view.chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate />
+          <Chart data={view.chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate onCard={!bare} />
         {:else}
           <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
         {/if}
@@ -465,18 +471,20 @@
            fades, and the chart resizes with it. The inside is always as wide as the open column (a
            third of the grid, cqw), so the column uncovers it rather than rows rewrapping. -->
       {#if showBoard}
-        <div class={["min-w-0 overflow-hidden", fit && "min-h-0"]} transition:fade={{ duration: boardMs }}>
+        <!-- clipped only sideways where the browser can, so the card keeps its shadow -->
+        <div class={["min-w-0 overflow-hidden supports-[overflow:clip]:overflow-x-clip supports-[overflow:clip]:overflow-y-visible", fit && "min-h-0"]} transition:fade={{ duration: boardMs }}>
           <div class={["w-[33.333cqw] min-w-[16rem] pl-[clamp(1rem,2.5vw,2.5rem)] max-[800px]:w-full max-[800px]:pl-0", fit && "h-full"]}>
+          <div class={[fit && "flex max-h-full flex-col", !bare && "card px-[calc(1.1rem*var(--k,1))] py-[calc(0.4rem*var(--k,1))]"]}>
           {#if !boardRows.length}
             <!-- everyone back at zero: say so, rather than leave the board's column empty -->
-            <p class="m-0 self-start border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] text-secondary" id="board">
+            <p class="m-0 self-start py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] text-secondary" id="board">
               {T.screen.nobody}
             </p>
           {:else}
-            <ol bind:this={boardEl} class={["grid gap-1", fit && "max-h-full self-start overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:thin]"]} id="board" aria-label={T.screen.board}>
+            <ol bind:this={boardEl} class={["grid gap-1", fit && "min-h-0 overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:thin]"]} id="board" aria-label={T.screen.board}>
               {#each boardRows as m, i (m.name)}
                 <li
-                  class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
+                  class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft last:border-transparent py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
                   class:z-10={risers.has(m.name)}
                   class:animate-crown={crowned === m.name && i === 0}
                   animate:flip={{ duration: reorderMs }}
@@ -484,7 +492,7 @@
                 >
                   <span class="text-muted tabular-nums">{i + 1}</span>
                   <!-- the key beside the name, and the portions under the value, leave the name room -->
-                  <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
+                  <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} onCard={!bare} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
                   <span class="grid justify-items-end leading-tight">
                     <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
                     <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> {T.screen.std}</span>
@@ -494,6 +502,7 @@
             </ol>
           {/if}
           </div>
+          </div>
         </div>
       {/if}
     </div>
@@ -501,7 +510,7 @@
 
   {#if !embed}
     {#if panelOpen && !presenting}
-      <section class="grid gap-2.5 rounded-sm border border-line bg-surface-2 px-5 py-4" id="embed-panel" aria-labelledby="embed-title">
+      <section class="card card-panel grid gap-2.5 px-5 py-4" id="embed-panel" aria-labelledby="embed-title">
         <h2 class="flex items-center gap-2 text-[1.15rem]" id="embed-title"><Icon name="monitor" /> {T.screen.embed_title}</h2>
         <p class="m-0 text-secondary">
           {@html T.screen.embed_html}
@@ -538,7 +547,7 @@
   {/if}
 
   {#if !embed || showQr}
-    <footer class="flex items-end justify-between gap-4 text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))]">
+    <footer class="flex items-end max-[40rem]:flex-wrap justify-between gap-4 text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))]">
       <!-- the QR code, then the notes, at the footer's left -->
       <div class="flex min-w-0 items-end gap-[calc(1rem*var(--k,1))]">
         {#if showQr}

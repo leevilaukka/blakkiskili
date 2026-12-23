@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { drinksKey } from "#lib/prefetch.ts";
@@ -41,6 +42,8 @@
   const DEFAULT_RANGE: Range = "30"; // also logbookDefault in #lib/prefetch.ts
   /** A pause this long starts a new session, as on the front page (SESSION_GAP_MS). */
   const SESSION_GAP_MS = 6 * 3_600_000;
+  /** The server's page of drinks (LOG_PAGE in src/server/api/drinks.ts). */
+  const PAGE = 100;
 
   const pad = (n: number) => String(n).padStart(2, "0");
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -77,21 +80,31 @@
   });
 
   let search = $state(page.url.searchParams.get("q") ?? "");
-  let drinks = $state<DrinkItem[]>([]);
-  let totals = $state<DrinkLog["totals"] | null>(null);
-  let next = $state<string | null>(null);
+  // What each filter last showed is kept (#lib/cache.ts), older pages loaded with the button too:
+  // back on the page, or on a filter seen before, it is drawn at once and the fresh answer replaces
+  // it in place. The page starts from it, not an effect later: going back restores the scroll right
+  // after the first drawing, which must be as tall as the page that was left.
+  // The front page fetches the default view ahead (#lib/prefetch.ts, which has its key).
+  const keyOf = drinksKey;
+  const start = untrack(() => (typeof filter === "string" ? undefined : cached<DrinkLog>(keyOf(filter))));
+  // A first visit fades the page in when it arrives; a kept one is there from the start.
+  const kept = start !== undefined;
+  let drinks = $state<DrinkItem[]>(start?.drinks ?? []);
+  let totals = $state<DrinkLog["totals"] | null>(start?.totals ?? null);
+  let next = $state<string | null>(start?.next ?? null);
+  // A kept page is laid out whole once, so the sessions above the restored place have their real
+  // heights (which the browser then remembers) and not guessed ones; after that those off screen are skipped.
+  let skipOffscreen = $state(!kept);
+  onMount(() => {
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => (skipOffscreen = true))));
+    return () => cancelAnimationFrame(frame);
+  });
   let loading = $state(false);
   let loadingMore = $state(false);
   let busy = $state(false);
   let error = $state("");
   // Answers to an older filter are dropped when they come back late.
   let generation = 0;
-  // The first page of each filter's answer is kept (#lib/cache.ts): back on the page, or on a
-  // filter seen before, it is drawn at once and the fresh answer replaces it in place.
-  // The front page fetches the default view ahead (#lib/prefetch.ts, which has its key).
-  const keyOf = drinksKey;
-  // A first visit fades the page in when it arrives; a kept one is there from the start.
-  const kept = untrack(() => typeof filter !== "string" && cached(keyOf(filter)) !== undefined);
   function show(log: DrinkLog) {
     drinks = log.drinks;
     totals = log.totals;
@@ -125,6 +138,17 @@
     timer = setTimeout(() => setParams({ q: search.trim() || undefined }), 300);
   }
 
+  /** The newest drinks, at least `count` of them: a list grown with the button stays as long. */
+  async function newest(f: Exclude<typeof filter, string>, count: number): Promise<DrinkLog> {
+    let log = await api.drinks(count > PAGE ? { ...f, limit: count } : f);
+    // the server caps the limit
+    while (log.next && log.drinks.length < count) {
+      const rest = await api.drinks({ ...f, before: log.next, limit: count - log.drinks.length });
+      log = { ...rest, drinks: [...log.drinks, ...rest.drinks] };
+    }
+    return log;
+  }
+
   async function load(f: typeof filter) {
     const mine = ++generation;
     clearTimeout(timer);
@@ -140,7 +164,7 @@
     if (known) show(known);
     loading = !known; // a kept answer isn't dimmed while it is checked
     try {
-      const log = keep(key, await api.drinks(f));
+      const log = keep(key, await newest(f, known?.drinks.length ?? 0));
       if (mine !== generation) return;
       show(log);
       error = "";
@@ -166,13 +190,15 @@
   async function more() {
     if (!next || typeof filter === "string") return;
     const mine = generation;
+    const f = filter;
     loadingMore = true;
     try {
-      const log = await api.drinks({ ...filter, before: next });
+      const log = await api.drinks({ ...f, before: next });
       if (mine !== generation) return;
       drinks = [...drinks, ...log.drinks];
       totals = log.totals;
       next = log.next;
+      keep(keyOf(f), { drinks: $state.snapshot(drinks), totals: log.totals, next });
     } catch (e) {
       if (mine === generation) error = errorText(e);
     } finally {
@@ -388,9 +414,9 @@
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
-    <div class="mb-5">
+    <div class="page-top"><span class="page-red" aria-hidden="true"></span>
       <h1 use:largeTitle={T.logbook.heading}>{T.logbook.heading}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-secondary">{T.logbook.intro}</p>
+      <p class="mt-1.5 mb-0 text-lg text-white/80">{T.logbook.intro}</p>
     </div>
 
     <section class="card card-panel grid gap-3" aria-label={T.logbook.filters}>
@@ -438,7 +464,7 @@
         <!-- a session whose only drink was deleted folds away whole -->
         <!-- content-visibility: a session off screen isn't laid out or painted until it nears the
              view, so years of drinks scroll smoothly; its height is guessed until first drawn, then remembered -->
-        <section class={["card px-4 pt-3 pb-0 [content-visibility:auto] [contain-intrinsic-size:auto_16rem]", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
+        <section class={["card px-4 pt-3 pb-0 [contain-intrinsic-size:auto_16rem]", skipOffscreen && "[content-visibility:auto]", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
             <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}
@@ -497,7 +523,7 @@
           {#if opened[s.key]}
             <div id="chart-{s.key}" class="pb-3">
               {#if charts[s.key] === "loading" || charts[s.key] === undefined}
-                <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+                <Loading text={T.loading.curve} bare />
               {:else if charts[s.key] === null}
                 <p class="text-danger">{T.logbook.chart_failed}</p>
               {:else if (charts[s.key] as ChartData).lines.length}
@@ -515,7 +541,7 @@
             {#if q}{fill(T.logbook.none_search, { q })}{:else}{T.logbook.none}{/if}
           </p>
         {:else if loading}
-          <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+          <Loading text={T.loading.drinks} tall class="mt-4" />
         {/if}
       {/each}
 

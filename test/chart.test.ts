@@ -101,7 +101,7 @@ describe("permille chart", () => {
       const slots = assignColors(Array.from({ length: n }, (_, i) => `id${i}`));
       expect(new Set(slots.values()).size).toBe(n);
       expect(Math.max(...slots.values())).toBe(n - 1); // uses exactly slots 0..n-1
-      for (const mode of ["light", "dark"] as const) {
+      for (const mode of ["light", "dark", "card"] as const) {
         expect(new Set([...slots.values()].map((s) => seriesColor(s, mode))).size).toBe(n);
       }
     }
@@ -121,6 +121,8 @@ describe("permille chart", () => {
       expect(ratio(seriesColor(slot, "light"), "#fcfcfb")).toBeGreaterThanOrEqual(3);
       expect(ratio(seriesColor(slot, "dark"), "#1a1a19")).toBeGreaterThanOrEqual(3);
     }
+    // the event screen's and Cast's card (--color-surface-1 in web/src/app.css), the fixed slots too
+    for (let slot = 0; slot < 100; slot++) expect(ratio(seriesColor(slot, "card"), "#1d1d21")).toBeGreaterThanOrEqual(3);
   });
 
   test("/kuvaaja and the website give a person the same colour, on every page", () => {

@@ -43,6 +43,27 @@ export function onThemeChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+// What the browser's bars show, light and dark: the header's red (--color-brand-4) under a header,
+// the page's own colour (--color-page) on pages without one (signing in), and the plain surface on the
+// Discord Activity, the Cast receiver and a transparent event screen. In step with app.css and app.html's theme-color.
+const BARS = {
+  red: { light: "#52000a", dark: "#52000a" },
+  page: { light: "#eceef1", dark: "#0d0d0f" },
+  plain: { light: "#ffffff", dark: "#18181b" },
+} as const;
+export type Bar = keyof typeof BARS;
+let bar: Bar = "page";
+
+/** Which bar the page has (the layout tells); repaints when it changes. */
+export function setBar(next: Bar) {
+  if (next === bar) return;
+  bar = next;
+  applyTheme();
+}
+
+/** The header's red where there is one, else nothing: the Mini App's own header follows it. */
+export const barIsRed = () => bar === "red";
+
 /** Sets the page's colours from the choice (or the platform's, or the system's). */
 export function applyTheme() {
   if (typeof document === "undefined") return;
@@ -51,12 +72,10 @@ export function applyTheme() {
   const root = document.documentElement;
   if (theme) root.setAttribute("data-theme", theme);
   else root.removeAttribute("data-theme");
-  // The browser bar matches the header: app.html has one colour per system setting, so a fixed
-  // theme gives both its own surface colour, and "auto" puts back the system-matched pair.
-  const surface = theme ? getComputedStyle(root).getPropertyValue("--color-surface-1").trim() : "";
+  // app.html has one theme-color per system setting: a fixed theme gives both its own colour.
+  // (getAttribute: the Chromecast's Chrome 92 has no meta.media, and an error here leaves a blank page.)
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    meta.dataset.system ??= meta.content;
-    meta.content = barColor(surface || meta.dataset.system);
+    meta.content = barColor(BARS[bar][theme ?? (meta.getAttribute("media")?.includes("dark") ? "dark" : "light")]);
   }
   for (const listener of listeners) listener();
 }
@@ -73,7 +92,7 @@ export function dimBars(on: boolean) {
   applyTheme();
 }
 
-/** The page's surface colour (#rrggbb) as the bars should show it now: darker under a sheet's backdrop. */
+/** A colour (#rrggbb) as the bars should show it now: darker under a sheet's backdrop. */
 export function barColor(surface: string): string {
   if (!dimmed || !/^#[0-9a-f]{6}$/i.test(surface)) return surface;
   const channel = (i: number) =>

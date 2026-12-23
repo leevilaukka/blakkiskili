@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import FloatChart from "#lib/components/FloatChart.svelte";
   import { canSendPrepared, haptic } from "#lib/miniapp.ts";
   import { prefetchTabs } from "#lib/prefetch.ts";
@@ -135,8 +136,8 @@
   {#if dash}
     <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
-        <!-- Alkometriikka's highlight card: brand-4 with white text, the same in light and dark -->
-        <section class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-sm border border-brand-2 bg-brand-4 px-6 pt-5 pb-6 text-white" aria-live="polite">
+        <!-- the page's red top: the same in light and dark -->
+        <section class="page-top mb-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-4" aria-live="polite"><span class="page-red" aria-hidden="true"></span>
           <div>
             <h1 class="m-0 text-lg font-medium tracking-normal text-white/80">{T.home.estimate}</h1>
             <p class="mt-0.5 mb-0 text-[clamp(3.6rem,16vw,5.5rem)] leading-none font-bold tracking-tighter tabular-nums">
@@ -165,7 +166,7 @@
 
         <!-- the year review, in December for this year and in January for the last -->
         {#if reviewYear}
-          <a class="press flex items-center gap-4 rounded-sm bg-linear-to-br from-[#e51b15] via-[#960f0f] to-[#3b0008] px-5 py-4 text-white no-underline" href="/year?y={reviewYear}">
+          <a class="press flex items-center gap-4 rounded-(--radius-card) bg-linear-to-br from-[#e51b15] via-[#960f0f] to-[#3b0008] px-5 py-4 text-white no-underline" href="/year?y={reviewYear}">
             <span class="text-3xl leading-none" aria-hidden="true">🎉</span>
             <span class="min-w-0 flex-1">
               <span class="block text-lg font-bold">{fill(T.year.home_title, { year: reviewYear })}</span>
@@ -192,7 +193,7 @@
       </div>
 
       <section class="grid min-w-0 gap-2.5" aria-labelledby="tonight">
-        <h2 id="tonight">{T.home.tonight}</h2>
+        <h2 id="tonight" class="min-[62rem]:text-white">{T.home.tonight}</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
           <Stat label={T.home.standard_drinks} value={dash.session.standardDrinks} format={decimal1} />
           <Stat label={T.home.energy} value={dash.session.kcal} format={wholeKcal} unit="kcal" sub={dash.session.unknownKcal ? fill(T.home.unknown_kcal, { n: dash.session.unknownKcal }) : undefined} />
@@ -225,6 +226,8 @@
       </section>
     </div>
   {:else if !error}
-    <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+    <!-- the red top is there at once, as high as the estimate it waits for -->
+    <div class="page-top min-h-48 min-[30rem]:min-h-31"><span class="page-red" aria-hidden="true"></span></div>
+    <Loading text={T.loading.estimate} tall />
   {/if}
 </main>

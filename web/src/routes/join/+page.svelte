@@ -54,7 +54,7 @@
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
-  <div class="mb-5"><h1>{T.pages.join.title}</h1></div>
+  <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span><h1>{T.pages.join.title}</h1></div>
   {#if working}<p class="text-secondary">{T.pages.join.joining}</p>{/if}
   {#if error}
     <ErrorToast message={error} />

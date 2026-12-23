@@ -19,13 +19,13 @@
 <script lang="ts">
   import { seriesColor } from "#shared/colors.ts";
 
-  let { slot }: { slot: number } = $props();
+  let { slot, onCard = false }: { slot: number; onCard?: boolean } = $props();
 </script>
 
 <svg
   class="series block h-[0.5em] w-[1.15em] flex-none self-center"
   style:--c-light={seriesColor(slot, "light")}
-  style:--c-dark={seriesColor(slot, "dark")}
+  style:--c-dark={seriesColor(slot, onCard ? "card" : "dark")}
   viewBox="0 0 22 10"
   aria-hidden="true"
 >

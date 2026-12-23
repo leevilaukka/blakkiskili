@@ -59,6 +59,7 @@ paths:
 
 ## Screen links
 
+- The event screen has the site's look in a scope of its own (`data-screen` on `<html>`, as `data-cast` in `cast.md`): red top, the chart and the board each on a card. `bg=transparent` (an OBS overlay) never gets it (`bare` in `routes/screen`): no red, cards or `card` line colours, so people's overlays stay as they were.
 - Screen links are credentials their creator holds: when a membership ends (`Groups.leave`, `leaveGroup`) the leaver's links of that group are revoked, and so is a jam they started.
 - On screens every line has its own handle (`screenRef` in `src/server/boards.ts`), never `memberRef`, which members see next to names on the group page: nothing about a "Nimetön n" line (its id, its colour, which is a public hash of its key, or its number's order) may be derivable from that.
 - Telegram group admins (`src/server/groupadmins.ts`: `getChatAdministrators`, needs the group's recorded chat id, answers cached 5 min) may stop any of their group's screen links, as a web group's owner may. Not to be confused with site admins (`website-auth.md`).

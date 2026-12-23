@@ -11,7 +11,7 @@
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
-    <div class="mb-5"><h1>{notFound ? T.pages.error.not_found : T.pages.error.failed}</h1></div>
+    <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span><h1>{notFound ? T.pages.error.not_found : T.pages.error.failed}</h1></div>
     <p class="text-secondary">
       {notFound ? T.pages.error.not_found_text : T.pages.error.failed_text}
     </p>

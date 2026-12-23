@@ -11,7 +11,7 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#18181b",
-  "theme_color": "#18181b",
+  "theme_color": "#52000a",
   "categories": ["health", "lifestyle", "social"],
   "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
   "prefer_related_applications": false,

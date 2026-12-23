@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import type { DocBlock, DocPage } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -49,11 +50,11 @@
 
 <main class="page">
   <article class="mx-auto max-w-[46rem]">
-    <h1 class="tracking-normal">{title}</h1>
+    <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span><h1 class="tracking-normal">{title}</h1></div>
     {#if error}
       <ErrorToast message={error} />
     {:else if !loaded}
-      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+      <Loading text={T.loading.docs[page]} tall />
     {/if}
     {#each groups as g}
       {#if g.type === "section"}

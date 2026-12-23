@@ -8,6 +8,7 @@
   Sound effects, off until turned on with the speaker button, are #lib/yearsound.ts.
 -->
 <script lang="ts">
+  import LoadingGlass from "#lib/components/LoadingGlass.svelte";
   import { onMount, untrack } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -347,7 +348,7 @@
         {#if error}
           <p class="pointer-events-auto text-center text-lg">{error}</p>
         {:else}
-          <p class="animate-fade-in-late text-center text-lg opacity-80">{T.year.loading}</p>
+          <div class="grid animate-fade-in-late justify-items-center gap-3 text-center text-lg opacity-80"><LoadingGlass /><p class="m-0">{T.loading.year}</p></div>
         {/if}
       {:else}
         {@const r = review}

@@ -5,6 +5,7 @@
   rated here; older rated ones stay listed. Only the person sees any of it.
 -->
 <script lang="ts">
+  import Loading from "#lib/components/Loading.svelte";
   import { onMount } from "svelte";
   import type { HangoverNight, HangoverRating, HangoverView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -62,9 +63,9 @@
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
-    <div class="mb-5">
+    <div class="page-top"><span class="page-red" aria-hidden="true"></span>
       <h1 use:largeTitle={T.hangovers.heading}>{T.hangovers.heading}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-secondary">{T.hangovers.intro}</p>
+      <p class="mt-1.5 mb-0 text-lg text-white/80">{T.hangovers.intro}</p>
     </div>
 
     {#if error}<ErrorToast message={error} />{/if}
@@ -136,7 +137,7 @@
         {/if}
       </section>
     {:else if !error}
-      <p class="animate-fade-in-late text-secondary">{T.layout.loading}</p>
+      <Loading text={T.loading.mornings} tall />
     {/if}
   </div>
 </main>

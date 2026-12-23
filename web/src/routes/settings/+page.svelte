@@ -109,7 +109,7 @@
   // The groups' look: a quiet heading over each card, rows divided inside it, radio chips.
   const GROUP = "mt-7 mb-2 px-1 text-base font-semibold text-secondary";
   const CARD = "card card-panel divide-y divide-line-soft overflow-hidden p-0";
-  const CHIP = "flex cursor-pointer items-center gap-2 rounded-sm border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent";
+  const CHIP = "flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent";
 
   // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
   let homeScreen = $state<HomeScreen | null>(null);
@@ -454,9 +454,9 @@
 
 <main class="page">
 <div class="mx-auto max-w-[46rem]">
-  <div class="mb-5">
+  <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span>
     <h1 use:largeTitle={T.settings.title}>{T.settings.title}</h1>
-    <p class="mt-1.5 mb-0 text-lg text-secondary">{around(T.settings.intro, "name")[0]}<strong>{me.name}</strong>{around(T.settings.intro, "name")[1]}</p>
+    <p class="mt-1.5 mb-0 text-lg text-white/80">{around(T.settings.intro, "name")[0]}<strong>{me.name}</strong>{around(T.settings.intro, "name")[1]}</p>
   </div>
 
   <!-- Grouped like a phone's settings: a heading over each card, a row a setting (#lib/components/SettingRow.svelte). -->

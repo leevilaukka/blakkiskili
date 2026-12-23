@@ -9,9 +9,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <!-- the server replaces it per page (src/server/api/og.ts): only the public pages are indexed -->
     <meta name="robots" content="noindex" />
-    <!-- the browser bar matches the header -->
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)" />
+    <!-- the browser bar matches the header, or the page where there is none (#lib/theme.ts BARS) -->
+    <meta name="theme-color" content="#eceef1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0d0f" media="(prefers-color-scheme: dark)" />
     <!-- light or dark as chosen in Asetukset (#lib/theme.ts), before the first paint so a dark
          choice doesn't flash white; the server's CSP lists the hash of each inline script it serves -->
     <script>
@@ -19,6 +19,14 @@
         var t = localStorage.getItem("kili-theme");
         if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
       } catch (e) {}
+      // The site's own look (app.css, data-site) from the first paint, except on the Discord
+      // Activity (also / with its launch parameters, src/hooks.ts); the layout keeps it afterwards.
+      // The event screen (not as a transparent overlay) and the Cast pages have scopes of their own.
+      if (!/^\/(screen|cast|discord)(\/|$)/.test(location.pathname) && !/[?&]frame_id=/.test(location.search)) {
+        document.documentElement.setAttribute("data-site", "");
+      }
+      if (/^\/screen\/?$/.test(location.pathname) && !/[?&]bg=transparent(&|$)/.test(location.search)) document.documentElement.setAttribute("data-screen", "");
+      if (/^\/cast(\/|$)/.test(location.pathname)) document.documentElement.setAttribute("data-cast", /send/.test(location.pathname) ? "send" : "tv");
       // iPhones and iPads: the text size chosen in iOS's settings (Dynamic Type), as in their own
       // apps. WebKit's -apple-system-body is 17px at the default size, so the 14px root grows and
       // shrinks with it (within 0.85-1.6x, so the layout holds). Macs (no touch) keep 14px. The
