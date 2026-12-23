@@ -1,12 +1,13 @@
-# Checks for a new deploy every 5 minutes (counted from the end of the last check, so runs never
+# Checks for a new deploy every minute (counted from the end of the last check, so runs never
 # overlap). Pause automatic deploys with `sudo systemctl stop kili-deploy.timer`. RUNBOOK §5.
 [Unit]
-Description=Bläkkiskili: check for a new deploy every 5 minutes
+Description=Bläkkiskili: check for a new deploy every minute
 
 [Timer]
-OnBootSec=5min
-OnUnitInactiveSec=5min
-RandomizedDelaySec=30s
+OnBootSec=1min
+OnUnitInactiveSec=1min
+# The default, 1 min, would let systemd put each check off by up to another minute.
+AccuracySec=5s
 
 [Install]
 WantedBy=timers.target

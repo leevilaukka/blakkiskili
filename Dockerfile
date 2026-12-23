@@ -5,7 +5,7 @@ RUN bun install --frozen-lockfile --production
 
 # The website is built once, here, into plain files. The server never builds or runs a
 # front-end toolchain. The output is the same on every architecture, so this stage always runs on
-# the build machine's own (no QEMU for the arm64 image).
+# the build machine's own (no QEMU when building for another one).
 FROM --platform=$BUILDPLATFORM oven/bun:1.5-alpine AS web
 WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
@@ -23,7 +23,7 @@ RUN bun run build
 # resvg (a native addon) stays out of the executable and loads from node_modules: an embedded
 # addon is written to /tmp before it is loaded, and the container's /tmp is noexec
 # (docker-compose.yml), so the bot would not start. --aot-allow-code-from-disk lets it load.
-# The arm64 image (built under QEMU in CI) isn't compiled: its /app/kili runs the source.
+# An arm64 image isn't compiled: its /app/kili runs the source.
 FROM oven/bun:1.5-alpine AS build
 ARG TARGETARCH
 WORKDIR /app

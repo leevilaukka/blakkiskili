@@ -1,6 +1,6 @@
 name: Image
 
-# Tests the bot, builds its Docker image on every push, checks that the amd64 image starts as
+# Tests the bot, builds its Docker image on every push, checks that the image starts as
 # production runs it (deploy/imagecheck.sh) and publishes it to GitHub Container
 # Registry. Pull it on the server with:
 #   docker pull ghcr.io/<owner>/blakkiskili:latest
@@ -47,18 +47,18 @@ jobs:
           bun run check
           bun run build
 
+  # Runs beside the tests, not after them, so a deploy isn't kept waiting. Nothing is published
+  # before they pass: "Wait for the tests" below.
   image:
-    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
+      actions: read
       contents: read
       packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
@@ -101,12 +101,23 @@ jobs:
       - name: Check that it starts as in production
         run: deploy/imagecheck.sh blakkiskili:check
 
+      - name: Wait for the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
+        run: |
+          until result=$(gh api "$JOBS" --jq '.jobs[] | select(.name == "test") | .conclusion // empty') && [ -n "$result" ]; do
+            sleep 3
+          done
+          echo "test: $result"
+          [ "$result" = success ]
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
-          # arm64 so the image also runs on Hetzner's Arm (CAX) servers
-          platforms: linux/amd64,linux/arm64
+          # The server's only: an emulated arm64 build would slow every deploy.
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
