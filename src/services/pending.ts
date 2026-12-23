@@ -13,6 +13,7 @@ export type PendingState =
   | { kind: "late"; hours?: number; drinks: { cl: number; vol: number }[] }
   | { kind: "editWeight" }
   | { kind: "editHeight" }
+  | { kind: "editName" }
   | { kind: "consumptionDays" }
   | { kind: "productSearch" }
   | { kind: "productAmount"; drinkId: string }

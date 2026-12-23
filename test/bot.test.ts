@@ -270,8 +270,13 @@ describe("bot end-to-end", () => {
     await h.send(1003, "/start");
     expect(h.services.accounts.get(id)).toMatchObject({ name: "Oma Nimi", fullName: null, nameFollows: null });
     expect(h.services.identities.names(id, "telegram")?.name).toBe("user1003");
-    expect(textOf(await h.press(1003, "m:amn"))).toContain("user1003");
+    expect(buttonsOf(await h.press(1003, "m:amn")).map((b) => b.text)).toEqual(expect.arrayContaining(["Telegram: user1003", "✓ Oma nimi"]));
+    expect(textOf(await h.press(1003, "m:amn:telegram"))).toContain("user1003");
     expect(h.services.accounts.get(id)).toMatchObject({ name: "user1003", nameFollows: "telegram" });
+    await h.press(1003, "m:amo");
+    expect(textOf(await h.send(1003, "@joku"))).toContain("2–32");
+    expect(textOf(await h.send(1003, "Uusi <b>"))).toContain("Uusi &lt;b&gt;");
+    expect(h.services.accounts.get(id)).toMatchObject({ name: "Uusi <b>", fullName: null, nameFollows: null });
   });
 
   test("counts catalogue searches and barcode lookups anonymously", async () => {

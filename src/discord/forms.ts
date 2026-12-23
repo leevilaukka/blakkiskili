@@ -70,6 +70,8 @@ export function formFor(ctx: DiscordCtx, data: string): Form | null {
       return { title: F.weight.title, kind: "editWeight", fields: [{ id: "weight", label: F.weight.weight, value: String(p!.weight), max: 3 }] };
     case "amh":
       return { title: F.height.title, kind: "editHeight", fields: [{ id: "height", label: F.height.height, value: String(p!.height), max: 3 }] };
+    case "amo":
+      return { title: F.name.title, kind: "editName", fields: [{ id: "name", label: F.name.name, value: p!.nameFollows === null ? p!.name : undefined, max: 32 }] };
     case "r":
       if (!ctx.kili.identityId) return null;
       return {

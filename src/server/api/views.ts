@@ -26,8 +26,9 @@ export const toBody = (p: Profile): Omit<Me, "admin" | "telegram" | "restriction
   gender: p.gender,
 });
 
-export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions: Restriction[]): Me => ({
+export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions: Restriction[], loginNames: NonNullable<Me["loginNames"]>): Me => ({
   ...toBody(p),
+  loginNames,
   admin,
   telegram,
   restrictions: restrictions.map(({ scope, until }) => ({ scope, until })),

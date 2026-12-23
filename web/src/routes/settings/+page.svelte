@@ -51,6 +51,9 @@
     }
   }
   let name = $state(me.name);
+  // The chat login the name follows, or typed here.
+  const loginNames = $derived(session.me?.loginNames ?? []);
+  let nameFrom = $state<"telegram" | "discord" | "own">(me.nameFollows ?? "own");
   let chartName = $state<ChartName>(me.chartName);
   let weight = $state(String(me.weight));
   let height = $state(String(me.height));
@@ -188,7 +191,13 @@
 
   async function removeLogin(p: LoginPlatform) {
     if (!(await ask({ text: fill(T.settings.remove_login_ask, { name: loginName(p) }), ok: T.settings.remove, danger: true }))) return;
-    void loginAction(() => api.removeLogin(p), fill(T.settings.login_removed, { name: loginName(p) }));
+    void loginAction(async () => {
+      await api.removeLogin(p);
+      // Its names went with it, and the account's may have followed them.
+      const now = (session.me = await api.me());
+      name = now.name;
+      nameFrom = now.nameFollows ?? "own";
+    }, fill(T.settings.login_removed, { name: loginName(p) }));
   }
 
   async function removePasskey(id: string) {
@@ -426,8 +435,8 @@
     message = "";
     try {
       session.me = await api.patchMe({
-        ...(me.telegram ? { chartName } : {}),
-        ...(me.nameFollows === "telegram" ? {} : { name: name.trim() }),
+        ...(loginNames.length ? { chartName } : {}),
+        ...(nameFrom !== "own" ? { nameFollows: nameFrom } : session.local ? { name: name.trim() } : { name: name.trim(), nameFollows: null }),
         weight: Number(weight),
         height: Number(height),
         gender,
@@ -454,19 +463,30 @@
   <section aria-labelledby="g-profile">
     <h2 id="g-profile" class={GROUP}>{T.settings.group_profile}</h2>
     <form class="card card-panel p-4" onsubmit={save}>
-      {#if me.telegram}
+      {#if loginNames.length}
+        <fieldset class="mb-3">
+          <legend class="mb-2 font-semibold">{T.settings.nickname}</legend>
+          {#each loginNames as l (l.platform)}
+            <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={nameFrom} value={l.platform} /> <span class="min-w-0 break-words">{fill(T.settings.name_follow, { platform: loginName(l.platform), name: l.name })}</span></label>
+          {/each}
+          <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={nameFrom} value="own" /> {T.settings.name_own}</label>
+        </fieldset>
+      {/if}
+      <div class="mb-5 grid max-w-[22rem] gap-1.25">
+        {#if nameFrom === "own"}
+          <label class="grid gap-1.25">
+            <span class={loginNames.length ? "sr-only" : "font-semibold"}>{T.settings.nickname}</span>
+            <input type="text" bind:value={name} minlength="2" maxlength="32" autocomplete="nickname" required />
+          </label>
+        {/if}
+        <span class="text-sm text-secondary">{session.local ? T.settings.nickname_local : T.settings.nickname_shown}</span>
+      </div>
+      {#if loginNames.length}
         <fieldset class="mb-5">
           <legend class="mb-2 font-semibold">{T.settings.chart_name}</legend>
           <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="full" /> {T.settings.full_name}</label>
           <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="username" /> {T.settings.username}</label>
         </fieldset>
-      {/if}
-      {#if me.nameFollows !== "telegram"}
-        <label class="mb-5 grid max-w-[22rem] gap-1.25">
-          <span class="font-semibold">{T.settings.nickname}</span>
-          <input type="text" bind:value={name} minlength="2" maxlength="32" autocomplete="nickname" required />
-          <span class="text-sm text-secondary">{session.local ? T.settings.nickname_local : T.settings.nickname_shown}</span>
-        </label>
       {/if}
 
       <h3 class="mt-0 mb-2 text-base font-semibold">{T.settings.body}</h3>

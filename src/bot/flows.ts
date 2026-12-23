@@ -32,7 +32,7 @@ import {
   parseIntStrict,
   parseNumber,
 } from "../lib/units.ts";
-import { isValidHeight, isValidWeight } from "../services/accounts.ts";
+import { isValidHeight, isValidWeight, webName } from "../services/accounts.ts";
 import { customCatalogDrink, customDrinkId, customServing, parseAmount } from "../lib/servings.ts";
 import { ABV_MAX, ABV_MIN, cleanProductName, cleanReportMessage, SIZE_MAX_L, SIZE_MIN_L } from "../services/customproducts.ts";
 import { productReportNotice } from "./admin.ts";
@@ -162,6 +162,14 @@ export async function flowStep(ctx: MenuCtx, state: PendingState, text: string):
         services.accounts.updateHeight(profile.id, value);
       }
       return go(profileViewFor(ctx, state.kind === "editWeight" ? m.paino.changed : m.pituus.changed), null);
+    }
+
+    case "editName": {
+      if (!profile) return null;
+      const name = webName(text);
+      if (!name) return stay({ text: S.asetukset.nimi.error, keyboard: [back("amn")] });
+      services.accounts.updateName(profile.id, name, null);
+      return go(profileViewFor(ctx, fmt(S.asetukset.nimi.typed, { name })), null);
     }
 
     case "consumptionDays": {

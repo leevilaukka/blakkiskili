@@ -66,7 +66,7 @@ export interface Endpoints {
   "GET /api/docs/:page": { query: { lang: Locale }; res: { blocks: DocBlock[] } };
 
   "GET /api/me": { res: Me };
-  "PATCH /api/me": { body: Partial<Pick<Me, "name" | "chartName" | "weight" | "height" | "gender" | "locale" | "announcementMessages">>; res: Me };
+  "PATCH /api/me": { body: Partial<Pick<Me, "name" | "nameFollows" | "chartName" | "weight" | "height" | "gender" | "locale" | "announcementMessages">>; res: Me };
   "GET /api/dashboard": { res: Dashboard };
   "GET /api/year/:year": { res: YearReview };
   "POST /api/year/:year/event": { body: { event: YearReviewEvent }; res: Ok };

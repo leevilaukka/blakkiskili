@@ -125,6 +125,15 @@ export class Identities {
     return true;
   }
 
+  /** The chat logins whose names are known, which the account's name may follow; oldest first. */
+  followable(accountId: string): { platform: "telegram" | "discord"; name: string; fullName: string | null }[] {
+    return this.list(accountId).flatMap(({ platform }) => {
+      if (platform !== "telegram" && platform !== "discord") return [];
+      const names = this.names(accountId, platform);
+      return names ? [{ platform, ...names }] : [];
+    });
+  }
+
   /** The account takes the names of its login on `platform` and follows them from now on. False when they aren't known. */
   followNames(accountId: string, platform: Platform): boolean {
     const changed = this.deps.db

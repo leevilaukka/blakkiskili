@@ -23,7 +23,7 @@ export interface Profile {
   name: string;
   /** Telegram first + last name, as shown in charts; null until refreshed. */
   fullName: string | null;
-  /** The login the name is kept in step with (Identities.setNames); null when typed on the website. */
+  /** The login the name is kept in step with (Identities.setNames); null when typed by the person. */
   nameFollows: NameFollows | null;
   /** Which name charts show: the Telegram full name (default, like the original bot) or the username. */
   chartName: ChartName;
@@ -71,7 +71,7 @@ export const isValidHeight = (h: number) =>
 export const isGender = (g: string): g is Gender => g === "mies" || g === "nainen";
 
 /**
- * A name chosen on the website (accounts whose name doesn't follow Telegram): trimmed, 2–32 characters, no control characters, and not starting with "@", which
+ * A name the person typed, on the website or to a bot: trimmed, 2–32 characters, no control characters, and not starting with "@", which
  * group listings use for Telegram usernames, so nobody can pass as someone's Telegram account.
  * Null when it isn't acceptable.
  */

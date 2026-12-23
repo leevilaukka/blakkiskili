@@ -559,7 +559,7 @@ function profileView(profile: Profile, notice = ""): View {
       }),
     keyboard: [
       [btn(m.paino.button, "amw"), btn(m.pituus.button, "amh")],
-      [btn(m.sukupuoli.button, "amg"), btn(S.asetukset.paivita.button, "amn")],
+      [btn(m.sukupuoli.button, "amg"), btn(S.asetukset.nimi.button, "amn")],
       [btn(fmt(S.asetukset.kuvaaja.button, { choice: profile.chartName === "username" ? S.asetukset.kuvaaja.username : S.asetukset.kuvaaja.full }), "amk")],
       back("a"),
     ],
@@ -883,21 +883,29 @@ const NODES: Record<string, Handler> = {
       keyboard: [...genderKeyboard("amg"), back("am")],
     };
   }),
-  amn: withProfile((ctx, p) => {
-    const names = ctx.kili.platform.names;
-    // A name that follows Telegram isn't taken over from another platform, whose groups show that
-    // platform's names anyway (Identities.setNames). Otherwise the account follows this login now.
-    const platform = ctx.kili.platform.ref?.platform;
-    if (names && platform !== "telegram" && p.nameFollows === "telegram") {
-      return profileViewFor(ctx, fmt(S.asetukset.paivita.from_telegram, { name: p.name, platform_name: names.fullName }));
+  // The account's name: a chat login's, kept in step with it, or typed (amo). Telegram and Discord
+  // groups show that platform's names whatever is chosen here (GROUP_NAMES in services/groups.ts).
+  amn: withProfile((ctx, p, arg) => {
+    const { identities } = ctx.kili.services;
+    const N = S.asetukset.nimi;
+    const logins = identities.followable(p.id);
+    const picked = logins.find((l) => l.platform === arg);
+    if (picked && identities.followNames(p.id, picked.platform)) {
+      return profileViewFor(ctx, fmt(N.follows, { name: picked.name, platform: PLATFORM_NAMES[picked.platform] }));
     }
-    const name = names?.name ?? p.name;
-    if (names && platform) {
-      const { identities } = ctx.kili.services;
-      identities.setNames(ctx.kili.identityId!, names.name, names.fullName);
-      identities.followNames(p.id, platform);
-    }
-    return profileViewFor(ctx, fmt(S.asetukset.paivita.done, { name }));
+    const mark = (on: boolean) => (on ? "✓ " : "");
+    return {
+      text: header(S.asetukset.title) + fmt(N.on_select, { name: p.name }),
+      keyboard: [
+        ...logins.map((l) => [btn(mark(p.nameFollows === l.platform) + fmt(N.follow, { platform: PLATFORM_NAMES[l.platform], name: l.name }), `amn:${l.platform}`)]),
+        [btn(mark(p.nameFollows === null) + N.own, "amo")],
+        back("am"),
+      ],
+    };
+  }),
+  amo: withProfile((ctx) => {
+    ctx.kili.services.pending.set(ctx.kili.identityId!, { kind: "editName" });
+    return { text: header(S.asetukset.title) + S.asetukset.nimi.prompt, keyboard: [back("amn")] };
   }),
   amk: withProfile((ctx, p, arg) => {
     if (arg === "f" || arg === "u") {

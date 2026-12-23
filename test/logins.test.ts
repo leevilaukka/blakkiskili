@@ -732,7 +732,7 @@ describe("names chosen on the website", () => {
     expect(webName(5)).toBeNull();
   });
 
-  test("an account without Telegram changes its name; one with Telegram can't", async () => {
+  test("an account without Telegram changes its name; one with Telegram chooses", async () => {
     const w = world();
     w.provider.claims = w.googleClaims("g-kalle");
     const b = w.browser();
@@ -744,7 +744,16 @@ describe("names chosen on the website", () => {
 
     const a = w.browser();
     a.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
-    expect((await a.call("PATCH", "/api/me", { name: "Someone" })).status).toBe(409);
+    // With Telegram: the login's name until one is typed, and back.
+    const patch = async (body: object) => (await a.call("PATCH", "/api/me", body)).json();
+    expect(await patch({ nameFollows: "telegram", weight: 71 })).toMatchObject({ name: "alice", nameFollows: "telegram", loginNames: [{ platform: "telegram", name: "alice" }] });
+    expect(await patch({ name: "alice", weight: 72 })).toMatchObject({ nameFollows: "telegram" }); // an older page's save
+    expect(await patch({ name: "alice", nameFollows: null })).toMatchObject({ name: "alice", nameFollows: null });
+    expect(await patch({ name: "Someone", nameFollows: null })).toMatchObject({ name: "Someone", chartLabel: "Someone", nameFollows: null });
+    expect(await patch({ nameFollows: "telegram" })).toMatchObject({ name: "alice", nameFollows: "telegram" });
+    expect((await a.call("PATCH", "/api/me", { nameFollows: "discord" })).status).toBe(409); // no such login
+    expect((await a.call("PATCH", "/api/me", { nameFollows: "google" })).status).toBe(422);
+    expect((await a.call("PATCH", "/api/me", { nameFollows: null })).status).toBe(422);
   });
 });
 

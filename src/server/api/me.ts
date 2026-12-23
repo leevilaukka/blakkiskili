@@ -13,7 +13,7 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
   return {
     "/api/me": {
       // Also when suspended: it tells the site so.
-      GET: user(whileSuspended((c) => json(toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id))))),
+      GET: user(whileSuspended((c) => json(toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id), services.identities.followable(c.user.id))))),
 
       PATCH: user(async (c) => {
         const data = await c.body();
@@ -21,9 +21,13 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         const { chartName, weight, height, gender } = data;
         const telegram = hasTelegram(c.user.id);
         // Validate everything first so a bad field doesn't leave a half-applied update.
-        // A name that follows Telegram isn't the website's to change.
+        // The name: `nameFollows` a chat login's, or null with a typed `name`. A `name` alone counts as
+        // typed only if it changed: older pages send it with every save.
         const name = data.name === undefined ? undefined : webName(data.name);
-        if (data.name !== undefined && c.user.nameFollows === "telegram") return fail(409, "telegram_name");
+        const follows = data.nameFollows;
+        if (follows !== undefined && follows !== null && follows !== "telegram" && follows !== "discord") return fail(422, "bad_request");
+        if (follows && !services.identities.names(c.user.id, follows)) return fail(409, "login_name_unknown");
+        if (follows === null && name === undefined) return fail(422, "invalid_user_name");
         if (name === null) return fail(422, "invalid_user_name");
         if (chartName !== undefined && chartName !== "full" && chartName !== "username") return fail(422, "invalid_chart_name");
         if (weight !== undefined && !(typeof weight === "number" && isValidWeight(weight))) return fail(422, "invalid_weight");
@@ -34,9 +38,9 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         if (announcementMessages !== undefined && typeof announcementMessages !== "boolean") return fail(422, "bad_request");
         const id = c.user.id;
         services.deps.db.transaction(() => {
-          // The form sends the name with every save. A changed one replaces the full name too (Discord's
-          // or a removed Telegram login's), which charts would otherwise go on showing.
-          if (name !== undefined && name !== c.user.name) services.accounts.updateName(id, name, null);
+          // A typed name replaces the full name too, which charts would otherwise go on showing.
+          if (follows) services.identities.followNames(id, follows);
+          else if (name !== undefined && (name !== c.user.name || (follows === null && c.user.nameFollows !== null))) services.accounts.updateName(id, name, null);
           if (chartName !== undefined) services.accounts.updateChartName(id, chartName as "full" | "username");
           if (weight !== undefined) services.accounts.updateWeight(id, weight as number);
           if (height !== undefined) services.accounts.updateHeight(id, height as number);
@@ -47,7 +51,7 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         // The bot's "/" menu in the person's chat follows (in the background; checked at their next message).
         const contact = isLocale(data.locale) ? services.identities.contacts(id).find((x) => x.platform === "telegram") : undefined;
         if (contact && isLocale(data.locale)) void opts.telegramMenu?.(Number(contact.address), data.locale);
-        return json(toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id)));
+        return json(toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id), services.identities.followable(id)));
       }),
     },
 

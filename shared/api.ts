@@ -26,8 +26,10 @@ export type Gender = "mies" | "nainen";
 
 export interface Me {
   name: string; // @username, or the full name if there is none; or typed on the website
-  /** The chat login the name is kept in step with; null when typed on the website. With "telegram" it can't be changed there. */
+  /** The chat login the name is kept in step with; null when the person typed it. */
   nameFollows: "telegram" | "discord" | null;
+  /** The names of the account's chat logins, which its name may follow; only from /api/me, none for a local account. */
+  loginNames?: { platform: "telegram" | "discord"; name: string; fullName: string | null }[];
   chartName: ChartName;
   chartLabel: string; // what charts show for this person
   weight: number;

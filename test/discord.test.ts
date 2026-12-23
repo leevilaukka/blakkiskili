@@ -667,13 +667,30 @@ describe("Discord: a server is a group", () => {
     const web = h.services.groups.createWeb(profile.id, "Verkko");
     if (web === "limit") throw new Error("limit");
     expect(shown(web.id)).toEqual([["tgname", "Tessa Telegram"]]);
-    // "Päivitä nimi" on Discord doesn't take the Telegram name away.
-    expect((await h.press("24", "m:amn")).text).toContain("Telegramista");
+    // Opening the name settings changes nothing; both logins' names are offered.
+    const chooser = await h.press("24", "m:amn");
+    for (const name of ["Telegram: tgname", "Discord: user24"]) expect(JSON.stringify(h.allComponents(chooser.edit!.body))).toContain(name);
     expect(h.services.accounts.get(profile.id)!.name).toBe("tgname");
     // A new Discord name reaches the server's group with the next interaction.
     await h.send("24", { type: 2, data: { name: "help", options: [] }, user: { id: "24", username: "uusi", global_name: "Uusi Nimi" } });
     expect(shown(server)).toEqual([["uusi", "Uusi Nimi"]]);
     expect((h.services.accounts.exportGdpr(profile.id)!["logins.json"] as any).identities.find((i: any) => i.platform === "discord").names).toEqual({ name: "uusi", fullName: "Uusi Nimi" });
+  });
+
+  test("an own name is typed in a form; the server still shows the Discord names", async () => {
+    const h = await harness();
+    await h.register("27");
+    h.discord.members.add("27");
+    await h.command("27", "moro", [], {});
+    const own = () => h.services.accounts.byIdentity(h.services.identities.key({ platform: "discord", platformUserId: "27" }))!;
+    expect(own()).toMatchObject({ name: "user27", nameFollows: "discord" });
+    expect((await h.submit("27", "f:amo", { name: "@x" })).text).toContain("2–32");
+    expect((await h.submit("27", "f:amo", { name: "Oma Nimi" })).text).toContain("Oma Nimi");
+    await h.command("27", "help");
+    expect(own()).toMatchObject({ name: "Oma Nimi", fullName: null, nameFollows: null });
+    expect(h.services.groups.members(h.services.groups.discordGroupId(GUILD))[0]).toMatchObject({ name: "user27", fullName: "User 27" });
+    await h.press("27", "m:amn:discord");
+    expect(own()).toMatchObject({ name: "user27", fullName: "User 27", nameFollows: "discord" });
   });
 
   test("a member whose Discord login never used the bot is nameless on the server until the membership check names them", async () => {
