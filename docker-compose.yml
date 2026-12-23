@@ -56,7 +56,7 @@ services:
   tunnel:
     <<: *hardening
     # Pinned to the version tested in production (2026-11-11). Update on purpose, then check the tunnel registers.
-    image: cloudflare/cloudflared:2026.10.7
+    image: cloudflare/cloudflared:2026.12.2
     profiles: [web]
     command: tunnel --no-autoupdate run
     env_file: tunnel.env
