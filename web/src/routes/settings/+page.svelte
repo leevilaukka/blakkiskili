@@ -426,7 +426,8 @@
     message = "";
     try {
       session.me = await api.patchMe({
-        ...(me.telegram ? { chartName } : { name: name.trim() }),
+        ...(me.telegram ? { chartName } : {}),
+        ...(me.nameFollows === "telegram" ? {} : { name: name.trim() }),
         weight: Number(weight),
         height: Number(height),
         gender,
@@ -459,7 +460,8 @@
           <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="full" /> {T.settings.full_name}</label>
           <label class="flex items-center gap-2.5 py-1.25"><input type="radio" bind:group={chartName} value="username" /> {T.settings.username}</label>
         </fieldset>
-      {:else}
+      {/if}
+      {#if me.nameFollows !== "telegram"}
         <label class="mb-5 grid max-w-[22rem] gap-1.25">
           <span class="font-semibold">{T.settings.nickname}</span>
           <input type="text" bind:value={name} minlength="2" maxlength="32" autocomplete="nickname" required />

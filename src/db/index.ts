@@ -690,7 +690,44 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE users_new RENAME TO users;
   CREATE INDEX users_last_active ON users (last_active_at);
   `,
+
+  /* 43: the account's name apart from its logins' */ splitNames,
 ];
+
+/**
+ * Migration 43: users.name_enc was both the person's name and a copy of Telegram's. Each chat login
+ * now keeps its own names (Telegram's too), and users.name_follows says which login the account's
+ * name is kept in step with; NULL is a name typed on the website, which no login changes.
+ */
+function splitNames(db: Database, crypto: Crypto): void {
+  db.run("ALTER TABLE users ADD COLUMN name_follows TEXT CHECK (name_follows IN ('telegram', 'discord'))");
+  type Login = { id: string; account_id: string; platform: string; name_enc: string | null; full_name_enc: string | null };
+  const logins = new Map<string, Login[]>();
+  for (const l of db.query("SELECT id, account_id, platform, name_enc, full_name_enc FROM identities ORDER BY created_at, rowid").all() as Login[]) {
+    logins.set(l.account_id, [...(logins.get(l.account_id) ?? []), l]);
+  }
+  const follow = db.query("UPDATE users SET name_follows = ? WHERE id = ?");
+  const typed = db.query("UPDATE users SET full_name_enc = NULL WHERE id = ?");
+  const nameLogin = db.query("UPDATE identities SET name_enc = ?, full_name_enc = ? WHERE id = ?");
+  for (const u of db.query("SELECT id, name_enc, full_name_enc FROM users").all() as { id: string; name_enc: string; full_name_enc: string | null }[]) {
+    const own = logins.get(u.id) ?? []; // oldest first
+    const telegram = own.find((l) => l.platform === "telegram");
+    const discord = own.find((l) => l.platform === "discord");
+    const isDiscords = !!discord?.name_enc && crypto.decrypt(discord.name_enc) === crypto.decrypt(u.name_enc);
+    // Telegram was linked later to an account named elsewhere, and its bot hasn't renamed it yet:
+    // the name is still Discord's, or typed on the site (which gives no full name).
+    const elsewhere = own[0] !== telegram && (u.full_name_enc === null || (isDiscords && own.indexOf(discord!) < own.indexOf(telegram!)));
+    if (telegram && !elsewhere) {
+      nameLogin.run(u.name_enc, u.full_name_enc, telegram.id);
+      follow.run("telegram", u.id);
+    } else if (isDiscords && u.full_name_enc !== null) {
+      follow.run("discord", u.id);
+    } else {
+      // Typed: a full name left behind is an older one of Discord's, or of a removed Telegram login.
+      typed.run(u.id);
+    }
+  }
+}
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */
 function sealAll(db: Database, crypto: Crypto, table: string, key: string): void {

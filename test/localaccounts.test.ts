@@ -55,10 +55,11 @@ describe("the local account computes what the server would", () => {
     }
     const server = (await (await w.call("GET", "/api/dashboard", { signedIn: true })).json()) as ReturnType<typeof core.dashboard>;
     const local = core.dashboard(data, now);
-    // chartName differs by design: a local account has no Telegram full name, so it's always the name.
+    // chartName differs by design: a local account has no Telegram full name, so it's always the name,
+    // and nameFollows: it has no login to follow.
     const withoutIds = (d: typeof local) => ({
       ...d,
-      me: { ...d.me, chartName: null },
+      me: { ...d.me, chartName: null, nameFollows: null },
       session: { ...d.session, drinks: d.session.drinks.map(({ id: _i, ...x }) => x) },
       chart: { ...d.chart, lines: d.chart.lines.map(({ id: _i, slot: _s, ...l }) => l) },
     });

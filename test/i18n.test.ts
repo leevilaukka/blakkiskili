@@ -135,7 +135,7 @@ describe("migration 36: the bots' language", () => {
     db.run(
       `INSERT INTO users (id, name_enc, body_enc, accepted_terms_at, created_at, last_active_at) VALUES ('u', 'x', 'y', 1, 1, 1)`,
     );
-    migrate(db);
+    migrate(db, { to: 36 });
     expect(db.query("SELECT locale FROM users").all()).toEqual([{ locale: "fi" }]);
     // New accounts may leave it open, and only the two languages fit.
     db.run(`INSERT INTO users (id, name_enc, body_enc, created_at, last_active_at) VALUES ('v', 'x', 'y', 1, 1)`);
@@ -149,7 +149,7 @@ describe("migration 42: Swedish", () => {
     migrate(db, { to: 41, crypto: createCrypto(TEST_SECRET) });
     db.run(`INSERT INTO users (id, name_enc, body_enc, accepted_terms_at, created_at, last_active_at, locale) VALUES ('u', 'x', 'y', 1, 1, 1, 'en')`);
     expect(() => db.run(`UPDATE users SET locale = 'sv' WHERE id = 'u'`)).toThrow();
-    migrate(db);
+    migrate(db, { to: 42 });
     expect(db.query("SELECT id, locale, accepted_terms_at FROM users").all()).toEqual([{ id: "u", locale: "en", accepted_terms_at: 1 }]);
     db.run(`UPDATE users SET locale = 'sv' WHERE id = 'u'`);
     expect(() => db.run(`UPDATE users SET locale = 'de' WHERE id = 'u'`)).toThrow();

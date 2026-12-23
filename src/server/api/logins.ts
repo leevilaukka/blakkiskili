@@ -55,7 +55,7 @@ export function readSignup(
   if (!(typeof gender === "string" && isGender(gender))) return { error: "invalid_gender" };
   // The site's language at sign-up becomes the account's (bots and site); Finnish when not given.
   const locale = isLocale(data.locale) ? data.locale : DEFAULT_LOCALE;
-  return { profile: { name, ...(names?.fullName ? { fullName: names.fullName } : {}), weight, height, gender, locale } };
+  return { profile: { name, ...(names ? { fullName: names.fullName } : { typedName: true }), weight, height, gender, locale } };
 }
 
 export function loginRoutes(api: Api): Routes {

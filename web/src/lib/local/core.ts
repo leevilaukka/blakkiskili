@@ -100,7 +100,7 @@ const order = (a: StoredDrink, b: StoredDrink) => a.createdAt - b.createdAt || a
 
 export function me(data: LocalData): Me {
   const { name, weight, height, gender } = data.profile;
-  return { name, chartName: "username", chartLabel: name, weight, height, gender, admin: false, telegram: false, restrictions: [] };
+  return { name, nameFollows: null, chartName: "username", chartLabel: name, weight, height, gender, admin: false, telegram: false, restrictions: [] };
 }
 
 const since = (data: LocalData, t: number) => data.drinks.filter((d) => d.createdAt > t);

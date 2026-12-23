@@ -885,14 +885,18 @@ const NODES: Record<string, Handler> = {
   }),
   amn: withProfile((ctx, p) => {
     const names = ctx.kili.platform.names;
-    // An account with a Telegram login is named by Telegram (the bot keeps it so); another
-    // platform's groups show that platform's names anyway (Identities.setNames).
+    // A name that follows Telegram isn't taken over from another platform, whose groups show that
+    // platform's names anyway (Identities.setNames). Otherwise the account follows this login now.
     const platform = ctx.kili.platform.ref?.platform;
-    if (names && platform !== "telegram" && ctx.kili.services.identities.find(p.id, "telegram")) {
+    if (names && platform !== "telegram" && p.nameFollows === "telegram") {
       return profileViewFor(ctx, fmt(S.asetukset.paivita.from_telegram, { name: p.name, platform_name: names.fullName }));
     }
     const name = names?.name ?? p.name;
-    ctx.kili.services.accounts.updateName(p.id, name, names?.fullName);
+    if (names && platform) {
+      const { identities } = ctx.kili.services;
+      identities.setNames(ctx.kili.identityId!, names.name, names.fullName);
+      identities.followNames(p.id, platform);
+    }
     return profileViewFor(ctx, fmt(S.asetukset.paivita.done, { name }));
   }),
   amk: withProfile((ctx, p, arg) => {

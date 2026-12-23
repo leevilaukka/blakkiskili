@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { BodyProfile, Gender } from "../lib/alcomath.ts";
 import type { ModelSegment } from "../lib/bac.ts";
 import type { BacModelChoice, ScreenPresence } from "../../shared/api.ts";
-import { legacyHash } from "../lib/ids.ts";
+import { CHAT_PLATFORMS, legacyHash } from "../lib/ids.ts";
 import { openBody, sealBody } from "../db/body.ts";
 import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
@@ -13,6 +13,7 @@ import type { GroupKind } from "./groups.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
 
 export type ChartName = "full" | "username";
+export type NameFollows = "telegram" | "discord";
 
 /** The personal-data export: file name → the JSON document in it (Accounts.exportGdpr). */
 export type GdprExport = Record<`${string}.json`, Record<string, unknown>>;
@@ -22,6 +23,8 @@ export interface Profile {
   name: string;
   /** Telegram first + last name, as shown in charts; null until refreshed. */
   fullName: string | null;
+  /** The login the name is kept in step with (Identities.setNames); null when typed on the website. */
+  nameFollows: NameFollows | null;
   /** Which name charts show: the Telegram full name (default, like the original bot) or the username. */
   chartName: ChartName;
   weight: number;
@@ -44,6 +47,7 @@ interface UserRow {
   id: string;
   name_enc: string;
   full_name_enc: string | null;
+  name_follows: NameFollows | null;
   chart_name: ChartName;
   /** Weight, height and gender, encrypted (src/db/body.ts). */
   body_enc: string;
@@ -67,8 +71,7 @@ export const isValidHeight = (h: number) =>
 export const isGender = (g: string): g is Gender => g === "mies" || g === "nainen";
 
 /**
- * A name chosen on the website (accounts without Telegram, whose name the bot would otherwise keep
- * in step): trimmed, 2–32 characters, no control characters, and not starting with "@", which
+ * A name chosen on the website (accounts whose name doesn't follow Telegram): trimmed, 2–32 characters, no control characters, and not starting with "@", which
  * group listings use for Telegram usernames, so nobody can pass as someone's Telegram account.
  * Null when it isn't acceptable.
  */
@@ -84,6 +87,8 @@ export function webName(raw: unknown): string | null {
 export interface NewProfile {
   name: string;
   fullName?: string;
+  /** Typed on the website: the account's own, not the names of the login it is made with. */
+  typedName?: boolean;
   weight: number;
   height: number;
   gender: Gender;
@@ -104,6 +109,7 @@ export class Accounts {
       id: row.id,
       name: this.deps.crypto.decrypt(row.name_enc),
       fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
+      nameFollows: row.name_follows,
       chartName: row.chart_name,
       ...openBody(this.deps.crypto, row.body_enc),
       acceptedTerms: row.accepted_terms_at !== null,
@@ -131,19 +137,26 @@ export class Accounts {
 
   /**
    * Registration from a platform: updates the account the login belongs to, or creates a new
-   * account (with a random id) and links the login to it. Accepts terms.
+   * account (with a random id) and links the login to it. Accepts terms. A new account made with a
+   * chat login follows its names, unless the name was typed; an existing one keeps its name (the
+   * login's own are updated when the platform gave them, i.e. with a full name).
    */
   register(ref: IdentityRef, p: NewProfile): { created: boolean; profile: Profile } {
     return this.deps.db.transaction(() => {
       const existing = this.identities.accountOf(this.identities.key(ref));
       if (existing) {
         this.identities.ensureContact(ref);
-        return this.upsert(existing, p);
+        if (p.fullName && !p.typedName) this.identities.setNames(this.identities.key(ref), p.name, p.fullName);
+        const { name, fullName } = this.get(existing)!;
+        return this.upsert(existing, { ...p, name, fullName: fullName ?? undefined });
       }
       const accountId = randomBytes(16).toString("hex");
       const result = this.upsert(accountId, p);
       this.identities.attach(accountId, ref);
-      return result;
+      if (p.typedName || !CHAT_PLATFORMS.includes(ref.platform)) return result;
+      this.identities.setNames(this.identities.key(ref), p.name, p.fullName ?? null);
+      this.identities.followNames(accountId, ref.platform);
+      return { ...result, profile: this.get(accountId)! };
     })();
   }
 
@@ -233,11 +246,11 @@ export class Accounts {
     this.bus.emit({ accountId: userId });
   }
 
-  /** `fullName`: undefined keeps the stored one, null removes it (a name typed on the site is the only one). */
+  /** A name of the account's own: it follows no login any more. `fullName`: undefined keeps the stored one, null removes it (a name typed on the site is the only one). */
   updateName(userId: string, name: string, fullName?: string | null) {
     const enc = (s: string) => this.deps.crypto.encrypt(s);
     this.deps.db
-      .query("UPDATE users SET name_enc = ?1, full_name_enc = CASE WHEN ?2 THEN NULL ELSE coalesce(?3, full_name_enc) END WHERE id = ?4")
+      .query("UPDATE users SET name_enc = ?1, name_follows = NULL, full_name_enc = CASE WHEN ?2 THEN NULL ELSE coalesce(?3, full_name_enc) END WHERE id = ?4")
       .run(enc(name), fullName === null ? 1 : 0, fullName ? enc(fullName) : null, userId);
     this.bus.emit({ accountId: userId });
   }
@@ -430,7 +443,7 @@ export class Accounts {
   exportGdpr(userId: string): GdprExport | null {
     const row = this.deps.db
       .query(
-        `SELECT id, name_enc, full_name_enc, chart_name, body_enc, accepted_terms_at,
+        `SELECT id, name_enc, full_name_enc, name_follows, chart_name, body_enc, accepted_terms_at,
                 created_at, announcements_seen_at, announcement_messages, announcements_unreachable_at, last_active_at, inactivity_warned_at, bac_model, bac_model_trial, locale
          FROM users WHERE id = ?`,
       )
@@ -439,6 +452,7 @@ export class Accounts {
           id: string;
           name_enc: string;
           full_name_enc: string | null;
+          name_follows: NameFollows | null;
           chart_name: ChartName;
           body_enc: string;
           accepted_terms_at: number | null;
@@ -742,6 +756,7 @@ export class Accounts {
           opaqueId: row.id,
           name: this.deps.crypto.decrypt(row.name_enc),
           fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
+          nameFollows: row.name_follows,
           chartName: row.chart_name,
           ...openBody(this.deps.crypto, row.body_enc),
           acceptedTermsAt: iso(row.accepted_terms_at),

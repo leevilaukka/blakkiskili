@@ -96,17 +96,23 @@ export function cleanGroupName(raw: unknown, cut = false): string | null {
 
 /**
  * A Telegram or Discord group shows its members by the names their login there has (both columns
- * from the same place), so a Discord server never sees an account's Telegram name: there a login
- * whose names aren't known yet has none (null; groupMemberName gives the label). Web groups, and
- * Telegram logins without names, use the account's. Needs `u` (users) and `m` (group_members) in
+ * from the same place), never by another platform's: a login whose names aren't known yet has none
+ * (null; groupMemberName gives the label). On Telegram a name the person typed will do instead. Web
+ * groups use the account's. Needs `u` (users) and `m` (group_members) in
  * the query.
  */
 export const GROUP_LOGINS = `JOIN groups gk ON gk.id = m.group_id
          LEFT JOIN identities il ON il.account_id = u.id AND il.platform = gk.kind AND il.name_enc IS NOT NULL`;
-const groupName = (column: string) => `CASE WHEN il.id IS NOT NULL THEN il.${column} WHEN gk.kind = 'discord' THEN NULL ELSE u.${column} END AS ${column}`;
-export const GROUP_NAMES = `${groupName("name_enc")}, ${groupName("full_name_enc")}`;
-/** The name of a GROUP_NAMES row: a neutral label when the Discord login's own isn't known. */
-export const groupMemberName = (crypto: Crypto, nameEnc: string | null) => (nameEnc === null ? S.site.discord_user : crypto.decrypt(nameEnc));
+const groupName = (column: string) => `CASE WHEN il.id IS NOT NULL THEN il.${column} WHEN gk.kind = 'discord' OR (gk.kind = 'telegram' AND u.name_follows = 'discord') THEN NULL ELSE u.${column} END AS ${column}`;
+export const GROUP_NAMES = `${groupName("name_enc")}, ${groupName("full_name_enc")}, gk.kind AS group_kind`;
+/** The name columns of a GROUP_NAMES row. */
+export interface GroupNameRow {
+  name_enc: string | null;
+  group_kind: GroupKind;
+}
+/** The name of a GROUP_NAMES row: a neutral label when the login's own isn't known. */
+export const groupMemberName = (crypto: Crypto, r: GroupNameRow) =>
+  r.name_enc === null ? (r.group_kind === "telegram" ? S.site.telegram_user : S.site.discord_user) : crypto.decrypt(r.name_enc);
 
 export class Groups {
   constructor(
@@ -355,6 +361,7 @@ export class Groups {
       .all(now - windowMs, groupId) as {
       id: string;
       name_enc: string | null;
+      group_kind: GroupKind;
       full_name_enc: string | null;
       chart_name: ChartName;
       body_enc: string;
@@ -370,7 +377,7 @@ export class Groups {
       if (!entry) {
         entry = {
           userId: r.id,
-          name: groupMemberName(this.deps.crypto, r.name_enc),
+          name: groupMemberName(this.deps.crypto, r),
           fullName: r.full_name_enc === null ? null : this.deps.crypto.decrypt(r.full_name_enc),
           chartName: r.chart_name,
           body: openBody(this.deps.crypto, r.body_enc),

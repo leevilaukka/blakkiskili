@@ -96,9 +96,15 @@ export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(authDate)) return { ok: false, reason: "malformed" };
   const age = nowMs / 1000 - authDate;
   if (age > MINI_APP_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
+  const names = telegramNames(u) ?? { name: String(id), fullName: "" };
+  return { ok: true, telegramId: id, names };
+}
+
+/** A Telegram user's names as displayName() and fullName() in src/bot/context.ts take them: the @username, else the full name. */
+export function telegramNames(user: unknown): { name: string; fullName: string } | undefined {
+  const u = (typeof user === "object" && user !== null ? user : {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, NAME_MAX) : "");
   const fullName = [text(u.first_name), text(u.last_name)].filter(Boolean).join(" ");
-  // displayName() in src/bot/context.ts: the @username, else the full name
-  const name = text(u.username) || fullName || String(id);
-  return { ok: true, telegramId: id, names: { name, fullName } };
+  const name = text(u.username) || fullName;
+  return name ? { name, fullName: fullName || name } : undefined;
 }

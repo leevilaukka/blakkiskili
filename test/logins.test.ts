@@ -710,6 +710,19 @@ describe("names chosen on the website", () => {
     expect(w.services.accounts.get(profile.id)!.fullName).toBeNull();
   });
 
+  test("a typed name can still be changed after linking Telegram", async () => {
+    const w = world();
+    w.provider.claims = w.googleClaims("g-kalle");
+    const b = w.browser();
+    await b.viaProvider("google");
+    await b.call("POST", "/api/auth/signup", PROFILE);
+    const id = w.services.identities.accountOf(w.services.identities.key({ platform: "google", platformUserId: "g-kalle" })) ?? w.services.webSessions.authenticate(b.jar.get("__Host-kili")!)!.accountId;
+    expect(w.services.identities.link(id, tg(55))).toBe("ok");
+    w.services.identities.setNames(w.services.identities.key(tg(55)), "kalle_tg", "Kalle Telegram");
+    expect(await (await b.call("GET", "/api/me")).json()).toMatchObject({ name: "Kalle", chartLabel: "Kalle", nameFollows: null, telegram: true });
+    expect(await (await b.call("PATCH", "/api/me", { name: "Kalle 2" })).json()).toMatchObject({ name: "Kalle 2" });
+  });
+
   test("webName", () => {
     expect(webName("  Kalle   K ")).toBe("Kalle K");
     expect(webName("@kalle")).toBeNull();

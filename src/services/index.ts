@@ -46,7 +46,7 @@ export interface ServiceOptions {
 
 export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const bus = new ChangeBus();
-  const identities = new Identities(deps);
+  const identities = new Identities(deps, bus);
   const accounts = new Accounts(deps, identities, bus);
   const drinks = new Drinks(deps, accounts, bus);
   const favorites = new Favorites(deps);

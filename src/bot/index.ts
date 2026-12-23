@@ -73,10 +73,8 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
       services.identities.ensureContact(ref);
       const name = displayName(from);
       const full = fullName(from);
-      if (name && (name !== profile.name || full !== profile.fullName)) {
-        services.accounts.updateName(profile.id, name, full);
-        profile = { ...profile, name, fullName: full };
-      }
+      // The login's own names; the account's follow them only if it is so set (Profile.nameFollows).
+      if (name && services.identities.setNames(services.identities.key(ref), name, full)) profile = services.accounts.get(profile.id);
     }
     const inGroup = !!ctx.chat && ctx.chat.type !== "private";
     const locale = inGroup ? DEFAULT_LOCALE : personalLocale(profile, identityId, from?.language_code, services.deps.now());

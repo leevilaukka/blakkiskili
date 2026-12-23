@@ -263,6 +263,17 @@ describe("bot end-to-end", () => {
     expect(privacyHtml(config)).toContain("Komennoista tilastoidaan vain nimi ja käyttökertojen määrä");
   });
 
+  test("using the bot doesn't rename an account with a typed name, until it asks for Telegram's", async () => {
+    const h = harness();
+    const { id } = h.services.accounts.register({ platform: "google", platformUserId: "g" }, { name: "Oma Nimi", typedName: true, weight: 80, height: 180, gender: "mies" }).profile;
+    h.services.identities.link(id, { platform: "telegram", platformUserId: 1003 });
+    await h.send(1003, "/start");
+    expect(h.services.accounts.get(id)).toMatchObject({ name: "Oma Nimi", fullName: null, nameFollows: null });
+    expect(h.services.identities.names(id, "telegram")?.name).toBe("user1003");
+    expect(textOf(await h.press(1003, "m:amn"))).toContain("user1003");
+    expect(h.services.accounts.get(id)).toMatchObject({ name: "user1003", nameFollows: "telegram" });
+  });
+
   test("counts catalogue searches and barcode lookups anonymously", async () => {
     const h = harness();
     const stats = h.services.stats;

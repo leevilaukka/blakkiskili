@@ -21,9 +21,9 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         const { chartName, weight, height, gender } = data;
         const telegram = hasTelegram(c.user.id);
         // Validate everything first so a bad field doesn't leave a half-applied update.
-        // The name is the website's only for accounts without Telegram: the bot keeps the others'.
+        // A name that follows Telegram isn't the website's to change.
         const name = data.name === undefined ? undefined : webName(data.name);
-        if (data.name !== undefined && telegram) return fail(409, "telegram_name");
+        if (data.name !== undefined && c.user.nameFollows === "telegram") return fail(409, "telegram_name");
         if (name === null) return fail(422, "invalid_user_name");
         if (chartName !== undefined && chartName !== "full" && chartName !== "username") return fail(422, "invalid_chart_name");
         if (weight !== undefined && !(typeof weight === "number" && isValidWeight(weight))) return fail(422, "invalid_weight");

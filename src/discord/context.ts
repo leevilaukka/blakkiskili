@@ -73,8 +73,8 @@ export async function legacyExport(ctx: DiscordCtx): Promise<{ html: string; fil
 
 /**
  * Resolves the sender's account and builds the context. The login's Discord names are kept up to
- * date for the server's group (Identities.setNames); the account's own names are left alone, as
- * they may come from Telegram or the website. /tunnus and "Päivitä nimi" take Discord's for it.
+ * date for the server's group (Identities.setNames); the account's own change with
+ * them only if it follows Discord (Profile.nameFollows). /tunnus and "Päivitä nimi" take Discord's for it.
  * `privateFlags`: the flags of an answer only for the person here (EPHEMERAL except in the bot's DM).
  */
 export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: string | null, privateFlags = 0): DiscordCtx {

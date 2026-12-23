@@ -25,7 +25,9 @@ export type ChartName = "full" | "username";
 export type Gender = "mies" | "nainen";
 
 export interface Me {
-  name: string; // @username, or the full name if there is none
+  name: string; // @username, or the full name if there is none; or typed on the website
+  /** The chat login the name is kept in step with; null when typed on the website. With "telegram" it can't be changed there. */
+  nameFollows: "telegram" | "discord" | null;
   chartName: ChartName;
   chartLabel: string; // what charts show for this person
   weight: number;
@@ -34,8 +36,7 @@ export interface Me {
   /** Signed in with a Telegram account listed in ADMIN_IDS: may open /admin. */
   admin: boolean;
   /**
-   * The account has a Telegram login. Without one the name is set on the website (with one, the
-   * bot keeps it in step with Telegram), and data export and import aren't available.
+   * The account has a Telegram login. Without one, data export and import aren't available.
    */
   telegram: boolean;
   /**

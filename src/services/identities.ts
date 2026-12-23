@@ -13,6 +13,7 @@
 import { randomInt } from "node:crypto";
 import { CHAT_PLATFORMS, type Platform } from "../lib/ids.ts";
 import { MINUTE_MS } from "../lib/units.ts";
+import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 
 export interface IdentityRef {
@@ -67,7 +68,10 @@ export function formatLinkCode(code: string): string {
 }
 
 export class Identities {
-  constructor(private readonly deps: Deps) {}
+  constructor(
+    private readonly deps: Deps,
+    private readonly bus = new ChangeBus(),
+  ) {}
 
   key(ref: IdentityRef): string {
     return this.deps.crypto.identityKey(ref.platform, ref.platformUserId);
@@ -99,18 +103,38 @@ export class Identities {
   }
 
   /**
-   * The login's own names on its platform (a Discord server's group shows these, not the
-   * account's). Written only when they changed.
+   * The login's own names on its platform: that platform's groups show these, not the account's.
+   * An account whose name follows this login (users.name_follows) is renamed too. Written only
+   * when they changed; returns whether they did.
    */
-  setNames(identityId: string, name: string, fullName: string | null) {
-    const row = this.deps.db.query("SELECT name_enc, full_name_enc FROM identities WHERE id = ?").get(identityId) as
-      | { name_enc: string | null; full_name_enc: string | null }
+  setNames(identityId: string, name: string, fullName: string | null): boolean {
+    const row = this.deps.db.query("SELECT account_id, platform, name_enc, full_name_enc FROM identities WHERE id = ?").get(identityId) as
+      | { account_id: string; platform: Platform; name_enc: string | null; full_name_enc: string | null }
       | null;
-    if (!row) return;
+    if (!row) return false;
     const plain = (v: string | null) => (v === null ? null : this.deps.crypto.decrypt(v));
-    if (plain(row.name_enc) === name && plain(row.full_name_enc) === fullName) return;
+    if (plain(row.name_enc) === name && plain(row.full_name_enc) === fullName) return false;
     const enc = (v: string | null) => (v === null ? null : this.deps.crypto.encrypt(v));
-    this.deps.db.query("UPDATE identities SET name_enc = ?, full_name_enc = ? WHERE id = ?").run(enc(name), enc(fullName), identityId);
+    this.deps.db.transaction(() => {
+      this.deps.db.query("UPDATE identities SET name_enc = ?, full_name_enc = ? WHERE id = ?").run(enc(name), enc(fullName), identityId);
+      this.deps.db
+        .query("UPDATE users SET name_enc = ?, full_name_enc = ? WHERE id = ? AND name_follows = ?")
+        .run(enc(name), enc(fullName), row.account_id, row.platform);
+    })();
+    this.bus.emit({ accountId: row.account_id });
+    return true;
+  }
+
+  /** The account takes the names of its login on `platform` and follows them from now on. False when they aren't known. */
+  followNames(accountId: string, platform: Platform): boolean {
+    const changed = this.deps.db
+      .query(
+        `UPDATE users SET name_enc = i.name_enc, full_name_enc = i.full_name_enc, name_follows = i.platform
+         FROM identities i WHERE users.id = ? AND i.account_id = users.id AND i.platform = ? AND i.name_enc IS NOT NULL`,
+      )
+      .run(accountId, platform).changes;
+    if (changed > 0) this.bus.emit({ accountId });
+    return changed > 0;
   }
 
   /** The login's own names, when known (see setNames). */
@@ -137,17 +161,27 @@ export class Identities {
     return rows.map((r) => ({ platform: r.platform, address: this.deps.crypto.decrypt(r.contact_enc) }));
   }
 
-  /** Removes the account's login on `platform`. The last login can't be removed: delete the account instead. */
+  /**
+   * Removes the account's login on `platform`, with its names. The last login can't be removed:
+   * delete the account instead. A name that followed it follows the other chat login instead, or
+   * without one stays as if typed, without the full name.
+   */
   unlink(accountId: string, platform: Platform): UnlinkResult {
-    return this.deps.db.transaction((): UnlinkResult => {
+    const result = this.deps.db.transaction((): UnlinkResult => {
       const all = this.list(accountId);
       const target = all.find((i) => i.platform === platform);
       if (!target) return "not_linked";
       if (all.length === 1) return "last";
       this.deps.db.query("DELETE FROM identities WHERE id = ?").run(target.id);
       this.deps.db.query("DELETE FROM pending WHERE user_id = ?").run(target.id);
+      const user = this.deps.db.query("SELECT name_follows FROM users WHERE id = ?").get(accountId) as { name_follows: Platform | null };
+      if (user.name_follows === platform && !all.some((i) => i !== target && this.followNames(accountId, i.platform))) {
+        this.deps.db.query("UPDATE users SET name_follows = NULL, full_name_enc = NULL WHERE id = ?").run(accountId);
+      }
       return "ok";
     })();
+    if (result === "ok") this.bus.emit({ accountId });
+    return result;
   }
 
   /**

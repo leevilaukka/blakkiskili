@@ -18,6 +18,7 @@ import type { Restriction } from "../../services/restrictions.ts";
 
 export const toBody = (p: Profile): Omit<Me, "admin" | "telegram" | "restrictions"> => ({
   name: p.name,
+  nameFollows: p.nameFollows,
   chartName: p.chartName,
   chartLabel: chartLabel(p),
   weight: p.weight,

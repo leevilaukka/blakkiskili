@@ -2,14 +2,15 @@
 // chat or server but hasn't said /moro there. Telegram or Discord is asked whether the person is
 // really in it (the group's page and QR code are public enough to be seen on a screen), and only
 // then are they added, as /moro would. Only ids of the chat or server and of the person's own
-// login on that platform go out. Of the answer only the names of a Discord login are kept, and only
-// when the person joins: the server's group shows them by those.
+// login on that platform go out. Of the answer only the login's names are kept, and only when
+// the person joins: the group shows them by those.
 //
 // Groups can only be joined once they exist and their chat or server is known (rememberChat for
 // Telegram, the server id for Discord); nothing is created here.
 
 import type { Services } from "../services/index.ts";
 import type { GuildMember } from "../discord/api.ts";
+import { telegramNames } from "./telegram.ts";
 import { fetchInit } from "./photos.ts";
 
 export type Membership = "in" | "out" | "unknown";
@@ -73,7 +74,7 @@ export class GroupJoin {
     const addresses = identities.contacts(accountId).filter((c) => c.platform === what.kind).map((c) => c.address);
     let where: Membership = "out";
     for (const address of addresses) {
-      const { where: answer, names }: GuildMember = what.kind === "telegram" ? { where: await this.telegram(groups.telegramChatId(groupId)!, address) } : await this.opts.discordMember!(groups.discordGuildId(groupId)!, address);
+      const { where: answer, names }: GuildMember = what.kind === "telegram" ? await this.telegram(groups.telegramChatId(groupId)!, address) : await this.opts.discordMember!(groups.discordGuildId(groupId)!, address);
       if (answer === "in") {
         this.remember(groupId, accountId);
         return { result: "in", what, login: { address, names } };
@@ -101,30 +102,29 @@ export class GroupJoin {
     const { result, what, login } = await this.check(groupId, accountId);
     if (result !== "in") return result;
     const { groups, identities } = this.services;
+    if (login?.names) identities.setNames(identities.key({ platform: what!.kind, platformUserId: login.address }), login.names.name, login.names.fullName);
     if (what!.kind === "telegram") groups.join(accountId, groups.telegramChatId(groupId)!);
-    else {
-      if (login?.names) identities.setNames(identities.key({ platform: "discord", platformUserId: login.address }), login.names.name, login.names.fullName);
-      groups.joinDiscord(accountId, groups.discordGuildId(groupId)!, null);
-    }
+    else groups.joinDiscord(accountId, groups.discordGuildId(groupId)!, null);
     return "joined";
   }
 
-  private async telegram(chatId: number, address: string): Promise<Membership> {
+  private async telegram(chatId: number, address: string): Promise<GuildMember> {
     const userId = Number(address);
-    if (!Number.isSafeInteger(userId)) return "out";
+    if (!Number.isSafeInteger(userId)) return { where: "out" };
     try {
       const res = await this.fetchFn(`${this.api}/bot${this.opts.botToken}/getChatMember?chat_id=${chatId}&user_id=${userId}`, fetchInit("application/json", TIMEOUT_MS));
       // 400: not a participant of this chat (or the chat is gone). 403: the bot was removed, so it can't tell.
       if (res.status === 400) {
         await res.body?.cancel().catch(() => {});
-        return "out";
+        return { where: "out" };
       }
-      const body = (await res.json().catch(() => null)) as { ok?: boolean; result?: { status?: unknown; is_member?: unknown } } | null;
-      if (!res.ok || !body?.ok || !body.result) return "unknown";
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; result?: { status?: unknown; is_member?: unknown; user?: unknown } } | null;
+      if (!res.ok || !body?.ok || !body.result) return { where: "unknown" };
       const { status, is_member } = body.result;
-      return typeof status === "string" && (IN.has(status) || (status === "restricted" && is_member === true)) ? "in" : "out";
+      const isIn = typeof status === "string" && (IN.has(status) || (status === "restricted" && is_member === true));
+      return isIn ? { where: "in", names: telegramNames(body.result.user) } : { where: "out" };
     } catch {
-      return "unknown";
+      return { where: "unknown" };
     }
   }
 }
