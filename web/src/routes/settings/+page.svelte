@@ -598,23 +598,6 @@
   </section>
 
   {#if !session.local}
-    <!-- the account's own pages that aren't tabs: set up or visited now and then -->
-    <section aria-labelledby="g-pages">
-      <h2 id="g-pages" class={GROUP}>{T.settings.group_pages}</h2>
-      <nav class={CARD} aria-labelledby="g-pages">
-        {#each [{ href: "/calibrate", emoji: "🌬️", title: T.calibrate.title, text: T.calibrate.settings_text }, { href: "/hangovers", emoji: "🌅", title: T.hangovers.title, text: T.hangovers.settings_text }, { href: "/year", emoji: "📅", title: T.year.settings_link, text: T.year.settings_text }] as p (p.href)}
-          <a class="press flex items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2" href={p.href}>
-            <span class="w-7 text-center text-xl leading-none" aria-hidden="true">{p.emoji}</span>
-            <span class="grid min-w-0 flex-1 gap-0.5">
-              <span class="font-medium">{p.title}</span>
-              <span class="text-sm text-secondary">{p.text}</span>
-            </span>
-            <Icon name="chevron-right" class="shrink-0 text-muted" />
-          </a>
-        {/each}
-      </nav>
-    </section>
-
     <section aria-labelledby="g-account">
       <h2 id="g-account" class={GROUP}>{T.settings.group_account}</h2>
       <div class={CARD}>
@@ -692,6 +675,14 @@
         <SettingRow title={T.settings.export_all} hint={T.settings.export_all_text}>
           <button class="btn btn-sm btn-primary" disabled={gdprExportBusy} onclick={downloadGdpr}><Icon name="download" /> {T.settings.download_short}</button>
         </SettingRow>
+        <!-- the year review: here all year; the home page offers it only in January -->
+        <a class="press flex items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2" href="/year">
+          <span class="grid min-w-0 flex-1 gap-0.5">
+            <span class="font-medium">{T.year.settings_link}</span>
+            <span class="text-sm text-secondary">{T.year.settings_text}</span>
+          </span>
+          <Icon name="chevron-right" class="shrink-0 text-muted" />
+        </a>
         <details class="group px-4 py-3">
           <summary class="cursor-pointer font-medium">{T.settings.legacy}</summary>
           <p class="text-sm text-secondary">{T.settings.legacy_text}</p>

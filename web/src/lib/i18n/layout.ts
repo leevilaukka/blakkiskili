@@ -3,7 +3,7 @@ import { messages } from "./messages.ts";
 /** The frame around every page (routes/+layout.svelte): header, tab bar, notices, footer. */
 export default messages(
   {
-    nav: { home: "Etusivu", log: "Juo", logbook: "Päiväkirja", groups: "Ryhmät", settings: "Asetukset", admin: "Ylläpito" },
+    nav: { home: "Etusivu", log: "Juo", logbook: "Päiväkirja", groups: "Ryhmät", settings: "Asetukset", me: "Minä", admin: "Ylläpito" },
     main_menu: "Päävalikko",
     brand_home: "Bläkkiskili, etusivu",
     brand_login: "Bläkkiskili, kirjautuminen",
@@ -26,7 +26,7 @@ export default messages(
     product_data: "Tuotetiedot:",
   },
   {
-    nav: { home: "Home", log: "Drink", logbook: "Logbook", groups: "Groups", settings: "Settings", admin: "Admin" },
+    nav: { home: "Home", log: "Drink", logbook: "Logbook", groups: "Groups", settings: "Settings", me: "Me", admin: "Admin" },
     main_menu: "Main menu",
     brand_home: "Bläkkiskili, home",
     brand_login: "Bläkkiskili, sign in",
@@ -49,7 +49,7 @@ export default messages(
     product_data: "Product data:",
   },
   {
-    nav: { home: "Startsida", log: "Drick", logbook: "Dagbok", groups: "Grupper", settings: "Inställningar", admin: "Administration" },
+    nav: { home: "Startsida", log: "Drick", logbook: "Dagbok", groups: "Grupper", settings: "Inställningar", me: "Jag", admin: "Administration" },
     main_menu: "Huvudmeny",
     brand_home: "Bläkkiskili, startsida",
     brand_login: "Bläkkiskili, inloggning",

@@ -8,6 +8,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/Icon.svelte";
+  import AccountMenu from "#lib/components/AccountMenu.svelte";
   import DrinkNote from "#lib/components/DrinkNote.svelte";
   import JuoTab from "#lib/components/JuoTab.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
@@ -59,18 +60,19 @@
   // would, when this browser was signed in last time: a flag, nothing about the account. A cold
   // start otherwise showed only "Ladataan…" until /api/me answered.
   const FRAME_KEY = "kili-frame";
-  const wasSignedIn = (() => {
+  const lastFrame = (() => {
     try {
-      return localStorage.getItem(FRAME_KEY) === "1";
+      return localStorage.getItem(FRAME_KEY); // "1", or "local" for a local account (its bar has no Minä)
     } catch {
-      return false;
+      return null;
     }
   })();
+  const wasSignedIn = lastFrame !== null;
   const loadingFrame = $derived(!session.ready && wasSignedIn && !onLogin && !onDocs);
   $effect(() => {
     if (!session.ready || onScreen) return;
     try {
-      if (session.me) localStorage.setItem(FRAME_KEY, "1");
+      if (session.me) localStorage.setItem(FRAME_KEY, session.local ? "local" : "1");
       else localStorage.removeItem(FRAME_KEY);
     } catch {
       // storage off: no frame next time
@@ -78,7 +80,8 @@
   });
 
   // The logo is the way home, as on Alkometriikka; these are the header buttons after it. Phones get
-  // them as a tab bar at the bottom instead (see `tabs`), and sign out in Settings.
+  // them as a tab bar at the bottom instead (see `tabs`). Asetukset is drawn as Minä (`mePages`),
+  // except for a local account, which has none of the other pages.
   const nav: { href: string; label: string; icon: IconName }[] = $derived([
     { href: "/log", label: T.layout.nav.log, icon: "plus" },
     { href: "/logbook", label: T.layout.nav.logbook, icon: "book" },
@@ -98,8 +101,19 @@
   });
   // An admin has suspended the account: only its data, signing out and the texts (Suspended.svelte).
   const suspension = $derived(session.me?.restrictions.find((r) => r.scope === "all") ?? null);
-  // Only for admins (ADMIN_IDS); the API answers 404 to everyone else anyway.
-  const links = $derived(suspension ? [] : session.me?.admin ? [...nav, { href: "/admin", label: T.layout.nav.admin, icon: "shield" as IconName }] : nav);
+  const links = $derived(suspension ? [] : nav);
+  // Minä, the last button and tab (AccountMenu.svelte): the account's own pages.
+  const hasMenu = $derived(session.ready ? !session.local : lastFrame !== "local");
+  const mePages: { href: string; label: string; icon: IconName }[] = $derived([
+    { href: "/hangovers", label: T.hangovers.title, icon: "sunrise" },
+    { href: "/calibrate", label: T.calibrate.title, icon: "wind" },
+    // Only for admins (ADMIN_IDS); the API answers 404 to everyone else anyway.
+    ...(session.me?.admin ? [{ href: "/admin", label: T.layout.nav.admin, icon: "shield" as IconName }] : []),
+    { href: "/settings", label: T.layout.nav.settings, icon: "settings" },
+  ]);
+  /** Which bar's Minä is open. */
+  let menuOpen = $state<"header" | "tabs" | null>(null);
+  afterNavigate(() => void (menuOpen = null));
   const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
   // Holding the logo or a link here shows no text selection or iOS's link preview, as in an app's bar.
   // It stays at the top as an app's bar does, the page showing through it blurred; its bottom line
@@ -136,7 +150,9 @@
 
   // The phones' tabs in the tab bar's order: going between them slides by it (onNavigate below).
   const TAB_PATHS = ["/", "/logbook", "/log", "/groups", "/settings"];
-  const tabOf = (path: string) => (path === "/" ? 0 : TAB_PATHS.findIndex((t, i) => i > 0 && (path === t || path.startsWith(`${t}/`))));
+  // The pages under Minä count as its tab.
+  const ME_PATHS = ["/hangovers", "/calibrate", "/admin"];
+  const tabOf = (path: string) => (ME_PATHS.includes(path) ? 4 : path === "/" ? 0 : TAB_PATHS.findIndex((t, i) => i > 0 && (path === t || path.startsWith(`${t}/`))));
 
   // Each tab keeps its place, as in a phone's own apps: leaving a tab's page notes how far down it
   // was, and coming back to it from the tab bar returns there (the page draws its kept answer at
@@ -279,6 +295,10 @@
     else if (nav.type === "popstate") depth = Math.max(0, depth + (nav.delta ?? -1));
   });
   function back() {
+    if (menuOpen) {
+      menuOpen = null;
+      return;
+    }
     if (depth > 0) history.back();
     else goto("/", { replaceState: true });
   }
@@ -410,11 +430,12 @@
     return () => clearTimeout(timer);
   });
 
-  // Phones: five tabs with Juo raised in the middle as the main action. Ylläpito stays in the header
-  // (as an icon) so that Juo can stay centred; a suspended account gets no tabs.
+  // Phones: five tabs with Juo raised in the middle as the main action, the last one
+  // Minä's menu; a suspended account gets no tabs.
   const tab = (href: string) => nav.find((n) => n.href === href)!;
   const tabs = $derived(links.length ? [{ href: "/", label: T.layout.nav.home, icon: "home" as IconName }, tab("/logbook"), tab("/log"), tab("/groups"), tab("/settings")] : []);
-  const currentTab = (href: string) => (href === "/" ? page.url.pathname === "/" : current(href));
+  const currentTab = (href: string) => (href === "/settings" && hasMenu ? mePages.some((p) => current(p.href)) : href === "/" ? page.url.pathname === "/" : current(href));
+  const tabClass = "flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]";
   /** Where the bar's marker sits (the tabs are equal fifths); none on Juo, whose circle lights up instead. */
   const markerAt = $derived(tabs.findIndex((t) => t.href !== "/log" && currentTab(t.href)));
   // Without a connection a slim notice says so at once, as a phone's own apps do, and that drinks
@@ -435,7 +456,7 @@
 {#snippet brand(href: string, label: string)}
   <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label} aria-keyshortcuts={href === "/" ? "1" : undefined}>
     <img class="block size-[40px] rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
-    <!-- phones have at most one icon beside it (the buttons are the bottom tab bar), so it always fits.
+    <!-- phones have at most the sign-out icon beside it (the buttons are the bottom tab bar), so it always fits.
          There, once the page's big heading has scrolled under the header, the page's name takes
          the wordmark's place, as an app's bar names its screen (#lib/pagetitle.svelte.ts). -->
     <span class="grid min-w-0 items-center">
@@ -461,27 +482,37 @@
 {#if (session.me || loadingFrame) && !onScreen}
   <header class={header} data-titlebar bind:clientHeight={headerHeight}>
     {@render brand("/", T.layout.brand_home)}
-    <!-- phones: the links are the bottom tab bar, so this keeps only Ylläpito, or sign-out for a
-         suspended account; with neither it goes, so screen readers don't list an empty menu -->
-    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && !session.me?.admin && "max-[40rem]:hidden"]} aria-label={T.layout.main_menu}>
-      {#each links as item (item.href)}
-        <!-- Ylläpito isn't one of the phones' tabs, so it stays here as an icon. -->
+    <!-- phones: the links are the bottom tab bar, so this keeps only a suspended account's sign-out;
+         without it it goes, so screen readers don't list an empty menu -->
+    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && "max-[40rem]:hidden"]} aria-label={T.layout.main_menu}>
+      {#each hasMenu ? links.filter((l) => l.href !== "/settings") : links as item (item.href)}
         <a
-          class={[navButton, item.href !== "/admin" && "max-[40rem]:hidden"]}
+          class={navButton}
           href={item.href}
           aria-current={current(item.href) ? "page" : undefined}
           aria-label={item.label}
           aria-keyshortcuts={shortcutOf(item.href, HEADER_ORDER)}
           title={shortcutOf(item.href, HEADER_ORDER) ? `${item.label} (${shortcutOf(item.href, HEADER_ORDER)?.split(" ")[0]})` : undefined}
         >
-          <span class="max-[40rem]:hidden">{item.label}</span><Icon name={item.icon} />
+          <span>{item.label}</span><Icon name={item.icon} />
         </a>
       {/each}
-      <!-- A local account has nothing to sign out of (Settings can delete it or move it online), and
-           the Mini App would sign in again on its next launch.
-           Phones sign out in Settings, except a suspended account, which has no tab bar or Settings. -->
-      {#if !session.local && !session.miniApp}
-        <button class={[navButton, links.length > 0 && "max-[40rem]:hidden"]} onclick={logout} aria-label={T.layout.sign_out} title={T.layout.sign_out}>
+      <!-- Signing out is in Minä (phones: in Settings), except for a suspended account, which has
+           neither. A local account has nothing to sign out of (Settings can delete it or move it
+           online), and the Mini App would sign in again on its next launch. -->
+      {#if hasMenu && links.length > 0}
+        <AccountMenu
+          placement="header"
+          class={navButton}
+          open={menuOpen === "header"}
+          items={mePages.map((p) => ({ ...p, shortcut: shortcutOf(p.href, HEADER_ORDER) }))}
+          {current}
+          onopen={() => (menuOpen = "header")}
+          onclose={() => (menuOpen = null)}
+          onsignout={session.me && !session.miniApp ? logout : undefined}
+        />
+      {:else if suspension && !session.miniApp}
+        <button class={navButton} onclick={logout} aria-label={T.layout.sign_out} title={T.layout.sign_out}>
           <Icon name="logout" />
         </button>
       {/if}
@@ -611,9 +642,20 @@
       {#if item.href === "/log"}
         <!-- The main action: a bigger circle rising out of the bar; hold it for quick drinks. -->
         <JuoTab current={currentTab(item.href)} />
+      {:else if item.href === "/settings" && hasMenu}
+        <AccountMenu
+          placement="tabs"
+          class={[tabClass, "cursor-pointer", currentTab(item.href) || menuOpen === "tabs" ? "font-bold text-link" : "text-secondary"]}
+          open={menuOpen === "tabs"}
+          items={mePages.map((p) => ({ ...p, shortcut: shortcutOf(p.href, TAB_PATHS) }))}
+          {current}
+          onopen={() => (menuOpen = "tabs")}
+          onclose={() => (menuOpen = null)}
+          onpick={tapTab}
+        />
       {:else}
         <a
-          class={["flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]", currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
+          class={[tabClass, currentTab(item.href) ? "font-bold text-link" : "text-secondary"]}
           href={item.href}
           aria-current={currentTab(item.href) ? "page" : undefined}
           aria-keyshortcuts={shortcutOf(item.href, TAB_PATHS)}
