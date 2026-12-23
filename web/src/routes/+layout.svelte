@@ -8,7 +8,9 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/Icon.svelte";
-  import AccountMenu from "#lib/components/AccountMenu.svelte";
+  import NavMenu from "#lib/components/NavMenu.svelte";
+  import GroupsTab from "#lib/components/GroupsTab.svelte";
+  import { forgetRecentGroups, noteGroup } from "#lib/recentgroups.ts";
   import DrinkNote from "#lib/components/DrinkNote.svelte";
   import JuoTab from "#lib/components/JuoTab.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
@@ -71,6 +73,7 @@
   const loadingFrame = $derived(!session.ready && wasSignedIn && !onLogin && !onDocs);
   $effect(() => {
     if (!session.ready || onScreen) return;
+    if (!session.me && !session.offline) forgetRecentGroups();
     try {
       if (session.me) localStorage.setItem(FRAME_KEY, session.local ? "local" : "1");
       else localStorage.removeItem(FRAME_KEY);
@@ -102,7 +105,7 @@
   // An admin has suspended the account: only its data, signing out and the texts (Suspended.svelte).
   const suspension = $derived(session.me?.restrictions.find((r) => r.scope === "all") ?? null);
   const links = $derived(suspension ? [] : nav);
-  // Minä, the last button and tab (AccountMenu.svelte): the account's own pages.
+  // Minä, the last button and tab (NavMenu.svelte): the account's own pages.
   const hasMenu = $derived(session.ready ? !session.local : lastFrame !== "local");
   const mePages: { href: string; label: string; icon: IconName }[] = $derived([
     { href: "/hangovers", label: T.hangovers.title, icon: "sunrise" },
@@ -111,9 +114,14 @@
     ...(session.me?.admin ? [{ href: "/admin", label: T.layout.nav.admin, icon: "shield" as IconName }] : []),
     { href: "/settings", label: T.layout.nav.settings, icon: "settings" },
   ]);
-  /** Which bar's Minä is open. */
-  let menuOpen = $state<"header" | "tabs" | null>(null);
+  /** Which menu is open: the header's Minä, the tab bar's, or its Ryhmät (held). */
+  let menuOpen = $state<"header" | "tabs" | "groups" | null>(null);
   afterNavigate(() => void (menuOpen = null));
+  // The groups opened last, for Ryhmät's hold menu.
+  $effect(() => {
+    const group = /^\/groups\/([0-9a-f]{32,64})$/.exec(page.url.pathname)?.[1];
+    if (group && session.me && !session.local) noteGroup(group);
+  });
   const navButton = "btn gap-1.75 px-2.5 [&_svg]:size-[1.3rem]";
   // Holding the logo or a link here shows no text selection or iOS's link preview, as in an app's bar.
   // It stays at the top as an app's bar does, the page showing through it blurred; its bottom line
@@ -501,8 +509,12 @@
            neither. A local account has nothing to sign out of (Settings can delete it or move it
            online), and the Mini App would sign in again on its next launch. -->
       {#if hasMenu && links.length > 0}
-        <AccountMenu
+        <NavMenu
+          name="me"
           placement="header"
+          label={T.layout.nav.me}
+          icon="user"
+          active={mePages.some((p) => current(p.href))}
           class={navButton}
           open={menuOpen === "header"}
           items={mePages.map((p) => ({ ...p, shortcut: shortcutOf(p.href, HEADER_ORDER) }))}
@@ -642,9 +654,24 @@
       {#if item.href === "/log"}
         <!-- The main action: a bigger circle rising out of the bar; hold it for quick drinks. -->
         <JuoTab current={currentTab(item.href)} />
+      {:else if item.href === "/groups" && hasMenu}
+        <GroupsTab
+          class={[tabClass, "cursor-pointer", currentTab(item.href) || menuOpen === "groups" ? "font-bold text-link" : "text-secondary"]}
+          open={menuOpen === "groups"}
+          active={currentTab(item.href)}
+          shortcut={shortcutOf(item.href, TAB_PATHS)}
+          {current}
+          onopen={() => (menuOpen = "groups")}
+          onclose={() => (menuOpen = null)}
+          onpick={tapTab}
+        />
       {:else if item.href === "/settings" && hasMenu}
-        <AccountMenu
-          placement="tabs"
+        <NavMenu
+          name="me"
+          placement="last-tab"
+          label={T.layout.nav.me}
+          icon="user"
+          active={currentTab(item.href)}
           class={[tabClass, "cursor-pointer", currentTab(item.href) || menuOpen === "tabs" ? "font-bold text-link" : "text-secondary"]}
           open={menuOpen === "tabs"}
           items={mePages.map((p) => ({ ...p, shortcut: shortcutOf(p.href, TAB_PATHS) }))}

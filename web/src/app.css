@@ -100,7 +100,7 @@
   --animate-rise-in: rise-in 260ms var(--ease-spring) both;
   /* JuoTab's quick drinks: from the button out to rotate(--a) at --r, swinging along the arc. */
   --animate-fan-out: fan-out 480ms var(--ease-spring) both;
-  /* AccountMenu's pills: straight up from the tab, --from below their place. */
+  /* NavMenu's pills: straight up from the tab, --from below their place. */
   --animate-fan-up: fan-up 480ms var(--ease-spring) both;
 
   @keyframes fade-in {

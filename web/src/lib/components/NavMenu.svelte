@@ -1,40 +1,63 @@
 <!--
-  "Minä": the account's own pages (Aamut, Kalibrointi, Ylläpito, Asetukset) behind one button, the last in the
-  header (`placement="header"`, opens downwards) and the last tab on phones (`"tabs"`, opens upwards).
+  A menu of pages behind a button of the header or the phones' tab bar. Minä is one in each: the
+  account's own pages (`placement="header"`, a dropdown; `"last-tab"`, pills rising from the tab).
+  Ryhmät on phones is another (`"tab"`, GroupsTab.svelte): it has a page of its own (`href`), so a tap
+  opens that and only holding opens the menu.
   A list of links that a button shows, not an ARIA menu: Tab goes through it. It closes with a tap
   beside it, Esc, Android's back (CloseWatcher), the focus leaving it, or picking something; the
   layout owns `open`, so Telegram's back button and a page change close it too.
-  Holding the button opens it as well, as Juo's: slide to a row and let go to pick it; letting go
-  on the button leaves the menu open, anywhere else closes it.
+  Holding the button opens it, as Juo's: slide to a row and let go to pick it; letting go on the
+  button leaves the menu open, anywhere else closes it.
 -->
 <script lang="ts">
   import type { ClassValue } from "svelte/elements";
   import { fade } from "svelte/transition";
+  import type { GroupSummary } from "#shared/api.ts";
+  import GroupAvatar from "./GroupAvatar.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import { onDestroy } from "svelte";
   import { haptic } from "#lib/miniapp.ts";
   import { reducedMotion } from "#lib/motion.ts";
   import { T } from "#lib/i18n.svelte.ts";
 
-  type Item = { href: string; label: string; icon: IconName; shortcut?: string };
+  /** A row: with an icon, or a group's photo. */
+  type Item = { href: string; label: string; shortcut?: string } & ({ icon: IconName; group?: undefined } | { group: GroupSummary });
   let {
+    name,
     placement,
+    label,
+    icon,
+    href,
+    active,
+    shortcut,
     open,
     items,
     current,
     class: classes,
+    onpress,
     onopen,
     onclose,
     onpick,
     onsignout,
   }: {
-    placement: "header" | "tabs";
+    /** Tells the menus apart in the page (ids). */
+    name: string;
+    placement: "header" | "tab" | "last-tab";
+    label: string;
+    icon: IconName;
+    /** The button's own page, which a tap opens; without one a tap opens the menu. */
+    href?: string;
+    /** One of its pages is open. */
+    active: boolean;
+    shortcut?: string;
     open: boolean;
     items: Item[];
     /** Whether a page is the one open now. */
     current: (href: string) => boolean;
     /** The button's classes: the header's or a tab's. */
     class: ClassValue;
+    /** A finger or the mouse went down on the button: time to get the rows ready. */
+    onpress?: () => void;
     onopen: () => void;
     onclose: () => void;
     onpick?: (e: MouseEvent, href: string) => void;
@@ -44,10 +67,10 @@
 
   let root: HTMLDivElement;
   let button: HTMLButtonElement;
+  let own = $state<HTMLAnchorElement>();
   let panel = $state<HTMLDivElement>();
-  const active = $derived(items.some((i) => current(i.href)));
-  const id = $derived(`account-menu-${placement}`);
-  const tabs = $derived(placement === "tabs");
+  const id = $derived(`nav-menu-${name}-${placement}`);
+  const tabs = $derived(placement !== "header");
   const PITCH = 54; // px from one pill to the next (46 and its py-1)
   const STAGGER_MS = 35; // phones: each pill sets off this much after the one below it, as Juo's circles
   // Phones: pills straight on the dimmed page, as Juo's circles. The link is taller than its pill
@@ -59,8 +82,10 @@
   ]);
   // As tall as Juo's circles, with their border, shadow and spring; `isolate` keeps the seeping
   // colour (`tints`) between the pill's fill and its text.
-  const pill = (lit: boolean) => [
-    "relative isolate flex h-[46px] w-full origin-right items-center gap-2.5 rounded-full border bg-raised bg-clip-padding pr-5 pl-3.5 shadow-[0_2px_6px_rgb(0_0_0/30%)] transition-[scale,border-color,color] duration-[400ms] ease-spring group-active:scale-[0.97] group-data-pointed:scale-[1.1] group-data-pointed:border-brand-2 group-data-pointed:text-white [&_svg]:size-[1.35rem]",
+  const pill = (lit: boolean, photo: boolean) => [
+    photo ? "pl-1.25" : "pl-3.5",
+    placement === "tab" ? "origin-center" : "origin-right",
+    "relative isolate flex h-[46px] w-full items-center gap-2.5 rounded-full border bg-raised bg-clip-padding pr-5 shadow-[0_2px_6px_rgb(0_0_0/30%)] transition-[scale,border-color,color] duration-[400ms] ease-spring group-active:scale-[0.97] group-data-pointed:scale-[1.1] group-data-pointed:border-brand-2 group-data-pointed:text-white [&_svg]:size-[1.35rem]",
     lit ? "border-link text-link" : "border-line text-fg",
   ];
   const plainIcon = (lit: boolean) => ["flex shrink-0 [&_svg]:size-[1.2rem]", lit ? "text-link" : "text-secondary group-hover:text-fg"];
@@ -105,10 +130,12 @@
   function onPointerDown(e: PointerEvent) {
     swallowClick = false;
     if (e.button !== 0 || open) return;
+    onpress?.();
     start = { x: e.clientX, y: e.clientY };
     button.setPointerCapture(e.pointerId); // its moves keep coming after it leaves the button
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => {
+      if (!items.length) return; // nothing to offer: the release is a tap
       held = true;
       swallowClick = true;
       haptic("light");
@@ -158,6 +185,7 @@
   function onClick() {
     if (swallowClick) swallowClick = false;
     else if (open) onclose();
+    else if (own) own.click(); // through a link, so it counts as one (the tab's scroll place, Telegram's back)
     else onopen();
   }
 
@@ -167,13 +195,14 @@
   }
 </script>
 
-<div bind:this={root} class={tabs ? "flex min-w-0 flex-1" : "relative max-[40rem]:hidden"} onfocusout={onFocusOut}>
+<div bind:this={root} class={tabs ? ["flex min-w-0 flex-1", placement === "tab" && "relative"] : "relative max-[40rem]:hidden"} onfocusout={onFocusOut}>
   <button
     bind:this={button}
     type="button"
     class={[classes, "touch-none select-none [-webkit-touch-callout:none]"]}
-    aria-expanded={open}
+    aria-expanded={href ? undefined : open}
     aria-controls={open ? id : undefined}
+    aria-keyshortcuts={shortcut}
     aria-current={active ? "page" : undefined}
     draggable="false"
     onpointerdown={onPointerDown}
@@ -184,11 +213,15 @@
     oncontextmenu={(e) => e.preventDefault()}
   >
     {#if tabs}
-      <span class={["flex", active && "animate-hop"]}><Icon name="user" /></span><span class="max-w-full truncate">{T.layout.nav.me}</span>
+      <span class={["flex", active && "animate-hop"]}><Icon name={icon} /></span><span class="max-w-full truncate">{label}</span>
     {:else}
-      <span>{T.layout.nav.me}</span><Icon name="user" />
+      <span>{label}</span><Icon name={icon} />
     {/if}
   </button>
+  {#if href}
+    <!-- the button's page; a button in front, since a webview shows its own menu for a held link (JuoTab) -->
+    <a bind:this={own} class="hidden" {href} tabindex="-1" aria-hidden="true" onclick={(e) => onpick?.(e, href)}>{label}</a>
+  {/if}
 
   {#if open}
     {#if tabs}
@@ -203,14 +236,18 @@
         // on phones the pills rise from behind the bar (its background is at z -1, the dimming at -10),
         // clear of Juo's raised circle; a tap between or beside the pills reaches the dimming
         tabs
-          ? "pointer-events-none -z-5 right-[calc(0.5rem+var(--inset-right))] bottom-[calc(100%+1.5rem)] max-w-[calc(100vw-1rem)]"
+          ? [
+              "pointer-events-none bottom-[calc(100%+1.5rem)] -z-5",
+              // over its own tab, the fourth of five (30vw from its middle to the edge, with room for a picked pill to grow), or in the corner
+              placement === "tab" ? "left-1/2 max-w-[calc(60vw-2.25rem)] min-w-[9rem] -translate-x-1/2" : "right-[calc(0.5rem+var(--inset-right))] max-w-[calc(100vw-1rem)]",
+            ]
           : "top-[calc(100%+0.4rem)] right-0 min-w-[12rem] origin-top-right animate-rise-in overflow-hidden rounded-md border border-line bg-surface-1 p-1 shadow-[0_6px_24px_rgb(0_0_0/22%)]",
       ]}
       out:fade={{ duration: reducedMotion() ? 0 : 120 }}
     >
       <ul class="m-0 list-none p-0">
         {#each items as item, i (item.href)}
-          <li class={["m-0", tabs && "origin-[calc(100%-1.8rem)_100%] animate-fan-up"]} style:--from={tabs ? `${(items.length - i) * PITCH}px` : undefined} style:animation-delay={tabs ? `${(items.length - 1 - i) * STAGGER_MS}ms` : undefined}>
+          <li class={["m-0", tabs && ["animate-fan-up", placement === "tab" ? "origin-bottom" : "origin-[calc(100%-1.8rem)_100%]"]]} style:--from={tabs ? `${(items.length - i) * PITCH}px` : undefined} style:animation-delay={tabs ? `${(items.length - 1 - i) * STAGGER_MS}ms` : undefined}>
             <a
               data-row
               data-pointed={pointed?.getAttribute("href") === item.href || undefined}
@@ -224,17 +261,18 @@
                 onclose();
               }}>
               {#if tabs}
-                <span class={pill(current(item.href))}>
+                <span class={pill(current(item.href), !!item.group)}>
                   <span class="absolute -inset-px -z-1 overflow-hidden rounded-full" aria-hidden="true">
                     <span
                       class={["absolute -top-5 -left-5 size-10 rounded-full bg-[radial-gradient(circle_closest-side,var(--color-brand-2)_55%,transparent)] transition-transform", pointed?.getAttribute("href") === item.href ? "duration-300 ease-out" : "duration-100 ease-out"]}
                       style:transform={tints[item.href] ?? "scale(0)"}
                     ></span>
                   </span>
-                  <Icon name={item.icon} /> {item.label}
+                  {#if item.group}<GroupAvatar group={item.group} pill />{:else}<Icon name={item.icon} />{/if}
+                  <span class="min-w-0 truncate">{item.label}</span>
                 </span>
               {:else}
-                <span class={plainIcon(current(item.href))}><Icon name={item.icon} /></span> {item.label}
+                {#if !item.group}<span class={plainIcon(current(item.href))}><Icon name={item.icon} /></span>{/if} {item.label}
               {/if}</a
             >
           </li>
