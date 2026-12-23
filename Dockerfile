@@ -1,4 +1,4 @@
-FROM oven/bun:1.5-alpine AS deps
+FROM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
@@ -6,7 +6,7 @@ RUN bun install --frozen-lockfile --production
 # The website is built once, here, into plain files. The server never builds or runs a
 # front-end toolchain. The output is the same on every architecture, so this stage always runs on
 # the build machine's own (no QEMU when building for another one).
-FROM --platform=$BUILDPLATFORM oven/bun:1.5-alpine AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS web
 WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
@@ -24,7 +24,7 @@ RUN bun run build
 # addon is written to /tmp before it is loaded, and the container's /tmp is noexec
 # (docker-compose.yml), so the bot would not start. --aot-allow-code-from-disk lets it load.
 # An arm64 image isn't compiled: its /app/kili runs the source.
-FROM oven/bun:1.5-alpine AS build
+FROM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS build
 ARG TARGETARCH
 WORKDIR /app
 COPY package.json bun.lock tsconfig.json ./
@@ -37,7 +37,7 @@ RUN if [ "$TARGETARCH" = arm64 ]; then \
       bun compile --aot-allow-code-from-disk --external @resvg/resvg-js src/index.ts --outfile /app/kili; \
     fi
 
-FROM oven/bun:1.5-alpine
+FROM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645
 WORKDIR /app
 ENV NODE_ENV=production TZ=Europe/Helsinki DB_PATH=/app/data/kili.sqlite \
     BACKUP_DIR=/app/backups BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 WEB_DIST=/app/web-dist

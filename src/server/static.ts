@@ -82,6 +82,9 @@ export const CAST_POLICIES: Record<string, { script: string; connect?: string }>
 };
 
 const BASE_HEADERS: Record<string, string> = {
+  // HTTPS only, for a year, on this host (not its subdomains). Browsers ignore it over plain
+  // HTTP, so local development isn't affected.
+  "strict-transport-security": "max-age=31536000",
   "x-content-type-options": "nosniff",
   // Screen links carry a secret in the URL: never send it on as a referrer.
   "referrer-policy": "no-referrer",

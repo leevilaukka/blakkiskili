@@ -1,0 +1,31 @@
+# Weekly update pull requests. CI builds and checks them but publishes no image (image.yml);
+# merging one to main deploys it.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directories: ["/", "/web"]
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The base image's digest. CI's bun-version (image.yml) must stay in step with its tag.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  # restic and cloudflared (docker-compose.yml). An automatic deploy holds these for one by hand.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

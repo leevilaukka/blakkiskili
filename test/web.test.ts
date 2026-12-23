@@ -1349,6 +1349,7 @@ describe("static site", () => {
     expect(page.headers.get("content-security-policy")).not.toContain("alko"); // photos come through /api
     expect(page.headers.get("referrer-policy")).toBe("no-referrer");
     expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(page.headers.get("strict-transport-security")).toBe("max-age=31536000");
 
     const asset = await s.serve("/_app/immutable/a.js");
     expect(asset.headers.get("cache-control")).toContain("immutable");
