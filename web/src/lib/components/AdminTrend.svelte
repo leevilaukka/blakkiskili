@@ -36,6 +36,18 @@
   const y = (value: number) => H - M.bottom - (value / yMax) * (H - M.top - M.bottom);
   const hoveredPoint = $derived(hoveredIndex === null ? null : points[hoveredIndex] ?? null);
   const path = $derived(points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" "));
+  // As Chart.svelte (/kuvaaja): a mouse shows the point under it, a finger's pick stays after
+  // lifting until a tap elsewhere, and a scroll taking the gesture over hides it.
+  let plot: SVGSVGElement | undefined = $state();
+  /** The point nearest the pointer, sideways. */
+  function hover(event: PointerEvent & { currentTarget: SVGSVGElement }) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = (((event.clientX - box.left) / box.width) * W - M.left) / (W - M.left - M.right);
+    hoveredIndex = Math.max(0, Math.min(points.length - 1, Math.round(at * (points.length - 1))));
+  }
+  function onWindowDown(event: PointerEvent) {
+    if (!plot?.contains(event.target as Node)) hoveredIndex = null;
+  }
   // Read in $derived, so the ticks follow a change of language.
   const dates = $derived([0, Math.floor((points.length - 1) / 2), points.length - 1].map((index) => ({
     x: x(index),
@@ -44,44 +56,42 @@
   const summary = $derived(fill(kind === "hour" ? T.admin.trend.summary_hours : T.admin.trend.summary_days, { label, n: points.length, max: n.format(maximum) }));
 </script>
 
+<svelte:window onpointerdown={onWindowDown} />
+
 <figure class="m-0 min-w-0" style:--c-light={light} style:--c-dark={dark}>
   <figcaption class="mb-1.5 text-sm font-medium">{label}</figcaption>
   <div class="relative">
-    <svg class="block h-auto w-full text-xs" viewBox="0 0 {W} {H}" role="img" aria-label={summary}>
+    <!-- one handler for the whole chart, not an element per point: the hourly charts have 72 each -->
+    <svg
+      bind:this={plot}
+      class="block h-auto w-full touch-pan-y text-xs"
+      viewBox="0 0 {W} {H}"
+      role="img"
+      aria-label={summary}
+      onpointermove={hover}
+      onpointerup={hover}
+      onpointerleave={(event) => event.pointerType === "mouse" && (hoveredIndex = null)}
+      onpointercancel={() => (hoveredIndex = null)}
+    >
       {#each [0, yMax / 2, yMax] as value (value)}
         <line class={["stroke-1", value === 0 ? "stroke-axis" : "stroke-line"]} x1={M.left} x2={W - M.right} y1={y(value)} y2={y(value)} />
         <text class="fill-muted" x={M.left - 7} y={y(value) + 4} text-anchor="end">{n.format(value)}</text>
       {/each}
       <path d={`${path} L${x(points.length - 1)},${H - M.bottom} L${x(0)},${H - M.bottom} Z`} class="fill-(--c) opacity-10" />
       <path d={path} class="series fill-none stroke-(--c) stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" />
-      {#each points as point, index (key(point))}
-        <circle
-          class="cursor-help fill-transparent"
-          cx={x(index)}
-          cy={y(point.value)}
-          r="10"
-          role="img"
-          aria-label={`${fullLabel(point)}: ${n.format(point.value)}`}
-          onpointerenter={() => (hoveredIndex = index)}
-          onpointerleave={() => (hoveredIndex = null)}
-        />
-        <circle
-          class="series fill-surface-1 stroke-(--c) stroke-2"
-          cx={x(index)}
-          cy={y(point.value)}
-          r={hoveredIndex === index ? "4" : "2.5"}
-          pointer-events="none"
-        />
-      {/each}
+      {#if hoveredPoint && hoveredIndex !== null}
+        <line class="stroke-secondary stroke-1" x1={x(hoveredIndex)} x2={x(hoveredIndex)} y1={M.top} y2={H - M.bottom} />
+        <circle class="series fill-surface-1 stroke-(--c) stroke-2" cx={x(hoveredIndex)} cy={y(hoveredPoint.value)} r="4" />
+      {/if}
+      <rect class="fill-transparent" x={M.left} y={M.top} width={W - M.left - M.right} height={H - M.top - M.bottom} />
       {#each dates as tick, index (index)}
         <text class="fill-muted" x={tick.x} y={H - 10} text-anchor={index === 0 ? "start" : index === 2 ? "end" : "middle"}>{tick.label}</text>
       {/each}
     </svg>
     {#if hoveredPoint && hoveredIndex !== null}
       <div
-        class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-sm border border-line bg-surface-1 px-2 py-1 text-xs whitespace-nowrap shadow-[0_2px_8px_rgb(0_0_0/12%)]"
-        style:left={`clamp(4rem, ${(x(hoveredIndex) / W) * 100}%, calc(100% - 4rem))`}
-        style:top={`clamp(2.5rem, ${(y(hoveredPoint.value) / H) * 100}%, calc(100% - 2.5rem))`}
+        class="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-sm border border-line bg-surface-1 px-2 py-1 text-xs whitespace-nowrap shadow-[0_2px_8px_rgb(0_0_0/12%)]"
+        style:left={`clamp(5.5rem, ${(x(hoveredIndex) / W) * 100}%, calc(100% - 5.5rem))`}
         aria-hidden="true"
       >
         <time datetime={key(hoveredPoint)}>{fullLabel(hoveredPoint)}</time>
