@@ -21,11 +21,11 @@
     "@jridgewell/trace-mapping": "^0.3.31",
     "@resvg/resvg-js": "^2.6.2",
     "@simplewebauthn/server": "13",
-    "discord-api-types": "^0.38.62",
+    "discord-api-types": "^0.38.64",
     "discord-interactions": "^4.4.0",
-    "grammy": "^1.46.0",
+    "grammy": "^1.48.0",
     "zod": "^4.6.7",
-    "zxing-wasm": "^3.1.6"
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@types/bun": "latest",
