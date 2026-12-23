@@ -6,7 +6,8 @@
   // so does the header's popup, which frames it (CastButton.svelte).
   import { onMount } from "svelte";
   import { api } from "#lib/api.ts";
-  import { CAST_NAMESPACE, type CastMessage, type CastState, loadScript, noteCast } from "#lib/cast.ts";
+  import { CAST_NAMESPACE, loadScript, noteCast, saveChoices, savedChoices } from "#lib/cast.ts";
+  import { type CastMessage, type CastState, LOOK_KEYS, lookOf } from "#lib/cast-core.ts";
   import Icon from "#lib/components/Icon.svelte";
   import { fill, isLocale, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";
 
@@ -22,9 +23,10 @@
   let hasToken = $state(false);
   let context: any;
   // How the TV shows it. It has no account, so its language is sent too: this page's (the account's)
-  // unless another is picked, which changes the TV only.
-  let locale = $state<Locale>(lang.current);
-  let oledSaver = $state(true);
+  // unless another is picked, which changes the TV only. This browser remembers the choices.
+  const saved = savedChoices();
+  let locale = $state<Locale>(isLocale(saved.locale) ? saved.locale : lang.current);
+  let look = $state(saved.look);
   /** Picked here since the page opened: the TV's answer to "ask" no longer changes the controls. */
   let picked = false;
   /** The popup's <iframe> (same origin), when this is in it. */
@@ -109,7 +111,7 @@
       if (state.type !== "state") return;
       if (!picked) {
         if (isLocale(state.locale)) locale = state.locale;
-        oledSaver = state.oledSaver !== false;
+        look = lookOf(state);
       }
       if (state.same) live(cast);
     });
@@ -119,10 +121,12 @@
   /** A choice changed: a TV already showing the screen follows at once. */
   async function changed() {
     picked = true;
+    // the page's own language isn't a choice: the next cast follows the account's
+    saveChoices({ ...look, ...(locale !== lang.current ? { locale } : {}) });
     if (status !== "casting") return;
     message = "";
     try {
-      await post(context.getCurrentSession(), { type: "options", locale, oledSaver });
+      await post(context.getCurrentSession(), { type: "options", locale, ...look });
     } catch {
       message = T.screen.cast_send.change_failed;
     }
@@ -136,7 +140,7 @@
     try {
       if (!context.getCurrentSession()) await context.requestSession();
       const cast = context.getCurrentSession();
-      await post(cast, { type: "screen", token, locale, oledSaver });
+      await post(cast, { type: "screen", token, locale, ...look });
       live(cast);
     } catch (e) {
       if (e !== "cancel") message = T.screen.cast_send.failed;
@@ -172,13 +176,15 @@
       {/each}
     </div>
   </fieldset>
-  <label class="flex cursor-pointer items-center justify-between gap-4">
-    <span class="grid gap-0.5">
-      <span class="font-medium">{T.screen.cast_send.oled_saver}</span>
-      <span class="text-sm text-secondary">{T.screen.cast_send.oled_saver_text}</span>
-    </span>
-    <input type="checkbox" switch bind:checked={oledSaver} onchange={changed} />
-  </label>
+  {#each LOOK_KEYS as key (key)}
+    <label class="flex cursor-pointer items-center justify-between gap-4">
+      <span class="grid gap-0.5">
+        <span class="font-medium">{T.screen.cast_send.look[key].title}</span>
+        <span class="text-sm text-secondary">{T.screen.cast_send.look[key].text}</span>
+      </span>
+      <input type="checkbox" switch bind:checked={look[key]} onchange={changed} />
+    </label>
+  {/each}
 {/snippet}
 
 <svelte:head>

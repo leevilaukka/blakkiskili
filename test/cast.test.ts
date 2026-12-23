@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { webPrivacyText } from "../src/bot/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { StaticSite } from "../src/server/static.ts";
+import { LOOK, lookOf, parseChoices } from "../web/src/lib/cast-core.ts";
 import { testConfig } from "./helpers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kili-cast-"));
@@ -69,5 +70,19 @@ describe("CAST_APP_ID", () => {
     expect(webPrivacyText(config).toString()).not.toContain("Google Cast");
     config.web.castAppId = "ABCD1234";
     expect(JSON.stringify(webPrivacyText(config))).toContain("Google Cast");
+  });
+});
+
+describe("the cast menu's choices", () => {
+  test("a missing or odd switch is the default (an older sender or TV)", () => {
+    expect(lookOf({ type: "options", locale: "sv", oledSaver: false })).toEqual({ ...LOOK, oledSaver: false });
+    expect(lookOf({ qr: true, large: "yes", hideNames: 1, token: "x" })).toEqual({ ...LOOK, qr: true });
+    for (const odd of [null, undefined, "x", 3, []]) expect(lookOf(odd)).toEqual(LOOK);
+  });
+
+  test("are read back as saved, and broken storage is the defaults", () => {
+    const look = { large: true, qr: true, hideNames: true, oledSaver: false };
+    expect(parseChoices(JSON.stringify({ ...look, locale: "sv" }))).toEqual({ look, locale: "sv" });
+    for (const raw of [null, "", "{", "null", "7"]) expect(parseChoices(raw)).toEqual({ look: LOOK, locale: undefined });
   });
 });

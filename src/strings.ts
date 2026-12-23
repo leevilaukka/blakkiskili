@@ -616,7 +616,7 @@ const FI = {
 
   // Added after the website part when casting is on (CAST_APP_ID; web/src/routes/cast).
   privacy_cast:
-    "\n\n<b>Näytölle lähettäminen (Google Cast)</b>\nKun avaat sivun, jolta näyttölinkki lähetetään tv:hen tai muulle näytölle, tai käynnissä olevan lähetyksen asetukset, selaimesi lataa Googlen Cast-ohjelmiston Googlen palvelimilta, ja samoin tekee näyttö. Google näkee silloin esimerkiksi IP-osoitteesi ja laitteen tiedot ja käsittelee niitä omien ehtojensa mukaan. Näyttölinkin avain, näytölle valittu kieli ja OLED-suojauksen valinta välitetään näytölle Cast-yhteyden kautta. Muilla sivuston sivuilla Googlen ohjelmistoa ei ladata.",
+    "\n\n<b>Näytölle lähettäminen (Google Cast)</b>\nKun avaat sivun, jolta näyttölinkki lähetetään tv:hen tai muulle näytölle, tai käynnissä olevan lähetyksen asetukset, selaimesi lataa Googlen Cast-ohjelmiston Googlen palvelimilta, ja samoin tekee näyttö. Google näkee silloin esimerkiksi IP-osoitteesi ja laitteen tiedot ja käsittelee niitä omien ehtojensa mukaan. Näyttölinkin avain ja näytölle valitsemasi asetukset (kieli, tekstin koko, QR-koodi, nimien piilotus ja OLED-suojaus) välitetään näytölle Cast-yhteyden kautta. Muilla sivuston sivuilla Googlen ohjelmistoa ei ladata.",
 
   // The privacy text's paragraph on Calibrate (breathalyzer measurements: /mittaus and the website's
   // Kalibrointi page) and the research opt-in. Before the website paragraph. Keep it in step with

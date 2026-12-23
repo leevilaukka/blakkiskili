@@ -3,33 +3,14 @@
 // which only those two paths' Content-Security-Policy allows (src/server/static.ts), so go to the
 // sender page with a full page load, never with SvelteKit's router.
 
-import type { Locale } from "#shared/api.ts";
 import { api } from "./api.ts";
+import { type CastOptions, parseChoices } from "./cast-core.ts";
 
 export const CAST_NAMESPACE = "urn:x-cast:party.blakkiskili.screen";
 
-/** How the TV shows the screen. */
-export interface CastOptions {
-  /** The TV's language; without it the TV's own (it has no account to take one from). */
-  locale?: Locale;
-  /** Moving the picture against burn-in: on unless false. */
-  oledSaver?: boolean;
-}
-
-/**
- * Sender to TV: show this screen; change how the one showing is shown; or say how it is shown now
- * (a sender page opened again, `token` being the screen it would cast, if any).
- */
-export type CastMessage = ({ type: "screen"; token: string } & CastOptions) | ({ type: "options" } & CastOptions) | { type: "ask"; token?: string };
-
-/** TV to sender, the answer to "ask": never the token, only whether the asker's is the one showing. */
-export interface CastState extends Required<CastOptions> {
-  type: "state";
-  same: boolean;
-}
-
-// A cast started in this browser, so the header shows its button (CastButton.svelte): only when, only in localStorage. Google's SDK, which knows whether it is still
-// on, runs on the sender page alone, so that page forgets it once it finds no cast.
+// A cast started in this browser, so the header shows its button (CastButton.svelte): only when,
+// only in localStorage. Google's SDK, which knows whether it is still on, runs on the sender page
+// alone, so that page forgets it once it finds no cast.
 const LIVE_KEY = "kili-cast";
 const LIVE_MS = 24 * 60 * 60_000;
 
@@ -48,6 +29,25 @@ export function noteCast(on: boolean): void {
     else localStorage.removeItem(LIVE_KEY);
   } catch {
     // storage off: no link back
+  }
+}
+
+// How the TV was last chosen to show a screen, for the next cast: only in localStorage.
+const CHOICES_KEY = "kili-cast-look";
+
+export function savedChoices(): ReturnType<typeof parseChoices> {
+  try {
+    return parseChoices(localStorage.getItem(CHOICES_KEY));
+  } catch {
+    return parseChoices(null);
+  }
+}
+
+export function saveChoices(choices: CastOptions): void {
+  try {
+    localStorage.setItem(CHOICES_KEY, JSON.stringify(choices));
+  } catch {
+    // storage full or off: the next cast starts from the defaults
   }
 }
 

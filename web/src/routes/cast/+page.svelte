@@ -6,8 +6,10 @@
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/activity.ts";
-  import { CAST_NAMESPACE, type CastState, loadScript } from "#lib/cast.ts";
+  import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
+  import { type CastState, LOOK, lookOf } from "#lib/cast-core.ts";
   import Chart from "#lib/components/Chart.svelte";
+  import QrCode from "#lib/components/QrCode.svelte";
   import { clock } from "#lib/format.ts";
   import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
@@ -19,7 +21,7 @@
   /** Everyone at zero this long: the party is over, so the TV goes back to its own screensaver. */
   const SOBER_MS = 60 * 60_000;
   // Against burn-in (Google's terms ask for it): the picture moves every minute, and the heading and
-  // notes change sides now and then, unless the sender turned that off (oledSaver). The padding
+  // notes change sides now and then, unless the sender turned that off (look.oledSaver). The padding
   // around the picture is wider than the largest move.
   const SHIFTS = [[0, 0], [-16, -12], [16, -12], [16, 12], [-16, 12]] as const;
   const FLIP_MINUTES = 7;
@@ -29,13 +31,20 @@
   let view = $state<ScreenView | null>(null);
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
   let minutes = $state(0);
-  let oledSaver = $state(true);
-  const shift = $derived(oledSaver ? SHIFTS[minutes % SHIFTS.length]! : SHIFTS[0]);
-  const flipped = $derived(oledSaver && Math.floor(minutes / FLIP_MINUTES) % 2 === 1);
+  /** The sender's switches. */
+  let look = $state({ ...LOOK });
+  const shift = $derived(look.oledSaver ? SHIFTS[minutes % SHIFTS.length]! : SHIFTS[0]);
+  const flipped = $derived(look.oledSaver && Math.floor(minutes / FLIP_MINUTES) % 2 === 1);
   let innerWidth = $state(1280);
   let innerHeight = $state(720);
-  const scale = $derived(Math.min(1 + Math.max(Math.min(innerWidth / 1280, innerHeight / 800) - 1, 0) / 2, 2));
+  /** Large text: everything that follows --k, and the widths that hold it back on a small screen. */
+  const size = $derived(look.large ? 1.35 : 1);
+  const scale = $derived(size * Math.min(1 + Math.max(Math.min(innerWidth / 1280, innerHeight / 800) - 1, 0) / 2, 2));
   const host = typeof location === "undefined" ? "" : location.host;
+  // Names hidden: only on this screen, and a person's own screen has theirs as its title too.
+  const chart = $derived(view && look.hideNames ? { ...view.chart, lines: view.chart.lines.map((l) => ({ ...l, name: "" })) } : view?.chart);
+  const title = $derived(look.hideNames && view?.kind === "person" ? "Bläkkiskili" : view?.title);
+  const groupUrl = $derived(look.qr && view?.groupId ? `${location.origin}/groups/${view.groupId}` : null);
 
   onMount(() => {
     document.documentElement.setAttribute("data-theme", "dark");
@@ -75,17 +84,17 @@
     loadScript(SDK, () => (status = "failed"), () => {
       const { framework } = (window as any).cast;
       context = framework.CastReceiverContext.getInstance();
-      context.addCustomMessageListener(CAST_NAMESPACE, (e: { senderId?: string; data?: { type?: unknown; token?: unknown; locale?: unknown; oledSaver?: unknown } }) => {
-        const { type, token, locale, oledSaver: saver } = e.data ?? {};
+      context.addCustomMessageListener(CAST_NAMESPACE, (e: { senderId?: string; data?: { type?: unknown; token?: unknown; locale?: unknown } }) => {
+        const { type, token, locale } = e.data ?? {};
         if (type === "ask") {
-          const state: CastState = { type: "state", locale: lang.current, oledSaver, same: !!shown && token === shown };
+          const state: CastState = { type: "state", locale: lang.current, ...look, same: !!shown && token === shown };
           context.sendCustomMessage(CAST_NAMESPACE, e.senderId, state);
           return;
         }
         const screen = type === "screen" && typeof token === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(token) ? token : null;
         if (!screen && type !== "options") return;
         if (isLocale(locale)) showLocale(locale);
-        oledSaver = saver !== false;
+        look = lookOf(e.data);
         if (screen && screen !== shown) show(screen);
       });
       const options = new framework.CastReceiverOptions();
@@ -110,7 +119,7 @@
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
-<svelte:head><title>{view?.title ?? T.screen.screen} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{title ?? T.screen.screen} · Bläkkiskili</title></svelte:head>
 
 <!-- Over the whole screen: on TVs Google's SDK adds a media controls overlay to the page, which our
      policy leaves unstyled, as plain text under the picture. -->
@@ -118,27 +127,37 @@
 <main
   class="flex h-full flex-col p-[clamp(1.5rem,2.5vw,2rem)]"
   style:--k={scale}
+  style:--size={size}
   style:transform="translate({shift[0]}px, {shift[1]}px)"
 >
-  {#if view}
+  {#if view && chart}
     <header class={["page-top [--gap:1rem] [--over:calc(3.25rem*var(--k,1))]", flipped ? "text-right" : "text-left"]}>
       <span class="page-red" aria-hidden="true"></span>
-      <h1 class={["flex items-center gap-[0.4em] text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere", flipped ? "flex-row-reverse" : "flex-row"]}>
+      <h1 class={["flex items-center gap-[0.4em] text-[clamp(1.8rem,calc(4.5vw*var(--size,1)),calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere", flipped ? "flex-row-reverse" : "flex-row"]}>
         <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="48" height="48" />
-        {view.title}
+        {title}
       </h1>
-      <p class="mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] text-white/85">
+      <p class="mt-0.75 mb-0 text-[clamp(1rem,calc(1.8vw*var(--size,1)),calc(1.4rem*var(--k,1)))] text-white/85">
         {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
     </header>
-    <section class="card min-h-0 flex-1 px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]">
-      {#if view.chart.lines.length}
-        <Chart data={view.chart} big legend fill {scale} mouseIdle animate onCard />
-      {:else}
-        <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
+    <div class={["flex min-h-0 flex-1 gap-4", flipped ? "flex-row-reverse" : "flex-row"]}>
+      <section class="card min-h-0 min-w-0 flex-1 px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]">
+        {#if chart.lines.length}
+          <Chart data={chart} big legend fill {scale} mouseIdle animate onCard />
+        {:else}
+          <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
+        {/if}
+      </section>
+      {#if groupUrl}
+        <!-- on the heading's empty side, so it changes places with it -->
+        <figure class="card m-0 flex w-[calc(13rem*var(--k,1))] flex-none animate-fade-in flex-col justify-center gap-2 p-[calc(1rem*var(--k,1))] text-center">
+          <QrCode text={groupUrl} label={T.screen.qr_label} />
+          <figcaption class="text-[calc(1.1rem*var(--k,1))] text-secondary">{T.screen.group_page}</figcaption>
+        </figure>
       {/if}
-    </section>
-    <footer class={["mt-4 text-[clamp(0.85rem,1.1vw,calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
+    </div>
+    <footer class={["mt-4 text-[clamp(0.85rem,calc(1.1vw*var(--size,1)),calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
       {T.screen.estimates}
       {#if view.kind === "group"}
         {@html anonymous[0]}{host}{@html anonymous[1]}

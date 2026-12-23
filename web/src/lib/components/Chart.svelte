@@ -236,7 +236,7 @@
         d,
         dotY: y(d.line.current),
         y: y(d.line.current) - 10 * k,
-        text: lines.length === 1 ? `${permille(d.line.current)}‰` : `${truncate(d.line.name, 16)} ${permille(d.line.current)}‰`,
+        text: lines.length === 1 ? `${permille(d.line.current)}‰` : `${truncate(d.line.name, 16)} ${permille(d.line.current)}‰`.trim(),
       }))
       .sort((a, b) => a.y - b.y);
     const gap = 17 * k;
