@@ -170,7 +170,8 @@ jobs.push({
         services,
         push: webPush,
         discord: discordApi,
-        appLink: (path) => (bot.isInited() && bot.botInfo.has_main_web_app ? miniAppLink(bot.botInfo.username, path) : null),
+        appLink: (path) => (bot.isInited() && bot.botInfo.has_main_web_app ? miniAppLink(bot.botInfo.username ?? "", path) : null),
+        webOrigin: config.web.origin,
       },
       Bun.sleep,
     );
@@ -188,7 +189,7 @@ if (config.web.enabled) {
     web = startWebServer({
       config,
       services,
-      botUsername: () => (bot.isInited() ? bot.botInfo.username : ""), // "" until Telegram answers getMe
+      botUsername: () => (bot.isInited() ? (bot.botInfo.username ?? "") : ""), // "" until Telegram answers getMe
       botMiniApp: () => bot.isInited() && bot.botInfo.has_main_web_app,
       prepareMessage: (userId, result) =>
         bot.api

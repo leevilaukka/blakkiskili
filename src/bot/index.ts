@@ -94,7 +94,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
           return !!ctx.me?.supports_inline_queries;
         },
         miniApp: ctx.chat?.type === "private",
-        appLink: (path) => (ctx.me?.has_main_web_app ? miniAppLink(ctx.me.username, path) : null),
+        appLink: (path) => (ctx.me?.has_main_web_app ? miniAppLink(ctx.me.username ?? "", path) : null),
         notifyAdmins,
         joinWaitingGroups: (accountId) => joinWaitingGroups(ctx, accountId),
         sendLegacyExport: () => (ctx.from ? sendExport(ctx, ctx.from.id) : Promise.resolve(false)),

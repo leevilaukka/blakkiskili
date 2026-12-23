@@ -31,10 +31,28 @@ export function announcementKeyboard(
     .flatMap((a) => a.buttons)
     .slice(0, MAX_BUTTONS)
     .map((b) => {
-      const text = (locale === "en" && b.textEn) || (locale === "sv" && b.textSv) || b.text;
+      const text = buttonText(b, locale);
       if (!b.url) return [{ text, callback_data: `m:${b.node}` }];
       return [{ text, url: (b.miniapp && appLink(b.miniapp)) || b.url }];
     });
+}
+
+/** A button's label in `locale`: that language's when there is one, else the Finnish. */
+export const buttonText = (b: AnnouncementButton, locale: Locale) => (locale === "en" && b.textEn) || (locale === "sv" && b.textSv) || b.text;
+
+/** The website banner's buttons: the links (a menu node has nothing to open there), a page of the site as its path. */
+export function announcementLinks(a: Pick<DatedAnnouncement, "buttons">, locale: Locale): { text: string; href: string }[] {
+  return a.buttons.flatMap((b) => (b.url ? [{ text: buttonText(b, locale), href: b.miniapp ?? b.url }] : []));
+}
+
+/** The page of the site a Web Push tap opens: the first button that leads to one, else the front page. */
+export function announcementPage(a: Pick<DatedAnnouncement, "buttons">, origin?: string): string {
+  for (const b of a.buttons) {
+    if (b.miniapp) return b.miniapp;
+    const url = b.url ? new URL(b.url) : null;
+    if (url && url.origin === origin) return `${url.pathname}${url.search}${url.hash}`;
+  }
+  return "/";
 }
 
 /** An announcement's text in `locale`: that language's when there is one, else the Finnish. */

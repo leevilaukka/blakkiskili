@@ -11,7 +11,7 @@ import { fmt, longDate, raw } from "../lib/format.ts";
 import { S } from "../strings.ts";
 import { announcementText } from "../server/announcements.ts";
 import { notifyAccount, type NotifyDeps } from "./notify.ts";
-import { announcementIn, announcementKeyboard } from "../services/announcements.ts";
+import { announcementIn, announcementKeyboard, announcementPage } from "../services/announcements.ts";
 
 const SEND_INTERVAL_MS = 50;
 
@@ -44,7 +44,7 @@ export async function runAnnouncementJob(
           telegram: fmt(S.announcement, { date: longDate(a.publishedAt), text: raw(text) }),
           keyboard: announcementKeyboard([a], currentLocale()),
           telegramKeyboard: announcementKeyboard([a], currentLocale(), deps.appLink),
-          push: { title: S.announcement_push_title, body: announcementText(text), url: "/", tag: `announcement-${a.id}` },
+          push: { title: S.announcement_push_title, body: announcementText(text), url: announcementPage(a, deps.webOrigin), tag: `announcement-${a.id}` },
         };
       });
       const outcome = await notifyAccount(deps, accountId, message);

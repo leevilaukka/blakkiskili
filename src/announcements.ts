@@ -10,8 +10,10 @@
 //
 // `buttons` (max 5, one row each) put link buttons (https `url`) or menu buttons (`node`, e.g.
 // "stats") under the message in Telegram and Discord, with `textEn`/`textSv` labels. The site's
-// banner doesn't show them; `miniapp: "/year"` next to a `url` opens that page in the Mini App in
-// Telegram (where the bot has one) and the url elsewhere. The banner doesn't show them; keep the important link in the text too.
+// banner shows the link buttons only, and a Web Push tap opens the first one that leads to a page of
+// the site. `miniapp: "/year"` next to a `url` opens that page in the Mini App in Telegram (where the
+// bot has one), goes to it directly on the site, and the url is used elsewhere. Keep the important
+// link in the text too.
 //
 // Examples:
 //   { publishedAt: "2026-12-01T12:00:00+02:00", text: "Uutta: /kuvaaja piirtää nyt myös ennusteen!" },
@@ -20,8 +22,8 @@
 import type { StartPage } from "../shared/startapp.ts";
 
 /**
- * A button under the announcement in Telegram and Discord (not on the website's banner, whose text
- * keeps its links): a link (`url`, https), optionally opening in the Mini App in Telegram
+ * A button under the announcement in Telegram and Discord, and (links only) on the website's banner:
+ * a link (`url`, https), optionally opening in the Mini App in Telegram
  * (`miniapp`), or a menu button (`node`, as in `m:<node>`, e.g. "stats"). The label falls back to
  * the Finnish `text` where a translation is missing.
  */
@@ -47,7 +49,7 @@ export interface Announcement {
   text: string;
   /**
    * The same in English, for those whose bot speaks English (src/i18n.ts). Optional: without it they
-   * get the Finnish text under an English heading. The website's banner is always the Finnish text.
+   * get the Finnish text under an English heading.
    */
   textEn?: string;
   /** The same in Swedish, for those whose bot speaks Swedish. Optional: without it they get the Finnish text. */
@@ -113,21 +115,21 @@ Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
 
 Kili pureskeli koko vuoden kirjaukset ja kokosi niistä korttipinon: montako iltaa, mikä juoma vei voiton, mikä oli vuoden isoin ilta ja kuinka pitkään valvottiin. Lopuksi selviää, millainen juoja olet, ja yhteenvedon voi jakaa kuvana.
 
-👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Avaa Telegramissa</a> tai osoitteessa <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (kirjautumislinkki: /web)
+👉 Selaimella osoitteessa <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (kirjautumislinkki: /web)
 
 Hyvää uutta vuotta! 🐐`,
     textEn: `🎉 <b>Baaa! Your 2026 in Bläkkiskili is ready</b>
 
 Kili chewed through the whole year's drinks and made a stack of cards out of them: how many nights, which drink won, the biggest night of the year and how late it went. At the end you find out what kind of drinker you are, and the summary can be shared as a picture.
 
-👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Open in Telegram</a> or at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web)
+👉 In a browser at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web)
 
 Happy New Year! 🐐`,
     textSv: `🎉 <b>Bääää! Ditt 2026 i Bläkkiskili är klart</b>
 
 Kili tuggade igenom hela årets loggningar och gjorde en kortlek av dem: hur många kvällar, vilken dryck som vann, årets största kväll och hur länge ni var uppe. Till slut får du veta vilken sorts drickare du är, och sammanfattningen kan delas som bild.
 
-👉 <a href="https://t.me/blakkiskili_bot?startapp=year">Öppna i Telegram</a> eller på adressen <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (inloggningslänk: /web)
+👉 I webbläsaren på adressen <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (inloggningslänk: /web)
 
 Gott nytt år! 🐐`,
   },

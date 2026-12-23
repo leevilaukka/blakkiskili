@@ -40,6 +40,8 @@ export interface NotifyDeps {
   discord?: DiscordApi;
   /** A Mini App link for a page of the site (Telegram's startapp), null where there is none. */
   appLink?: (path: string) => string | null;
+  /** The website's origin (WEB_ORIGIN), to tell an announcement's links to it from others. */
+  webOrigin?: string;
 }
 
 /**

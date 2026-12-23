@@ -511,6 +511,13 @@
     <div class="min-w-0 flex-1 space-y-1">
       {#each session.announcements as announcement (announcement.id)}
         <p class="whitespace-pre-line">{#each announcement.runs as run, i (i)}{#if run.href}<a href={run.href} rel="noopener">{run.text}</a>{:else if run.code}<code>{run.text}</code>{:else if run.bold && run.italic}<b><i>{run.text}</i></b>{:else if run.bold}<b>{run.text}</b>{:else if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}</p>
+        {#if announcement.links.length}
+          <div class="flex flex-wrap gap-2 pb-1">
+            {#each announcement.links as link (link.href)}
+              <a class="btn btn-sm" href={link.href} rel="noopener">{link.text}</a>
+            {/each}
+          </div>
+        {/if}
       {/each}
     </div>
     <button class="btn btn-ghost btn-sm ml-auto shrink-0" onclick={dismissAnnouncements} aria-label={T.layout.close_announcements}><Icon name="x" /></button>

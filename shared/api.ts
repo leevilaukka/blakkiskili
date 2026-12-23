@@ -86,6 +86,8 @@ export interface AnnouncementView {
   publishedAt: number;
   /** The Telegram HTML text split into styled runs; the site renders these, never HTML. */
   runs: AnnouncementRun[];
+  /** The announcement's link buttons; `href` is a path of the site or an https address. */
+  links: { text: string; href: string }[];
 }
 
 export interface AnnouncementRun {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GrammyError, type Api } from "grammy";
-import { announcementKeyboard } from "../src/services/announcements.ts";
+import { announcementKeyboard, announcementPage } from "../src/services/announcements.ts";
 import { runAnnouncementJob } from "../src/bot/announcements.ts";
 import { announcementRuns, announcementText } from "../src/server/announcements.ts";
 import type { PushMessage, PushSender } from "../src/server/webpush.ts";
@@ -91,7 +91,15 @@ describe("announcements API", () => {
     const { services, clock } = setup(T0, [
       { publishedAt: at(30), text: "web <b>ensimmäinen</b>" },
       { publishedAt: at(45), text: "vain telegram", showOnWeb: false },
-      { publishedAt: at(60), text: "web toinen" },
+      {
+        publishedAt: at(60),
+        text: "web toinen",
+        buttons: [
+          { text: "Avaa", url: "https://kili.test/year", miniapp: "/year" },
+          { text: "Tilastot", node: "stats" },
+          { text: "Muualle", url: "https://example.test/x" },
+        ],
+      },
     ]);
     const accountId = services.accounts.register(tg(1), profile).profile.id;
     clock.now = T0 + 90 * 60_000;
@@ -109,6 +117,11 @@ describe("announcements API", () => {
         { text: "ensimmäinen", bold: true },
       ],
       [{ text: "web toinen" }],
+    ]);
+    // Link buttons only; a page of the site as its path.
+    expect((list.announcements[1] as unknown as { links: unknown }).links).toEqual([
+      { text: "Avaa", href: "/year" },
+      { text: "Muualle", href: "https://example.test/x" },
     ]);
 
     expect((await call("POST", "/api/announcements/seen")).status).toBe(200);
@@ -200,6 +213,14 @@ describe("announcement job", () => {
     expect(announcementKeyboard(services.announcements.reach().map((a) => a), "fi")).toEqual([[{ text: "Avaa", url: "https://kili.test/year" }]]);
     // Without a Main Mini App the link is the site's.
     expect(announcementKeyboard(services.announcements.reach(), "fi", () => null)).toEqual([[{ text: "Avaa", url: "https://kili.test/year" }]]);
+  });
+
+  test("a push opens the page of the site the first button leads to", () => {
+    const page = (buttons: object[], origin?: string) => announcementPage({ buttons: buttons as never }, origin);
+    expect(page([])).toBe("/");
+    expect(page([{ text: "a", url: "https://kili.test/year", miniapp: "/year" }])).toBe("/year");
+    expect(page([{ text: "a", node: "stats" }, { text: "b", url: "https://kili.test/help?x=1#y" }], "https://kili.test")).toBe("/help?x=1#y");
+    expect(page([{ text: "a", url: "https://example.test/help" }], "https://kili.test")).toBe("/");
   });
 
   test("a button needs text and exactly one of url (https) or node", () => {
