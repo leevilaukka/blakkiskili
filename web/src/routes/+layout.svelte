@@ -9,8 +9,10 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/Icon.svelte";
+  import CastButton from "#lib/components/CastButton.svelte";
   import NavMenu from "#lib/components/NavMenu.svelte";
   import GroupsTab from "#lib/components/GroupsTab.svelte";
+  import { noteCast } from "#lib/cast.ts";
   import { forgetRecentGroups, noteGroup } from "#lib/recentgroups.ts";
   import DrinkNote from "#lib/components/DrinkNote.svelte";
   import JuoTab from "#lib/components/JuoTab.svelte";
@@ -74,7 +76,10 @@
   const loadingFrame = $derived(!session.ready && wasSignedIn && !onLogin && !onDocs);
   $effect(() => {
     if (!session.ready || onScreen) return;
-    if (!session.me && !session.offline) forgetRecentGroups();
+    if (!session.me && !session.offline) {
+      forgetRecentGroups();
+      noteCast(false);
+    }
     try {
       if (session.me) localStorage.setItem(FRAME_KEY, session.local ? "local" : "1");
       else localStorage.removeItem(FRAME_KEY);
@@ -523,6 +528,7 @@
 {#if (session.me || loadingFrame) && !onScreen}
   <header class={header} data-titlebar bind:clientHeight={headerHeight}>
     {@render brand("/", T.layout.brand_home)}
+    {#if session.me}<CastButton class={navButton} />{/if}
     <!-- phones: the links are the bottom tab bar, so this keeps only a suspended account's sign-out;
          without it it goes, so screen readers don't list an empty menu -->
     <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && "max-[40rem]:hidden"]} aria-label={T.layout.main_menu}>

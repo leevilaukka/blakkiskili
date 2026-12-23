@@ -31,6 +31,15 @@ describe("Cast pages' policy", () => {
     expect(csp).toContain("connect-src 'self';");
   });
 
+  test("our own pages may frame the sender (the header's popup) and nothing else", async () => {
+    expect(await policy(on, "/cast/send")).toContain("frame-ancestors 'self'");
+    expect(await policy(on, "/")).toContain("frame-src 'self'");
+    for (const path of ["/", "/screen", "/cast", "/settings"]) expect(await policy(on, path)).toContain("frame-ancestors 'none'");
+    for (const path of ["/cast", "/cast/send", "/tg"]) expect(await policy(on, path)).toContain("frame-src 'none'");
+    expect(await policy(new StaticSite(dir), "/")).toContain("frame-src 'none'");
+    expect(await policy(new StaticSite(dir), "/cast/send")).toContain("frame-ancestors 'none'");
+  });
+
   test("no other page, and no page with casting off", async () => {
     for (const path of ["/", "/screen", "/cast/other", "/groups/x"]) expect(await policy(on, path)).not.toContain("gstatic");
     for (const path of ["/cast", "/cast/send"]) expect(await policy(new StaticSite(dir), path)).not.toContain("gstatic");

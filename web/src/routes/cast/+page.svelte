@@ -6,10 +6,10 @@
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/activity.ts";
-  import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
+  import { CAST_NAMESPACE, type CastState, loadScript } from "#lib/cast.ts";
   import Chart from "#lib/components/Chart.svelte";
   import { clock } from "#lib/format.ts";
-  import { around, fill, isLocale, showLocale, T } from "#lib/i18n.svelte.ts";
+  import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
 
   const SDK = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
@@ -75,12 +75,18 @@
     loadScript(SDK, () => (status = "failed"), () => {
       const { framework } = (window as any).cast;
       context = framework.CastReceiverContext.getInstance();
-      context.addCustomMessageListener(CAST_NAMESPACE, (e: { data?: { type?: unknown; token?: unknown; locale?: unknown; oledSaver?: unknown } }) => {
+      context.addCustomMessageListener(CAST_NAMESPACE, (e: { senderId?: string; data?: { type?: unknown; token?: unknown; locale?: unknown; oledSaver?: unknown } }) => {
         const { type, token, locale, oledSaver: saver } = e.data ?? {};
-        if (type !== "screen" || typeof token !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(token)) return;
+        if (type === "ask") {
+          const state: CastState = { type: "state", locale: lang.current, oledSaver, same: !!shown && token === shown };
+          context.sendCustomMessage(CAST_NAMESPACE, e.senderId, state);
+          return;
+        }
+        const screen = type === "screen" && typeof token === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(token) ? token : null;
+        if (!screen && type !== "options") return;
         if (isLocale(locale)) showLocale(locale);
         oledSaver = saver !== false;
-        if (token !== shown) show(token); // the same screen again: only the language or saver changed
+        if (screen && screen !== shown) show(screen);
       });
       const options = new framework.CastReceiverOptions();
       options.disableIdleTimeout = true; // no media plays, and the sender may leave

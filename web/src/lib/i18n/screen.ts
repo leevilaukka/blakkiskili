@@ -100,7 +100,7 @@ const fi = {
     no_server: "Yhteys palvelimeen ei toimi. Päivitä sivu hetken päästä.",
     failed: "Lähetys ei onnistunut: näyttöä ei löytynyt tai yhteys katkesi.",
     showing:
-      "Näytetään: {device}. Voit sulkea tämän sivun, näyttö jatkaa itsestään. Lähetys päättyy, kun linkki vanhenee tai kaikki ovat olleet tunnin ajan nollassa.",
+      "Näytetään: {device}. Voit sulkea tämän sivun: näyttö jatkaa itsestään, ja yläpalkin lähetyspainikkeesta voit muuttaa sitä. Lähetys päättyy, kun linkki vanhenee tai kaikki ovat olleet tunnin ajan nollassa.",
     stop: "Lopeta lähetys",
     choose_text: "Valitse tv tai näyttö. Sen katsojat näkevät näyttölinkin nimet ja promillet.",
     choose: "Valitse näyttö",
@@ -108,7 +108,9 @@ const fi = {
     oled_saver: "OLED-suojaus",
     oled_saver_text: "Siirtää kuvaa hieman minuutin välein, ettei se pala kiinni näyttöön.",
     change_failed: "Muutos ei mennyt näytölle: yhteys katkesi.",
-    no_link: "Näyttölinkki puuttuu. Aloita lähetys uudelleen ryhmän sivulta.",
+    no_link: "Lähetys ei ole käynnissä. Aloita se ryhmän sivulta.",
+    live: "Lähetys näytölle",
+    showing_short: "Näytetään: {device}",
     back: "Takaisin ryhmiin",
   },
 };
@@ -210,7 +212,7 @@ const en: typeof fi = {
     no_server: "Can't reach the server. Refresh the page in a moment.",
     failed: "Casting failed: no screen was found or the connection was lost.",
     showing:
-      "Showing on: {device}. You can close this page; the screen carries on by itself. Casting ends when the link expires or everyone has been at zero for an hour.",
+      "Showing on: {device}. You can close this page: the screen carries on by itself, and you can change it with the cast button in the site's header. Casting ends when the link expires or everyone has been at zero for an hour.",
     stop: "Stop casting",
     choose_text: "Choose a TV or screen. Its viewers see the screen link's names and BAC figures.",
     choose: "Choose a screen",
@@ -218,7 +220,9 @@ const en: typeof fi = {
     oled_saver: "OLED saver",
     oled_saver_text: "Moves the picture slightly every minute so it doesn't burn into the screen.",
     change_failed: "The change didn't reach the screen: the connection was lost.",
-    no_link: "The screen link is missing. Start casting again from the group's page.",
+    no_link: "Nothing is being cast. Start from the group's page.",
+    live: "Casting to a screen",
+    showing_short: "Showing on: {device}",
     back: "Back to groups",
   },
 };
@@ -320,7 +324,7 @@ const sv: typeof fi = {
     no_server: "Anslutningen till servern fungerar inte. Uppdatera sidan om en stund.",
     failed: "Sändningen lyckades inte: skärmen hittades inte eller anslutningen bröts.",
     showing:
-      "Visar: {device}. Du kan stänga den här sidan, skärmen fortsätter av sig själv. Sändningen upphör när länken går ut eller när alla har legat på noll i en timme.",
+      "Visar: {device}. Du kan stänga den här sidan: skärmen fortsätter av sig själv, och du kan ändra den med sändningsknappen i sidhuvudet. Sändningen upphör när länken går ut eller när alla har legat på noll i en timme.",
     stop: "Avsluta sändningen",
     choose_text: "Välj en tv eller skärm. Dess tittare ser namnen och promillen från skärmlänken.",
     choose: "Välj skärm",
@@ -328,7 +332,9 @@ const sv: typeof fi = {
     oled_saver: "OLED-skydd",
     oled_saver_text: "Flyttar bilden lite varje minut så att den inte bränns in i skärmen.",
     change_failed: "Ändringen nådde inte skärmen: anslutningen bröts.",
-    no_link: "Skärmlänken saknas. Börja sändningen på nytt från gruppens sida.",
+    no_link: "Ingen sändning pågår. Starta den från gruppens sida.",
+    live: "Sändning till skärm",
+    showing_short: "Visar: {device}",
     back: "Tillbaka till grupperna",
   },
 };
