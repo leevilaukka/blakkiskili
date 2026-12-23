@@ -1,8 +1,9 @@
 // Typed-input steps of the menu flows (private chat only), and CSV import via documents.
 
 import type { BotContext, MenuCtx } from "./context.ts";
+import { isZip } from "../services/importer.ts";
 import type { PendingState } from "../services/pending.ts";
-import { displayName, importResultText } from "./context.ts";
+import { displayName, importResultText, zipImportText } from "./context.ts";
 import {
   consumptionView,
   customDrinkView,
@@ -245,15 +246,17 @@ export async function flowStep(ctx: MenuCtx, state: PendingState, text: string):
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
-async function downloadText(ctx: BotContext, fileId: string): Promise<string> {
+async function downloadBytes(ctx: BotContext, fileId: string): Promise<Uint8Array> {
   const file = await ctx.api.getFile(fileId);
   if (!file.file_path) throw new Error("Telegram returned no file_path");
   const res = await fetch(`https://api.telegram.org/file/bot${ctx.kili.config.botToken}/${file.file_path}`);
   if (!res.ok) throw new Error(`File download failed: ${res.status}`);
-  return await res.text();
+  return await res.bytes();
 }
 
-/** Handles a document sent in private chat. */
+const decodeText = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+/** Handles a document sent in private chat: one CSV file, or a zip of them. */
 export async function handleImportDocument(ctx: BotContext) {
   const doc = ctx.message?.document;
   const { identityId: userId, services } = ctx.kili;
@@ -269,7 +272,17 @@ export async function handleImportDocument(ctx: BotContext) {
     return;
   }
 
-  const text = await downloadText(ctx, doc.file_id);
+  const bytes = await downloadBytes(ctx, doc.file_id);
+  const name = displayName(ctx.from);
+  if (isZip(bytes)) {
+    // importZip reads user.csv first itself, so nothing in a zip has to wait.
+    const result = await services.importer.importZip(bytes, ctx.from.id, name);
+    await sendHtml(ctx, zipImportText(result));
+    if (result.ok && result.files.some((f) => f.result.ok && f.result.kind === "user")) await importWaiting(ctx, userId);
+    return;
+  }
+
+  const text = decodeText(bytes);
   const kind = services.importer.peek(text);
   if ((kind === "drinks" || kind === "groups") && !services.accounts.byIdentity(userId)) {
     // user.csv may arrive after drinks.csv in the same batch: keep this one for later.
@@ -278,19 +291,20 @@ export async function handleImportDocument(ctx: BotContext) {
     return;
   }
 
-  const name = displayName(ctx.from);
   const result = services.importer.import(text, ctx.from.id, name);
   await sendHtml(ctx, importResultText(result));
+  if (result.ok && result.kind === "user") await importWaiting(ctx, userId);
+}
 
-  if (result.ok && result.kind === "user") {
-    ctx.kili.profile = services.accounts.byIdentity(userId);
-    const waiting = services.pending.get(userId);
-    if (waiting?.kind === "import" && waiting.waitingDrinkFiles?.length) {
-      services.pending.set(userId, { kind: "import", step: "files" });
-      for (const fileId of waiting.waitingDrinkFiles) {
-        const r = services.importer.import(await downloadText(ctx, fileId), ctx.from.id, name);
-        await sendHtml(ctx, importResultText(r));
-      }
-    }
+/** user.csv has made the account: imports the files that arrived before it. */
+async function importWaiting(ctx: BotContext, userId: string) {
+  const { services } = ctx.kili;
+  ctx.kili.profile = services.accounts.byIdentity(userId);
+  const waiting = services.pending.get(userId);
+  if (waiting?.kind !== "import" || !waiting.waitingDrinkFiles?.length) return;
+  services.pending.set(userId, { kind: "import", step: "files" });
+  for (const fileId of waiting.waitingDrinkFiles) {
+    const r = services.importer.import(decodeText(await downloadBytes(ctx, fileId)), ctx.from!.id, displayName(ctx.from!));
+    await sendHtml(ctx, importResultText(r));
   }
 }

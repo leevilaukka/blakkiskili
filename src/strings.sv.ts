@@ -413,8 +413,8 @@ export const SV: Strings = {
     button: "📥 Importera gamla uppgifter",
     title: "Importera gamla uppgifter",
     intro:
-      "Du kan ta med uppgifter från den gamla Bläkkisvuohi. Ladda ner dem från den gamla boten med kommandot /data och skicka filerna du får hit: <b>user.csv</b>, <b>drinks.csv</b> och vid behov <b>groups.csv</b>.\n\nJag kontrollerar att filerna är dina: de passar bara det Telegram-konto som de laddades ner med.\n\n{terms}\n\nHar du läst och godkänt användarvillkoren?",
-    send_files: "Tack! Skicka nu filerna (user.csv, drinks.csv, groups.csv) i den här chatten. Du kan skicka dem tillsammans eller var för sig. Avsluta med kommandot /start.",
+      "Du kan ta med uppgifter från den gamla Bläkkisvuohi. Ladda ner dem från den gamla boten med kommandot /data och skicka filerna du får hit: <b>user.csv</b>, <b>drinks.csv</b> och vid behov <b>groups.csv</b>. En zip-fil från den här botens /data eller från webbplatsen går bra som den är.\n\nJag kontrollerar att filerna är dina: de passar bara det Telegram-konto som de laddades ner med.\n\n{terms}\n\nHar du läst och godkänt användarvillkoren?",
+    send_files: "Tack! Skicka nu filerna (user.csv, drinks.csv, groups.csv) eller en zip-fil i den här chatten. Du kan skicka dem tillsammans eller var för sig. Avsluta med kommandot /start.",
     not_in_flow: "Om du vill importera dina gamla uppgifter, börja med kommandot /tuo.",
     user_created: "Kontot skapades med de gamla uppgifterna (vikt, längd, kön).",
     user_updated: "Kontots uppgifter uppdaterades med de gamla uppgifterna (vikt, längd, kön).",
@@ -422,7 +422,7 @@ export const SV: Strings = {
     groups: "{groups} gruppmedlemskap sparades. Du kommer med på gruppens listor automatiskt när den nya boten används i gruppen för första gången.",
     waiting_for_user: "Jag fick filen, men jag behöver först filen user.csv för att kunna skapa ditt konto. Jag sparar den här tills dess.",
     not_yours: "Filen är inte din: den har laddats ner med ett annat Telegram-konto. Ingenting importerades.",
-    unknown_format: "Jag kände inte igen filen. Skicka user.csv, drinks.csv eller groups.csv som laddats ner med den gamla Bläkkisvuohis /data-kommando.",
+    unknown_format: "Jag kände inte igen filen. Skicka user.csv, drinks.csv eller groups.csv som laddats ner med den gamla Bläkkisvuohis /data-kommando, eller en zip-fil som innehåller dem.",
     empty: "Filen är tom.",
     invalid_profile: "Uppgifterna i user.csv (vikt, längd eller kön) är inte giltiga. Skapa kontot för hand genom att välja Skapa konto, och importera sedan drinks.csv.",
     no_account: "Skapa först ett konto (eller skicka user.csv), så kan jag importera dryckerna.",
@@ -686,7 +686,7 @@ export const D_SV: DiscordStrings = {
     no_telegram:
       "Den gamla Bläkkisvuohis filer är bundna till ett Telegram-konto. Koppla först ditt Telegram-konto till ditt konto (Inställningar → Kopplade tjänster och /yhdista), eller importera filerna på Telegram.",
     intro:
-      "Importera den gamla Bläkkisvuohis filer med kommandot <code>/tuo tiedosto:</code> en i taget: först <b>user.csv</b>, sedan <b>drinks.csv</b> och vid behov <b>groups.csv</b>. De passar bara det Telegram-konto som de laddades ner med, så det Telegram-kontot måste vara kopplat till ditt konto.",
+      "Importera den gamla Bläkkisvuohis filer med kommandot <code>/tuo tiedosto:</code> antingen som en zip-fil eller en i taget: först <b>user.csv</b>, sedan <b>drinks.csv</b> och vid behov <b>groups.csv</b>. De passar bara det Telegram-konto som de laddades ner med, så det Telegram-kontot måste vara kopplat till ditt konto.",
   },
   data_no_telegram:
     "CSV-filer i den gamla Bläkkisvuohis format kräver ett Telegram-konto, och något sådant är inte kopplat till ditt konto. Alla dina uppgifter får du med kommandot /tiedot.",

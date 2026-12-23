@@ -451,7 +451,7 @@ export const COMMANDS: CommandDef[] = [
       await sendView(ctx, registerView(S.register.on_select));
     } },
   { name: "tuo", description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi", scope: "private", needsUser: false, run: (ctx) => sendView(ctx, importIntro(ctx)) },
-  { name: "data", description: "lataa vanhat CSV-tiedostot", en: "download the old CSV files", sv: "ladda ner de gamla CSV-filerna", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },
+  { name: "data", description: "lataa vanhat CSV-tiedostot zip-pakettina", en: "download the old CSV files as a zip", sv: "ladda ner de gamla CSV-filerna som zip", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },
   { name: "tiedot", description: "lataa kaikki tallennetut tietosi", en: "download all your stored data", sv: "ladda ner alla dina lagrade uppgifter", scope: "private", needsUser: false, run: (ctx) => sendGdprExport(ctx) },
   { name: "yhdista", description: "yhdistä tunnus toisesta palvelusta koodilla", en: "link an account from another service with a code", sv: "koppla ihop ett konto från en annan tjänst med en kod", scope: "private", needsUser: false,
     enabled: (c) => c.accountLinking, run: (ctx, _p, args) => redeemLinkCode(ctx, args) },

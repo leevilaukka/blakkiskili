@@ -38,7 +38,7 @@ import {
   whoamiText,
   type ChartSource,
 } from "../bot/commands.ts";
-import { contactExtras, importResultText, termsHtml } from "../bot/context.ts";
+import { contactExtras, importResultText, zipImportText, termsHtml } from "../bot/context.ts";
 import { anonymityView, barcodeView, customAmountView, drankText, findDrink, juoView, logServing, productView, renderNode, searchResultsView, startView } from "../bot/menu.ts";
 import type { View } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
@@ -51,6 +51,7 @@ import type { Profile } from "../services/accounts.ts";
 import { D, DISCORD_STRINGS, S } from "../strings.ts";
 import { currentLocale } from "../i18n.ts";
 import { MAX_DOWNLOAD_BYTES } from "./api.ts";
+import { isZip } from "../services/importer.ts";
 import { legacyExport, telegramIdOf, type DiscordCtx } from "./context.ts";
 
 /** custom_id of the button that launches the Activity (LAUNCH_ACTIVITY), on a server's listings. */
@@ -264,7 +265,7 @@ export async function barcodeLookup(ctx: DiscordCtx, typed: string, photo: Attac
   return barcodeView(ctx, ean);
 }
 
-/** /tuo tiedosto: one of the original bot's CSV files. Needs the account's Telegram login. */
+/** /tuo tiedosto: a CSV export, one file or a zip of them. Needs the account's Telegram login. */
 async function importCommand(ctx: DiscordCtx, p: Profile, input: CommandInput): Promise<Reply> {
   const file = input.attachments.tiedosto;
   if (!file) return text(D.import.intro);
@@ -272,14 +273,15 @@ async function importCommand(ctx: DiscordCtx, p: Profile, input: CommandInput): 
   const telegramId = telegramIdOf(services, p.id);
   if (telegramId === null) return text(D.import.no_telegram);
   if (file.size > MAX_DOWNLOAD_BYTES) return text(S.import.too_big);
-  let csv: string;
+  let bytes: Uint8Array;
   try {
-    csv = new TextDecoder().decode(await ctx.deps.api.download(file.url));
+    bytes = await ctx.deps.api.download(file.url);
   } catch (e) {
     console.error("Import download failed:", describeError(e));
     return text(S.error);
   }
-  return text(importResultText(services.importer.import(csv, telegramId, p.name)));
+  if (isZip(bytes)) return text(zipImportText(await services.importer.importZip(bytes, telegramId, p.name)));
+  return text(importResultText(services.importer.import(new TextDecoder().decode(bytes), telegramId, p.name)));
 }
 
 /** The /yhdista texts say "Telegram-tili"; here it is this Discord account. */
@@ -368,16 +370,16 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
   {
     name: "tuo",
     description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi",
-    options: [{ name: "tiedosto", description: "user.csv, drinks.csv tai groups.csv", en: "user.csv, drinks.csv or groups.csv", sv: "user.csv, drinks.csv eller groups.csv", type: O.Attachment }],
+    options: [{ name: "tiedosto", description: "zip-paketti, user.csv, drinks.csv tai groups.csv", en: "a zip, user.csv, drinks.csv or groups.csv", sv: "en zip-fil, user.csv, drinks.csv eller groups.csv", type: O.Attachment }],
     needsUser: true,
     run: (ctx, input) => importCommand(ctx, ctx.kili.profile!, input),
   },
   {
     name: "data",
-    description: "lataa vanhat CSV-tiedostot", en: "download the old CSV files", sv: "ladda ner de gamla CSV-filerna",
+    description: "lataa vanhat CSV-tiedostot zip-pakettina", en: "download the old CSV files as a zip", sv: "ladda ner de gamla CSV-filerna som zip",
     needsUser: false,
-    run: (ctx) => {
-      const out = legacyExport(ctx);
+    run: async (ctx) => {
+      const out = await legacyExport(ctx);
       return { ...text(out.html), files: out.files };
     },
   },

@@ -19,7 +19,7 @@ Bläkkiskili is a Bun + TypeScript project based on the original [BläkkisVuohi]
 - `/mittaus 0,45`: a breathalyzer reading next to the estimate (see Calibration below).
 - **Inline mode** (`@blakkiskili_bot karhu`) searches the Alko catalogue as you type.
 - Shortcuts kept from the old bot: `/juoma`, `/kalja033`, `/kalja05`, `/jalkikellotus`, `/laatta`, `/tunnus`, `/whoami`.
-- `/data` exports the old bot's CSV format, `/tiedot` everything stored as a zip, and `/tuo` imports CSVs from the old bot or from this one.
+- `/data` exports the old bot's CSV format as a zip, `/tiedot` everything stored as a zip, and `/tuo` imports CSVs, loose or zipped, from the old bot or from this one.
 - `/moro` from someone without an account offers registration and joins the chat once it's done.
 
 Every command of the original is here. Its runtime `/loglevel` admin command and New Relic monitoring were dropped on purpose.

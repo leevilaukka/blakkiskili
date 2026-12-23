@@ -3,7 +3,7 @@ import type { User } from "grammy/types";
 import type { Config } from "../config.ts";
 import type { Profile } from "../services/accounts.ts";
 import type { IdentityRef } from "../services/identities.ts";
-import type { ImportResult } from "../services/importer.ts";
+import type { ImportResult, ZipImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
 import { fmt, raw } from "../lib/format.ts";
 import { PLATFORM_NAMES, S } from "../strings.ts";
@@ -215,6 +215,10 @@ export const docsByLocale = (config: Config): Record<Locale, Record<"help" | "te
   Object.fromEntries(LOCALES.map((l) => [l, withLocale(l, () => docsHtml(config))])) as Record<Locale, ReturnType<typeof docsHtml>>;
 
 /** The reply to one imported CSV file. */
+export function zipImportText(r: ZipImportResult): string {
+  return r.ok ? r.files.map((f) => importResultText(f.result)).join("\n") : S.import[r.reason];
+}
+
 export function importResultText(r: ImportResult): string {
   if (!r.ok) return S.import[r.reason];
   switch (r.kind) {

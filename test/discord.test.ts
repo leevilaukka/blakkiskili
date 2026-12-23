@@ -54,6 +54,8 @@ function fakeDiscord() {
   let unacknowledged = 0;
   /** While set, webhook calls wait for it (Discord being slow, for as long as a test wants). */
   let held: Promise<void> | null = null;
+  /** Attachments by file name; any other one's bytes are its name. */
+  const attachmentFiles = new Map<string, Uint8Array<ArrayBufferLike>>();
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
@@ -64,7 +66,10 @@ function fakeDiscord() {
       for (const [k, v] of init.body.entries()) if (k.startsWith("files[")) files.push((v as unknown as File).name);
     } else if (typeof init?.body === "string") body = JSON.parse(init.body);
     else if (init?.body) body = JSON.parse(new TextDecoder().decode(init.body as Uint8Array));
-    if (url.hostname === "cdn.discordapp.com") return new Response(url.pathname.split("/").pop() ?? "");
+    if (url.hostname === "cdn.discordapp.com") {
+      const name = url.pathname.split("/").pop() ?? "";
+      return new Response((attachmentFiles.get(name) as Uint8Array<ArrayBuffer> | undefined) ?? name);
+    }
     const path = url.pathname.replace(/^\/api\/v10/, "");
     sent.push({ method, path, body, files });
     const ok = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
@@ -109,6 +114,7 @@ function fakeDiscord() {
     return ok({});
   }) as typeof fetch;
   return {
+    attachmentFiles,
     fetchFn,
     sent,
     members,
@@ -297,7 +303,7 @@ async function harness(
   const buttons = (r: { edit?: Sent }) =>
     allComponents(r.edit?.body).flatMap((c: any) => (c.type === 3 ? c.options.map((o: any) => o.value) : c.type === 2 ? [c.custom_id ?? c.url] : []));
 
-  return { ...env, bot, discord, config, signed, send, command, press, select, submit, autocomplete, register, buttons, adminNotes, api, allComponents, textOf };
+  return { ...env, bot, discord, config, signed, send, command, press, select, submit, autocomplete, register, buttons, adminNotes, api, allComponents, textOf, attachmentFiles: discord.attachmentFiles };
 }
 
 describe("Discord: requests", () => {
@@ -432,6 +438,20 @@ describe("Discord: accounts", () => {
     const data = await h.command("26", "data");
     expect(data.text).toContain("Telegram-tilin");
     expect(data.edit!.files).toEqual([]);
+  });
+
+  test("/data sends a zip, which /tuo takes back", async () => {
+    const h = await harness();
+    const { profile } = h.services.accounts.register(tg(78), { name: "tgname", weight: 70, height: 170, gender: "nainen" });
+    const { code } = h.services.identities.createLinkCode(profile.id);
+    await h.command("28", "yhdista", [{ name: "koodi", type: 3, value: code }]);
+    const data = await h.command("28", "data");
+    expect(data.edit!.files).toEqual([expect.stringMatching(/^blakkiskili-\d{4}-\d\d-\d\d\.zip$/)]);
+
+    h.attachmentFiles.set("export.zip", (await h.services.accounts.exportCsvZip(profile.id, 78))!.data);
+    const file = { id: "a1", url: "https://cdn.discordapp.com/attachments/1/2/export.zip", filename: "export.zip", size: 1000 };
+    const imported = await h.command("28", "tuo", [{ name: "tiedosto", type: 11, value: "a1" }], undefined, { attachments: { a1: file } });
+    expect(imported.text).toContain("päivitetty");
   });
 
   test("deleting the account from settings", async () => {

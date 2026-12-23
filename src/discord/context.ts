@@ -58,16 +58,16 @@ export function telegramIdOf(services: Services, accountId: string): number | nu
 }
 
 /** The original bot's CSV files of the account, or why there are none. */
-export function legacyExport(ctx: DiscordCtx): { html: string; files: RawFile[] } {
+export async function legacyExport(ctx: DiscordCtx): Promise<{ html: string; files: RawFile[] }> {
   const { profile, services } = ctx.kili;
   if (!profile) return { html: D.user404, files: [] };
   const telegramId = telegramIdOf(services, profile.id);
   if (telegramId === null) return { html: D.data_no_telegram, files: [] };
-  const files = services.accounts.exportCsv(profile.id, telegramId);
-  if (!files) return { html: S.commands.data_none, files: [] };
+  const archive = await services.accounts.exportCsvZip(profile.id, telegramId);
+  if (!archive) return { html: S.commands.data_none, files: [] };
   return {
     html: S.commands.data_reply,
-    files: files.map((f) => ({ name: f.filename, data: new TextEncoder().encode(f.csv), contentType: "text/csv" })),
+    files: [{ name: archive.filename, data: archive.data, contentType: "application/zip" }],
   };
 }
 
@@ -113,7 +113,7 @@ export function discordContext(deps: DiscordDeps, user: DiscordUser, guildId: st
         // Telegram's /moro only (bot/moro.ts): nothing waits for registration here.
         joinWaitingGroups: async () => "",
         sendLegacyExport: async () => {
-          const out = legacyExport(ctx);
+          const out = await legacyExport(ctx);
           const files = out.files.length ? out.files : undefined;
           ctx.followUps.push({ message: htmlMessage(out.html, [], { flags: privateFlags, files: files?.map((f) => f.name) }), files });
           return out.files.length > 0;

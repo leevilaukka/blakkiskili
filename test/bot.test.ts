@@ -233,7 +233,7 @@ const urlButtonsOf = (calls: Call[]) =>
   );
 
 // Files served by the fake Telegram file endpoint.
-const files = new Map<string, string>();
+const files = new Map<string, string | Uint8Array<ArrayBuffer>>();
 const realFetch = globalThis.fetch;
 beforeAll(() => {
   globalThis.fetch = (async (input: string | URL | Request) => {
@@ -432,7 +432,7 @@ describe("bot end-to-end", () => {
 
     // Export
     const exported = await h.send(A, "/data");
-    expect(exported.filter((c) => c.method === "sendDocument")).toHaveLength(3);
+    expect(exported.filter((c) => c.method === "sendDocument")).toHaveLength(1);
     const gdprExported = await h.send(A, "/tiedot");
     expect(gdprExported.filter((c) => c.method === "sendDocument")).toHaveLength(1);
 
@@ -451,6 +451,23 @@ describe("bot end-to-end", () => {
     expect(textOf(await h.press(A, "m:ad2"))).toContain("Kaikki tietosi on nyt poistettu");
     expect(h.services.accounts.get(uid)).toBeNull();
     expect(h.services.groups.memberStatuses(G.id)).toEqual([]);
+  });
+
+  test("/tuo takes a zip of the files, and imports what was sent before it", async () => {
+    const h = harness();
+    const C = 3004;
+    const old = legacyHash(C);
+    const drinks = (at: string) => toCsv(["userid", "alcohol", "created"], [{ userid: old, alcohol: 12241, created: new Date(at) }]);
+    const user = toCsv(["userid", "nick", "weight", "gender", "height"], [{ userid: old, nick: "x", weight: 70, gender: "mies", height: 170 }]);
+    files.set("loose-c", drinks("2023-02-01T20:00:00Z"));
+    files.set("zip-c", await new Bun.Archive({ "drinks.csv": drinks("2023-01-01T20:00:00Z"), "user.csv": user }, { format: "zip" }).bytes());
+
+    await h.send(C, "/tuo");
+    await h.press(C, "m:i:y");
+    expect(textOf(await h.sendDocument(C, "loose-c"))).toContain("tarvitsen ensin user.csv");
+    const reply = textOf(await h.sendDocument(C, "zip-c"));
+    expect(reply).toContain("Tunnus luotu");
+    expect(reply.match(/1 juomaa lisätty/g)).toHaveLength(2);
   });
 
   test("importing the original bot's /data files, drinks.csv first", async () => {

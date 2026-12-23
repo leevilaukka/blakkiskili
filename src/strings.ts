@@ -486,8 +486,8 @@ const FI = {
     button: E.inbox + " Tuo vanhat tiedot",
     title: "Tuo vanhat tiedot",
     intro:
-      "Voit tuoda tiedot vanhasta Bläkkisvuohesta. Lataa ne vanhasta botista komennolla /data ja lähetä tänne saamasi tiedostot <b>user.csv</b>, <b>drinks.csv</b> ja halutessasi <b>groups.csv</b>.\n\nTarkistan, että tiedostot ovat sinun: ne käyvät vain samalle Telegram-tilille, jolla ne ladattiin.\n\n{terms}\n\nOletko lukenut ja hyväksynyt käyttöehdot?",
-    send_files: "Kiitos! Lähetä nyt tiedostot (user.csv, drinks.csv, groups.csv) tähän keskusteluun. Voit lähettää ne yhdessä tai erikseen. Lopeta komennolla /start.",
+      "Voit tuoda tiedot vanhasta Bläkkisvuohesta. Lataa ne vanhasta botista komennolla /data ja lähetä tänne saamasi tiedostot <b>user.csv</b>, <b>drinks.csv</b> ja halutessasi <b>groups.csv</b>. Tämän botin /data-komennon tai verkkosivun zip-paketti käy sellaisenaan.\n\nTarkistan, että tiedostot ovat sinun: ne käyvät vain samalle Telegram-tilille, jolla ne ladattiin.\n\n{terms}\n\nOletko lukenut ja hyväksynyt käyttöehdot?",
+    send_files: "Kiitos! Lähetä nyt tiedostot (user.csv, drinks.csv, groups.csv) tai zip-paketti tähän keskusteluun. Voit lähettää ne yhdessä tai erikseen. Lopeta komennolla /start.",
     not_in_flow: "Jos haluat tuoda vanhat tietosi, aloita komennolla /tuo.",
     user_created: "Tunnus luotu vanhoilla tiedoilla (paino, pituus, sukupuoli).",
     user_updated: "Tunnuksen tiedot päivitetty vanhoilla tiedoilla (paino, pituus, sukupuoli).",
@@ -495,7 +495,7 @@ const FI = {
     groups: "{groups} ryhmäjäsenyyttä tallennettu. Pääset ryhmän listauksiin automaattisesti, kun ryhmässä käytetään uutta bottia ensimmäisen kerran.",
     waiting_for_user: "Sain tiedoston, mutta tarvitsen ensin user.csv-tiedoston, jotta voin luoda tunnuksesi. Tallennan tämän siihen asti.",
     not_yours: "Tiedosto ei ole sinun: se on ladattu eri Telegram-tilillä. Mitään ei tuotu.",
-    unknown_format: "En tunnistanut tiedostoa. Lähetä vanhan Bläkkisvuohen /data-komennolla ladattu user.csv, drinks.csv tai groups.csv.",
+    unknown_format: "En tunnistanut tiedostoa. Lähetä vanhan Bläkkisvuohen /data-komennolla ladattu user.csv, drinks.csv tai groups.csv, tai zip-paketti, jossa ne ovat.",
     empty: "Tiedosto on tyhjä.",
     invalid_profile: "user.csv:n tiedot (paino, pituus tai sukupuoli) eivät kelpaa. Luo tunnus käsin valitsemalla Luo tunnus, ja tuo sitten drinks.csv.",
     no_account: "Luo ensin tunnus (tai lähetä user.csv), niin voin tuoda juomat.",
@@ -806,7 +806,7 @@ const D_FI = {
     no_telegram:
       "Vanhan Bläkkisvuohen tiedostot on sidottu Telegram-tiliin. Yhdistä ensin Telegram-tilisi tunnukseesi (Asetukset → Yhdistetyt palvelut ja /yhdista), tai tuo tiedostot Telegramissa.",
     intro:
-      "Tuo vanhan Bläkkisvuohen tiedostot komennolla <code>/tuo tiedosto:</code> yksi kerrallaan: ensin <b>user.csv</b>, sitten <b>drinks.csv</b> ja halutessasi <b>groups.csv</b>. Ne käyvät vain samalle Telegram-tilille, jolla ne ladattiin, joten tunnukseesi pitää olla yhdistetty se Telegram-tili.",
+      "Tuo vanhan Bläkkisvuohen tiedostot komennolla <code>/tuo tiedosto:</code> joko zip-pakettina tai yksi tiedosto kerrallaan: ensin <b>user.csv</b>, sitten <b>drinks.csv</b> ja halutessasi <b>groups.csv</b>. Ne käyvät vain samalle Telegram-tilille, jolla ne ladattiin, joten tunnukseesi pitää olla yhdistetty se Telegram-tili.",
   },
   data_no_telegram:
     "Vanhan Bläkkisvuohen muotoiset CSV-tiedostot tarvitsevat Telegram-tilin, eikä tunnukseesi ole yhdistetty sellaista. Kaikki tietosi saat komennolla /tiedot.",

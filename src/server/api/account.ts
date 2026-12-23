@@ -67,14 +67,12 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
 
   const csvExport: Handler = async (c) => {
     const id = telegramId(c.user.id);
-    const files = id === null ? null : services.accounts.exportCsv(c.user.id, id);
-    if (!files) return fail(409, "no_telegram");
-    const archive = await new Bun.Archive(Object.fromEntries(files.map((f) => [f.filename, f.csv])), { format: "zip" }).bytes();
-    const day = new Date(now()).toISOString().slice(0, 10);
-    return new Response(archive, {
+    const archive = id === null ? null : await services.accounts.exportCsvZip(c.user.id, id);
+    if (!archive) return fail(409, "no_telegram");
+    return new Response(archive.data, {
       headers: {
         "content-type": "application/zip",
-        "content-disposition": `attachment; filename="blakkiskili-${day}.zip"`,
+        "content-disposition": `attachment; filename="${archive.filename}"`,
         "cache-control": "no-store",
       },
     });

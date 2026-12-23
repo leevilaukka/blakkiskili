@@ -401,6 +401,15 @@ export class Accounts {
     ];
   }
 
+  /** exportCsv's files as one zip (/data and the website), which /tuo takes as it is. */
+  async exportCsvZip(userId: string, telegramUserId: number): Promise<{ filename: string; data: Uint8Array } | null> {
+    const files = this.exportCsv(userId, telegramUserId);
+    if (!files) return null;
+    const archive = new Bun.Archive(Object.fromEntries(files.map((f) => [f.filename, f.csv])), { format: "zip" });
+    const day = new Date(this.deps.now()).toISOString().slice(0, 10);
+    return { filename: `blakkiskili-${day}.zip`, data: await archive.bytes() };
+  }
+
   /**
    * The personal-data export as a zip of JSON files (exportGdpr), or null without an account.
    */

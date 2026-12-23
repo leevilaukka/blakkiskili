@@ -22,7 +22,7 @@ export type ZipImportResult =
   | { ok: true; files: { name: string; result: ImportResult }[] }
   | { ok: false; reason: "bad_zip" | "too_big" | "nothing_to_import" };
 
-/** An imported zip (the site's CSV export), checked before anything in it is unpacked. */
+/** An imported zip (the CSV export), checked before anything in it is unpacked. */
 export const IMPORT_ZIP_LIMITS = { maxEntries: 32, maxEntryBytes: 10 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024 };
 
 /**
@@ -59,6 +59,11 @@ export function zipDirectory(bytes: Uint8Array): { name: string; size: number }[
     at = next;
   }
   return at === offset + size ? entries : null;
+}
+
+/** Whether an upload is a zip (by its magic bytes) rather than one CSV file. */
+export function isZip(bytes: Uint8Array): boolean {
+  return bytes[0] === 0x50 && bytes[1] === 0x4b && ((bytes[2] === 3 && bytes[3] === 4) || (bytes[2] === 5 && bytes[3] === 6));
 }
 
 export function detectKind(columns: readonly string[]): CsvKind | null {
@@ -120,7 +125,7 @@ export class Importer {
   }
 
   /**
-   * A zip of CSV files, such as the site's CSV export: user.csv, drinks.csv and groups.csv are
+   * A zip of CSV files, such as this bot's /data or the site's CSV export: user.csv, drinks.csv and groups.csv are
    * imported in that order (user.csv can create the account the others need). The export's other
    * files (barcodes, calibration, product reports) can't be imported and are passed over.
    */

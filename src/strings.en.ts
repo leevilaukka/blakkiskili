@@ -408,8 +408,8 @@ export const EN: Strings = {
     button: "📥 Import old data",
     title: "Import old data",
     intro:
-      "You can import your data from the old Bläkkisvuohi. Download it from the old bot with /data and send the files you got here: <b>user.csv</b>, <b>drinks.csv</b> and, if you like, <b>groups.csv</b>.\n\nI check that the files are yours: they only work for the same Telegram account they were downloaded with.\n\n{terms}\n\nHave you read and accepted the terms of use?",
-    send_files: "Thanks! Now send the files (user.csv, drinks.csv, groups.csv) to this chat. You can send them together or one at a time. Stop with /start.",
+      "You can import your data from the old Bläkkisvuohi. Download it from the old bot with /data and send the files you got here: <b>user.csv</b>, <b>drinks.csv</b> and, if you like, <b>groups.csv</b>. A zip from this bot's /data or from the website works as it is.\n\nI check that the files are yours: they only work for the same Telegram account they were downloaded with.\n\n{terms}\n\nHave you read and accepted the terms of use?",
+    send_files: "Thanks! Now send the files (user.csv, drinks.csv, groups.csv) or a zip to this chat. You can send them together or one at a time. Stop with /start.",
     not_in_flow: "To import your old data, start with /tuo.",
     user_created: "Account created from the old data (weight, height, sex).",
     user_updated: "Account details updated from the old data (weight, height, sex).",
@@ -417,7 +417,7 @@ export const EN: Strings = {
     groups: "{groups} group memberships saved. You get on a group's lists by yourself when the new bot is used in the group for the first time.",
     waiting_for_user: "I got the file, but I need user.csv first to create your account. I'll keep this one until then.",
     not_yours: "The file isn't yours: it was downloaded with a different Telegram account. Nothing was imported.",
-    unknown_format: "I didn't recognise the file. Send user.csv, drinks.csv or groups.csv downloaded with the old Bläkkisvuohi's /data command.",
+    unknown_format: "I didn't recognise the file. Send user.csv, drinks.csv or groups.csv downloaded with the old Bläkkisvuohi's /data command, or a zip that has them.",
     empty: "The file is empty.",
     invalid_profile: "The details in user.csv (weight, height or sex) aren't valid. Create your account by hand with Create account, and then import drinks.csv.",
     no_account: "Create an account first (or send user.csv), so I can import the drinks.",
@@ -682,7 +682,7 @@ export const D_EN: DiscordStrings = {
     no_telegram:
       "The old Bläkkisvuohi's files are tied to a Telegram account. First link your Telegram account to your account (Settings → Linked services and /yhdista), or import the files on Telegram.",
     intro:
-      "Import the old Bläkkisvuohi's files with <code>/tuo tiedosto:</code> one at a time: first <b>user.csv</b>, then <b>drinks.csv</b> and, if you like, <b>groups.csv</b>. They only work for the same Telegram account they were downloaded with, so that Telegram account must be linked to your account.",
+      "Import the old Bläkkisvuohi's files with <code>/tuo tiedosto:</code> either as a zip or one file at a time: first <b>user.csv</b>, then <b>drinks.csv</b> and, if you like, <b>groups.csv</b>. They only work for the same Telegram account they were downloaded with, so that Telegram account must be linked to your account.",
   },
   data_no_telegram:
     "CSV files in the old Bläkkisvuohi's format need a Telegram account, and none is linked to your account. You get all your data with /tiedot.",

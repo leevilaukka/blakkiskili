@@ -56,18 +56,16 @@ export async function editView(ctx: BotContext, view: View) {
   }
 }
 
-/** /data: sends the user's data as CSV files (private chat only). */
+/** /data: sends the user's data as CSV files in a zip (private chat only). */
 export async function sendExport(ctx: BotContext, telegramUserId: number): Promise<boolean> {
   const { profile, services } = ctx.kili;
-  const files = profile ? services.accounts.exportCsv(profile.id, telegramUserId) : null;
-  if (!files) {
+  const archive = profile ? await services.accounts.exportCsvZip(profile.id, telegramUserId) : null;
+  if (!archive) {
     await sendHtml(ctx, S.commands.data_none);
     return false;
   }
   await sendHtml(ctx, S.commands.data_reply);
-  for (const f of files) {
-    await ctx.replyWithDocument(new InputFile(new TextEncoder().encode(f.csv), f.filename));
-  }
+  await ctx.replyWithDocument(new InputFile(archive.data, archive.filename));
   return true;
 }
 
