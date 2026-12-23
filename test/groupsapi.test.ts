@@ -3,7 +3,8 @@ import { assignColors } from "../src/lib/chart.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { ADMINS_FRESH_MS, GroupAdmins } from "../src/server/groupadmins.ts";
-import { GroupJoin, type Membership } from "../src/server/groupjoin.ts";
+import { GroupJoin } from "../src/server/groupjoin.ts";
+import type { GuildMember } from "../src/discord/api.ts";
 import { GroupPhotos, GuildIcons } from "../src/server/photos.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
@@ -14,7 +15,7 @@ afterEach(() => {
   for (const a of apps.splice(0)) a.close();
 });
 
-function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; adminsFetch?: typeof fetch; joinFetch?: typeof fetch; discordMember?: (guildId: string, userId: string) => Promise<Membership> } = {}) {
+function world(extra: { groupPhotos?: GroupPhotos; guildIcons?: GuildIcons; adminsFetch?: typeof fetch; joinFetch?: typeof fetch; discordMember?: (guildId: string, userId: string) => Promise<GuildMember> } = {}) {
   const w = setup();
   const user = (id: number, name: string, full?: string) =>
     w.services.accounts.register(tg(id), { name, fullName: full, weight: 75, height: 178, gender: "mies" }).profile;
@@ -808,7 +809,7 @@ describe("joining a Telegram or Discord group from the website", () => {
     const w = world({
       discordMember: async (guild, user) => {
         asked.push(`${guild}:${user}`);
-        return user === "5001" ? "in" : user === "5002" ? "unknown" : "out";
+        return user === "5001" ? { where: "in", names: { name: "frank_dc", fullName: "Frank D" } } : { where: user === "5002" ? "unknown" : "out" };
       },
     });
     const discord = (id: string, name: string) =>
@@ -827,6 +828,12 @@ describe("joining a Telegram or Discord group from the website", () => {
     expect((await w.call("POST", `/api/groups/${id}/join`, { as: w.bob })).status).toBe(404); // only a Telegram login
     expect((await w.call("POST", `/api/groups/${id}/join`, { as: frank })).status).toBe(200);
     expect(w.services.groups.isMemberOf(frank.id, id)).toBe(true);
+    const shown = () => w.services.groups.members(id).map((m) => [m.name, m.fullName]);
+    expect(shown()).toContainEqual(["frank_dc", "Frank D"]); // the names Discord gave, not the account's
+    // Alice has no Discord names: a neutral label, never the account's (Telegram) name.
+    expect(shown()).toContainEqual(["Discord-käyttäjä", null]);
+    w.services.drinks.add(w.alice.id, 12000, "beer");
+    expect(w.services.stats.groupById(id, "count").top.map((t) => t.name)).toEqual(["Discord-käyttäjä"]);
     expect(asked).toEqual([`${GUILD}:5001`, `${GUILD}:5003`, `${GUILD}:5003`, `${GUILD}:5002`, `${GUILD}:5001`]);
   });
 

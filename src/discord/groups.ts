@@ -51,9 +51,12 @@ export class GuildMembers {
       const key = `${guildId}:${contact.address}`;
       const at = this.seen.get(key);
       if (at !== undefined && deps.now() - at < CACHE_MS) continue;
-      const where = await this.api.guildMember(guildId, contact.address);
-      if (where === "in") this.seen.set(key, deps.now());
-      else if (where === "out") {
+      const { where, names } = await this.api.guildMember(guildId, contact.address);
+      if (where === "in") {
+        this.seen.set(key, deps.now());
+        // Also names a member whose Discord login has never used the bot.
+        if (names) identities.setNames(identities.key({ platform: "discord", platformUserId: contact.address }), names.name, names.fullName);
+      } else if (where === "out") {
         this.seen.delete(key);
         if (groups.leaveGroup(accountId, groupId)) removed += 1;
       }

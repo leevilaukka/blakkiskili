@@ -34,7 +34,9 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         if (announcementMessages !== undefined && typeof announcementMessages !== "boolean") return fail(422, "bad_request");
         const id = c.user.id;
         services.deps.db.transaction(() => {
-          if (name !== undefined) services.accounts.updateName(id, name);
+          // The form sends the name with every save. A changed one replaces the full name too (Discord's
+          // or a removed Telegram login's), which charts would otherwise go on showing.
+          if (name !== undefined && name !== c.user.name) services.accounts.updateName(id, name, null);
           if (chartName !== undefined) services.accounts.updateChartName(id, chartName as "full" | "username");
           if (weight !== undefined) services.accounts.updateWeight(id, weight as number);
           if (height !== undefined) services.accounts.updateHeight(id, height as number);

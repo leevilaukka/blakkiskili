@@ -700,6 +700,16 @@ describe("linking and removing logins", () => {
 });
 
 describe("names chosen on the website", () => {
+  test("a new name on the site replaces the full name charts show; saving the same name keeps it", async () => {
+    const w = world();
+    const { profile } = w.services.accounts.register({ platform: "discord", platformUserId: "9001" }, { name: "kalle_dc", fullName: "Kalle Discord", weight: 80, height: 180, gender: "mies" });
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(profile.id, w.services.identities.key({ platform: "discord", platformUserId: "9001" })).sessionToken);
+    expect(await (await b.call("PATCH", "/api/me", { name: "kalle_dc", weight: 81 })).json()).toMatchObject({ chartLabel: "Kalle Discord", weight: 81 });
+    expect(await (await b.call("PATCH", "/api/me", { name: "Kalle K" })).json()).toMatchObject({ name: "Kalle K", chartLabel: "Kalle K" });
+    expect(w.services.accounts.get(profile.id)!.fullName).toBeNull();
+  });
+
   test("webName", () => {
     expect(webName("  Kalle   K ")).toBe("Kalle K");
     expect(webName("@kalle")).toBeNull();

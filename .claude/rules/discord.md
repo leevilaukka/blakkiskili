@@ -44,8 +44,8 @@ It shares the Telegram bot's logic, not its code paths: menu nodes run through `
 
 ## Logins, names, notifications, admins
 
-- Logins are `discord` identities, the same as the website's Discord sign-in, created with `accounts.register`. Each keeps its Discord names (`Identities.setNames`, refreshed on every interaction).
-- A Telegram or Discord group shows its members by their names on that platform (`GROUP_LOGINS`/`GROUP_NAMES` in `src/services/groups.ts`, used wherever a group's names are read), the account's own names otherwise, so a server never sees an account's Telegram name.
+- Logins are `discord` identities, the same as the website's Discord sign-in, created with `accounts.register`. Each keeps its Discord names (`Identities.setNames`, refreshed on every interaction, and from `guildMember` when joining from the site or in a membership check; the site's Discord sign-in stores none, as the privacy text says).
+- A Telegram or Discord group shows its members by their names on that platform (`GROUP_LOGINS`/`GROUP_NAMES` in `src/services/groups.ts`, used wherever a group's names are read), the account's own names otherwise. A Discord login whose names aren't known shows as `S.site.discord_user` on a server, never by the account's name, so a server never sees an account's Telegram name.
 - The encrypted contact is the user id, for DMs (`dmAccount` in `src/discord/notify.ts`, "closed" when Discord refuses). Notifications try Telegram, then Discord DM, then Web Push (`src/bot/notify.ts`); `push: true` announcements go the same way (`src/bot/announcements.ts`) unless the account turned them off (`ai`).
 - Admins: `discord:<id>` entries in `ADMIN_IDS` (`Config.adminDiscordIds`), or an account with an admin Telegram login.
 

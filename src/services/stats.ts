@@ -1,4 +1,4 @@
-import { GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
+import { groupMemberName, GROUP_LOGINS, GROUP_NAMES } from "./groups.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
@@ -198,8 +198,8 @@ export class Stats {
       .all() as { name: string; count: number }[];
   }
 
-  private top(rows: { name_enc: string; value: number }[]): TopEntry[] {
-    return rows.map((r) => ({ name: this.deps.crypto.decrypt(r.name_enc), value: r.value }));
+  private top(rows: { name_enc: string | null; value: number }[]): TopEntry[] {
+    return rows.map((r) => ({ name: groupMemberName(this.deps.crypto, r.name_enc), value: r.value }));
   }
 
   /** Group totals and top 10 for `days` back (or the group's whole history). */
@@ -223,7 +223,7 @@ export class Stats {
            WHERE m.group_id = ?
            GROUP BY u.id ORDER BY value DESC LIMIT 10`,
         )
-        .all(since, groupId) as { name_enc: string; value: number }[],
+        .all(since, groupId) as { name_enc: string | null; value: number }[],
     );
     const total = this.deps.db
       .query(

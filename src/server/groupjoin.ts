@@ -2,12 +2,14 @@
 // chat or server but hasn't said /moro there. Telegram or Discord is asked whether the person is
 // really in it (the group's page and QR code are public enough to be seen on a screen), and only
 // then are they added, as /moro would. Only ids of the chat or server and of the person's own
-// login on that platform go out; the answer is not kept.
+// login on that platform go out. Of the answer only the names of a Discord login are kept, and only
+// when the person joins: the server's group shows them by those.
 //
 // Groups can only be joined once they exist and their chat or server is known (rememberChat for
 // Telegram, the server id for Discord); nothing is created here.
 
 import type { Services } from "../services/index.ts";
+import type { GuildMember } from "../discord/api.ts";
 import { fetchInit } from "./photos.ts";
 
 export type Membership = "in" | "out" | "unknown";
@@ -18,7 +20,7 @@ export interface GroupJoinOptions {
   apiUrl?: string;
   fetch?: typeof fetch;
   /** Whether a Discord user is in a server (DiscordApi.guildMember); without the Discord bot, Discord groups can't be joined here. */
-  discordMember?: (guildId: string, userId: string) => Promise<Membership>;
+  discordMember?: (guildId: string, userId: string) => Promise<GuildMember>;
 }
 
 /** What a person could join: its name is all the page shows before they have. */
@@ -63,7 +65,7 @@ export class GroupJoin {
    * Whether Telegram or Discord says the account's login on the group's platform is in the chat or
    * server. Adds nobody. "out" also covers having no login on that platform.
    */
-  async check(groupId: string, accountId: string): Promise<{ result: "in" | "out" | "unknown" | "already_member" | "not_found"; what?: Joinable }> {
+  async check(groupId: string, accountId: string): Promise<{ result: "in" | "out" | "unknown" | "already_member" | "not_found"; what?: Joinable; login?: { address: string; names: GuildMember["names"] } }> {
     const { groups, identities } = this.services;
     const what = this.joinable(groupId);
     if (!what) return { result: "not_found" };
@@ -71,10 +73,10 @@ export class GroupJoin {
     const addresses = identities.contacts(accountId).filter((c) => c.platform === what.kind).map((c) => c.address);
     let where: Membership = "out";
     for (const address of addresses) {
-      const answer = what.kind === "telegram" ? await this.telegram(groups.telegramChatId(groupId)!, address) : await this.opts.discordMember!(groups.discordGuildId(groupId)!, address);
+      const { where: answer, names }: GuildMember = what.kind === "telegram" ? { where: await this.telegram(groups.telegramChatId(groupId)!, address) } : await this.opts.discordMember!(groups.discordGuildId(groupId)!, address);
       if (answer === "in") {
         this.remember(groupId, accountId);
-        return { result: "in", what };
+        return { result: "in", what, login: { address, names } };
       }
       if (answer === "unknown") where = "unknown";
     }
@@ -96,11 +98,14 @@ export class GroupJoin {
 
   /** Adds the account to the group if its login on the group's platform is in the chat or server (as check() says). */
   async join(groupId: string, accountId: string): Promise<"joined" | "already_member" | "not_found" | "out" | "unknown"> {
-    const { result, what } = await this.check(groupId, accountId);
+    const { result, what, login } = await this.check(groupId, accountId);
     if (result !== "in") return result;
-    const { groups } = this.services;
+    const { groups, identities } = this.services;
     if (what!.kind === "telegram") groups.join(accountId, groups.telegramChatId(groupId)!);
-    else groups.joinDiscord(accountId, groups.discordGuildId(groupId)!, null);
+    else {
+      if (login?.names) identities.setNames(identities.key({ platform: "discord", platformUserId: login.address }), login.names.name, login.names.fullName);
+      groups.joinDiscord(accountId, groups.discordGuildId(groupId)!, null);
+    }
     return "joined";
   }
 

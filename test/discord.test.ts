@@ -98,7 +98,7 @@ function fakeDiscord() {
         : ok({ id: "1" });
     }
     const member = /^\/guilds\/(\d+)\/members\/(\d+)$/.exec(path);
-    if (member) return members.has(member[2]!) ? ok({ user: { id: member[2] } }) : notFound(10007);
+    if (member) return members.has(member[2]!) ? ok({ user: { id: member[2], username: `user${member[2]}`, global_name: `User ${member[2]}` } }) : notFound(10007);
     if (/^\/guilds\/\d+$/.test(path)) return ok({ id: GUILD, name: "Testipalvelin" });
     if (/^\/applications\/\d+\/emojis$/.test(path)) {
       if (method === "POST") {
@@ -674,6 +674,22 @@ describe("Discord: a server is a group", () => {
     await h.send("24", { type: 2, data: { name: "help", options: [] }, user: { id: "24", username: "uusi", global_name: "Uusi Nimi" } });
     expect(shown(server)).toEqual([["uusi", "Uusi Nimi"]]);
     expect((h.services.accounts.exportGdpr(profile.id)!["logins.json"] as any).identities.find((i: any) => i.platform === "discord").names).toEqual({ name: "uusi", fullName: "Uusi Nimi" });
+  });
+
+  test("a member whose Discord login never used the bot is nameless on the server until the membership check names them", async () => {
+    const h = await harness();
+    await h.register("25");
+    h.discord.members.add("25");
+    h.discord.members.add("26");
+    await h.command("25", "moro", [], {});
+    // Linked and joined on the website.
+    const { profile } = h.services.accounts.register(tg(78), { name: "tgname", fullName: "Tessa Telegram", weight: 70, height: 170, gender: "nainen" });
+    h.services.identities.link(profile.id, { platform: "discord", platformUserId: "26" });
+    h.services.groups.joinDiscord(profile.id, GUILD, null);
+    const shown = () => h.services.groups.members(h.services.groups.discordGroupId(GUILD)).find((m) => m.userId === profile.id)!;
+    expect(shown()).toMatchObject({ name: "Discord-käyttäjä", fullName: null });
+    await h.command("25", "promillet", [], {});
+    expect(shown()).toMatchObject({ name: "user26", fullName: "User 26" });
   });
 
   test("before anyone says /moro nothing is stored and the lists are empty; group commands need a server", async () => {

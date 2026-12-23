@@ -233,11 +233,12 @@ export class Accounts {
     this.bus.emit({ accountId: userId });
   }
 
-  updateName(userId: string, name: string, fullName?: string) {
+  /** `fullName`: undefined keeps the stored one, null removes it (a name typed on the site is the only one). */
+  updateName(userId: string, name: string, fullName?: string | null) {
     const enc = (s: string) => this.deps.crypto.encrypt(s);
     this.deps.db
-      .query("UPDATE users SET name_enc = ?, full_name_enc = coalesce(?, full_name_enc) WHERE id = ?")
-      .run(enc(name), fullName ? enc(fullName) : null, userId);
+      .query("UPDATE users SET name_enc = ?1, full_name_enc = CASE WHEN ?2 THEN NULL ELSE coalesce(?3, full_name_enc) END WHERE id = ?4")
+      .run(enc(name), fullName === null ? 1 : 0, fullName ? enc(fullName) : null, userId);
     this.bus.emit({ accountId: userId });
   }
 

@@ -60,6 +60,12 @@ const UNKNOWN_WEBHOOK = 10015;
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{1,20}$/.test(v) ? v : null);
 const NO_MENTIONS = { allowed_mentions: { parse: [] } } as const;
 
+/** What Discord says of a user in a guild. `names`: as discordContext takes them from an interaction. */
+export interface GuildMember {
+  where: "in" | "out" | "unknown";
+  names?: { name: string; fullName: string };
+}
+
 export class DiscordApi {
   readonly rest: REST;
   private readonly fetchFn: typeof fetch;
@@ -180,15 +186,21 @@ export class DiscordApi {
     this.dmChannels.delete(userId);
   }
 
-  /** Whether the user is in the guild; "unknown" when Discord couldn't be asked. Never throws. */
-  async guildMember(guildId: string, userId: string): Promise<"in" | "out" | "unknown"> {
+  /**
+   * Whether the user is in the guild, and their names on Discord when they are; "unknown" when
+   * Discord couldn't be asked. Never throws.
+   */
+  async guildMember(guildId: string, userId: string): Promise<GuildMember> {
     try {
-      await this.rest.get(Routes.guildMember(guildId, userId));
-      return "in";
+      const m = (await this.rest.get(Routes.guildMember(guildId, userId))) as { user?: { username?: unknown; global_name?: unknown } } | null;
+      const name = m?.user?.username;
+      if (typeof name !== "string" || !name) return { where: "in" };
+      const full = m!.user!.global_name;
+      return { where: "in", names: { name, fullName: typeof full === "string" && full ? full : name } };
     } catch (e) {
       // 10007 Unknown Member; 10004 Unknown Guild (the bot was removed from the server).
-      if (e instanceof DiscordAPIError && (e.status === 404 || e.code === 10007 || e.code === 10004)) return "out";
-      return "unknown";
+      if (e instanceof DiscordAPIError && (e.status === 404 || e.code === 10007 || e.code === 10004)) return { where: "out" };
+      return { where: "unknown" };
     }
   }
 
