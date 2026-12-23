@@ -141,27 +141,33 @@
         {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
     </header>
-    <div class={["flex min-h-0 flex-1 gap-4", flipped ? "flex-row-reverse" : "flex-row"]}>
-      <section class="card min-h-0 min-w-0 flex-1 px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]">
-        {#if chart.lines.length}
-          <Chart data={chart} big legend fill {scale} mouseIdle animate onCard />
-        {:else}
-          <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
-        {/if}
-      </section>
+    <section class="card min-h-0 flex-1 px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]">
+      {#if chart.lines.length}
+        <Chart data={chart} big legend fill {scale} mouseIdle animate onCard />
+      {:else}
+        <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
+      {/if}
+    </section>
+    <!-- the QR code, then the notes, as in the event screen's footer (routes/screen) -->
+    <footer
+      class={[
+        "mt-4 flex items-end gap-[calc(1rem*var(--k,1))] text-[clamp(0.85rem,calc(1.1vw*var(--size,1)),calc(1rem*var(--k,1)))] text-secondary",
+        flipped ? "flex-row-reverse text-right" : "flex-row text-left",
+      ]}
+    >
       {#if groupUrl}
-        <!-- on the heading's empty side, so it changes places with it -->
-        <figure class="card m-0 flex w-[calc(13rem*var(--k,1))] flex-none animate-fade-in flex-col justify-center gap-2 p-[calc(1rem*var(--k,1))] text-center">
+        <figure class="m-0 w-[calc(5.5rem*var(--k,1))] flex-none text-center">
+          <figcaption class="mb-0.75 text-[0.85em]">{T.screen.group_page}</figcaption>
           <QrCode text={groupUrl} label={T.screen.qr_label} />
-          <figcaption class="text-[calc(1.1rem*var(--k,1))] text-secondary">{T.screen.group_page}</figcaption>
         </figure>
       {/if}
-    </div>
-    <footer class={["mt-4 text-[clamp(0.85rem,calc(1.1vw*var(--size,1)),calc(1rem*var(--k,1)))] text-secondary", flipped ? "text-right" : "text-left"]}>
-      {T.screen.estimates}
-      {#if view.kind === "group"}
-        {@html anonymous[0]}{host}{@html anonymous[1]}
-      {/if}
+      <div class="min-w-0">
+        {T.screen.estimates}
+        {#if view.kind === "group"}
+          {#if groupUrl}<br />{/if}
+          {@html anonymous[0]}{host}{@html anonymous[1]}
+        {/if}
+      </div>
     </footer>
   {:else}
     <div class="absolute -inset-x-10 -top-10 bottom-1/2 bg-brand-4 shadow-(--shadow-red)" aria-hidden="true"></div>
