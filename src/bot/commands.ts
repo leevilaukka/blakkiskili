@@ -12,7 +12,7 @@ import { S, randomDrinkResponse } from "../strings.ts";
 import { currentLocale, type Locale } from "../i18n.ts";
 import { chartLabels, plainText } from "../chartimage.ts";
 import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
-import { dateTime, drinkList, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
+import { dateTime, drinkList, escapeAttribute, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
 import { hourSpan, nightWindow, summarizeNight } from "../lib/recap.ts";
 import { parseObservation, parseReadingText, type BacUnit } from "../lib/calibration.ts";
 import type { BacModelChoice, PersonalModelView, PersonalParamsView } from "../../shared/api.ts";
@@ -576,7 +576,7 @@ export function adminStatsText(ctx: MenuCtx): string {
 // Telegram drops links to localhost (and other plain-http hosts) from HTML, which leaves only the
 // link text. For those (development) show the URL itself, to copy into a browser.
 export const webLink = (url: string, text: string) =>
-  url.startsWith("https://") ? raw(`<a href="${escapeHtml(url)}">${escapeHtml(text)}</a>`) : raw(`<code>${escapeHtml(url)}</code>`);
+  url.startsWith("https://") ? raw(`<a href="${escapeAttribute(url)}">${escapeHtml(text)}</a>`) : raw(`<code>${escapeHtml(url)}</code>`);
 
 /** Commands shown in Telegram's "/" menu, described in `locale`. */
 export function commandMenus(config: Config, locale: Locale = "fi") {

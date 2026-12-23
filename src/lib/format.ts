@@ -9,6 +9,9 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/** escapeHtml for a double-quoted attribute value, where a quote would end it. */
+export const escapeAttribute = (s: string) => escapeHtml(s).replace(/"/g, "&quot;");
+
 /**
  * Fills {placeholders}. Values are HTML-escaped unless wrapped with raw(), so user
  * supplied text (names, drink descriptions) can never inject markup.

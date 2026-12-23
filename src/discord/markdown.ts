@@ -86,4 +86,13 @@ export function htmlToMarkdown(html: string): string {
 }
 
 /** Plain text of Telegram HTML (button labels, select options, modal titles). */
-export const htmlToPlain = (html: string) => unescape(html.replace(/<[^>]*>/g, ""));
+export function htmlToPlain(html: string): string {
+  // Repeated until nothing changes, so no removal can leave a new tag behind (CodeQL asks for this).
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, "");
+  } while (text !== previous);
+  return unescape(text);
+}

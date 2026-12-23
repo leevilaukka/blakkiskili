@@ -5,7 +5,7 @@
 // named if they appear anonymously on screens), the group, how many members, until when.
 
 import type { Locale } from "../../shared/api.ts";
-import { escapeHtml, TIME_ZONE } from "../lib/format.ts";
+import { escapeAttribute, TIME_ZONE } from "../lib/format.ts";
 import { svgToPng } from "../lib/render.ts";
 
 export const OG_WIDTH = 1200;
@@ -15,7 +15,7 @@ const RED = "#52000a"; // --color-brand-4
 const INK_SOFT = "#f3d9db";
 const FONT = "DejaVu Sans, sans-serif";
 
-const xml = (s: string) => escapeHtml(s).replace(/"/g, "&quot;");
+const xml = escapeAttribute;
 
 /** Words into at most `lines` lines of about `width` characters; the last one ends in "…" if cut. */
 export function wrap(text: string, width: number, lines: number): string[] {
