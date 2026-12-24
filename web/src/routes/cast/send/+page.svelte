@@ -172,7 +172,11 @@
 
   function stop() {
     if (once && token) endCast(token); // the TV does too, unless it can't; before off() forgets the token
-    context.endCurrentSession(true);
+    try {
+      context.endCurrentSession(true);
+    } catch {
+      // the connection to the TV has dropped already: there is nothing to stop, only the page to update
+    }
     off();
     dismiss();
   }
