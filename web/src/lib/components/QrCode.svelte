@@ -3,6 +3,7 @@
   // rule). Always dark on white, also in dark mode: that's what phone cameras read reliably.
   import { encode } from "uqr";
   import { drawQr, QR_DARK, QR_EYE } from "#lib/qr.ts";
+  import { QR_GOAT } from "#lib/qrgoat.ts";
 
   interface Props {
     text: string;
@@ -34,7 +35,7 @@
     {/each}
     {#if box}
       <rect {...box} rx="1.6" fill={QR_DARK} />
-      <image {...box} href="/icon-monochrome-512.png" />
+      <image {...box} href={QR_GOAT} />
     {/if}
   {/if}
 </svg>

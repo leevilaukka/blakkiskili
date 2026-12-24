@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import QrCode from "#lib/components/QrCode.svelte";
   import { T } from "#lib/i18n.svelte.ts";
+  import { QR_GOAT } from "#lib/qrgoat.ts";
 
   /** `until`: when the invite ends, as a date (a poster outlives "tomorrow"); "" when it doesn't. */
   let { url, group, until, ondone }: { url: string; group: string; until: string; ondone: () => void } = $props();
@@ -16,7 +17,7 @@
     document.body.append(el);
     let gone = false;
     // Pictures and fonts first: the print takes the page as it is.
-    const pictures = ["/kili-256.jpg", "/icon-monochrome-512.png"].map((src) => {
+    const pictures = ["/kili-256.jpg", QR_GOAT].map((src) => {
       const img = new Image();
       img.src = src;
       return img.decode().catch(() => {});

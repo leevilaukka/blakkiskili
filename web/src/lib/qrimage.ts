@@ -4,6 +4,7 @@
 
 import { encode } from "uqr";
 import { drawQr, QR_DARK, QR_EYE } from "./qr.ts";
+import { QR_GOAT } from "./qrgoat.ts";
 
 const QUIET = 4;
 /** Pixels per module: about 2200 px a side for an invite, 10 cm at 550 dpi. */
@@ -12,7 +13,7 @@ const SCALE = 48;
 export async function qrPng(text: string): Promise<Blob> {
   const qr = drawQr(encode(text, { ecc: "Q", border: 0 }).data, true);
   const goat = new Image();
-  goat.src = "/icon-monochrome-512.png";
+  goat.src = QR_GOAT;
   await goat.decode();
 
   const canvas = document.createElement("canvas");

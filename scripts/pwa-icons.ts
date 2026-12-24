@@ -5,7 +5,7 @@
 // channel only (the app icon there would be a grey square), and the manifest's monochrome icon
 // (icon-monochrome-512.png, the same outline whole). Run after changing them: bun scripts/pwa-icons.ts
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
@@ -54,4 +54,7 @@ console.log("web/static/notification-badge.png");
 magick(join(tmp, "mask.png"), "-trim", "+repage", "-resize", "300x300", "-background", "black", "-gravity", "center", "-extent", "512x512", join(tmp, "mono.png"));
 whiteOn(join(tmp, "mono.png"), 512, "web/static/icon-monochrome-512.png");
 console.log("web/static/icon-monochrome-512.png");
+// The same goat in the middle of QR codes, built into the page (web/src/lib/qrgoat.ts).
+copyFileSync("web/static/icon-monochrome-512.png", "web/src/lib/assets/qr-goat.png");
+console.log("web/src/lib/assets/qr-goat.png");
 rmSync(tmp, { recursive: true, force: true });
