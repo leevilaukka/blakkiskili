@@ -64,7 +64,7 @@ describe("the note", () => {
     const path = `/api/groups/${w.id}/note`;
     expect((await w.call("PUT", path, w.bob, { text: "x", onScreen: true })).status).toBe(403);
     expect((await w.call("PUT", path, w.eve, { text: "x", onScreen: true })).status).toBe(404);
-    expect((await w.call("PUT", path, w.alice, { text: "x".repeat(301), onScreen: false })).body.error).toBe("invalid_note");
+    expect((await w.call("PUT", path, w.alice, { text: "x".repeat(501), onScreen: false })).body.error).toBe("invalid_note");
     expect((await w.call("PUT", path, w.alice, { text: " Sauna klo 20 \n\n\n\n Kiliraitti 3 ", onScreen: false })).body.note).toEqual({ text: "Sauna klo 20\n\nKiliraitti 3", onScreen: false });
     expect((await w.call("GET", `/api/groups/${w.id}`, w.bob)).body.note.text).toContain("Kiliraitti");
     expect(JSON.stringify(w.db.query("SELECT * FROM groups").all())).not.toContain("Kiliraitti");
@@ -80,7 +80,7 @@ describe("the note", () => {
 
   test("keeps emoji whole and drops control characters", () => {
     expect(cleanNote("👨‍👩‍👧 a\u0007b\r\nc")).toBe("👨‍👩‍👧 a b\nc");
-    expect(cleanNote("a\n".repeat(9))).toBeNull();
+    expect(cleanNote("a\n".repeat(13))).toBeNull();
   });
 });
 

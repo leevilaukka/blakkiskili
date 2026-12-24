@@ -13,6 +13,7 @@
   import NewYear from "#lib/components/NewYear.svelte";
   import { minutesLeft } from "#lib/newyear.ts";
   import { NewYearClock } from "#lib/newyear.svelte.ts";
+  import NoteText from "#lib/components/NoteText.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
   import { clock } from "#lib/format.ts";
   import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
@@ -177,7 +178,7 @@
         <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
       {/if}
     </section>
-    {#if view.note}<p class="mt-3 mb-0 line-clamp-2 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 {view.note.replace(/\n+/g, " · ")}</p>{/if}
+    {#if view.note}<p class="mt-3 mb-0 line-clamp-2 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 <NoteText text={view.note} flat /></p>{/if}
     <!-- the QR code, then the notes, as in the event screen's footer (routes/screen) -->
     <footer
       class={[

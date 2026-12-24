@@ -42,8 +42,8 @@ export const JAM_MAX_MS = 366 * DAY_MS;
 export const MAX_JAMS_PER_GROUP = 20;
 export const JAM_NAME_MAX = 40;
 const JAM_REF_LENGTH = 16;
-export const NOTE_MAX = 300;
-const NOTE_LINES = 8;
+export const NOTE_MAX = 500;
+const NOTE_LINES = 12;
 
 export interface Jam {
   /** Public handle to end it by (a prefix of the code's hash; not enough to join with). */

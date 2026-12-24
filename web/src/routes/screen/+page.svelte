@@ -26,6 +26,7 @@
   import NewYear from "#lib/components/NewYear.svelte";
   import { minutesLeft } from "#lib/newyear.ts";
   import { NewYearClock } from "#lib/newyear.svelte.ts";
+  import NoteText from "#lib/components/NoteText.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
   import ScreenQr from "#lib/components/ScreenQr.svelte";
   import { showError } from "#lib/toasts.svelte.ts";
@@ -523,7 +524,7 @@
         </div>
       {/if}
     </div>
-    {#if view.note && !bare}<p class="m-0 flex-none line-clamp-3 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 {view.note.replace(/\n+/g, " · ")}</p>{/if}
+    {#if view.note && !bare}<p class="m-0 flex-none line-clamp-3 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 <NoteText text={view.note} flat /></p>{/if}
   {/if}
 
   {#if !embed}

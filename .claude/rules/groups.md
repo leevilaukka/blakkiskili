@@ -33,6 +33,9 @@ paths:
   - "web/src/lib/components/EventClosing.svelte"
   - "web/src/lib/components/NightCard.svelte"
   - "web/src/lib/components/NoteCard.svelte"
+  - "web/src/lib/components/NoteText.svelte"
+  - "web/src/lib/notemark.ts"
+  - "test/notemark.test.ts"
   - "test/groupextras.test.ts"
   - "test/groups.test.ts"
   - "test/groupsapi.test.ts"
@@ -93,6 +96,7 @@ paths:
 
 - `NightCard.svelte` shows the morning after on the group's page (all three kinds): `GET /api/groups/:group/night`, null outside 5-18 (`isMorningAfter`), the numbers of `summarizeNight` and `buildChartData` with a history. A request of its own, not part of `GroupView`, which goes to every open page at each tick.
 - The note (`groups.note_enc`, `setNote`, at most `NOTE_MAX` characters) and the event (`event_from`, `event_to`, one at a time) are a web group's, set by the owner and admins, and in `GroupView`. Nobody is notified of either. The note is on screens only when `note_on_screen` was chosen: whoever sees a screen can read it.
+- The note's formatting is a small Markdown of our own (`#lib/notemark.ts`: bold, italic, links, lists), parsed in the browser to elements (`NoteText.svelte`), never `{@html}`; the server stores the text as written. Links are http(s) only, and a label that is itself an address shows the real one. The editor's buttons are `applyTool`. On screens it is one line, links as text.
 - The event's recap (`src/lib/eventrecap.ts`, page `/groups/<id>/event`) follows the year review's rules: no names, `MIN_PEOPLE`, `SHARED_BY` (also for the busiest hour), no money or ‰, never stored. `validEvent` lets a start or end be at most a day back (`EVENT_BACK_MS`) unless unchanged: without that, whoever sets it could move the window over any past evening.
 - For `CLOSING_MS` after the event the group's screens and casts show the recap in the chart's place (`ScreenView.closing`, `EventClosing.svelte`), without members who are `absent` on screens. Not on a transparent overlay, nor the note or New Year.
 
