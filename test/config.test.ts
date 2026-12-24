@@ -191,6 +191,9 @@ describe("legal texts", () => {
     // Before the website part, so the copies Telegram and Discord clip still have it.
     expect(withActivity.indexOf("<b>Discord</b>")).toBeLessThan(withActivity.indexOf("<b>Verkkosivu</b>"));
     // Push is for announcements too; where the server is.
+    const web = { ...c.web, enabled: true };
+    expect(privacyHtml({ ...c, web })).not.toMatch(/ryhmän tapahtumalle|\{events\}/);
+    expect(privacyHtml({ ...c, web, groupEvents: true })).toContain("ryhmän tapahtumalle alku- ja loppuajan");
     expect(privacyHtml(c)).toContain("tiedotteita");
     expect(privacyHtml(c)).toContain("Palvelin on Suomessa");
   });

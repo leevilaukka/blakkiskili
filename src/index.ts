@@ -69,7 +69,7 @@ const products = new Products({
 });
 if (products.enabled && products.loadCache()) console.log(`Alko catalogue: ${products.count} products from cache`);
 const barcodes = new Barcodes({ url: config.barcodesUrl });
-const services = createServices({ db, crypto, now: () => Date.now() }, { products, barcodes });
+const services = createServices({ db, crypto, now: () => Date.now() }, { products, barcodes, groupEvents: config.groupEvents });
 
 // The Discord bot (optional): answers interactions on the website's server, sends DMs.
 const discordApi = config.discord ? new DiscordApi({ applicationId: config.discord.applicationId, botToken: config.discord.botToken }) : undefined;

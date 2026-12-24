@@ -42,6 +42,8 @@ export interface ServiceOptions {
   products?: Products;
   /** Barcode links from Alkometriikka; disabled by default. */
   barcodes?: Barcodes;
+  /** Web groups can have an event (GROUP_EVENTS); off by default. */
+  groupEvents?: boolean;
 }
 
 export function createServices(deps: Deps, opts: ServiceOptions = {}) {
@@ -52,7 +54,7 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const favorites = new Favorites(deps);
   const mixes = new Mixes(deps);
   const hangovers = new Hangovers(deps, drinks);
-  const groups = new Groups(deps, bus);
+  const groups = new Groups(deps, bus, opts.groupEvents ?? false);
   const stats = new Stats(deps);
   const importer = new Importer(deps, accounts, identities, bus);
   const pending = new Pending(deps);

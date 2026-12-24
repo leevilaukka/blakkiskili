@@ -11,11 +11,11 @@ import { serveWebApp } from "../src/server/server.ts";
 export const TEST_SECRET = "test-secret-test-secret-test-secret-123";
 
 /** Services on a fresh in-memory database with a controllable clock. */
-export function setup(start = Date.parse("2026-11-06T20:00:00Z"), announcements: Announcement[] = [], products?: Products, barcodes?: Barcodes) {
+export function setup(start = Date.parse("2026-11-06T20:00:00Z"), announcements: Announcement[] = [], products?: Products, barcodes?: Barcodes, groupEvents = false) {
   const clock = { now: start };
   const crypto = createCrypto(TEST_SECRET);
   const db = openDatabase(":memory:", crypto);
-  const services = createServices({ db, crypto, now: () => clock.now }, { announcements, products, barcodes });
+  const services = createServices({ db, crypto, now: () => clock.now }, { announcements, products, barcodes, groupEvents });
   return { db, crypto, services, clock };
 }
 

@@ -127,7 +127,7 @@ export function webPrivacyText(config: Config) {
   }
   if (auth.local) logins += t.local;
   const cast = config.web.castAppId ? S.privacy_cast : "";
-  return raw(fmt(S.privacy_web, { methods: methods.join(", "), logins: raw(logins) }) + cast);
+  return raw(fmt(S.privacy_web, { methods: methods.join(", "), logins: raw(logins), events: config.groupEvents ? S.privacy_group_events : "" }) + cast);
 }
 
 /** The privacy text's Discord paragraph, or nothing when the Discord bot is off. */

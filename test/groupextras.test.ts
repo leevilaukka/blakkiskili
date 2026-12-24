@@ -18,8 +18,8 @@ afterEach(() => {
 });
 
 /** Four people in a web group: alice owns it, dave stays off screens. */
-function world(start: string) {
-  const w = setup(at(start));
+function world(start: string, events = true) {
+  const w = setup(at(start), [], undefined, undefined, events);
   const [alice, bob, carol, dave, eve] = ["alice", "bob", "carol", "dave", "eve"].map(
     (name, i) => w.services.accounts.register(tg(i + 1), { name, weight: 75, height: 178, gender: "mies" }).profile,
   ) as unknown as [Person, Person, Person, Person, Person];
@@ -87,6 +87,26 @@ describe("the note", () => {
 });
 
 describe("the event", () => {
+  test("is nowhere while events are off, and one set earlier is kept", async () => {
+    const w = world("2026-11-06T17:00:00+02:00", false);
+    const times = { from: at("2026-11-06T18:00:00+02:00"), to: at("2026-11-07T02:00:00+02:00"), onInvites: true };
+    w.services.deps.db.query("UPDATE groups SET event_from = ?, event_to = ?, event_on_invites = 1 WHERE id = ?").run(times.from, times.to, w.id);
+    const path = `/api/groups/${w.id}`;
+    expect((await w.call("GET", path, w.alice)).body).toMatchObject({ event: null, events: false });
+    for (const [method, sub] of [["GET", "/event"], ["PUT", "/event"], ["DELETE", "/event"], ["GET", "/event/calendar"], ["POST", "/event/calendar"]] as const) {
+      expect((await w.call(method, path + sub, w.alice, method === "PUT" ? times : undefined)).status).toBe(404);
+    }
+    const jam = w.services.groups.startJam(w.id, w.alice.id, HOUR_MS);
+    if (jam === "limit") throw new Error("limit");
+    expect((await w.call("POST", "/api/jam/preview", w.eve, { code: jam.code })).body.event).toBeNull();
+    const screen = w.services.screens.create({ groupId: w.id }, w.alice.id);
+    if (screen === "limit") throw new Error("limit");
+    expect((await w.call("GET", "/api/screen", { screen: screen.token })).body).toMatchObject({ startsAt: null, closing: null });
+    w.clock.now = times.to;
+    expect((await w.call("GET", "/api/screen", { screen: screen.token })).body.closing).toBeNull();
+    expect(w.services.deps.db.query("SELECT event_from, event_to FROM groups WHERE id = ?").get(w.id)).toEqual({ event_from: times.from, event_to: times.to });
+  });
+
   const now = at("2026-11-06T20:00:00+02:00");
   test("lasts from an hour to a week and can't be moved over earlier evenings", () => {
     const ok = (from: number, to: number, was: { from: number; to: number } | null = null) => validEvent({ from: now + from, to: now + to }, now, was);

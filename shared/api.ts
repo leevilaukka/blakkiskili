@@ -671,6 +671,8 @@ export interface GroupView {
   note: GroupNote | null;
   /** The group's event, coming, on or over; web groups only. */
   event: GroupEvent | null;
+  /** The server has events on (GROUP_EVENTS) and the group can have one. */
+  events: boolean;
 }
 
 /** PUT /api/groups/:group/note (an empty text takes it off). */

@@ -166,6 +166,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         return b.rows.find((r) => r.ref === ref)?.name ?? null;
       }, jams),
       ...services.groups.extras(groupId),
+      events: services.groups.eventsOn && info.kind === "web",
     };
   }
 

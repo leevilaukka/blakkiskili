@@ -65,6 +65,8 @@ export function groupRoutes(api: Api): Routes {
   };
   /** The owner or an admin of a web group: its note and event. */
   const webManager = (h: GroupHandler): Handler => manager((c, g) => (g.info.kind === "web" ? h(c, g) : fail(409, "telegram_group")));
+  /** The event's routes aren't there while events are off (GROUP_EVENTS). */
+  const ifEvents = (h: Handler): Handler => (c) => (groups.eventsOn ? h(c) : fail(404, "not_found"));
   const eventCalendar = (c: Ctx, g: Group) => {
     const { event } = groups.extras(g.id);
     if (!event) return fail(404, "not_found");
@@ -241,7 +243,7 @@ export function groupRoutes(api: Api): Routes {
 
     // The group's event, and once it is over its recap without names (lib/eventrecap.ts), worked out when asked.
     "/api/groups/:group/event": {
-      GET: member((c, g) => {
+      GET: ifEvents(member((c, g) => {
         const { event } = groups.extras(g.id);
         const over = event && services.deps.now() >= event.to;
         return json({
@@ -250,22 +252,22 @@ export function groupRoutes(api: Api): Routes {
           recap: over ? eventRecap(groups.yearDrinks(g.id, event.from, event.to), event, currentLocale()) : null,
           minPeople: MIN_PEOPLE,
         } satisfies GroupEventAnswer);
-      }),
-      PUT: webManager(async (c, g) => {
+      })),
+      PUT: ifEvents(webManager(async (c, g) => {
         const data = await c.parse(groupEventRequest);
         if (!data) return fail(400, "bad_request");
         return groups.setEvent(g.id, data) ? view(c, g) : fail(422, "invalid_event");
-      }),
-      DELETE: webManager((c, g) => {
+      })),
+      DELETE: ifEvents(webManager((c, g) => {
         groups.setEvent(g.id, null);
         return view(c, g);
-      }),
+      })),
     },
 
     // The event for one's own calendar; a copy, which doesn't follow later changes.
     "/api/groups/:group/event/calendar": {
-      GET: member((c, g) => eventCalendar(c, g)),
-      POST: member((c, g) => asDownloadLink((c) => eventCalendar(c, g))(c)), // a link for Telegram's downloader
+      GET: ifEvents(member((c, g) => eventCalendar(c, g))),
+      POST: ifEvents(member((c, g) => asDownloadLink((c) => eventCalendar(c, g))(c))), // a link for Telegram's downloader
     },
 
     "/api/groups/:group/photo": {

@@ -39,7 +39,7 @@ const services = createServices(
     return { db: openDatabase(":memory:", crypto), crypto, now: () => Date.now() };
   })(),
   // Barcodes beyond the catalogue's EAN column are asked from the API Worker only when it is set.
-  { products, barcodes: new Barcodes({ url: process.env.ALKOMETRIIKKA_API_URL }) },
+  { products, barcodes: new Barcodes({ url: process.env.ALKOMETRIIKKA_API_URL }), groupEvents: config.groupEvents || !!process.env.DEMO_EVENT },
 );
 const demo = services.accounts.register({ platform: "telegram", platformUserId: 1 }, { name: "demo", fullName: "Demo Henkilö", weight: 75, height: 178, gender: "mies" }).profile;
 const now = Date.now();

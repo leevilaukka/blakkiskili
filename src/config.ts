@@ -25,6 +25,8 @@ export interface Config {
   backup: { dir?: string; everyMinutes: number }; // no dir = snapshots disabled
   productsUrl?: string; // Alkometriikka data.minimal.json; undefined = product search disabled
   accountLinking: boolean; // show "Yhdistetyt palvelut" and /yhdista (useful once another platform has a bot)
+  /** GROUP_EVENTS: web groups can have an event (its countdown, calendar file and recap). Off, those set earlier stay stored but show nowhere. */
+  groupEvents?: boolean;
   barcodesUrl?: string; // Alkometriikka API Worker for barcode lookups; undefined = only barcodes in the catalogue
   web: {
     enabled: boolean; // serve the website (WEB_ENABLED)
@@ -246,6 +248,7 @@ export function loadConfig(): Config {
         ? "https://alkometriikka.fi/data.minimal.json"
         : process.env.ALKOMETRIIKKA_URL || undefined,
     accountLinking: isOn("ACCOUNT_LINKING"),
+    groupEvents: isOn("GROUP_EVENTS"),
     barcodesUrl: process.env.ALKOMETRIIKKA_API_URL || undefined,
     backup: {
       dir: process.env.BACKUP_DIR || undefined,

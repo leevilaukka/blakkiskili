@@ -229,7 +229,7 @@
 
   // ---------- Roles (web groups) ----------
   const ROLE_TAGS = $derived<Record<GroupRole, string | null>>({ ...T.group.role_tags, member: null });
-  const ROLE_CHOICES = $derived((["member", "inviter", "admin"] as const).map((value: AssignableRole) => ({ value, ...T.group.roles[value] })));
+  const ROLE_CHOICES = $derived((["member", "inviter", "admin"] as const).map((value: AssignableRole) => ({ value, ...T.group.roles[value], ...(value === "admin" && view?.events && { hint: T.group.admin_hint_events }) })));
   /** The owner or an admin of a web group. */
   const manages = $derived(view?.group.kind === "web" && (view.group.role === "owner" || view.group.role === "admin"));
   /** The owner manages everyone else; an admin manages members and inviters. */
@@ -474,7 +474,7 @@
         <ul class="card p-0">
           {#if view.group.kind === "web"}
             {#if !view.note}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
-            <EventCard {view} {manages} onview={(next) => (view = next)} />
+            {#if view.events}<EventCard {view} {manages} onview={(next) => (view = next)} />{/if}
             <JamCard {view} onview={(next) => (view = next)} />
           {/if}
           {#if !screenCard}

@@ -28,8 +28,9 @@ export default messages(
     roles: {
       member: { label: "Jäsen", hint: "näkee ryhmän" },
       inviter: { label: "Kutsuja", hint: "voi luoda pikakutsuja ja näyttölinkkejä" },
-      admin: { label: "Ylläpitäjä", hint: "voi myös nimetä ryhmän, kirjoittaa ilmoituksen, asettaa tapahtuman, poistaa jäseniä ja antaa kutsujan roolin" },
+      admin: { label: "Ylläpitäjä", hint: "voi myös nimetä ryhmän, kirjoittaa ilmoituksen, poistaa jäseniä ja antaa kutsujan roolin" },
     },
+    admin_hint_events: "voi myös nimetä ryhmän, kirjoittaa ilmoituksen, asettaa tapahtuman, poistaa jäseniä ja antaa kutsujan roolin",
     remove_member: "Poista ryhmästä",
     remove_ask: "Poistetaanko {name} ryhmästä?",
     role_ask: "Muutetaanko {name} tavalliseksi jäseneksi?",
@@ -170,8 +171,9 @@ export default messages(
     roles: {
       member: { label: "Member", hint: "sees the group" },
       inviter: { label: "Inviter", hint: "can make quick invites and screen links" },
-      admin: { label: "Admin", hint: "can also rename the group, write its notice, set its event, remove members and make inviters" },
+      admin: { label: "Admin", hint: "can also rename the group, write its notice, remove members and make inviters" },
     },
+    admin_hint_events: "can also rename the group, write its notice, set its event, remove members and make inviters",
     remove_member: "Remove from group",
     remove_ask: "Remove {name} from the group?",
     role_ask: "Make {name} an ordinary member?",
@@ -311,8 +313,9 @@ export default messages(
     roles: {
       member: { label: "Medlem", hint: "ser gruppen" },
       inviter: { label: "Inbjudare", hint: "kan skapa snabbinbjudningar och skärmlänkar" },
-      admin: { label: "Administratör", hint: "kan också byta gruppens namn, skriva meddelandet, ange evenemanget, ta bort medlemmar och ge rollen som inbjudare" },
+      admin: { label: "Administratör", hint: "kan också byta gruppens namn, skriva meddelandet, ta bort medlemmar och ge rollen som inbjudare" },
     },
+    admin_hint_events: "kan också byta gruppens namn, skriva meddelandet, ange evenemanget, ta bort medlemmar och ge rollen som inbjudare",
     remove_member: "Ta bort ur gruppen",
     remove_ask: "Ska {name} tas bort ur gruppen?",
     role_ask: "Ska {name} göras till vanlig medlem?",

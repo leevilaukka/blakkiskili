@@ -168,6 +168,8 @@ export class Groups {
   constructor(
     private readonly deps: Deps,
     private readonly bus = new ChangeBus(),
+    /** GROUP_EVENTS. Off, `extras` finds no event, so none shows anywhere; the stored ones wait. */
+    readonly eventsOn = false,
   ) {}
 
   private ensureGroup(groupId: string) {
@@ -369,7 +371,7 @@ export class Groups {
       | null;
     return {
       note: r?.note_enc ? { text: this.deps.crypto.decrypt(r.note_enc), onScreen: r.note_on_screen === 1 } : null,
-      event: r && r.event_from !== null && r.event_to !== null ? { from: r.event_from, to: r.event_to, onInvites: r.event_on_invites === 1 } : null,
+      event: this.eventsOn && r && r.event_from !== null && r.event_to !== null ? { from: r.event_from, to: r.event_to, onInvites: r.event_on_invites === 1 } : null,
     };
   }
 
@@ -384,8 +386,9 @@ export class Groups {
     return true;
   }
 
-  /** Sets a web group's event, replacing the one before; null removes it. False when the times won't do (validEvent). */
+  /** Sets a web group's event, replacing the one before; null removes it. False when the times won't do (validEvent) or events are off. */
   setEvent(groupId: string, event: GroupEvent | null): boolean {
+    if (!this.eventsOn) return false;
     if (event && !validEvent(event, this.deps.now(), this.extras(groupId).event)) return false;
     this.deps.db
       .query("UPDATE groups SET event_from = ?, event_to = ?, event_on_invites = ? WHERE id = ? AND kind = 'web'")
