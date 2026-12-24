@@ -134,6 +134,39 @@ describe("Hub", () => {
     h.close();
   });
 
+  test("a viewer that isn't taking its updates gets none queued, and the newest when it catches up", async () => {
+    const { bus, h } = hub();
+    const slow: string[] = [];
+    const ok: string[] = [];
+    let stalled = false;
+    const sub = h.subscribe("u:1", "1", (t, last) => (stalled && !last ? false : void slow.push(t)))!;
+    h.subscribe("u:1", "2", (t) => void ok.push(t));
+    sub.drained(); // nothing skipped: nothing sent again
+    expect(slow).toHaveLength(1);
+
+    stalled = true;
+    for (let i = 0; i < 3; i += 1) {
+      bus.emit({ accountId: "1" });
+      await sleep(40);
+    }
+    expect(slow).toHaveLength(1);
+    expect(ok).toHaveLength(4); // the others aren't held up
+
+    stalled = false;
+    sub.drained();
+    sub.drained();
+    expect(slow).toHaveLength(2); // once, with what is true now
+    expect(parse(slow[1]!).data.version).toBeGreaterThan(parse(ok[3]!).data.version);
+
+    stalled = true;
+    h.endOwner("1");
+    expect(slow.at(-1)).toContain("event: end"); // the goodbye goes regardless
+    bus.emit({ accountId: "1" });
+    sub.drained(); // gone: nothing more
+    expect(slow).toHaveLength(3);
+    h.close();
+  });
+
   test("ticks while somebody watches, and stops when nobody does", async () => {
     const { h } = hub({ tickMs: 30 });
     const got: string[] = [];

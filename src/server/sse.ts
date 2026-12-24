@@ -32,13 +32,29 @@ export interface HubOptions {
   sessionAlive?: (session: string) => boolean;
 }
 
+/**
+ * Sends `text` to a viewer. False when it wasn't sent because the viewer hasn't taken the previous
+ * one yet (a phone with no signal, a sleeping laptop): queued up, updates for connections like that
+ * would fill the memory. With `last`, the goodbye, it is sent whatever is waiting.
+ */
+type Send = (text: string, last?: boolean) => unknown;
+
+/** Stops the stream when called. */
+export interface Subscription {
+  (): void;
+  /** The viewer has taken everything sent to it: if a push was skipped meanwhile, it gets the newest data. */
+  drained: () => void;
+}
+
 interface Viewer {
   owner: string;
   /** The sign-in session the stream belongs to (an account's page; not event screens). */
   session?: string;
   /** Wants the small form of the data (HubOptions.encode). */
   packed: boolean;
-  send: (text: string) => void;
+  send: Send;
+  /** A push was skipped because the one before hadn't left yet; the newest data goes when it has. */
+  behind: boolean;
   close?: () => void;
 }
 
@@ -90,9 +106,9 @@ export class Hub {
    * Starts sending to `send`, beginning with the current data. `close` ends the response (used by
    * endOwner and endSession). Returns how to stop, or null when full.
    */
-  subscribe(channel: string, owner: string, send: (text: string) => void, close?: () => void, session?: string, packed = false): (() => void) | null {
+  subscribe(channel: string, owner: string, send: Send, close?: () => void, session?: string, packed = false): Subscription | null {
     if (!this.hasRoom(owner)) return null;
-    const viewer: Viewer = { owner, session, packed, send, close };
+    const viewer: Viewer = { owner, session, packed, send, close, behind: false };
     let ch = this.channels.get(channel);
     if (!ch) this.channels.set(channel, (ch = { viewers: new Set(), lastPush: 0, size: 0 }));
     ch.viewers.add(viewer);
@@ -102,7 +118,11 @@ export class Hub {
     if (!this.keeper) this.keeper = setInterval(() => this.keepAlive(), this.keepAliveMs);
 
     this.deliver(channel, viewer);
-    return () => this.remove(channel, viewer);
+    return Object.assign(() => this.remove(channel, viewer), {
+      drained: () => {
+        if (viewer.behind && this.channels.get(channel)?.viewers.has(viewer)) this.deliver(channel, viewer);
+      },
+    });
   }
 
   /** Tells every stream of `owner` to stop and closes them (the account signed out everywhere). */
@@ -123,7 +143,7 @@ export class Hub {
         this.remove(channel, v);
         ended += 1;
         try {
-          v.send("event: end\ndata: {}\n\n");
+          v.send("event: end\ndata: {}\n\n", true);
           v.close?.();
         } catch {
           // already closed
@@ -206,7 +226,7 @@ export class Hub {
       try {
         const text = textFor(v.packed);
         ch.size = Math.max(ch.size, text.length);
-        v.send(text);
+        v.behind = v.send(text) === false;
       } catch {
         this.remove(channel, v); // the connection is already closed
       }

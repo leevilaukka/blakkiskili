@@ -7,7 +7,7 @@ import type { ChartData } from "../../../shared/api.ts";
 import { packChart } from "../../../shared/chartwire.ts";
 import type { Services } from "../../services/index.ts";
 import { fail } from "../http.ts";
-import { Hub, type HubOptions } from "../sse.ts";
+import { Hub, type HubOptions, type Subscription } from "../sse.ts";
 import type { Ctx } from "./context.ts";
 import type { Views } from "./views.ts";
 
@@ -83,20 +83,28 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
     // Streams stay open for hours; Bun would close them after its idle timeout.
     c.server.timeout(c.req, 0);
     const encoder = new TextEncoder();
-    let stop: (() => void) | null = null;
+    let sub: Subscription | null = null;
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
-        stop = hub.subscribe(
+        sub = hub.subscribe(
           channel,
           owner,
-          (text) => controller.enqueue(encoder.encode(text)),
+          (text, last) => {
+            // Something sent earlier is still waiting to go out: don't queue more behind it.
+            if (!last && controller.desiredSize !== null && controller.desiredSize <= 0) return false;
+            controller.enqueue(encoder.encode(text));
+          },
           () => controller.close(),
           session,
           packed,
         );
       },
+      // Called when what was sent has gone out.
+      pull() {
+        sub?.drained();
+      },
       cancel() {
-        stop?.();
+        sub?.();
       },
     });
     return new Response(body, {
