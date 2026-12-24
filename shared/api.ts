@@ -593,6 +593,8 @@ export interface ScreenLinkItem {
   mine: boolean;
   /** The creator's name as the group shows it; null when they are no longer in the group. */
   createdBy: string | null;
+  /** The ref of the pikakutsu whose QR code it shows; null: the group's page (or the viewer may not invite). */
+  invite: string | null;
 }
 
 export interface GroupView {
@@ -731,6 +733,8 @@ export interface ScreenView {
   photo: boolean;
   /** The group's page on the website is /groups/<id> (members only); null for a person's screen. */
   groupId: string | null;
+  /** The link's ScreenLinkItem.ref, for someone signed in who may change its QR code; null when there is nothing to change. */
+  ref: string | null;
   /** The code of the pikakutsu to show as a QR code instead of the group's page, if the screen's maker chose one that still goes. */
   invite: string | null;
 }

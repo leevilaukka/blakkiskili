@@ -23,6 +23,7 @@
   import Icon from "#lib/components/Icon.svelte";
   import { hold } from "#lib/hold.ts";
   import { follow, type Live } from "#lib/live.ts";
+  import ScreenQrSelect from "#lib/components/ScreenQrSelect.svelte";
   import JamCard from "#lib/components/JamCard.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -181,6 +182,8 @@
       const r = await api.createGroupScreen(id, { hours: Number(hours), cast: true, invite: shownJam });
       location.assign(castPage(r.token, { once: true, qr: !!shownJam })); // a full page load: only that page may load Google's SDK
     });
+  /** Changes the QR code of a screen, also one that is on. */
+  const setScreenInvite = (ref: string, invite: string | null) => run(async () => (view = await api.setScreenInvite(id, ref, invite)));
   const revokeScreen = (ref: string) =>
     run(async () => {
       await api.revokeGroupScreen(id, ref);
@@ -379,10 +382,7 @@
               </label>
               {#if view.jams.length}
                 <label class="grid min-w-0 flex-[1_1_14rem] grid-cols-[minmax(0,1fr)] gap-1.25">{T.group.screen_qr}
-                  <select bind:value={screenJam}>
-                    <option value="">{T.group.screen_qr_page}</option>
-                    {#each view.jams as j (j.ref)}<option value={j.ref}>{j.name ? fill(T.group.screen_qr_jam, { name: j.name }) : T.group.jam_unnamed}</option>{/each}
-                  </select>
+                  <ScreenQrSelect jams={view.jams} value={shownJam ?? null} onpick={(ref) => (screenJam = ref ?? "")} />
                 </label>
               {/if}
               <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
@@ -406,10 +406,14 @@
           {#if view.screens.length}
             <ul class="mt-3">
               {#each view.screens as s (s.ref)}
-                <li class="flex items-center justify-between gap-2 border-t border-line py-1.5">
-                  <span class="min-w-0 wrap-anywhere">{fill(T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
+                <li class="flex flex-wrap items-center justify-between gap-2 border-t border-line py-1.5">
+                  <span class="min-w-0 flex-1 wrap-anywhere">{fill(T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
                   {#if s.mine || manages || view.isTelegramAdmin}
                     <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>{T.group.revoke}</button>
+                  {/if}
+                  {#if view.canInvite && view.jams.length && (s.mine || manages)}
+                    <!-- the screen changes at once -->
+                    <ScreenQrSelect class="basis-full" label={T.group.screen_qr} jams={view.jams} value={s.invite} onpick={(ref) => setScreenInvite(s.ref, ref)} disabled={busy} />
                   {/if}
                 </li>
               {/each}

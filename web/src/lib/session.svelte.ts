@@ -29,6 +29,18 @@ export const session = $state<{
   announcements: [],
 });
 
+/** localStorage: who was signed in here last, "1" or "local" (a local account); nothing about the account. */
+export const FRAME_KEY = "kili-frame";
+
+/** An account on the server was signed in to this browser last time: the screens, which don't load the session, ask it before a call that needs one. */
+export function signedInBefore(): boolean {
+  try {
+    return localStorage.getItem(FRAME_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 // A page opened while signed out (a group link the bot's /web gave in a group chat) is kept for
 // the sign-in page to return to. sessionStorage, so it survives Telegram's sign-in redirect.
 const RETURN_KEY = "kili-return";

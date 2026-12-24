@@ -123,14 +123,18 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     photo: hasPicture(info.id),
   });
 
-  /** `nameOf` gives a creator's name (null: no longer there); without it every link is the viewer's own. */
-  const screenItems = (links: ReturnType<Services["screens"]["list"]>, p: Profile, nameOf?: (accountId: string) => string | null): ScreenLinkItem[] =>
+  /**
+   * `nameOf` gives a creator's name (null: no longer there); without it every link is the viewer's own.
+   * `jams`: the group's as the viewer is shown them, so who may not invite isn't told a screen's either.
+   */
+  const screenItems = (links: ReturnType<Services["screens"]["list"]>, p: Profile, nameOf?: (accountId: string) => string | null, jams: JamInfo[] = []): ScreenLinkItem[] =>
     links.map((l) => ({
       ref: l.ref,
       createdAt: l.createdAt,
       expiresAt: l.expiresAt,
       mine: l.createdBy === p.id,
       createdBy: nameOf ? nameOf(l.createdBy) : chartLabel(p),
+      invite: jams.find((j) => l.jamHash?.startsWith(j.ref))?.ref ?? null,
     }));
 
   function groupView(p: Profile, groupId: string): GroupView | null {
@@ -140,6 +144,8 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     const b = board(`g:${groupId}`, groupId, () => services.groups.members(groupId), false);
     const me = memberRef(services, groupId, p.id);
     const role = services.groups.roleOf(groupId, p.id) ?? "member";
+    // A member who may not invite doesn't see the link either: they could pass it on.
+    const jams = info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [];
     return {
       now: now(),
       group: summary(info, p, mine.screen, role),
@@ -148,8 +154,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       // the others would point out which line on a screen is whose.
       members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: b.roles.get(r.ref) ?? "member" })),
       inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
-      // A member who may not invite doesn't see the link either: they could pass it on.
-      jams: info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [],
+      jams,
       memberLimit: info.kind === "web" ? MAX_WEB_GROUP_MEMBERS : null,
       canInvite: info.kind === "web" && canInvite(role),
       canMakeScreens: canMakeScreens(info.kind, role),
@@ -157,7 +162,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       screens: screenItems(services.screens.list({ groupId }), p, (accountId) => {
         const ref = memberRef(services, groupId, accountId);
         return b.rows.find((r) => r.ref === ref)?.name ?? null;
-      }),
+      }, jams),
     };
   }
 
@@ -196,13 +201,14 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         expiresAt: access.expiresAt,
         photo: hasPicture(access.groupId),
         groupId: access.groupId,
+        ref: access.ref,
         invite: access.jamHash && services.groups.jamCode(access.jamHash),
       };
     }
     const p = access.accountId ? services.accounts.get(access.accountId) : null;
     if (!p) return null;
     const b = board(`p:${p.id}`, p.id, () => [personAsMember(p)], false);
-    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, invite: null };
+    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null };
   }
 
   return { dashboard, summary, screenItems, groupView, screenView };

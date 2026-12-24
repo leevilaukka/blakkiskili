@@ -216,6 +216,7 @@ const server = {
   /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/download.ts). */
   downloadLink: (path: string) => request<{ url: string; fileName: string }>("POST", path),
   createGroupScreen: (id: string, body: { hours: number; cast?: true; invite?: string }) => call("POST /api/groups/:id/screens", { params: { id }, body }),
+  setScreenInvite: (id: string, ref: string, invite: string | null) => call("PATCH /api/groups/:id/screens/:ref", { params: { id, ref }, body: { invite } }),
   revokeGroupScreen: (id: string, ref: string) => call("DELETE /api/groups/:id/screens/:ref", { params: { id, ref } }),
 
   myScreens: () => call("GET /api/screens"),

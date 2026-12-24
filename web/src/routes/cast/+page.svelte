@@ -7,7 +7,7 @@
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/activity.ts";
   import { CAST_NAMESPACE, endCast, loadScript } from "#lib/cast.ts";
-  import { type CastState, LOOK, lookOf } from "#lib/cast-core.ts";
+  import { type CastState, LOOK, lookOf, shownScreen } from "#lib/cast-core.ts";
   import Chart from "#lib/components/Chart.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
   import { clock } from "#lib/format.ts";
@@ -95,7 +95,8 @@
       context.addCustomMessageListener(CAST_NAMESPACE, (e: { senderId?: string; data?: { type?: unknown; token?: unknown; locale?: unknown } }) => {
         const { type, token, locale } = e.data ?? {};
         if (type === "ask") {
-          const state: CastState = { type: "state", locale: lang.current, ...look, same: !!shown && token === shown };
+          const showing = shownScreen(view?.groupId, view?.ref);
+          const state: CastState = { type: "state", locale: lang.current, ...look, same: !!shown && token === shown, ...(showing && { showing }) };
           context.sendCustomMessage(CAST_NAMESPACE, e.senderId, state);
           return;
         }

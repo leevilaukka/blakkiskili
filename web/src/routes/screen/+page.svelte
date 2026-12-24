@@ -23,6 +23,8 @@
   import Icon from "#lib/components/Icon.svelte";
   import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import QrCode from "#lib/components/QrCode.svelte";
+  import ScreenQr from "#lib/components/ScreenQr.svelte";
+  import { showError } from "#lib/toasts.svelte.ts";
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { follow, type Live } from "#lib/live.ts";
@@ -566,7 +568,18 @@
         {/if}
       </div>
       {#if !embed}
-      <div class={presenting ? "hidden" : "flex flex-none gap-3"}>
+      <div class={presenting ? "hidden" : "flex flex-none flex-wrap items-center gap-3 max-[40rem]:flex-initial"}>
+        {#if view?.groupId && view.ref}
+          <!-- only for someone signed in here who may invite -->
+          <ScreenQr
+            class="flex min-w-0 items-center gap-2 text-secondary"
+            selectClass="w-auto min-w-0 max-w-[16rem]"
+            group={view.groupId}
+            screen={view.ref}
+            invite={view.invite}
+            onerror={(text) => text && showError(text)}
+          />
+        {/if}
         {#if view}
           <button class={themeButton} aria-expanded={panelOpen} aria-controls="embed-panel" onclick={() => (panelOpen = !panelOpen)}>{T.screen.obs}</button>
         {/if}

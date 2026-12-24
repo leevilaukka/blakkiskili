@@ -169,6 +169,8 @@ export interface Endpoints {
   "DELETE /api/groups/:id/invite": { res: Ok };
   /** `cast`: the link is for casting to a TV, and ends with the cast. */
   "POST /api/groups/:id/screens": { body: { hours: number; cast?: true; invite?: string }; res: { token: string; expiresAt: number } };
+  /** `invite`: the ref of the pikakutsu whose QR code the screen shows from now on; null: the group's page. */
+  "PATCH /api/groups/:id/screens/:ref": { body: { invite: string | null }; res: GroupView };
   "DELETE /api/groups/:id/screens/:ref": { res: Ok };
   "GET /api/screens": { res: { screens: ScreenLinkItem[] } };
   "POST /api/screens": { body: { hours: number }; res: { token: string; expiresAt: number } };

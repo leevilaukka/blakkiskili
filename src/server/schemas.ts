@@ -44,6 +44,8 @@ export const yearEventRequest = z.object({ event: oneOf<YearReviewEvent>(YEAR_RE
 export const codeRequest = z.object({ code: z.string().max(100) });
 export const screenOpenRequest = z.object({ token: z.string().max(200) });
 export const loginLinkRequest = z.object({ token: z.string().max(200) });
+/** `invite`: a pikakutsu's ref, or null for the group's page. */
+export const updateScreenRequest = z.object({ invite: z.string().max(64).nullable() });
 export const screenPresenceRequest = z.object({ screen: oneOf<ScreenPresence>(SCREEN_PRESENCES) });
 export const memberRoleRequest = z.object({ role: oneOf<AssignableRole>(ASSIGNABLE_ROLES) });
 /** `hours` null: until someone ends it. */

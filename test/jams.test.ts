@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { DAY_MS, HOUR_MS } from "../src/lib/units.ts";
 import { JAM_MAX_MS, MAX_JAMS_PER_GROUP, MAX_WEB_GROUP_MEMBERS } from "../src/services/groups.ts";
-import type { GroupView, JamPreview } from "../shared/api.ts";
+import type { GroupView, JamPreview, ScreenView } from "../shared/api.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
@@ -251,6 +251,47 @@ describe("jams", () => {
     if (other === "limit") throw new Error("limit");
     const mine = await w.start(w.alice);
     expect((await make({ invite: mine.ref }, w.carol, other.id)).status).toBe(404);
+  });
+
+  test("a screen's QR code changes while it is on, by those who may invite", async () => {
+    const w = world();
+    const jam = await w.start(w.alice);
+    const { token } = (await (await w.call("POST", `/api/groups/${w.group.id}/screens`, { cookie: w.cookieOf(w.alice), body: { hours: 24 } })).json()) as { token: string };
+    const headers = { authorization: `Bearer ${token}` };
+    const shown = async () => (await (await w.app(new Request(`${ORIGIN}/api/screen`, { headers }))).json()) as ScreenView;
+    const { ref } = await shown();
+    const change = (p: { id: string }, invite: unknown, link = ref) => w.call("PATCH", `/api/groups/${w.group.id}/screens/${link}`, { cookie: w.cookieOf(p), body: { invite } });
+    const listed = async (p: { id: string }) => ((await (await w.call("GET", `/api/groups/${w.group.id}`, { cookie: w.cookieOf(p) })).json()) as GroupView).screens[0]!;
+
+    // An open screen is sent the change.
+    const reader = (await w.app(new Request(`${ORIGIN}/api/screen/events`, { headers }))).body!.pipeThrough(new TextDecoderStream()).getReader();
+    const next = async (code: string) => {
+      for (let seen = ""; !seen.includes(code); ) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error("ended");
+        seen += value;
+      }
+    };
+    await next('"invite":null');
+    const res = await change(w.alice, jam.ref);
+    expect(((await res.json()) as GroupView).screens[0]!.invite).toBe(jam.ref);
+    await next(jam.code);
+    await reader.cancel();
+    expect((await shown()).invite).toBe(jam.code);
+
+    expect((await change(w.bob, null)).status).toBe(403); // an inviter, another's screen
+    w.services.groups.setRole(w.group.id, w.bob.id, "member");
+    expect((await change(w.bob, null)).status).toBe(403);
+    expect((await listed(w.bob)).invite).toBeNull(); // nor is a member told of the invite
+    expect((await change(w.carol, null)).status).toBe(404); // not in the group
+    expect((await change(w.alice, "0".repeat(16))).status).toBe(404); // no such invite
+    expect((await change(w.alice, 5)).status).toBe(400);
+    expect((await change(w.alice, jam.ref, "0".repeat(16))).status).toBe(404); // no such screen
+    expect((await shown()).invite).toBe(jam.code);
+
+    w.services.groups.setRole(w.group.id, w.bob.id, "admin");
+    expect((await change(w.bob, null)).status).toBe(200); // an admin, any screen
+    expect((await shown()).invite).toBeNull();
   });
 
   test("an event behind one address: more sign-ups for those with an invite that goes", async () => {

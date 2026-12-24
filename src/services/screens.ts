@@ -30,6 +30,8 @@ export type ScreenTarget = { groupId: string } | { accountId: string };
 export interface ScreenAccess {
   /** Hash of the token: names the screen's live channel and its cookie lookups. */
   hash: string;
+  /** The link's ScreenLink.ref; null for an Activity's token, which isn't a link anyone manages. */
+  ref: string | null;
   groupId: string | null;
   accountId: string | null;
   expiresAt: number;
@@ -43,6 +45,8 @@ export interface ScreenLink {
   createdBy: string;
   createdAt: number;
   expiresAt: number;
+  /** The pikakutsu chosen for it, which may have ended since. */
+  jamHash: string | null;
 }
 
 const REF_LENGTH = 16;
@@ -82,12 +86,12 @@ export class Screens {
     const row = this.deps.db
       .query("SELECT group_id, account_id, expires_at, jam_hash FROM screen_tokens WHERE token_hash = ? AND expires_at > ?")
       .get(hash, now) as { group_id: string | null; account_id: string | null; expires_at: number; jam_hash: string | null } | null;
-    if (row) return { hash, groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at, jamHash: row.jam_hash };
+    if (row) return { hash, ref: hash.slice(0, REF_LENGTH), groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at, jamHash: row.jam_hash };
     const activity = this.deps.db.query("SELECT group_id, expires_at FROM activity_screens WHERE token_hash = ? AND expires_at > ?").get(hash, now) as {
       group_id: string;
       expires_at: number;
     } | null;
-    return activity ? { hash, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at, jamHash: null } : null;
+    return activity ? { hash, ref: null, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at, jamHash: null } : null;
   }
 
   /**
@@ -135,9 +139,14 @@ export class Screens {
     const [column, id] = "groupId" in target ? ["group_id", target.groupId] : ["account_id", target.accountId];
     return (
       this.deps.db
-        .query(`SELECT token_hash, created_by, created_at, expires_at FROM screen_tokens WHERE ${column} = ? AND expires_at > ? ORDER BY created_at, rowid`)
-        .all(id, this.deps.now()) as { token_hash: string; created_by: string; created_at: number; expires_at: number }[]
-    ).map((r) => ({ ref: r.token_hash.slice(0, REF_LENGTH), createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at }));
+        .query(`SELECT token_hash, created_by, created_at, expires_at, jam_hash FROM screen_tokens WHERE ${column} = ? AND expires_at > ? ORDER BY created_at, rowid`)
+        .all(id, this.deps.now()) as { token_hash: string; created_by: string; created_at: number; expires_at: number; jam_hash: string | null }[]
+    ).map((r) => ({ ref: r.token_hash.slice(0, REF_LENGTH), createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at, jamHash: r.jam_hash }));
+  }
+
+  /** Changes whose QR code a group's screen shows: a pikakutsu's (Groups.jamHash), or with null the group's page. */
+  setJam(groupId: string, ref: string, jamHash: string | null): boolean {
+    return this.deps.db.query(`UPDATE screen_tokens SET jam_hash = ? WHERE group_id = ? AND substr(token_hash, 1, ${REF_LENGTH}) = ?`).run(jamHash, groupId, ref).changes > 0;
   }
 
   /** Revokes one link of the target by its ref. The open screens are told to stop. */

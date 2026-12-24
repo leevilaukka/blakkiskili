@@ -16,7 +16,7 @@
   import { forgetRecentGroups, noteGroup } from "#lib/recentgroups.ts";
   import DrinkNote from "#lib/components/DrinkNote.svelte";
   import JuoTab from "#lib/components/JuoTab.svelte";
-  import { rememberReturn, session } from "#lib/session.svelte.ts";
+  import { FRAME_KEY, rememberReturn, session } from "#lib/session.svelte.ts";
   import { logout } from "#lib/logout.ts";
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
@@ -64,7 +64,6 @@
   // The app's frame (header, tab bar) is drawn at once while the session loads, as an app's own
   // would, when this browser was signed in last time: a flag, nothing about the account. A cold
   // start otherwise showed only "Ladataan…" until /api/me answered.
-  const FRAME_KEY = "kili-frame";
   const lastFrame = (() => {
     try {
       return localStorage.getItem(FRAME_KEY); // "1", or "local" for a local account (its bar has no Minä)

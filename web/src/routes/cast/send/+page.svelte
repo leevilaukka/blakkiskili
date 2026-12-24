@@ -7,8 +7,10 @@
   import { onMount } from "svelte";
   import { api } from "#lib/api.ts";
   import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/cast.ts";
-  import { type CastMessage, type CastState, LOOK_KEYS, lookOf } from "#lib/cast-core.ts";
+  import { screenWith } from "#lib/activity.ts";
+  import { type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen } from "#lib/cast-core.ts";
   import Icon from "#lib/components/Icon.svelte";
+  import ScreenQr from "#lib/components/ScreenQr.svelte";
   import { fill, isLocale, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";
 
   const SDK = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
@@ -24,6 +26,8 @@
   /** The link was made for this cast: once cast, it is gone when the cast ends. */
   let once = false;
   let context: any;
+  /** The group's screen being cast (the token's, or what the TV says it shows): its QR code can be changed here. */
+  let showing = $state<ShownScreen | null>(null);
   // How the TV shows it. It has no account, so its language is sent too: this page's (the account's)
   // unless another is picked, which changes the TV only. This browser remembers the choices.
   const saved = savedChoices();
@@ -48,7 +52,13 @@
     once = hash.has("once");
     if (hash.has("qr")) look.qr = true; // chosen for this cast, so not remembered
     hasToken = !!token;
-    if (token) history.replaceState(history.state, "", location.pathname);
+    if (token) {
+      history.replaceState(history.state, "", location.pathname);
+      screenWith(token).then(
+        (v) => (showing = shownScreen(v.groupId, v.ref)),
+        () => {}, // casting says what is wrong
+      );
+    }
 
     const w = window as any;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,6 +110,7 @@
     if (once && status === "casting") {
       token = null;
       hasToken = false;
+      showing = null;
     }
     status = "ready";
     noteCast(false);
@@ -122,6 +133,7 @@
         if (isLocale(state.locale)) locale = state.locale;
         look = lookOf(state);
       }
+      if (!token) showing = shownScreen(state.showing?.group, state.showing?.screen);
       if (state.same) live(cast);
     });
     post(cast, { type: "ask", ...(token ? { token } : {}) }).catch(() => {});
@@ -194,6 +206,9 @@
       </span>
       <input type="checkbox" switch bind:checked={look[key]} onchange={changed} />
     </label>
+    {#if key === "qr" && look.qr && showing}
+      <ScreenQr class="grid grid-cols-[minmax(0,1fr)] gap-1.25" {...showing} onerror={(text) => (message = text)} note />
+    {/if}
   {/each}
 {/snippet}
 

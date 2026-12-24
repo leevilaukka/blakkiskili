@@ -7,7 +7,7 @@ import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
-import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest } from "../schemas.ts";
+import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import type { GroupJoinPreview, JamPreview, Locale } from "../../../shared/api.ts";
@@ -314,6 +314,22 @@ export function groupRoutes(api: Api): Routes {
 
     // Any member may stop a screen they made; a web group's owner or admin, or a Telegram group's admin, may stop any.
     "/api/groups/:group/screens/:ref": {
+      // The QR code a screen shows, while it is on. Showing an invite lets whoever sees the screen
+      // join, so only those who may invite choose it, on their own screens or (owner, admins) any.
+      PATCH: member(async (c, g) => {
+        if (!canInvite(g.role)) return fail(403, "not_inviter");
+        const ref = c.param("ref", /^[0-9a-f]{1,64}$/);
+        const link = screens.list({ groupId: g.id }).find((l) => l.ref === ref);
+        if (!ref || !link) return fail(404, "not_found");
+        if (!canManage(g.role) && link.createdBy !== c.user.id) return fail(403, "not_admin");
+        const data = await c.parse(updateScreenRequest);
+        if (!data) return fail(400, "bad_request");
+        const jamHash = data.invite === null ? null : groups.jamHash(g.id, data.invite);
+        if (data.invite !== null && !jamHash) return fail(404, "invite_ended");
+        screens.setJam(g.id, ref, jamHash);
+        services.bus.emit({ groupId: g.id }); // its screens and the members' open pages follow
+        return view(c, g);
+      }),
       DELETE: member(async (c, g) => {
         const ref = c.param("ref", /^[0-9a-f]{1,64}$/);
         const link = screens.list({ groupId: g.id }).find((l) => l.ref === ref);

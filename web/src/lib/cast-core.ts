@@ -24,6 +24,18 @@ export type CastMessage = ({ type: "screen"; token: string } & CastOptions) | ({
 export interface CastState extends Required<CastOptions> {
   type: "state";
   same: boolean;
+  /** The group's screen showing (ScreenView.groupId and .ref), so its QR code can be changed from there; left out for a person's. */
+  showing?: ShownScreen;
+}
+
+export interface ShownScreen {
+  group: string;
+  screen: string;
+}
+
+/** The group's screen a view, or the TV's answer, is of; null when there is none. */
+export function shownScreen(group: unknown, screen: unknown): ShownScreen | null {
+  return typeof group === "string" && group && typeof screen === "string" && screen ? { group, screen } : null;
 }
 
 /** The switches from a message or from storage: anything but true or false is the default. */
