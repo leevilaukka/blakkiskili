@@ -125,7 +125,7 @@ Delete `restore/` when done. It contains the whole database.
 
   Repeat the `cp` and `daemon-reload` when `deploy/systemd/` changes. Last runs: `journalctl -u kili-deploy -n 50`; next run: `systemctl list-timers kili-deploy`. Pause with `sudo systemctl stop kili-deploy.timer` (`start` to resume; it stays on across reboots unless `disable`d). The GHCR package must be public or `kili` logged in (`docker login ghcr.io`), as for `deploy.sh`.
 - **Telling users about an update:** add an entry to `src/announcements.ts` before deploying. Users see it once, privately, on their next interaction. With `push: true` it is sent within 5 minutes instead, by Telegram, else Discord DM, else Web Push.
-- **Dependencies:** run `bun audit` and `bun outdated` now and then, and before deploys.
+- **Dependencies:** run `bun audit` and `bun outdated` now and then, and before deploys. `web/package.json` has `overrides` for `unzipper`, `uuid` and `zod`: `exceljs` 4.4.0 and `@discord/embedded-app-sdk` 2.5.0 ask for versions with known vulnerabilities. Drop each once its parent asks for a fixed one. They only change what is installed: both parents ship bundles with copies of their own (the SDK has zod 3 inside), which only a new release of theirs updates.
 - **Who has access:** check `~/.ssh/authorized_keys` and the vault members when maintainers change, and remove people who have left.
 - **Retention:** accounts are deleted after 24 months of inactivity, and backups keep 7 daily, 4 weekly and 3 monthly snapshots. The privacy text promises "about 3 months" for backups. If you change the policy in `deploy/backup.sh`, update `src/strings.ts` too.
 
