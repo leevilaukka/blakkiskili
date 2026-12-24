@@ -5,6 +5,19 @@ export default messages(
   {
     title: "Etusivu",
     estimate: "Promilleja arviolta",
+    how: {
+      title: "Mistä arvio tulee?",
+      lead: "Promillet lasketaan painostasi, pituudestasi, sukupuolestasi ja merkitsemistäsi juomista.",
+      calibrated: "Mukana ovat myös omat alkometrilukemasi, koska käytät omaa kalibroitua mallia.",
+      rows: [
+        { label: "Milloin juoma merkitään?", text: "Kun avaat sen. Arvio olettaa, että juomasta on imeytynyt 99 % puolessa tunnissa." },
+        { label: "Mitä ”Selvä” tarkoittaa?", text: "Aikaa, jolloin arvio on laskenut nollaan, jos et juo enempää." },
+        { label: "Kuinka tarkka arvio on?", text: "Suuntaa antava. Noin 1,5 promillen jälkeen kaava alkaa heittää." },
+        { label: "Mikä on annos?", text: "12 g alkoholia, esimerkiksi 33 cl olutta (4,7 %) tai 12 cl viiniä." },
+      ],
+      driving: "Arvio ei kerro, oletko ajokunnossa. Älä aja, jos olet juonut.",
+      help: "Ohje",
+    },
     sober_at: "Selvä {when}",
     no_alcohol: "Ei alkoholia veressä",
     model: "Oma kalibroitu malli",
@@ -26,6 +39,19 @@ export default messages(
   {
     title: "Home",
     estimate: "Estimated permilles",
+    how: {
+      title: "Where does the estimate come from?",
+      lead: "Your permilles are calculated from your weight, height, sex and the drinks you log.",
+      calibrated: "Your own breathalyser readings count too, as you use your own calibrated model.",
+      rows: [
+        { label: "When should I log a drink?", text: "When you open it. The estimate assumes 99% of a drink is absorbed in half an hour." },
+        { label: "What does “Sober” mean?", text: "The time the estimate reaches zero, if you don't drink any more." },
+        { label: "How accurate is it?", text: "It's a rough guide. Above about 1.5‰ the formula starts to drift." },
+        { label: "What is a standard drink?", text: "12 g of alcohol, for example a 33 cl beer (4.7%) or 12 cl of wine." },
+      ],
+      driving: "The estimate doesn't tell whether you're fit to drive. Don't drive if you've been drinking.",
+      help: "Help",
+    },
     sober_at: "Sober {when}",
     no_alcohol: "No alcohol in your blood",
     model: "Your calibrated model",
@@ -47,6 +73,19 @@ export default messages(
   {
     title: "Startsida",
     estimate: "Uppskattad promille",
+    how: {
+      title: "Var kommer uppskattningen ifrån?",
+      lead: "Promillen räknas utifrån din vikt, din längd, ditt kön och de drycker du loggar.",
+      calibrated: "Dina egna alkometervärden räknas också med, eftersom du använder en egen kalibrerad modell.",
+      rows: [
+        { label: "När ska jag logga en dryck?", text: "När du öppnar den. Uppskattningen utgår från att 99 % av drycken har tagits upp på en halvtimme." },
+        { label: "Vad betyder ”Nykter”?", text: "Tiden då uppskattningen når noll, om du inte dricker mer." },
+        { label: "Hur exakt är uppskattningen?", text: "Den är ungefärlig. Över cirka 1,5 promille börjar formeln avvika." },
+        { label: "Vad är en portion?", text: "12 g alkohol, till exempel 33 cl öl (4,7 %) eller 12 cl vin." },
+      ],
+      driving: "Uppskattningen visar inte om du är körduglig. Kör inte om du har druckit.",
+      help: "Hjälp",
+    },
     sober_at: "Nykter {when}",
     no_alcohol: "Ingen alkohol i blodet",
     model: "Egen kalibrerad modell",
