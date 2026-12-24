@@ -174,11 +174,11 @@
       fresh = { kind: "screen", url: `${origin()}/screen#t=${r.token}` };
       view = await api.group(id);
     });
-  /** Makes a screen link and goes to send it to a display; the link is not shown. */
+  /** Makes a screen link and goes to send it to a display; the link is not shown, and ends with the cast. */
   const castNow = () =>
     run(async () => {
-      const r = await api.createGroupScreen(id, Number(hours));
-      location.assign(castPage(r.token)); // a full page load: only that page may load Google's SDK
+      const r = await api.createGroupScreen(id, Number(hours), true);
+      location.assign(castPage(r.token, true)); // a full page load: only that page may load Google's SDK
     });
   const revokeScreen = (ref: string) =>
     run(async () => {

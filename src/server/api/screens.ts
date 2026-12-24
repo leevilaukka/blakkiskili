@@ -26,7 +26,14 @@ export function screenRoutes({ services, views, live, cookies, pictures }: Api):
       }),
     },
 
-    "/api/screen": { GET: screen((_c, access) => json(views.screenView(access))) },
+    "/api/screen": {
+      GET: screen((_c, access) => {
+        screens.castSeen(access.hash); // a TV that polls; one with a stream is seen as it is sent to (live.ts)
+        return json(views.screenView(access));
+      }),
+      // The Cast receiver as it closes, and the sender's stop: ends a link casting made, no other.
+      DELETE: screen((_c, access) => (screens.endCast(access.hash) ? json({ ok: true }) : fail(404, "not_found"))),
+    },
     "/api/screen/events": { GET: screen((c, access) => live.stream(c, `s:${access.hash}`, access.hash)) },
     "/api/screen/photo": {
       GET: screen(async (_c, { groupId }) => {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { findPreset } from "../src/lib/catalog.ts";
 import { DAY_MS, HOUR_MS } from "../src/lib/units.ts";
 import { INVITE_TTL_MS, MAX_WEB_GROUP_MEMBERS, MAX_WEB_GROUPS_PER_OWNER, cleanGroupName } from "../src/services/groups.ts";
-import { MAX_SCREENS_PER_TARGET, SCREEN_MAX_TTL_MS } from "../src/services/screens.ts";
+import { CAST_IDLE_MS, MAX_SCREENS_PER_TARGET, SCREEN_MAX_TTL_MS } from "../src/services/screens.ts";
 import { setup, tg } from "./helpers.ts";
 
 function world() {
@@ -252,6 +252,34 @@ describe("screen links", () => {
     expect(services.screens.authenticate(a.token)).toBeNull();
     expect(services.screens.authenticate(b.token)).not.toBeNull();
     expect(services.screens.list({ groupId: g.id }).map((l) => l.ref)).toEqual([second!.ref]);
+  });
+
+  test("a link made by casting ends with its cast; one made to share never does", () => {
+    const { services, clock, alice } = world();
+    const g = services.groups.createWeb(alice.id, "x") as { id: string };
+    const make = (cast: boolean) => services.screens.authenticate((services.screens.create({ groupId: g.id }, alice.id, 7 * DAY_MS, { cast }) as { token: string }).token)!.hash;
+    const [shared, watched, idle, closed] = [make(false), make(true), make(true), make(true)];
+    const told: (string | undefined)[] = [];
+    services.bus.subscribe((c) => told.push(c.screenHash));
+
+    expect(services.screens.endCast(shared)).toBe(false);
+    expect(services.screens.endCast(closed)).toBe(true); // the TV closed
+    expect(services.screens.endCast(closed)).toBe(false);
+    // half an hour with a TV following one of them, asked about it far more often than it is written
+    for (let t = 0; t < 30 * 60; t += 15) {
+      clock.now += 15_000;
+      services.screens.castSeen(watched);
+      services.screens.castSeen(shared);
+      services.screens.endIdleCasts();
+    }
+    expect(told).toEqual([closed, idle]);
+    expect(services.screens.byHash(watched)).not.toBeNull();
+    clock.now += CAST_IDLE_MS + 60_000; // its TV lost power
+    expect(services.screens.endIdleCasts()).toBe(1);
+    expect(services.screens.byHash(watched)).toBeNull();
+    clock.now += DAY_MS;
+    expect(services.screens.endIdleCasts()).toBe(0);
+    expect(services.screens.byHash(shared)).not.toBeNull();
   });
 
   test("deleting the group or the creator removes the links", () => {

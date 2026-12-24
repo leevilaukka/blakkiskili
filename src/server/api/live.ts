@@ -64,6 +64,7 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
       }
       if (channel.startsWith("s:")) {
         const access = services.screens.byHash(channel.slice(2));
+        if (access) services.screens.castSeen(access.hash); // rendered at every tick while someone watches
         return access ? views.screenView(access) : null;
       }
       return null;

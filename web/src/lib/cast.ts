@@ -62,7 +62,18 @@ export async function canCast(): Promise<boolean> {
 
 /** The sender page without a screen to send: the controls of the cast that is on. */
 export const CAST_CONTROLS = "/cast/send";
-export const castPage = (token: string) => `${CAST_CONTROLS}#t=${token}`;
+/** `once`: the link was made for this cast and ends with it (the group page), so it can't be cast again. */
+export const castPage = (token: string, once = false) => `${CAST_CONTROLS}#t=${token}${once ? "&once=1" : ""}`;
+
+/**
+ * Tells the server the cast of `token` is over, which ends the link if casting made it (the server
+ * knows; it leaves any other alone). `keepalive`: the TV says so as its page goes away.
+ */
+export function endCast(token: string): void {
+  void fetch("/api/screen", { method: "DELETE", credentials: "omit", keepalive: true, headers: { authorization: `Bearer ${token}`, "x-kili": "1" } }).catch(() => {
+    // the server ends it by itself once no TV has followed it for a while
+  });
+}
 
 /** Adds one of Google's SDK scripts (they can't be self-hosted). */
 export function loadScript(src: string, onError: () => void, onLoad?: () => void): void {

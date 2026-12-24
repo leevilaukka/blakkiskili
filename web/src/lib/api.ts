@@ -213,7 +213,7 @@ const server = {
   prepareChartShare: (path: string) => request<{ id: string }>("POST", path),
   /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/download.ts). */
   downloadLink: (path: string) => request<{ url: string; fileName: string }>("POST", path),
-  createGroupScreen: (id: string, hours: number) => call("POST /api/groups/:id/screens", { params: { id }, body: { hours } }),
+  createGroupScreen: (id: string, hours: number, cast?: true) => call("POST /api/groups/:id/screens", { params: { id }, body: { hours, cast } }),
   revokeGroupScreen: (id: string, ref: string) => call("DELETE /api/groups/:id/screens/:ref", { params: { id, ref } }),
 
   myScreens: () => call("GET /api/screens"),

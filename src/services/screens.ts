@@ -4,13 +4,18 @@
 // (which deletes it, ending open screens within a second).
 
 import { randomBytes } from "node:crypto";
-import { DAY_MS, HOUR_MS } from "../lib/units.ts";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../lib/units.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 
 export const SCREEN_DEFAULT_TTL_MS = 24 * HOUR_MS;
 export const SCREEN_MAX_TTL_MS = 7 * DAY_MS;
 export const MAX_SCREENS_PER_TARGET = 5;
+/**
+ * A link made by casting (Google Cast) ends with the cast: the TV ends it when it closes, and one no
+ * TV has followed for this long is ended here (the TV lost its power, or none was ever picked).
+ */
+export const CAST_IDLE_MS = 15 * MINUTE_MS;
 /**
  * A Discord Activity's screen token lasts this long; the Activity asks for a new one (checking
  * again that the person is in it) before then. Short, since Discord doesn't tell us when someone
@@ -46,8 +51,11 @@ export class Screens {
     private readonly bus = new ChangeBus(),
   ) {}
 
-  /** A new link for the target, or "limit" when it already has the maximum number of live ones. */
-  create(target: ScreenTarget, createdBy: string, ttlMs = SCREEN_DEFAULT_TTL_MS): { token: string; expiresAt: number } | "limit" {
+  /**
+   * A new link for the target, or "limit" when it already has the maximum number of live ones.
+   * `cast`: made to be cast to a TV, never shown to the person, and gone with the cast (CAST_IDLE_MS).
+   */
+  create(target: ScreenTarget, createdBy: string, ttlMs = SCREEN_DEFAULT_TTL_MS, { cast = false } = {}): { token: string; expiresAt: number } | "limit" {
     const now = this.deps.now();
     const [column, id] = "groupId" in target ? ["group_id", target.groupId] : ["account_id", target.accountId];
     const live = this.deps.db.query(`SELECT count(*) AS n FROM screen_tokens WHERE ${column} = ? AND expires_at > ?`).get(id, now) as { n: number };
@@ -56,8 +64,8 @@ export class Screens {
     const token = randomBytes(24).toString("base64url");
     const expiresAt = now + ttl;
     this.deps.db
-      .query(`INSERT INTO screen_tokens (token_hash, ${column}, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`)
-      .run(this.deps.crypto.webTokenKey(token), id, createdBy, now, expiresAt);
+      .query(`INSERT INTO screen_tokens (token_hash, ${column}, created_by, created_at, expires_at, cast_seen_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(this.deps.crypto.webTokenKey(token), id, createdBy, now, expiresAt, cast ? now : null);
     return { token, expiresAt };
   }
 
@@ -142,6 +150,28 @@ export class Screens {
     this.deps.db.query("DELETE FROM screen_tokens WHERE token_hash = ?").run(hash);
     this.bus.emit({ screenHash: hash });
     return true;
+  }
+
+  /** A TV follows this screen now. Written at most once a minute, and only for a link made by casting. */
+  castSeen(hash: string): void {
+    const now = this.deps.now();
+    this.deps.db.query("UPDATE screen_tokens SET cast_seen_at = ? WHERE token_hash = ? AND cast_seen_at < ?").run(now, hash, now - MINUTE_MS);
+  }
+
+  /** The cast of this link is over: ends it if casting made it. A link someone made to share stays. */
+  endCast(hash: string): boolean {
+    if (this.deps.db.query("DELETE FROM screen_tokens WHERE token_hash = ? AND cast_seen_at IS NOT NULL").run(hash).changes === 0) return false;
+    this.bus.emit({ screenHash: hash });
+    return true;
+  }
+
+  /** Ends the links made by casting that no TV has followed for CAST_IDLE_MS. */
+  endIdleCasts(): number {
+    const idle = this.deps.db.query("DELETE FROM screen_tokens WHERE cast_seen_at < ? RETURNING token_hash").all(this.deps.now() - CAST_IDLE_MS) as {
+      token_hash: string;
+    }[];
+    for (const r of idle) this.bus.emit({ screenHash: r.token_hash });
+    return idle.length;
   }
 
   prune(): number {

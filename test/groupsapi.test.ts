@@ -407,6 +407,27 @@ describe("event screens", () => {
     expect((await w.call("GET", "/api/screen", { cookie: second.cookie })).status).toBe(401);
   });
 
+  test("the TV ends the link its cast was made with, and no other", async () => {
+    const w = world();
+    const { id } = await w.party();
+    const make = async (body: object) => (await w.json(await w.call("POST", `/api/groups/${id}/screens`, { as: w.alice, body }))).token as string;
+    const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+    const [cast, shared, odd] = [await make({ cast: true }), await make({}), await make({ cast: "yes" })];
+    const end = (token: string, headers: Record<string, string> = { origin: ORIGIN, "x-kili": "1" }) =>
+      w.app(new Request(`${ORIGIN}/api/screen`, { method: "DELETE", headers: { ...bearer(token), ...headers } }));
+    const works = async (token: string) => (await w.app(new Request(`${ORIGIN}/api/screen`, { headers: bearer(token) }))).status;
+
+    expect((await end(cast, { "x-kili": "1" })).status).toBe(403); // from another site
+    expect(await works(cast)).toBe(200);
+    expect((await end(cast)).status).toBe(200);
+    expect(await works(cast)).toBe(401);
+    for (const token of [shared, odd]) {
+      expect((await end(token)).status).toBe(404);
+      expect(await works(token)).toBe(200);
+    }
+    expect((await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).screens).toHaveLength(2);
+  });
+
   test("a member's links stop working when they leave or are removed; others' links stay", async () => {
     const w = world();
     const { id } = await w.party();

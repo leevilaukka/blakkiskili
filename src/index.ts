@@ -137,6 +137,16 @@ if (config.web.enabled) {
       if (n > 0) console.log(`Web: removed ${n} expired session(s), link(s), invite(s) or empty group(s)`);
     },
   });
+  // Not at once after a start: the TVs reconnect first.
+  jobs.push({
+    name: "ended casts",
+    everyMs: 60_000,
+    firstDelayMs: 180_000,
+    run: () => {
+      const n = services.screens.endIdleCasts();
+      if (n > 0) console.log(`Web: ended ${n} screen link(s) of casts that are over`);
+    },
+  });
 }
 if (config.inactivity.deleteAfterDays > 0) {
   jobs.push({

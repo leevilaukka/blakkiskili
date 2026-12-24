@@ -284,7 +284,8 @@ export function groupRoutes(api: Api): Routes {
     "/api/groups/:group/screens": {
       POST: member(async (c, g) => {
         if (!canMakeScreens(g.info.kind, g.role)) return fail(403, "not_inviter");
-        const made = screens.create({ groupId: g.id }, c.user.id, lifetime((await c.body())?.hours));
+        const body = await c.body();
+        const made = screens.create({ groupId: g.id }, c.user.id, lifetime(body?.hours), { cast: body?.cast === true });
         return made === "limit" ? fail(409, "too_many_screens") : json(made, 201);
       }),
     },

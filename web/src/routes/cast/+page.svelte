@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/activity.ts";
-  import { CAST_NAMESPACE, loadScript } from "#lib/cast.ts";
+  import { CAST_NAMESPACE, endCast, loadScript } from "#lib/cast.ts";
   import { type CastState, LOOK, lookOf } from "#lib/cast-core.ts";
   import Chart from "#lib/components/Chart.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
@@ -58,8 +58,15 @@
       closing = setTimeout(() => context?.stop(), ms);
     };
 
+    /** The cast is over, or shows another screen from now on: a link made for it goes too. */
+    const over = () => {
+      if (shown) endCast(shown);
+      shown = undefined;
+    };
+
     function show(token: string) {
       stopWatching?.();
+      over();
       clearTimeout(closing);
       shown = token;
       view = null;
@@ -97,6 +104,8 @@
         look = lookOf(e.data);
         if (screen && screen !== shown) show(screen);
       });
+      // stopped by a sender, the remote or another app, or by the timers here
+      context.addEventListener(framework.system.EventType.SHUTDOWN, over);
       const options = new framework.CastReceiverOptions();
       options.disableIdleTimeout = true; // no media plays, and the sender may leave
       options.skipPlayersLoad = true;

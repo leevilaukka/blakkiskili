@@ -165,7 +165,8 @@ export interface Endpoints {
   "POST /api/jam/join": { body: { code: string }; res: { id: string } };
   "POST /api/groups/:id/invite": { res: { code: string; expiresAt: number } };
   "DELETE /api/groups/:id/invite": { res: Ok };
-  "POST /api/groups/:id/screens": { body: { hours: number }; res: { token: string; expiresAt: number } };
+  /** `cast`: the link is for casting to a TV, and ends with the cast. */
+  "POST /api/groups/:id/screens": { body: { hours: number; cast?: true }; res: { token: string; expiresAt: number } };
   "DELETE /api/groups/:id/screens/:ref": { res: Ok };
   "GET /api/screens": { res: { screens: ScreenLinkItem[] } };
   "POST /api/screens": { body: { hours: number }; res: { token: string; expiresAt: number } };

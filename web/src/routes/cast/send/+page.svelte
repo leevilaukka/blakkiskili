@@ -6,7 +6,7 @@
   // so does the header's popup, which frames it (CastButton.svelte).
   import { onMount } from "svelte";
   import { api } from "#lib/api.ts";
-  import { CAST_NAMESPACE, loadScript, noteCast, saveChoices, savedChoices } from "#lib/cast.ts";
+  import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/cast.ts";
   import { type CastMessage, type CastState, LOOK_KEYS, lookOf } from "#lib/cast-core.ts";
   import Icon from "#lib/components/Icon.svelte";
   import { fill, isLocale, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";
@@ -21,6 +21,8 @@
   let busy = $state(false);
   let token: string | null = null;
   let hasToken = $state(false);
+  /** The link was made for this cast: once cast, it is gone when the cast ends. */
+  let once = false;
   let context: any;
   // How the TV shows it. It has no account, so its language is sent too: this page's (the account's)
   // unless another is picked, which changes the TV only. This browser remembers the choices.
@@ -41,7 +43,9 @@
 
   onMount(() => {
     // The token leaves the address bar before Google's script is loaded.
-    token = new URLSearchParams(location.hash.slice(1)).get("t");
+    const hash = new URLSearchParams(location.hash.slice(1));
+    token = hash.get("t");
+    once = hash.has("once");
     hasToken = !!token;
     if (token) history.replaceState(history.state, "", location.pathname);
 
@@ -92,6 +96,10 @@
   /** Nothing is cast (any more). */
   function off() {
     clearTimeout(joining);
+    if (once && status === "casting") {
+      token = null;
+      hasToken = false;
+    }
     status = "ready";
     noteCast(false);
   }
@@ -150,6 +158,7 @@
   }
 
   function stop() {
+    if (once && token) endCast(token); // the TV does too, unless it can't; before off() forgets the token
     context.endCurrentSession(true);
     off();
     dismiss();

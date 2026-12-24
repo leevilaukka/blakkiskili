@@ -712,6 +712,12 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE group_jams_new RENAME TO group_jams;
   CREATE INDEX group_jams_group ON group_jams (group_id);
   `,
+
+  /* 45: screen links made by casting to a TV */ `
+  -- Set for a link the group page made to cast it: when a TV last followed it, epoch ms (at first
+  -- when it was made). Such a link ends with its cast (services/screens.ts); NULL for all others.
+  ALTER TABLE screen_tokens ADD COLUMN cast_seen_at INTEGER;
+  `,
 ];
 
 /**

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { CAST_IDLE_MS } from "../src/services/screens.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { ChangeBus } from "../src/services/changebus.ts";
 import { Hub } from "../src/server/sse.ts";
@@ -296,6 +297,24 @@ describe("GET /api/events", () => {
     const later = (await events.next())!.data.permille;
     expect(later).toBe(0);
     await events.cancel();
+  });
+
+  test("a TV following a cast keeps its link; ending the cast ends the stream", async () => {
+    const { app, services, alice, clock } = world({ tickMs: 30, minGapMs: 10 });
+    const { token } = services.screens.create({ accountId: alice.id }, alice.id, undefined, { cast: true }) as { token: string };
+    const { hash } = services.screens.authenticate(token)!;
+    const tv = reader(await app(new Request(`${ORIGIN}/api/screen/events`, { headers: { authorization: `Bearer ${token}` } })));
+    await tv.next();
+    for (let i = 0; i < 4; i += 1) {
+      clock.now += CAST_IDLE_MS - 60_000;
+      while ((await tv.next())!.data.now !== clock.now); // sent at a tick after the clock moved
+      expect(services.screens.endIdleCasts()).toBe(0);
+    }
+    expect(services.screens.endCast(hash)).toBe(true);
+    let last = await tv.next();
+    while (last?.event === "update") last = await tv.next();
+    expect(last?.event).toBe("end");
+    await tv.cancel();
   });
 
   test("an account deleted while watching ends the stream", async () => {
