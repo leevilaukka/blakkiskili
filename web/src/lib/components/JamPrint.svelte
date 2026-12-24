@@ -47,7 +47,8 @@
     </fieldset>
     <label class="flex items-start gap-2.5">
       <input class="mt-1" type="checkbox" name="intro" bind:checked={intro} />
-      <span class="grid">{T.group.print_intro} <span class="text-sm text-secondary">{layout === "cards" ? T.group.print_intro_cards : T.group.print_intro_poster}</span></span>
+      <span class="grid">{T.group.print_intro} <span class="text-sm text-secondary">{layout === "cards" ? T.group.print_intro_cards : T.group.print_intro_poster}</span>
+        {#if intro && layout === "cards"}<span class="mt-1 text-sm text-secondary">{T.group.print_flip}</span>{/if}</span>
     </label>
     <label class="flex items-start gap-2.5">
       <input class="mt-1" type="checkbox" name="mono" bind:checked={mono} />

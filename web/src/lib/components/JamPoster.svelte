@@ -30,11 +30,13 @@
   }
   let { url, group, expiresAt, layout, locales, intro, mono, ondone }: Props = $props();
 
-  /** The texts in each language, with the invite's end as a date (paper outlives "tomorrow"). */
+  /** The texts in each language, with the invite's end as a date (paper outlives "tomorrow")
+   *  that never breaks across lines. */
   const texts = $derived(
     locales.map((locale) => {
       const t = AREAS.group[locale];
-      return { locale, scan: t.poster_scan, text: t.poster_text, intro: t.poster_intro, until: expiresAt === null ? "" : fill(t.poster_until, dateClock(expiresAt, locale)) };
+      const end = expiresAt === null ? null : dateClock(expiresAt, locale);
+      return { locale, scan: t.poster_scan, text: t.poster_text, intro: t.poster_intro, unfit: t.poster_unfit, until: end ? fill(t.poster_until, { ...end, day: end.day.replaceAll(" ", "\u00a0") }) : "" };
     }),
   );
   const several = $derived(locales.length > 1);
@@ -85,7 +87,7 @@
   {#if layout === "poster"}
     <!-- landscape: the name and texts on the left, the code on the right, over the red's edge as in portrait -->
     <div class="landscape:relative landscape:h-[209mm] landscape:w-[297mm] landscape:overflow-hidden">
-      <header class="bg-brand-4 px-[15mm] pt-[14mm] pb-[34mm] text-left text-white mono:border-b-[1mm] mono:border-black mono:bg-white mono:text-black landscape:h-[92mm] landscape:pr-[177mm] landscape:pb-0">
+      <header class={["bg-brand-4 px-[15mm] pt-[14mm] pb-[34mm] text-left text-white mono:border-b-[1mm] mono:border-black mono:bg-white mono:text-black landscape:pr-[177mm] landscape:pb-0", crowded ? "landscape:h-[82mm]" : "landscape:h-[92mm]"]}>
         <p class="m-0 flex items-center gap-[4mm] text-[8mm] leading-none font-bold">{@render logo("size-[16mm] rounded-[3mm]")} Bläkkiskili</p>
         <h1 class={["mt-[9mm] mb-0 leading-[1.1] tracking-tight wrap-anywhere", group.length > 18 ? "text-[11mm]" : "text-[17mm] landscape:text-[15mm]"]}>{group}</h1>
       </header>
@@ -93,7 +95,7 @@
       <div
         class={[
           "mx-auto -mt-[23mm] rounded-[5mm] border border-[#e4e4e7] bg-white mono:border-[0.5mm] mono:border-black p-[3mm] landscape:absolute landscape:top-[30mm] landscape:right-[15mm] landscape:m-0",
-          crowded ? "w-[102mm] landscape:w-[138mm]" : several ? "w-[118mm] landscape:w-[150mm]" : "w-[135mm] landscape:w-[150mm]",
+          crowded ? "w-[102mm] landscape:w-[138mm]" : several ? "w-[114mm] landscape:w-[150mm]" : "w-[135mm] landscape:w-[150mm]",
         ]}
       >
         <QrCode text={url} label={T.group.jam_qr} goat />
@@ -102,17 +104,31 @@
         {#each texts as t (t.locale)}
           <div lang={t.locale} class={crowded ? "mt-[4mm]" : several ? "mt-[6mm]" : "mt-[9mm]"}>
             <p class={["m-0 leading-tight font-bold", crowded ? "text-[6mm]" : several ? "text-[7mm]" : "text-[8.5mm]"]}>{t.scan}</p>
-            <p
+            <!-- one thing on each line: run together, they were a block nobody reads -->
+            <div
               class={[
-                "mx-auto mb-0 text-[#52525b] mono:text-black",
-                crowded ? "mt-[1mm] max-w-[180mm] text-[3.7mm] leading-snug" : several ? "mt-[1.5mm] max-w-[180mm] text-[4.2mm] leading-snug" : "mt-[3mm] max-w-[150mm] text-[5mm] leading-normal",
+                "mx-auto grid text-balance text-[#52525b] mono:text-black",
+                crowded ? "mt-[1mm] max-w-[180mm] text-[3.7mm] leading-snug" : several ? "mt-[1.5mm] max-w-[180mm] gap-[0.5mm] text-[4.2mm] leading-snug" : "mt-[3mm] max-w-[160mm] gap-[2mm] text-[5mm] leading-snug",
               ]}
             >
-              {#if intro}{t.intro}{" "}{/if}{t.text} {t.until}
-            </p>
+              {#if intro}
+                <p class="m-0">{t.intro}</p>
+                <p class="m-0">{t.unfit}</p>
+              {/if}
+              <p class="m-0">{t.text}</p>
+              {#if t.until}<p class="m-0 font-bold text-[#18181b] mono:text-black">{t.until}</p>{/if}
+            </div>
           </div>
         {/each}
-        <p class={["mb-0 text-[4.5mm] text-[#52525b] mono:text-black", crowded ? "mt-[4mm]" : several ? "mt-[6mm]" : "mt-[9mm]"]}>{host}</p>
+        <!-- crowded in landscape: under the code, where there is room -->
+        <p
+          class={[
+            "mb-0 text-[4.5mm] text-[#52525b] mono:text-black",
+            crowded ? "mt-[4mm] landscape:absolute landscape:top-[172mm] landscape:right-[15mm] landscape:mt-0 landscape:w-[138mm] landscape:text-center" : several ? "mt-[6mm]" : "mt-[7mm]",
+          ]}
+        >
+          {host}
+        </p>
       </div>
     </div>
   {:else}
@@ -150,7 +166,10 @@
           <section data-back class="flex flex-col items-center justify-center overflow-hidden px-[8mm] py-[6mm] text-center">
             <p class="m-0 flex items-center gap-[2mm] text-[5mm] leading-none font-bold text-brand-4 mono:text-black">{@render logo("size-[9mm] rounded-[1.5mm]")} Bläkkiskili</p>
             {#each texts as t (t.locale)}
-              <p lang={t.locale} class={["mb-0 leading-snug", several ? "mt-[2mm] text-[3mm]" : "mt-[4mm] text-[4mm]"]}>{t.intro}</p>
+              <div lang={t.locale} class={["grid leading-snug text-balance", several ? "mt-[2mm] text-[3mm]" : "mt-[4mm] gap-[2mm] text-[4mm]"]}>
+                <p class="m-0">{t.intro}</p>
+                <p class="m-0 text-[#52525b] mono:text-black">{t.unfit}</p>
+              </div>
             {/each}
             <p class={["mb-0 text-[3mm] leading-none text-[#52525b] mono:text-black", several ? "mt-[2.5mm]" : "mt-[4mm]"]}>{host}</p>
           </section>
