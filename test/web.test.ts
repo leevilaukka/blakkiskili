@@ -859,6 +859,59 @@ describe("API: logbook", () => {
     expect(seen).toEqual([...ids].reverse());
   });
 
+  test("each night comes whole, whatever part of it matches or is on the page", async () => {
+    const { call, services, clock, alice, bob, cookieOf } = world();
+    const cookie = cookieOf(alice.id);
+    const t0 = clock.now - 10 * 24 * HOUR_MS;
+    const mg = findPreset("b50")!.mg;
+    // One night whose beers are 7 h apart, with a cider between them, and a night two days later.
+    const first = services.drinks.add(alice.id, mg, "Karhu", { at: t0, kcal: 200 });
+    services.drinks.add(alice.id, mg, "Siideri", { at: t0 + 4 * HOUR_MS });
+    const last = services.drinks.add(alice.id, mg, "Karhu", { at: t0 + 7 * HOUR_MS, kcal: 200 });
+    const later = services.drinks.add(alice.id, mg, "Karhu", { at: t0 + 48 * HOUR_MS, kcal: 200 });
+    services.drinks.add(bob.id, mg, "Karhu", { at: t0 + HOUR_MS });
+    const get = async (q: string) => (await (await call("GET", `/api/drinks${q}`, { cookie })).json()) as any;
+
+    const night = { start: first.createdAt, end: last.createdAt, count: 3, kcal: 400 };
+    const searched = await get("?q=karhu");
+    expect(searched.drinks).toHaveLength(3);
+    expect(searched.nights).toHaveLength(2);
+    expect(searched.nights[0]).toMatchObject({ start: later.createdAt, end: later.createdAt, count: 1 });
+    expect(searched.nights[1]).toMatchObject(night);
+    // cut by the range, and by the page
+    expect((await get(`?from=${last.createdAt}&to=${last.createdAt + 1}`)).nights).toEqual([searched.nights[1]]);
+    expect((await get("?limit=2")).nights).toEqual(searched.nights);
+    expect((await get("?q=nothing")).nights).toEqual([]);
+    // the peak is the one its curve shows
+    for (const n of searched.nights) {
+      const chart = (await (await call("GET", `/api/drinks/chart?from=${n.start}&to=${n.end}`, { cookie })).json()) as any;
+      expect(n.peak).toBeGreaterThan(0);
+      expect(n.peak).toBe(chart.lines[0].peak);
+    }
+  });
+
+  test("a drink moves to another time, never ahead of the clock, and only your own", async () => {
+    const { call, services, clock, alice, bob, cookieOf } = world();
+    const cookie = cookieOf(alice.id);
+    const mine = services.drinks.add(alice.id, 10_000, "a", { at: clock.now - HOUR_MS, kcal: 5 });
+    const twin = services.drinks.add(alice.id, 10_000, "a", { at: clock.now - 2 * HOUR_MS });
+    const bobs = services.drinks.add(bob.id, 10_000, "c", { at: clock.now });
+    const move = (id: number, body: unknown) => call("PATCH", `/api/drinks/${id}`, { cookie, body });
+
+    const at = clock.now - 30 * 24 * HOUR_MS; // further back than a new drink may be dated
+    expect(await (await move(mine.id, { at })).json()).toMatchObject({ id: mine.id, description: "a", kcal: 5, createdAt: at });
+    expect(services.drinks.get(alice.id, mine.id)!.createdAt).toBe(at);
+    expect((await move(mine.id, { at })).status).toBe(200); // where it is already
+    // onto an identical drink: a millisecond past it
+    expect(await (await move(mine.id, { at: twin.createdAt })).json()).toMatchObject({ createdAt: twin.createdAt + 1 });
+
+    for (const bad of [clock.now + 2 * MINUTE_MS, 0, -1, 1.5, "1", null]) expect((await move(mine.id, { at: bad })).status).toBe(422);
+    expect((await move(mine.id, [])).status).toBe(400);
+    expect((await move(bobs.id, { at })).status).toBe(404);
+    expect(services.drinks.get(bob.id, bobs.id)!.createdAt).toBe(clock.now);
+    expect((await call("PATCH", `/api/drinks/${mine.id}`, { body: { at } })).status).toBe(401);
+  });
+
   test("a past session's curve has no forecast and ends at the last drink's burn-off", async () => {
     const { call, services, clock, alice, cookieOf } = world();
     const cookie = cookieOf(alice.id);

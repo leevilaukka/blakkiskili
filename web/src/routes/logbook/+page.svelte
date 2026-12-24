@@ -11,20 +11,21 @@
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import type { ChartData, DrinkItem, DrinkLog, FavoriteItem, HangoverRating } from "#shared/api.ts";
+  import type { ChartData, DrinkItem, DrinkLog, DrinkNight, FavoriteItem, HangoverRating } from "#shared/api.ts";
   import { ASK_AFTER_MS, nightOf, RECENT_DAYS } from "#core/hangover.ts";
   import { DAY_MS } from "#core/units.ts";
   import { FACES, RATINGS } from "#lib/mornings.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import { clock, decimal1 } from "#lib/format.ts";
+  import { clock, decimal1, permille } from "#lib/format.ts";
+  import { dayAndTime } from "#lib/fidate.ts";
   import Chart from "#lib/components/Chart.svelte";
   import { favoriteOf } from "#lib/favorites.ts";
   import { haptic } from "#lib/miniapp.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { replay, sparkle } from "#lib/sparkle.ts";
   import Icon from "#lib/components/Icon.svelte";
-  import Stat from "#lib/components/Stat.svelte";
+  import CountTo from "#lib/components/CountTo.svelte";
   import Sheet from "#lib/components/Sheet.svelte";
   import { pendingNote, settleNote, showNote } from "#lib/drinknote.svelte.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
@@ -38,10 +39,8 @@
 
   const RANGE_IDS = ["7", "30", "365", "all", "custom"] as const;
   type Range = (typeof RANGE_IDS)[number];
-  const RANGES = $derived(RANGE_IDS.map((id) => ({ id, label: T.logbook.ranges[id] })));
+  const RANGES = $derived(RANGE_IDS.map((id) => ({ id, label: T.logbook.ranges[id], short: T.logbook.ranges_short[id] })));
   const DEFAULT_RANGE: Range = "30"; // also logbookDefault in #lib/prefetch.ts
-  /** A pause this long starts a new session, as on the front page (SESSION_GAP_MS). */
-  const SESSION_GAP_MS = 6 * 3_600_000;
   /** The server's page of drinks (LOG_PAGE in src/server/api/drinks.ts). */
   const PAGE = 100;
 
@@ -90,6 +89,26 @@
   // A first visit fades the page in when it arrives; a kept one is there from the start.
   const kept = start !== undefined;
   let drinks = $state<DrinkItem[]>(start?.drinks ?? []);
+  // The nights the drinks belong to, whole (DrinkLog.nights). `key` stays with a night when a drink
+  // at its edge goes or comes, so its card and open curve stay too.
+  type Night = DrinkNight & { key: number };
+  let nights = $state<Night[]>(untrack(() => keyed(start?.nights ?? [], [])));
+  function keyed(fresh: readonly DrinkNight[], before: readonly Night[]): Night[] {
+    const used = new Set<number>();
+    const was = fresh.map((n) => {
+      const same = before.find((b) => !used.has(b.key) && b.start <= n.end && n.start <= b.end);
+      if (same) used.add(same.key);
+      return same?.key;
+    });
+    return fresh.map((n, i) => {
+      let key = was[i] ?? n.start;
+      if (was[i] === undefined) while (used.has(key)) key += 1;
+      used.add(key);
+      return { ...n, key };
+    });
+  }
+  /** Pages in a row: a night that goes on to the next page is on both. */
+  const joined = (a: readonly DrinkNight[], b: readonly DrinkNight[]) => [...a, ...b.filter((n) => !a.some((x) => x.start === n.start))];
   let totals = $state<DrinkLog["totals"] | null>(start?.totals ?? null);
   let next = $state<string | null>(start?.next ?? null);
   // A kept page is laid out whole once, so the sessions above the restored place have their real
@@ -107,9 +126,12 @@
   let generation = 0;
   function show(log: DrinkLog) {
     drinks = log.drinks;
+    nights = keyed(log.nights, untrack(() => nights));
     totals = log.totals;
     next = log.next;
   }
+  /** Keeps what is on the page as the filter's answer. */
+  const keepShown = (f: Exclude<typeof filter, string>) => keep(keyOf(f), { drinks: $state.snapshot(drinks), nights: $state.snapshot(nights), totals: $state.snapshot(totals), next });
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function setParams(changes: Record<string, string | undefined>) {
@@ -144,7 +166,7 @@
     // the server caps the limit
     while (log.next && log.drinks.length < count) {
       const rest = await api.drinks({ ...f, before: log.next, limit: count - log.drinks.length });
-      log = { ...rest, drinks: [...log.drinks, ...rest.drinks] };
+      log = { ...rest, drinks: [...log.drinks, ...rest.drinks], nights: joined(log.nights, rest.nights) };
     }
     return log;
   }
@@ -155,6 +177,7 @@
     if (typeof f === "string") {
       error = f;
       drinks = [];
+      nights = [];
       totals = null;
       next = null;
       return;
@@ -196,9 +219,10 @@
       const log = await api.drinks({ ...f, before: next });
       if (mine !== generation) return;
       drinks = [...drinks, ...log.drinks];
+      nights = keyed(joined(nights, log.nights), nights);
       totals = log.totals;
       next = log.next;
-      keep(keyOf(f), { drinks: $state.snapshot(drinks), totals: log.totals, next });
+      keepShown(f);
     } catch (e) {
       if (mine === generation) error = errorText(e);
     } finally {
@@ -233,7 +257,8 @@
       if (r.result === "added") {
         haptic("success");
         await tick(); // its star is the filled one now
-        const star = row?.querySelector("[data-star] svg") ?? null;
+        // the row's button, or on a touch screen the star by the name
+        const star = [...(row?.querySelectorAll("[data-star] svg") ?? [])].find((x) => x.getClientRects().length > 0) ?? null;
         replay(star, "animate-pop");
         if (star) sparkle(star);
       }
@@ -284,7 +309,7 @@
 
   /** A swipe's Poista was asked already (the row had to be opened on it first). */
   async function remove(d: DrinkItem, asked = false) {
-    if (!asked && !(await ask({ text: fill(T.logbook.delete_ask, { drink: d.description, when: fill(T.logbook.when, { date: dateLabel(d.createdAt), time: clock(d.createdAt) }) }), ok: T.logbook.delete, danger: true }))) return;
+    if (!asked && !(await ask({ text: fill(T.logbook.delete_ask, { drink: d.description, when: whenLabel(d.createdAt) }), ok: T.logbook.delete, danger: true }))) return;
     haptic("light");
     busy = true;
     removing = d.id;
@@ -293,11 +318,9 @@
     drinks = drinks.filter((x) => x.id !== d.id);
     try {
       await api.remove(d.id);
-      // The totals cover more than the loaded pages; ask for them again.
-      if (typeof filter !== "string") {
-        totals = (await api.drinks({ ...filter, limit: 1 })).totals;
-        keep(keyOf(filter), { drinks: $state.snapshot(drinks), totals, next });
-      }
+      // The totals, the night's numbers and its curve are the server's; ask for them again.
+      if (typeof filter !== "string") keepShown(filter);
+      await load(filter);
     } catch (e) {
       if (at >= 0 && !drinks.some((x) => x.id === d.id)) drinks = [...drinks.slice(0, at), d, ...drinks.slice(at)];
       error = errorText(e);
@@ -307,33 +330,71 @@
     }
   }
 
-  interface Session {
-    key: number;
-    start: number;
-    end: number;
-    drinks: DrinkItem[]; // oldest first
-    standardDrinks: number;
-    kcal: number;
-    unknownKcal: number;
+  // Another time for a drink (the menu's Muuta aikaa), in a sheet of its own.
+  let moving = $state<DrinkItem | null>(null);
+  let movingLast: DrinkItem | null = null;
+  const movingShown = $derived(moving ? (movingLast = moving) : movingLast);
+  let moveDay = $state("");
+  let moveClock = $state("");
+  let moveError = $state("");
+  let moveForm = $state<HTMLFormElement>();
+
+  function startMove(d: DrinkItem) {
+    menu = null;
+    ({ day: moveDay, time: moveClock } = dayAndTime(d.createdAt));
+    moveError = "";
+    moving = d;
   }
 
-  // Newest session first, each one's drinks in the order they were drunk.
+  async function move(e: SubmitEvent) {
+    e.preventDefault();
+    const d = moving;
+    if (!d || busy) return;
+    const was = dayAndTime(d.createdAt);
+    // a field that couldn't be read keeps its old value: don't save that as if it were typed
+    const unread = moveForm?.querySelector('[aria-invalid="true"]');
+    const at = !unread && moveDay && moveClock ? new Date(`${moveDay}T${moveClock}`).getTime() : NaN;
+    if (Number.isNaN(at) || at > Date.now()) return void (moveError = T.logbook.move_invalid);
+    if (moveDay === was.day && moveClock === was.time) return void (moving = null);
+    busy = true;
+    moveError = "";
+    try {
+      const moved = await api.moveDrink(d.id, at);
+      moving = null;
+      haptic("success");
+      showNote(fill(T.logbook.moved, { drink: moved.description, when: whenLabel(moved.createdAt) }));
+      window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "logbook" }));
+      await load(filter);
+    } catch (err) {
+      haptic("error");
+      moveError = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  interface Session extends Night {
+    /** Of its drinks, those the filter matches and the page has so far, oldest first. */
+    drinks: DrinkItem[];
+  }
+
+  // Newest night first, each one's drinks in the order they were drunk. One whose shown drinks are all gone goes too.
   const sessions = $derived.by(() => {
     const out: Session[] = [];
-    let cur: Session | undefined;
-    for (const d of drinks) {
-      if (!cur || cur.start - d.createdAt > SESSION_GAP_MS) {
-        cur = { key: d.id, start: d.createdAt, end: d.createdAt, drinks: [], standardDrinks: 0, kcal: 0, unknownKcal: 0 };
-        out.push(cur);
-      }
-      cur.drinks.unshift(d);
-      cur.start = d.createdAt;
-      cur.standardDrinks += d.standardDrinks;
-      if (d.kcal === null) cur.unknownKcal += 1;
-      else cur.kcal += d.kcal;
+    let i = 0;
+    for (const n of nights) {
+      const own: DrinkItem[] = [];
+      while (i < drinks.length && drinks[i]!.createdAt > n.end) i += 1;
+      while (i < drinks.length && drinks[i]!.createdAt >= n.start) own.unshift(drinks[i++]!);
+      if (own.length) out.push({ ...n, drinks: own });
     }
     return out;
   });
+
+  // Headings for the months, where the chosen time may hold many of them.
+  const monthOf = (ms: number) => new Date(ms).getFullYear() * 12 + new Date(ms).getMonth();
+  const byMonth = $derived(range !== "7" && range !== "30" && sessions.length > 0 && monthOf(sessions[0]!.start) !== monthOf(sessions.at(-1)!.start));
+  const monthLabel = (ms: number) => new Date(ms).toLocaleDateString(intlLocale(), { month: "long", year: "numeric" });
 
   // The mornings after (/hangovers): a night's latest session says how its morning felt, or asks once
   // its last drink is 6 h old (and the night is within the last 30 days); a tap opens the faces.
@@ -384,25 +445,29 @@
     }
   }
 
-  // A session's curve is fetched when its "Promillekäyrä" is opened, and kept while the page lives.
-  // `null` is a failed fetch (shown as a message); a drink added or removed elsewhere is not
-  // reflected until the page is reloaded.
-  let charts = $state<Record<number, ChartData | null | "loading">>({});
+  // A session's curve is fetched when its "Promillekäyrä" is opened, and kept while the page lives;
+  // an open one is fetched again when its night changes (a drink deleted, moved or added), the old
+  // one staying in its place meanwhile. `null` is a failed fetch (shown as a message).
+  let charts = $state<Record<number, { of: string; data: ChartData | null | "loading" }>>({});
   let opened = $state<Record<number, boolean>>({});
+  const chartOf = (s: Session) => [s.start, s.end, s.count, s.standardDrinks, s.peak].join();
   function toggleChart(s: Session) {
     opened[s.key] = !opened[s.key];
-    void openChart(s, opened[s.key]!);
+    if (opened[s.key] && charts[s.key]?.data === null) delete charts[s.key]; // failed: tried again
   }
-  async function openChart(s: Session, open: boolean) {
-    if (!open || (charts[s.key] !== undefined && charts[s.key] !== null)) return;
-    charts[s.key] = "loading";
-    try {
-      charts[s.key] = await api.sessionChart(s.start, s.end);
-    } catch {
-      charts[s.key] = null;
-    }
+  $effect(() => {
+    for (const s of sessions) if (opened[s.key]) untrack(() => void loadChart(s));
+  });
+  async function loadChart({ key, start, end, ...rest }: Session) {
+    const of = chartOf({ key, start, end, ...rest });
+    const old = charts[key];
+    if (old?.of === of) return;
+    charts[key] = { of, data: old?.data ?? "loading" };
+    const data = await api.sessionChart(start, end).catch(() => null);
+    if (charts[key]?.of === of) charts[key] = { of, data };
   }
 
+  const whenLabel = (ms: number) => fill(T.logbook.when, { date: dateLabel(ms), time: clock(ms) });
   function dateLabel(ms: number) {
     const d = new Date(ms);
     const sameYear = d.getFullYear() === new Date().getFullYear();
@@ -412,20 +477,30 @@
 
 <svelte:head><title>{T.logbook.title} · Bläkkiskili</title></svelte:head>
 
+{#snippet total(label: string, value: number, format: (n: number) => string)}
+  <!-- the number over its word; the word first for a screen reader's list -->
+  <div class="flex min-w-0 flex-col-reverse px-1 text-center">
+    <dt class="text-xs text-secondary">{label}</dt>
+    <dd class="m-0 text-xl leading-tight font-bold whitespace-nowrap tabular-nums">
+      <span class="sr-only">{format(value)}</span><span aria-hidden="true"><CountTo {value} {format} /></span>
+    </dd>
+  </div>
+{/snippet}
+
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
     <div class="page-top"><span class="page-red" aria-hidden="true"></span>
       <h1 use:largeTitle={T.logbook.heading}>{T.logbook.heading}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-white/80">{T.logbook.intro}</p>
     </div>
 
     <section class="card card-panel grid gap-3" aria-label={T.logbook.filters}>
-      <div class="flex flex-wrap gap-1.5" role="group" aria-label={T.logbook.range}>
+      <div class="flex gap-1.5" role="group" aria-label={T.logbook.range}>
         {#each RANGES as r (r.id)}
           <button
-            class="btn btn-sm aria-pressed:border-brand-4 aria-pressed:bg-brand-4 aria-pressed:font-bold aria-pressed:text-white"
+            class="btn btn-sm min-w-0 flex-auto px-1 whitespace-nowrap aria-pressed:border-brand-4 aria-pressed:bg-brand-4 aria-pressed:font-bold aria-pressed:text-white"
             aria-pressed={range === r.id}
-            onclick={() => chooseRange(r.id)}>{r.label}</button
+            aria-label={r.label}
+            onclick={() => chooseRange(r.id)}>{r.short}</button
           >
         {/each}
       </div>
@@ -447,32 +522,47 @@
     </section>
 
     {#if error}<ErrorToast message={error} />{/if}
-    {#if notice}<p class="notice" role="status"><Icon name="check" /> <span>{notice}</span></p>{/if}
+    {#if notice}<p class="notice mt-3" role="status"><Icon name="check" /> <span>{notice}</span></p>{/if}
 
     {#if totals}
-      <div class={["my-4 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5", !kept && "animate-fade-in"]} aria-live="polite">
-        <Stat label={T.logbook.drinks} value={totals.count} format={whole} />
-        <Stat label={T.logbook.standard_drinks} value={totals.standardDrinks} format={decimal1} sub={totals.sessions > 1 ? fill(T.logbook.per_session, { n: decimal1(totals.standardDrinks / totals.sessions) }) : undefined} />
-        <Stat label={T.logbook.sessions} value={totals.sessions} format={whole} />
-        <Stat label={T.logbook.energy} value={totals.kcal} format={whole} unit="kcal" sub={totals.unknownKcal ? fill(T.logbook.unknown_kcal, { n: totals.unknownKcal }) : undefined} />
-      </div>
+      {@const notes = [
+        totals.sessions > 1 && fill(T.logbook.per_session, { n: decimal1(totals.standardDrinks / totals.sessions) }),
+        totals.unknownKcal > 0 && T.logbook.unknown_kcal(totals.unknownKcal),
+      ].filter(Boolean)}
+      <!-- one low card, so the first night shows on a phone without scrolling -->
+      <section class={["card my-3 px-2 py-3", !kept && "animate-fade-in"]} aria-label={T.logbook.totals} aria-live="polite">
+        <dl class="m-0 grid grid-cols-4 divide-x divide-line-soft">
+          {@render total(T.logbook.total_drinks(totals.count), totals.count, whole)}
+          {@render total(T.logbook.total_standard, totals.standardDrinks, decimal1)}
+          {@render total(T.logbook.total_sessions(totals.sessions), totals.sessions, whole)}
+          {@render total("kcal", totals.kcal, whole)}
+        </dl>
+        {#if notes.length}<p class="m-0 mt-2 px-2 text-center text-xs text-muted">{notes.join(" · ")}</p>{/if}
+      </section>
     {/if}
 
     <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]}>
-      {#each sessions as s (s.key)}
+      {#each sessions as s, i (s.key)}
         {@const night = mornings.get(s.key)}
+        {#if byMonth && (i === 0 || monthOf(sessions[i - 1]!.start) !== monthOf(s.start))}
+          <h2 class={["text-lg first-letter:uppercase", i > 0 && "mt-3"]}>{monthLabel(s.start)}</h2>
+        {/if}
         <!-- a session whose only drink was deleted folds away whole -->
         <!-- content-visibility: a session off screen isn't laid out or painted until it nears the
              view, so years of drinks scroll smoothly; its height is guessed until first drawn, then remembered -->
         <section class={["card px-4 pt-3 pb-0 [contain-intrinsic-size:auto_16rem]", skipOffscreen && "[content-visibility:auto]", !kept && "animate-fade-in"]} aria-labelledby="s{s.key}" out:slide={{ duration: foldMs(s.drinks.length === 1 ? s.drinks[0]!.id : -1) }}>
           <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1.5">
-            <h2 class="text-lg first-letter:uppercase" id="s{s.key}">
+            <svelte:element this={byMonth ? "h3" : "h2"} class="text-lg first-letter:uppercase" id="s{s.key}">
               {dateLabel(s.start)}
               <span class="ml-1.5 font-medium text-secondary tabular-nums">{fill(T.logbook.at, { time: clock(s.start) + (s.end !== s.start ? `–${clock(s.end)}` : "") })}</span>
-            </h2>
-            <span class="whitespace-nowrap text-secondary tabular-nums">
-              {[T.logbook.count(s.drinks.length), fill(T.logbook.std_short, { n: decimal1(s.standardDrinks) }), s.kcal ? `${s.kcal} kcal` : ""].filter(Boolean).join(" · ")}
+            </svelte:element>
+            <!-- the whole night's, whatever part of it is listed -->
+            <span class="text-secondary tabular-nums">
+              {[T.logbook.count(s.count), fill(T.logbook.std_short, { n: decimal1(s.standardDrinks) }), s.kcal ? `${s.kcal} kcal` : "", s.peak ? fill(T.logbook.peak, { n: permille(s.peak) }) : ""].filter(Boolean).join(" · ")}
             </span>
+            {#if s.drinks.length < s.count}
+              <span class="w-full text-sm text-muted tabular-nums">{fill(T.logbook.part, { n: s.drinks.length, all: s.count })}</span>
+            {/if}
           </header>
           <ul>
             {#each s.drinks as d (d.id)}
@@ -480,12 +570,15 @@
               <!-- edge to edge of the card, so what a swipe uncovers fills the width -->
               <li class="-mx-4" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
                 <SwipeRow starred={!!pinned} disabled={busy} deleteLabel={fill(T.logbook.delete_drink, { drink: d.description })} onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)} onmenu={() => (menu = d)}>
-                <div data-drink={d.id} class="grid grid-cols-[3rem_1fr_auto_auto_auto] items-center gap-2.5 border-t border-line-soft py-1.5">
-                <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
-                <span class="wrap-anywhere">{d.description}</span>
+                <div data-drink={d.id} class="flex items-center gap-2.5 border-t border-line-soft py-1.5">
+                <span class="w-12 shrink-0 whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
+                <span class="min-w-0 flex-1 wrap-anywhere"
+                  >{d.description}{#if pinned}<span data-star class="ml-1.5 hidden align-[-0.3em] pointer-coarse:inline-flex" role="img" aria-label={T.logbook.is_pinned}><Icon name="star-filled" class="text-star" /></span>{/if}</span
+                >
                 <span class="whitespace-nowrap text-secondary tabular-nums">{fill(T.logbook.std_short, { n: decimal1(d.standardDrinks) })}</span>
+                <!-- a mouse has the star and the bin; a finger one button for the menu it also gets by holding the row -->
                 <button
-                  class="btn btn-ghost btn-sm btn-icon"
+                  class="btn btn-ghost btn-sm btn-icon pointer-coarse:hidden"
                   data-star
                   disabled={busy}
                   onclick={(e) => toggleFavorite(d, e.currentTarget)}
@@ -495,8 +588,11 @@
                 >
                   {#if pinned}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
                 </button>
-                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d)} aria-label={fill(T.logbook.delete_drink, { drink: d.description })} title={T.logbook.delete}>
+                <button class="btn btn-ghost btn-sm btn-icon pointer-coarse:hidden" disabled={busy} onclick={() => remove(d)} aria-label={fill(T.logbook.delete_drink, { drink: d.description })} title={T.logbook.delete}>
                   <Icon name="trash" />
+                </button>
+                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => (menu = d)} aria-haspopup="dialog" aria-label={fill(T.logbook.more_drink, { drink: d.description })} title={T.logbook.more}>
+                  <Icon name="more" />
                 </button>
                 </div>
                 </SwipeRow>
@@ -521,14 +617,15 @@
             {/if}
           </div>
           {#if opened[s.key]}
+            {@const chart = charts[s.key]?.data}
             <div id="chart-{s.key}" class="pb-3">
-              {#if charts[s.key] === "loading" || charts[s.key] === undefined}
+              {#if chart === undefined || chart === "loading"}
                 <Loading text={T.loading.curve} bare />
-              {:else if charts[s.key] === null}
+              {:else if chart === null}
                 <p class="text-danger">{T.logbook.chart_failed}</p>
-              {:else if (charts[s.key] as ChartData).lines.length}
+              {:else if chart.lines.length}
                 <p class="my-1.5 text-[0.9rem] text-secondary">{T.logbook.chart_note}</p>
-                <Chart data={charts[s.key] as ChartData} legend={false} />
+                <Chart data={chart} legend={false} />
               {:else}
                 <p class="text-secondary">{T.logbook.chart_flat}</p>
               {/if}
@@ -540,6 +637,20 @@
           <p class="my-2 text-secondary">
             {#if q}{fill(T.logbook.none_search, { q })}{:else}{T.logbook.none}{/if}
           </p>
+          <!-- the way on: more time, then the search away, then a first drink -->
+          {#if range !== "all"}
+            <button class="btn justify-self-start" onclick={() => chooseRange("all")}>{T.logbook.show_all}</button>
+          {:else if q}
+            <button
+              class="btn justify-self-start"
+              onclick={() => {
+                search = "";
+                setParams({ q: undefined });
+              }}>{T.logbook.clear_search}</button
+            >
+          {:else}
+            <a class="btn btn-primary justify-self-start no-underline" href="/log"><Icon name="plus" /> {T.logbook.log_drink}</a>
+          {/if}
         {:else if loading}
           <Loading text={T.loading.drinks} tall class="mt-4" />
         {/if}
@@ -558,10 +669,11 @@
     {@const pinned = favoriteOf(d, favorites)}
     <div class="px-5 pt-3 pb-5 min-[40rem]:pt-5">
       <p id="drink-menu-title" class="m-0 text-lg font-bold wrap-anywhere">{d.description}</p>
-      <p class="m-0 text-secondary">{fill(T.logbook.when, { date: dateLabel(d.createdAt), time: clock(d.createdAt) })} · {fill(T.logbook.std_long, { n: decimal1(d.standardDrinks) })}</p>
+      <p class="m-0 text-secondary">{whenLabel(d.createdAt)} · {fill(T.logbook.std_long, { n: decimal1(d.standardDrinks) })}</p>
       <!-- full-width rows on phones, as the systems' own action sheets; Peruuta last -->
       <div class="mt-4 grid gap-2">
         <button class="btn btn-primary justify-start" disabled={busy} onclick={() => again(d)}><Icon name="repeat" /> {T.logbook.again}</button>
+        <button class="btn justify-start" disabled={busy} onclick={() => startMove(d)}><Icon name="edit" /> {T.logbook.move}</button>
         <button
           class="btn justify-start"
           disabled={busy}
@@ -585,6 +697,24 @@
         <button class="btn" onclick={() => (menu = null)}>{T.parts.cancel}</button>
       </div>
     </div>
+  {/if}
+</Sheet>
+
+<Sheet open={moving !== null} ondismiss={() => (moving = null)} labelledby="move-title">
+  {#if movingShown}
+    <form class="px-5 pt-3 pb-5 min-[40rem]:pt-5" bind:this={moveForm} onsubmit={move}>
+      <p id="move-title" class="m-0 text-lg font-bold">{T.logbook.move}</p>
+      <p class="m-0 text-secondary wrap-anywhere">{movingShown.description} · {whenLabel(movingShown.createdAt)}</p>
+      <div class="mt-4 grid grid-cols-[1fr_5.5rem] items-start gap-2">
+        <TextField kind="date" inline bind:value={moveDay} max={dayAndTime(Date.now()).day} label={T.logbook.move_day} />
+        <TextField kind="time" bind:value={moveClock} label={T.logbook.move_time} />
+      </div>
+      {#if moveError}<p class="mt-2 mb-0 text-danger" role="alert">{moveError}</p>{/if}
+      <div class="mt-4 grid gap-2">
+        <button class="btn btn-primary" type="submit" disabled={busy}>{T.logbook.move_save}</button>
+        <button class="btn" type="button" onclick={() => (moving = null)}>{T.parts.cancel}</button>
+      </div>
+    </form>
   {/if}
 </Sheet>
 

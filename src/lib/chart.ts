@@ -177,6 +177,13 @@ export function buildChartData(series: readonly ChartSeries[], now: number, hist
   return history ? { now, from, to, lines, history: true } : { now, from, to, lines };
 }
 
+/** The highest point of the curve buildChartData draws for one person over `history` (‰; 0 when it draws none). */
+export function historyPeak(body: PersonBody, drinks: readonly DrinkSample[], history: { from: number; to: number }): number {
+  const to = ceilHour(history.to);
+  const peak = Math.max(...sample({ id: "", name: "", body, drinks }, floorHour(history.from), to, to).map((p) => p.v));
+  return peak > EPS ? peak : 0;
+}
+
 /** The line under the title: when the chart was drawn, or which night it shows. */
 function subtitle(input: ChartInput, end: number): string {
   const l = input.labels ?? FINNISH_LABELS;

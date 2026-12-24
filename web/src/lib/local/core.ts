@@ -9,6 +9,7 @@ import { calculateEbac } from "#core/alcomath.ts";
 import { findPreset, presetName } from "#core/catalog.ts";
 import { buildChartData } from "#core/chart.ts";
 import { checkMix, MAX_MIXES, mixTotals, type MixRecipe } from "#core/mix.ts";
+import { EBAC_WINDOW_MS, MAX_SESSION_CHART_MS, movedTime, nightsOf, SESSION_GAP_MS, sessionSpan } from "#core/nights.ts";
 import { yearOf, yearReview, yearsWithDrinks } from "#core/yearreview.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "#core/units.ts";
 import type {
@@ -29,11 +30,8 @@ import type {
 } from "#shared/api.ts";
 
 /** The same limits as the server's (services/drinks.ts, favorites.ts, api/drinks.ts). */
-export const SESSION_GAP_MS = 6 * HOUR_MS;
-export const EBAC_WINDOW_MS = 3 * 24 * HOUR_MS;
 export const MAX_FAVORITES = 8;
 const MAX_BACKDATE_MS = 7 * 24 * HOUR_MS;
-const MAX_SESSION_CHART_MS = 7 * 24 * HOUR_MS;
 const LOG_PAGE = 100;
 const LOG_PAGE_MAX = 200;
 /** Stands for the person in the chart (its colour slot); the server uses the account id. */
@@ -232,6 +230,18 @@ export function removeDrink(data: LocalData, id: number) {
   data.drinks.splice(i, 1);
 }
 
+/** Another time for a drink (PATCH /api/drinks/:id). */
+export function moveDrink(data: LocalData, id: number, to: number, now: number): StoredDrink {
+  let at = movedTime(to, now);
+  if (at === null) throw new LocalError(422, "invalid_drink_time");
+  const drink = data.drinks.find((d) => d.id === id);
+  if (!drink) throw new LocalError(404, "not_found");
+  while (data.drinks.some((x) => x !== drink && x.createdAt === at && x.alcoholMg === drink.alcoholMg && x.description === drink.description)) at += 1;
+  drink.createdAt = at;
+  data.drinks.sort(order);
+  return drink;
+}
+
 export interface LogFilter {
   from?: number;
   to?: number;
@@ -241,7 +251,7 @@ export interface LogFilter {
 }
 
 /** The logbook (GET /api/drinks): newest first, a page at a time, totals over everything matched. */
-export function logbook(data: LocalData, f: LogFilter): DrinkLog {
+export function logbook(data: LocalData, f: LogFilter, now: number): DrinkLog {
   const q = (f.q ?? "").slice(0, 80).trim();
   // SQLite's LIKE (Drinks.page) is case-insensitive for ASCII only; so is this.
   const fold = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
@@ -267,6 +277,7 @@ export function logbook(data: LocalData, f: LogFilter): DrinkLog {
   const last = page.at(-1);
   return {
     drinks: page.map(toItem),
+    nights: nightsOf(data.profile, data.drinks, page.map((d) => d.createdAt), now),
     totals: {
       count: matched.length,
       standardDrinks: toStandardDrinks(matched.reduce((s, d) => s + d.alcoholMg, 0) / 1000),
@@ -281,7 +292,7 @@ export function logbook(data: LocalData, f: LogFilter): DrinkLog {
 /** A past session's curve (GET /api/drinks/chart). */
 export function sessionChart(data: LocalData, first: number, last: number, now: number): ChartData {
   if (last < first || last - first > MAX_SESSION_CHART_MS) throw new LocalError(400, "bad_request");
-  const history = { from: first - HOUR_MS, to: Math.min(last + 12 * HOUR_MS, now) };
+  const history = sessionSpan(first, last, now);
   const samples = since(data, first - EBAC_WINDOW_MS).filter((d) => d.createdAt <= history.to);
   return buildChartData(series(data, samples), now, history);
 }

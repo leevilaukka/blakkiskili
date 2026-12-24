@@ -6,6 +6,7 @@ import { plainText } from "../../chartimage.ts";
 import { S } from "../../strings.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { alcoholMgFromClPercent, HOUR_MS, isAlcoholAmountOutOfLimits, MINUTE_MS, toStandardDrinks } from "../../lib/units.ts";
+import { MAX_SESSION_CHART_MS, movedTime, sessionSpan } from "../../lib/nights.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink, type DrinkCursor, type DrinkFilter } from "../../services/drinks.ts";
 import type { Services } from "../../services/index.ts";
@@ -13,7 +14,7 @@ import type { DrinkLog, LogDrinkRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { user } from "./guards.ts";
-import { logDrinkRequest } from "../schemas.ts";
+import { logDrinkRequest, moveDrinkRequest } from "../schemas.ts";
 import { toItem } from "./views.ts";
 import { servingDrink } from "./products.ts";
 import { chartImage, personalChartSource, type ChartSource } from "../../chartimage.ts";
@@ -32,8 +33,6 @@ export async function chartPicture(api: Api, c: Ctx, source: ChartSource): Promi
 }
 
 const LOG_PAGE = 100;
-/** A session is a run of drinks with pauses under 6 h; this keeps a request from asking for months of samples. */
-const MAX_SESSION_CHART_MS = 7 * 24 * HOUR_MS;
 const LOG_PAGE_MAX = 200;
 /** How far back a forgotten drink may be dated (the estimate only looks 3 days back anyway). */
 const MAX_BACKDATE_MS = 7 * 24 * HOUR_MS;
@@ -124,6 +123,16 @@ export function drinkRoutes(api: Api): Routes {
     },
 
     "/api/drinks/:id": {
+      // Another time for a drink logged at the wrong one.
+      PATCH: user(async (c) => {
+        const id = c.param("id", /^\d{1,15}$/);
+        const r = await c.parse(moveDrinkRequest);
+        if (!r) return fail(400, "bad_request");
+        const at = movedTime(r.at, services.deps.now());
+        if (at === null) return fail(422, "invalid_drink_time");
+        const moved = id ? drinks.move(c.user.id, Number(id), at) : null;
+        return moved ? json(toItem(moved)) : fail(404, "not_found");
+      }),
       DELETE: user((c) => {
         const id = c.param("id", /^\d{1,15}$/);
         return id && drinks.delete(c.user.id, Number(id)) ? json({ ok: true }) : fail(404, "not_found");
@@ -167,7 +176,7 @@ export function drinkRoutes(api: Api): Routes {
     if (first === null || last === null || last < first || last - first > MAX_SESSION_CHART_MS) return fail(400, "bad_request");
     const t = services.deps.now();
     const body = c.user;
-    const history = { from: first - HOUR_MS, to: Math.min(last + 12 * HOUR_MS, t) };
+    const history = sessionSpan(first, last, t);
     const samples = drinks.since(body.id, first - EBAC_WINDOW_MS).filter((d) => d.createdAt <= history.to);
     return json(buildChartData([{ id: body.id, name: chartLabel(body), body, drinks: samples }], t, history));
   }
@@ -202,6 +211,7 @@ export function drinkRoutes(api: Api): Routes {
     const t = drinks.totals(c.user.id, filter);
     const log: DrinkLog = {
       drinks: page.map(toItem),
+      nights: drinks.nights(c.user, page),
       totals: {
         count: t.count,
         standardDrinks: toStandardDrinks(t.alcoholMg / 1000),

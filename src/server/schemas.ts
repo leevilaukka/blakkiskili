@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type ScreenPresence, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -37,6 +37,8 @@ export const logDrinkRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("mix"), id: routeChecked(), ...drinkExtras }),
 ]) satisfies z.ZodType<LogDrinkRequest>;
 
+/** The time is checked against the clock by the route (422 invalid_drink_time). */
+export const moveDrinkRequest = z.object({ at: routeChecked() }) satisfies z.ZodType<MoveDrinkRequest>;
 export const pinFavoriteRequest = z.object({ drinkId: z.number().refine(Number.isSafeInteger) });
 export const rateNightRequest = z.object({ rating: z.custom<HangoverRating>(isHangoverRating) });
 export const yearEventRequest = z.object({ event: oneOf<YearReviewEvent>(YEAR_REVIEW_EVENTS) });

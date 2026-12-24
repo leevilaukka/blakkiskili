@@ -145,6 +145,8 @@ const server = {
   sessionChart: (from: number, to: number) => call("GET /api/drinks/chart", { query: { from, to } }),
   lastDrink: () => call("GET /api/drinks/last"),
   undo: () => call("POST /api/drinks/undo"),
+  /** Another time for a logged drink. */
+  moveDrink: (id: number, at: number) => call("PATCH /api/drinks/:id", { params: { id }, body: { at } }),
   remove: (id: number) => call("DELETE /api/drinks/:id", { params: { id } }),
   signInWithTelegram: (body: unknown) => call("POST /api/auth/telegram", { body }),
   /** The Mini App's launch data (#lib/miniapp.ts). */

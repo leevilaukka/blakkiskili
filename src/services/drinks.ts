@@ -1,6 +1,8 @@
 import { calculateEbac, type Ebac } from "../lib/alcomath.ts";
 import { estimateFor } from "../lib/bac.ts";
+import { EBAC_WINDOW_MS, nightsOf, SESSION_GAP_MS } from "../lib/nights.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
+import type { DrinkNight } from "../../shared/api.ts";
 import type { Accounts, Profile } from "./accounts.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
@@ -38,14 +40,7 @@ export interface Energy {
   unknown: number;
 }
 
-/** A pause this long ends a drinking session ("this evening"). */
-export const SESSION_GAP_MS = 6 * HOUR_MS;
-
-/**
- * How far back drinks are considered for the current estimate. The original summed the
- * whole history; a drinking session that is still not burned after 3 days doesn't exist.
- */
-export const EBAC_WINDOW_MS = 3 * DAY_MS;
+export { EBAC_WINDOW_MS, SESSION_GAP_MS };
 
 export interface LateDrink {
   description: string;
@@ -189,6 +184,22 @@ export class Drinks {
     return deleted;
   }
 
+  /**
+   * Moves one of the user's drinks to another time. Null if it doesn't exist or belongs to someone
+   * else. Nudged by a millisecond past an identical drink at that very time, as in add.
+   */
+  move(userId: string, drinkId: number, at: number): Drink | null {
+    const update = this.deps.db.query("UPDATE OR IGNORE drinks SET created_at = ? WHERE user_id = ? AND id = ? RETURNING *");
+    if (!this.get(userId, drinkId)) return null;
+    for (let t = at; ; t += 1) {
+      const row = update.get(t, userId, drinkId) as DrinkRow | null;
+      if (row) {
+        this.bus.emit({ accountId: userId });
+        return toDrink(row);
+      }
+    }
+  }
+
   /** Drinks since `sinceMs`, ascending. */
   since(userId: string, sinceMs: number): Drink[] {
     return (
@@ -226,6 +237,25 @@ export class Drinks {
         .query(`SELECT * FROM drinks WHERE ${where}${after} ORDER BY created_at DESC, id DESC LIMIT ?`)
         .all(...params, ...afterParams, limit) as DrinkRow[]
     ).map(toDrink);
+  }
+
+  /** The whole nights a logbook page's drinks belong to, newest first (src/lib/nights.ts). */
+  nights(profile: Profile, page: readonly Drink[]): DrinkNight[] {
+    if (page.length === 0) return [];
+    const times = page.map((d) => d.createdAt);
+    // The page may start and end in the middle of a night: out to where those really do.
+    const earlier = this.deps.db.query("SELECT max(created_at) AS t FROM drinks WHERE user_id = ? AND created_at < ?");
+    const later = this.deps.db.query("SELECT min(created_at) AS t FROM drinks WHERE user_id = ? AND created_at > ?");
+    const edge = (query: typeof earlier, from: number) => {
+      for (let t = from; ; ) {
+        const next = (query.get(profile.id, t) as { t: number | null }).t;
+        if (next === null || Math.abs(next - t) > SESSION_GAP_MS) return t;
+        t = next;
+      }
+    };
+    const start = edge(earlier, Math.min(...times));
+    const end = edge(later, Math.max(...times));
+    return nightsOf(profile, this.between(profile.id, start - EBAC_WINDOW_MS, end + 1), times, this.deps.now());
   }
 
   /** Totals over every drink the filter matches, not just one page. */

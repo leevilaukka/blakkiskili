@@ -20,13 +20,14 @@ export function localApi(serving: (productId: string, key: string) => Promise<Se
     dashboard: async () => core.dashboard(await read(), now()),
     year: async (y: number) => core.year(await read(), y, now(), lang.current),
     log: (r: LogDrinkRequest) => mutate(async (d) => core.toItem(await core.logDrink(d, r, now(), serving, lang.current))),
-    drinks: async (f: core.LogFilter) => core.logbook(await read(), f),
+    drinks: async (f: core.LogFilter) => core.logbook(await read(), f, now()),
     sessionChart: async (from: number, to: number) => core.sessionChart(await read(), from, to, now()),
     lastDrink: async () => {
       const last = core.lastDrink(await read());
       return { drink: last ? core.toItem(last) : null };
     },
     undo: () => mutate((d) => core.toItem(core.undo(d))),
+    moveDrink: (id: number, at: number) => mutate((d) => core.toItem(core.moveDrink(d, id, at, now()))),
     remove: (id: number) => mutate((d) => (core.removeDrink(d, id), { ok: true as const })),
     favorites: async () => core.favorites(await read()),
     pinFavorite: (drinkId: number) => mutate((d) => core.pinFavorite(d, drinkId, now())),

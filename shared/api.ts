@@ -196,6 +196,24 @@ export interface DrinkItem {
   productId: string | null;
 }
 
+/** A drinking session (no pause of 6 h) in the logbook, over all its drinks. */
+export interface DrinkNight {
+  /** Its first and last drink. */
+  start: number;
+  end: number;
+  count: number;
+  standardDrinks: number;
+  /** Of the drinks whose energy is known. */
+  kcal: number;
+  /** The highest estimate, ‰, as the night's curve shows it; null for a session too long to draw. */
+  peak: number | null;
+}
+
+/** PATCH /api/drinks/:id: the drink was drunk at another time. */
+export interface MoveDrinkRequest {
+  at: number;
+}
+
 /**
  * GET /api/drinks?from=&to=&q=&before=&limit=: the logbook. `from` (inclusive) and `to`
  * (exclusive) are epoch ms, chosen by the browser so days follow its time zone; `q` is matched
@@ -203,6 +221,8 @@ export interface DrinkItem {
  */
 export interface DrinkLog {
   drinks: DrinkItem[];
+  /** The nights these drinks belong to, newest first, each one whole: drinks the filter or the page leaves out count too. */
+  nights: DrinkNight[];
   /** Over everything the filters match, not only this page. */
   totals: {
     count: number;

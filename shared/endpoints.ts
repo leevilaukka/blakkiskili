@@ -43,6 +43,7 @@ import type {
   LoginsView,
   LogDrinkRequest,
   Me,
+  MoveDrinkRequest,
   MixRequest,
   Mixes,
   ObservationItem,
@@ -84,6 +85,7 @@ export interface Endpoints {
   "GET /api/drinks/chart": { query: { from: number; to: number }; res: ChartData };
   "GET /api/drinks/last": { res: { drink: DrinkItem | null } };
   "POST /api/drinks/undo": { res: DrinkItem };
+  "PATCH /api/drinks/:id": { body: MoveDrinkRequest; res: DrinkItem };
   "DELETE /api/drinks/:id": { res: Ok };
 
   "GET /api/favorites": { res: Favorites };

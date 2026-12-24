@@ -67,11 +67,11 @@ describe("the local account computes what the server would", () => {
     expect(local.permille).toBeGreaterThan(0);
 
     const strip = (l: ReturnType<typeof core.logbook>) => ({ ...l, drinks: l.drinks.map(({ id: _i, ...x }) => x), next: l.next?.split(".")[0] ?? null });
-    for (const q of ["", "?q=OLUT", "?limit=2", `?from=${now - 10 * HOUR_MS}&to=${now}`]) {
+    for (const q of ["", "?q=OLUT", "?limit=2", "?limit=1", `?from=${now - 10 * HOUR_MS}&to=${now}`]) {
       const s = (await (await w.call("GET", `/api/drinks${q}`, { signedIn: true })).json()) as ReturnType<typeof core.logbook>;
       const params = new URLSearchParams(q.slice(1));
       const f = Object.fromEntries([...params].map(([k, v]) => [k, k === "q" ? v : Number(v)]));
-      expect({ q, log: strip(core.logbook(data, f)) }).toEqual({ q, log: strip(s) });
+      expect({ q, log: strip(core.logbook(data, f, now)) }).toEqual({ q, log: strip(s) });
     }
 
     const from = now - 74 * HOUR_MS;
@@ -113,6 +113,12 @@ describe("the local account computes what the server would", () => {
     expect(core.undo(data).description).toBe(beer.description);
     expect(await core.logDrink(data, { kind: "again", drinkId: product.id }, t, noServing)).toMatchObject({ description: "Tuote 0,33 l", productId: "123", kcal: 140 });
     await expect(core.logDrink(data, { kind: "again", drinkId: 9999 }, t, noServing)).rejects.toMatchObject({ code: "not_found" });
+    // Another time for a drink: nudged past an identical one, the list kept in order.
+    expect(core.moveDrink(data, same.id, t, t).createdAt).toBe(t + 1);
+    expect(core.moveDrink(data, same.id, t - 30 * 24 * HOUR_MS, t).createdAt).toBe(t - 30 * 24 * HOUR_MS);
+    expect(data.drinks[0]!.id).toBe(same.id);
+    expect(() => core.moveDrink(data, same.id, t + 2 * MINUTE_MS, t)).toThrow("invalid_drink_time");
+    expect(() => core.moveDrink(data, 9999, t, t)).toThrow("not_found");
     expect(core.undo(data).description).toBe("Tuote 0,33 l");
     expect(data.drinks).toHaveLength(3);
     expect(() => core.checkProfile({ name: "@x", weight: 80, height: 180, gender: "mies" })).toThrow();

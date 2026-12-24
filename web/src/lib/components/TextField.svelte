@@ -12,8 +12,9 @@
     min,
     max,
     label,
+    inline = false,
     onchange,
-  }: { kind: "date" | "time"; value?: string; min?: string; max?: string; label: string; onchange?: (value: string) => void } = $props();
+  }: { kind: "date" | "time"; value?: string; min?: string; max?: string; label: string; /** The calendar opens in the page's flow, not over it: in a sheet, which would cut it off. */ inline?: boolean; onchange?: (value: string) => void } = $props();
 
   let text = $state("");
   let invalid = $state(false);
@@ -108,14 +109,17 @@
   {#if kind === "date"}
     <button
       type="button"
-      class="absolute inset-y-0 right-0 grid w-[2.4rem] place-items-center bg-transparent text-secondary hover:text-fg"
+      class="absolute top-0 right-0 grid h-[38px] w-[2.4rem] pointer-coarse:h-[44px] place-items-center bg-transparent text-secondary hover:text-fg"
       aria-label={T.common.field.open_calendar}
       aria-expanded={open}
       onclick={toggle}><Icon name="calendar" /></button
     >
     {#if open}
       <div
-        class="absolute top-[calc(100%+0.3rem)] left-0 z-20 w-[17rem] max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface-1 p-2.5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
+        class={[
+          "rounded-md border border-line bg-surface-1 p-2.5 text-fg",
+          inline ? "mt-1.5 max-w-[17rem]" : "absolute top-[calc(100%+0.3rem)] left-0 z-20 w-[17rem] max-w-[calc(100vw-2rem)] shadow-[0_8px_24px_rgb(0_0_0/0.35)]",
+        ]}
         role="dialog"
         aria-label={T.common.field.calendar}
       >
