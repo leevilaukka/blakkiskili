@@ -1,11 +1,14 @@
-<!-- A web group's note: everyone reads it, the owner and admins write it, with buttons for its formatting (#lib/notemark.ts). -->
+<!-- A web group's note: everyone reads it, the owner and admins write it, with buttons for its formatting (#lib/notemark.ts).
+     A card at the top of the page; without a note, a row among the tools for those who may write one. -->
 <script lang="ts">
   import type { GroupView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import FoldRow from "#lib/components/FoldRow.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import NoteText from "#lib/components/NoteText.svelte";
   import { T } from "#lib/i18n.svelte.ts";
+  import { scrollToTop } from "#lib/motion.ts";
   import { applyTool, hasFormatting, type Tool } from "#lib/notemark.ts";
 
   let { view, manages, onview }: { view: GroupView; manages: boolean; onview: (view: GroupView) => void } = $props();
@@ -54,8 +57,11 @@
     busy = true;
     error = "";
     try {
-      onview(await api.setGroupNote(view.group.id, { text, onScreen }));
+      const added = !view.note;
+      const next = await api.setGroupNote(view.group.id, { text, onScreen });
       editing = false;
+      onview(next);
+      if (added && next.note) scrollToTop(); // written in the row far below, shown at the top
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -65,8 +71,25 @@
 </script>
 
 {#if error}<ErrorToast message={error} />{/if}
-{#if editing}
-  <form class="card grid gap-3" onsubmit={save}>
+{#if !view.note}
+  {#if manages}<FoldRow icon="message" title={T.party.note} status={T.party.note_none}>{@render form()}</FoldRow>{/if}
+{:else if editing}
+  {@render form()}
+{:else}
+  <section class="card flex items-start gap-3" aria-label={T.party.note}>
+    <span class="text-xl leading-snug" aria-hidden="true">📌</span>
+    <div class="min-w-0 flex-1">
+      <div class="text-lg leading-snug"><NoteText text={view.note.text} /></div>
+      {#if manages && view.note.onScreen}<p class="mt-1 mb-0 text-sm text-secondary">{T.party.note_shown}</p>{/if}
+    </div>
+    {#if manages}
+      <button class="btn btn-ghost btn-sm btn-icon" onclick={edit} aria-label={T.party.note_edit} title={T.party.note_edit}><Icon name="edit" /></button>
+    {/if}
+  </section>
+{/if}
+
+{#snippet form()}
+  <form class={["grid gap-3", view.note && "card"]} onsubmit={save}>
     <div class="grid gap-1.25">
       <label class="font-bold" for="note-text">{T.party.note_label}</label>
       <div class="flex gap-1" role="group" aria-label={T.party.note_tools_label}>
@@ -90,20 +113,7 @@
     </label>
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-primary" type="submit" disabled={busy}><Icon name="check" /> {T.party.save}</button>
-      <button class="btn btn-ghost" type="button" onclick={() => (editing = false)}>{T.party.cancel}</button>
+      {#if view.note}<button class="btn btn-ghost" type="button" onclick={() => (editing = false)}>{T.party.cancel}</button>{/if}
     </div>
   </form>
-{:else if view.note}
-  <section class="card flex items-start gap-3" aria-label={T.party.note}>
-    <span class="text-xl leading-snug" aria-hidden="true">📌</span>
-    <div class="min-w-0 flex-1">
-      <div class="text-lg leading-snug"><NoteText text={view.note.text} /></div>
-      {#if manages && view.note.onScreen}<p class="mt-1 mb-0 text-sm text-secondary">{T.party.note_shown}</p>{/if}
-    </div>
-    {#if manages}
-      <button class="btn btn-ghost btn-sm btn-icon" onclick={edit} aria-label={T.party.note_edit} title={T.party.note_edit}><Icon name="edit" /></button>
-    {/if}
-  </section>
-{:else if manages}
-  <button class="btn justify-self-start" onclick={edit}><Icon name="plus" /> {T.party.note_add}</button>
-{/if}
+{/snippet}

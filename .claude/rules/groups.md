@@ -32,6 +32,7 @@ paths:
   - "web/src/lib/components/EventCard.svelte"
   - "web/src/lib/components/EventClosing.svelte"
   - "web/src/lib/components/NightCard.svelte"
+  - "web/src/lib/components/FoldRow.svelte"
   - "web/src/lib/components/NoteCard.svelte"
   - "web/src/lib/components/NoteText.svelte"
   - "web/src/lib/notemark.ts"
@@ -43,6 +44,13 @@ paths:
 ---
 
 # Groups, roles, pikakutsu, screens
+
+## The group's page
+
+- What is going on comes first, tools last (the user's choice, 2026-12-25): the note and a fresh recap link, the chart, the members, then the year review's link, *Näytä ruudulla*, last night, and one list of rows. On wide screens the note's part and everything after the members share the right column.
+- *Näytä ruudulla* is used more than the event and pikakutsut, so it keeps a card with its buttons in view; how long and which QR code are behind one line. A regular member of a web group with no screens on gets a row instead (`screenCard`).
+- The rest are rows that open in place (`#lib/components/FoldRow.svelte`), each saying how it stands now while closed: `EventCard`, `JamCard` (also that the group is nearly full), one's visibility on screens, the group's settings (name, leaving, deleting). Without a note, the owner and admins write one from a row there too (`NoteCard`); once written it is the card at the top. A new tool goes there as a row, not a new card.
+- A finished event's recap is linked under the note for a week (`RECAP_SHOWN_MS`), after that only from the event's row.
 
 ## Web group roles
 
@@ -68,7 +76,7 @@ paths:
 - `joins` counts who joined with it. Never store which member came with which.
 - A full group (`JamPreview.full`) is said on `/liity` before anyone signs up, and the card tells those who may invite when a tenth or less of the room is left (`GroupView.memberLimit`).
 - Someone signing up on the way to a jam sends its code (`invite`, from `keptJam()` in `#lib/session.svelte.ts`): past the usual sign-ups per address, `limitSignUp` (`api/guards.ts`) lets them on with a larger limit, since an event's Wi-Fi is one address.
-- The card on the group's page is `#lib/components/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
+- The row on the group's page is `#lib/components/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
 - Those who may invite can show it again (code kept encrypted besides the hash; other members are never sent it, as they could pass it on).
 - The starter, owner or an admin ends it, and members who joined stay.
 - Anyone with the link sees a preview (`POST /api/jam/preview`; a starter hidden on screens isn't named).
@@ -94,7 +102,7 @@ paths:
 
 ## Last night, the note and the event
 
-- `NightCard.svelte` shows the morning after on the group's page (all three kinds): `GET /api/groups/:group/night`, null outside 5-18 (`isMorningAfter`), the numbers of `summarizeNight` and `buildChartData` with a history. A request of its own, not part of `GroupView`, which goes to every open page at each tick.
+- `NightCard.svelte` shows the morning after on the group's page (all three kinds), closed to one line: `GET /api/groups/:group/night`, null outside 5-18 (`isMorningAfter`), the numbers of `summarizeNight` and `buildChartData` with a history. A request of its own, not part of `GroupView`, which goes to every open page at each tick.
 - The note (`groups.note_enc`, `setNote`, at most `NOTE_MAX` characters) and the event (`event_from`, `event_to`, one at a time) are a web group's, set by the owner and admins, and in `GroupView`. Nobody is notified of either. The note is on screens only when `note_on_screen` was chosen: whoever sees a screen can read it.
 - The note's formatting is a small Markdown of our own (`#lib/notemark.ts`: bold, italic, links, lists), parsed in the browser to elements (`NoteText.svelte`), never `{@html}`; the server stores the text as written. Links are http(s) only, and a label that is itself an address shows the real one. The editor's buttons are `applyTool`. On screens it is one line, links as text.
 - The event's recap (`src/lib/eventrecap.ts`, page `/groups/<id>/event`) follows the year review's rules: no names, `MIN_PEOPLE`, `SHARED_BY` (also for the busiest hour), no money or ‰, never stored. `validEvent` lets a start or end be at most a day back (`EVENT_BACK_MS`) unless unchanged: without that, whoever sets it could move the window over any past evening.

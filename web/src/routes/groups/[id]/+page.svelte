@@ -25,10 +25,11 @@
   import { follow, type Live } from "#lib/live.ts";
   import ScreenQrSelect from "#lib/components/ScreenQrSelect.svelte";
   import JamCard from "#lib/components/JamCard.svelte";
+  import FoldRow from "#lib/components/FoldRow.svelte";
   import EventCard from "#lib/components/EventCard.svelte";
   import NightCard from "#lib/components/NightCard.svelte";
   import NoteCard from "#lib/components/NoteCard.svelte";
-  import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
+  import { dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
   import { homeCardYear } from "#lib/year.ts";
@@ -50,7 +51,7 @@
   let error = $state("");
   let busy = $state(false);
   let rename = $state(kept?.group.name ?? "");
-  let hours = $state("24");
+  let hours = $state<"6" | "24" | "72" | "168">("24");
   /** Links are only shown right after they are made: the server keeps just a hash. */
   let fresh = $state<{ kind: "invite" | "screen"; url: string } | null>(null);
   let copied = $state(false);
@@ -162,6 +163,12 @@
   /** The group's year review is offered when the home page offers one's own: January 1-14, the year that just ended. */
   const reviewYear = homeCardYear(new Date());
 
+  /** A finished event's recap is linked at the top for a week; after that only the event's row has it. */
+  const RECAP_SHOWN_MS = 7 * 24 * 3_600_000;
+  const recapFresh = $derived(!!view?.event && view.now >= view.event.to && view.now < view.event.to + RECAP_SHOWN_MS);
+  /** A regular member of a web group can only read that others make screen links: that is a row. */
+  const screenCard = $derived(!!view && (view.canMakeScreens || view.screens.length > 0));
+
   const origin = () => location.origin;
 
   async function copy(text: string) {
@@ -177,6 +184,11 @@
   /** The pikakutsu whose QR code a new screen shows ("": the group's page), while it goes. */
   let screenJam = $state("");
   const shownJam = $derived(view?.jams.some((j) => j.ref === screenJam) ? screenJam : undefined);
+  /** The closed options' word of the QR code a new screen shows. */
+  const shownQr = $derived.by(() => {
+    const jam = view?.jams.find((j) => j.ref === shownJam);
+    return fill(T.group.screen_qr_now, { what: jam ? (jam.name ?? T.group.jam_unnamed) : T.group.screen_qr_now_page });
+  });
   const makeScreen = () =>
     run(async () => {
       const r = await api.createGroupScreen(id, { hours: Number(hours), invite: shownJam });
@@ -265,7 +277,7 @@
         {#if group.photo}<GroupAvatar {group} large />{/if}
         <div class="min-w-0">
           <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
-          <p class="mt-1.5 mb-0 text-lg text-white/80">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}{#if view}{" · "}{fill(T.group.updates, { time: clock(view.now) })}{/if}</p>
+          <p class="mt-1.5 mb-0 text-lg text-white/80">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}</p>
         </div>
       </div>
     {/if}
@@ -294,9 +306,25 @@
     {#if !view}
       {#if !error}<Loading text={T.loading.group} tall />{/if}
     {:else}
-    <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
-      <div class="grid min-w-0 gap-4">
-        {#if view.group.kind === "web"}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
+    <!-- Phones: what is going on first, the tools last. Wide: the first and last part share the right column. -->
+    <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:grid-rows-[auto_1fr] min-[62rem]:gap-x-6", !kept && "animate-fade-in"]}>
+      {#if recapFresh || view.note}
+        <div class="grid min-w-0 gap-4 min-[62rem]:col-start-2">
+          {#if view.note}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
+          {#if recapFresh && view.event}
+            <a class="card press flex items-center gap-3 text-fg no-underline hover:bg-surface-2" href="/groups/{id}/event">
+              <Icon name="star" />
+              <span class="min-w-0 flex-1">
+                <span class="block font-bold">{T.party.recap_link}</span>
+                <span class="block text-sm text-secondary">{dayClock(view.event.from, view.now)} – {dayClock(view.event.to, view.now)}</span>
+              </span>
+              <Icon name="chevron-right" />
+            </a>
+          {/if}
+        </div>
+      {/if}
+
+      <div class="grid min-w-0 gap-4 min-[62rem]:col-start-1 min-[62rem]:row-span-2 min-[62rem]:row-start-1">
         <section class="card" aria-label={T.group.chart}>
           {#if view.chart.lines.length}
             <Chart data={view.chart} animate />
@@ -310,8 +338,6 @@
             <p class="text-secondary">{T.group.nobody}</p>
           {/if}
         </section>
-
-        <NightCard group={id} />
 
         <section class="card">
           <h2>{T.group.members}</h2>
@@ -369,7 +395,7 @@
         </section>
       </div>
 
-      <div class="grid min-w-0 gap-4">
+      <div class="grid min-w-0 gap-4 min-[62rem]:col-start-2">
         {#if reviewYear && view.group.memberCount >= 3}
           <a class="card press flex items-center gap-3 text-fg no-underline hover:bg-surface-2" href="/groups/{id}/year?y={reviewYear}">
             <span class="text-2xl leading-none" aria-hidden="true">🎉</span>
@@ -381,33 +407,18 @@
           </a>
         {/if}
 
-        {#if view.group.kind === "web"}
-          <EventCard {view} {manages} onview={(next) => (view = next)} />
-          <JamCard {view} onview={(next) => (view = next)} />
-        {/if}
-
-        <section class="card card-panel">
-          <h2 class="flex items-center gap-2"><Icon name="monitor" /> {T.group.screen}</h2>
-          {#if !view.canMakeScreens}
-            <p class="text-secondary">
-              {T.group.screen_not_allowed}
-            </p>
-          {:else}
-            <p class="text-secondary">
-              {T.group.screen_intro}
-            </p>
-            <div class="mt-3 flex flex-wrap items-end gap-3">
-              <label class="grid min-w-[9rem] gap-1.25 max-[480px]:flex-[1_1_100%]">{T.group.valid}
-                <select bind:value={hours}>
-                  {#each ["6", "24", "72", "168"] as const as h (h)}<option value={h}>{T.group.screen_lengths[h]}</option>{/each}
-                </select>
-              </label>
-              {#if view.jams.length}
-                <label class="grid min-w-0 flex-[1_1_14rem] grid-cols-[minmax(0,1fr)] gap-1.25">{T.group.screen_qr}
-                  <ScreenQrSelect jams={view.jams} value={shownJam ?? null} onpick={(ref) => (screenJam = ref ?? "")} />
-                </label>
-              {/if}
-              <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
+        {#if screenCard}
+          <section class="card card-panel">
+            <h2 class="flex items-center gap-2"><Icon name="monitor" /> {T.group.screen}</h2>
+            {#if !view.canMakeScreens}
+              <p class="text-secondary">
+                {T.group.screen_not_allowed}
+              </p>
+            {:else}
+              <p class="text-secondary">
+                {T.group.screen_intro}
+              </p>
+              <div class="mt-3 flex flex-wrap gap-2 max-[480px]:*:flex-[1_1_0]">
                 <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> {T.group.make_screen}</button>
                 {#if castOffered}
                 <button class="btn" disabled={busy} onclick={castNow} title={T.group.cast_title}>
@@ -415,64 +426,90 @@
                 </button>
                 {/if}
               </div>
-            </div>
-
-            {#if shownJam || (view.canInvite && !view.jams.length)}
-              <p class="mt-2 mb-0 text-sm text-secondary">{shownJam ? T.group.screen_qr_note : T.group.screen_qr_none}</p>
-            {/if}
-            {#if fresh?.kind === "screen"}
-              {@render freshLink(T.group.fresh_intro, T.group.screen_link, fresh.url)}
-            {/if}
-          {/if}
-
-          {#if view.screens.length}
-            <ul class="mt-3">
-              {#each view.screens as s (s.ref)}
-                <li class="flex flex-wrap items-center justify-between gap-2 border-t border-line py-1.5">
-                  <span class="min-w-0 flex-1 wrap-anywhere">{fill(s.cast ? T.group.screen_item_cast : T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
-                  {#if s.mine || manages || view.isTelegramAdmin}
-                    <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>{T.group.revoke}</button>
+              <!-- rarely changed: said on one line, which opens to the choices -->
+              <details class="mt-3">
+                <summary class="cursor-pointer text-sm text-secondary">{T.group.valid}: {T.group.screen_lengths[hours]}{#if view.jams.length}{" · "}{shownQr}{/if}</summary>
+                <div class="mt-3 flex flex-wrap items-end gap-3">
+                  <label class="grid min-w-[9rem] gap-1.25 max-[480px]:flex-[1_1_100%]">{T.group.valid}
+                    <select bind:value={hours}>
+                      {#each ["6", "24", "72", "168"] as const as h (h)}<option value={h}>{T.group.screen_lengths[h]}</option>{/each}
+                    </select>
+                  </label>
+                  {#if view.jams.length}
+                    <label class="grid min-w-0 flex-[1_1_14rem] grid-cols-[minmax(0,1fr)] gap-1.25">{T.group.screen_qr}
+                      <ScreenQrSelect jams={view.jams} value={shownJam ?? null} onpick={(ref) => (screenJam = ref ?? "")} />
+                    </label>
                   {/if}
-                  {#if view.canInvite && view.jams.length && (s.mine || manages)}
-                    <!-- the screen changes at once -->
-                    <ScreenQrSelect class="basis-full" label={T.group.screen_qr} jams={view.jams} value={s.invite} onpick={(ref) => setScreenInvite(s.ref, ref)} disabled={busy} />
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          {/if}
 
-          <fieldset class="mt-4">
-            <legend class="mb-1">{T.group.presence}</legend>
-            {#each SCREEN_CHOICES as c (c.value)}
-              <label class="flex items-center gap-2.5 py-1.25">
-                <input type="radio" name="screen" value={c.value} checked={view.group.screen === c.value} disabled={busy} onchange={() => setScreen(c.value)} />
-                {c.label}
-              </label>
-            {/each}
-            <p class="mt-1 text-sm text-secondary">{T.group.presence_note}</p>
-          </fieldset>
-        </section>
+                </div>
+                {#if view.canInvite && !view.jams.length}<p class="mt-2 mb-0 text-sm text-secondary">{T.group.screen_qr_none}</p>{/if}
+              </details>
+              {#if shownJam}<p class="mt-2 mb-0 text-sm text-secondary">{T.group.screen_qr_note}</p>{/if}
+              {#if fresh?.kind === "screen"}
+                {@render freshLink(T.group.fresh_intro, T.group.screen_link, fresh.url)}
+              {/if}
+            {/if}
 
-
-        {#if manages}
-          <section class="card card-panel">
-            <form class="grid gap-1.25" onsubmit={saveName}>
-              <label for="rn">{T.group.name}</label>
-              <div class="flex gap-2">
-                <input id="rn" type="text" bind:value={rename} maxlength="40" required />
-                <button class="btn" disabled={busy} type="submit">{T.group.rename}</button>
-              </div>
-            </form>
+            {#if view.screens.length}
+              <ul class="mt-3">
+                {#each view.screens as s (s.ref)}
+                  <li class="flex flex-wrap items-center justify-between gap-2 border-t border-line py-1.5">
+                    <span class="min-w-0 flex-1 wrap-anywhere">{fill(s.cast ? T.group.screen_item_cast : T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
+                    {#if s.mine || manages || view.isTelegramAdmin}
+                      <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>{T.group.revoke}</button>
+                    {/if}
+                    {#if view.canInvite && view.jams.length && (s.mine || manages)}
+                      <!-- the screen changes at once -->
+                      <ScreenQrSelect class="basis-full" label={T.group.screen_qr} jams={view.jams} value={s.invite} onpick={(ref) => setScreenInvite(s.ref, ref)} disabled={busy} />
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </section>
         {/if}
 
-        <section class="flex flex-wrap justify-end gap-2">
-          <button class="btn" disabled={busy} onclick={leave}><Icon name="door" /> {T.group.leave}</button>
-          {#if view.group.kind === "web" && view.group.isOwner}
-            <button class="btn btn-danger" disabled={busy} onclick={destroy}><Icon name="trash" /> {T.group.delete}</button>
+        <NightCard group={id} />
+
+        <ul class="card p-0">
+          {#if view.group.kind === "web"}
+            {#if !view.note}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
+            <EventCard {view} {manages} onview={(next) => (view = next)} />
+            <JamCard {view} onview={(next) => (view = next)} />
           {/if}
-        </section>
+          {#if !screenCard}
+            <FoldRow icon="monitor" title={T.group.screen} status={T.group.screen_makers}><p class="m-0 text-secondary">{T.group.screen_not_allowed}</p></FoldRow>
+          {/if}
+          <FoldRow icon="user" title={T.group.presence} status={T.group.presences[view.group.screen]}>
+            <fieldset class="m-0">
+              <legend class="sr-only">{T.group.presence}</legend>
+              {#each SCREEN_CHOICES as c (c.value)}
+                <label class="flex items-center gap-2.5 py-1.25">
+                  <input type="radio" name="screen" value={c.value} checked={view.group.screen === c.value} disabled={busy} onchange={() => setScreen(c.value)} />
+                  {c.label}
+                </label>
+              {/each}
+              <p class="mt-1 text-sm text-secondary">{T.group.presence_note}</p>
+            </fieldset>
+          </FoldRow>
+          <FoldRow icon="settings" title={T.group.settings} status={T.group.settings_hints[view.group.isOwner ? "owner" : manages ? "admin" : "member"]}>
+            {#if manages}
+              <form class="grid gap-1.25" onsubmit={saveName}>
+                <label for="rn">{T.group.name}</label>
+                <div class="flex gap-2">
+                  <input id="rn" type="text" bind:value={rename} maxlength="40" required />
+                  <button class="btn" disabled={busy} type="submit">{T.group.rename}</button>
+                </div>
+              </form>
+            {/if}
+            <div class={["flex flex-wrap gap-2", manages && "mt-4"]}>
+              <button class="btn" disabled={busy} onclick={leave}><Icon name="door" /> {T.group.leave}</button>
+              {#if view.group.kind === "web" && view.group.isOwner}
+                <button class="btn btn-danger" disabled={busy} onclick={destroy}><Icon name="trash" /> {T.group.delete}</button>
+              {/if}
+            </div>
+          </FoldRow>
+        </ul>
       </div>
     </div>
     {/if}

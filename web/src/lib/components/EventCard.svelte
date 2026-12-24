@@ -1,9 +1,10 @@
-<!-- A web group's event: when it is, set by the owner and admins, and once it is over the way to its recap. -->
+<!-- The group page's row of a web group's event: when it is, set by the owner and admins, and once it is over the way to its recap. -->
 <script lang="ts">
   import type { GroupView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import FoldRow from "#lib/components/FoldRow.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { untilEvent } from "#lib/countdown.ts";
   import { saveFile } from "#lib/download.ts";
@@ -69,10 +70,8 @@
 
 {#if event || manages}
   {#if error}<ErrorToast message={error} />{/if}
-  <section class="card card-panel">
-    <h2 class="flex items-center gap-2"><Icon name="calendar" /> {T.party.event}</h2>
+  <FoldRow icon="calendar" title={T.party.event} status={event ? `${dayClock(event.from, view.now)} – ${dayClock(event.to, view.now)}` : T.party.event_none}>
     {#if event}
-      <p class="m-0 font-bold">{dayClock(event.from, view.now)} – {dayClock(event.to, view.now)}</p>
       {#if over}
         <a class="btn btn-primary mt-3" href="/groups/{id}/event"><Icon name="star" /> {T.party.recap_link}</a>
       {:else}
@@ -111,5 +110,5 @@
         {#if event}<button class="btn btn-ghost" disabled={busy} onclick={remove}><Icon name="trash" /> {T.party.event_remove}</button>{/if}
       </div>
     {/if}
-  </section>
+  </FoldRow>
 {/if}

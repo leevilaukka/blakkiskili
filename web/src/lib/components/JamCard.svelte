@@ -1,10 +1,11 @@
 <script lang="ts">
-  // A web group's pikakutsut (jams): the ones going, each opening to its QR code, link and ways to
+  // The group page's row of a web group's pikakutsut (jams): the ones going, each opening to its QR code, link and ways to
   // pass it on, and the form for a new one. Several can go at once, so each may have a name.
   import type { GroupView, JamInfo } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { ask } from "#lib/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import FoldRow from "#lib/components/FoldRow.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import JamBig from "#lib/components/JamBig.svelte";
   import JamPrint from "#lib/components/JamPrint.svelte";
@@ -50,6 +51,10 @@
   /** How many more fit in the group; worth saying once it is nearly full. */
   const room = $derived(view.memberLimit === null ? Infinity : Math.max(0, view.memberLimit - view.group.memberCount));
   const nearlyFull = $derived(view.memberLimit !== null && room <= view.memberLimit * 0.1);
+
+  const roomText = $derived(room === 0 ? fill(T.group.jam_full, { n: view.group.memberCount }) : T.group.jam_room(room));
+  /** The closed row: how many are going, and that the group is nearly full. */
+  const status = $derived(view.canInvite ? `${T.group.jam_count(view.jams.length)}${nearlyFull ? `. ${roomText}` : ""}` : T.group.jam_makers);
 
   // ---------- a new one, or changes to one ----------
   const HOUR = 3_600_000;
@@ -180,14 +185,13 @@
     });
 </script>
 
-<section class="card card-panel">
-  <h2 class="flex items-center gap-2"><Icon name="link" /> {T.group.jam}</h2>
+<FoldRow icon="link" title={T.group.jam} {status}>
   {#if error}<ErrorToast message={error} />{/if}
   {#if !view.canInvite}
-    <p class="text-secondary">{T.group.jam_not_allowed}</p>
+    <p class="m-0 text-secondary">{T.group.jam_not_allowed}</p>
   {:else}
-    <p class="text-secondary">{T.group.jam_intro}</p>
-    {#if nearlyFull}<p class="notice mt-3 mb-0" role="status">{room === 0 ? fill(T.group.jam_full, { n: view.group.memberCount }) : T.group.jam_room(room)}</p>{/if}
+    <p class="m-0 text-secondary">{T.group.jam_intro}</p>
+    {#if nearlyFull}<p class="notice mt-3 mb-0" role="status">{roomText}</p>{/if}
     {#if view.jams.length}
       <ul class="mt-3 border-b border-line">
         {#each view.jams as jam (jam.ref)}
@@ -207,7 +211,7 @@
       </form>
     {/if}
   {/if}
-</section>
+</FoldRow>
 
 {#snippet fields(f: Form)}
   <label class="grid gap-1.25">{T.group.jam_name}

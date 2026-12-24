@@ -20,7 +20,7 @@ export default messages(
 
     // the note
     note: "Ilmoitus",
-    note_add: "Lisää ilmoitus",
+    note_none: "Ei ilmoitusta",
     note_edit: "Muokkaa ilmoitusta",
     note_label: "Ilmoitus ryhmän sivulle",
     note_placeholder: "Esim. osoite, aikataulu tai saunavuorot",
@@ -44,7 +44,8 @@ export default messages(
     event_remove_ask: "Poistetaanko tapahtuma? Sen koostetta ei voi enää avata. Juomat eivät häviä.",
     event_from: "Alkaa",
     event_to: "Päättyy",
-    event_coming: "Kooste tulee tähän, kun tapahtuma on ohi.",
+    event_none: "Ei tapahtumaa",
+    event_coming: "Kooste tulee ryhmän sivulle, kun tapahtuma on ohi.",
     event_screen_note: "Ryhmän näytöt laskevat aikaa alkuun edellisestä vuorokaudesta lähtien ja vaihtavat koosteeseen kahdeksi tunniksi, kun tapahtuma päättyy.",
     event_limits: "Tapahtuma voi kestää tunnista viikkoon ja alkaa aikaisintaan vuorokausi sitten.",
     event_in: {
@@ -103,7 +104,7 @@ export default messages(
     hide_chart: "Hide the chart",
 
     note: "Notice",
-    note_add: "Add a notice",
+    note_none: "No notice",
     note_edit: "Edit the notice",
     note_label: "A notice on the group's page",
     note_placeholder: "E.g. the address, the schedule or sauna turns",
@@ -126,7 +127,8 @@ export default messages(
     event_remove_ask: "Remove the event? Its recap can't be opened any more. No drinks are lost.",
     event_from: "Starts",
     event_to: "Ends",
-    event_coming: "The recap appears here once the event is over.",
+    event_none: "No event",
+    event_coming: "The recap appears on the group's page once the event is over.",
     event_screen_note: "The group's screens count down to the start for a day before it, and switch to the recap for two hours when the event ends.",
     event_limits: "An event can last from an hour to a week and start a day ago at the earliest.",
     event_in: {
@@ -184,7 +186,7 @@ export default messages(
     hide_chart: "Dölj diagrammet",
 
     note: "Meddelande",
-    note_add: "Lägg till ett meddelande",
+    note_none: "Inget meddelande",
     note_edit: "Redigera meddelandet",
     note_label: "Meddelande på gruppens sida",
     note_placeholder: "T.ex. adress, tidtabell eller bastuturer",
@@ -207,7 +209,8 @@ export default messages(
     event_remove_ask: "Ta bort evenemanget? Sammanfattningen kan inte längre öppnas. Inga drycker försvinner.",
     event_from: "Börjar",
     event_to: "Slutar",
-    event_coming: "Sammanfattningen visas här när evenemanget är över.",
+    event_none: "Inget evenemang",
+    event_coming: "Sammanfattningen visas på gruppens sida när evenemanget är över.",
     event_screen_note: "Gruppens skärmar räknar ner till starten under dygnet före och visar sammanfattningen i två timmar när evenemanget slutar.",
     event_limits: "Ett evenemang kan vara från en timme till en vecka och börja tidigast för ett dygn sedan.",
     event_in: {

@@ -1,12 +1,13 @@
 <!--
   Last night on a group's page, on the morning after (5-18): the numbers of the bots' /yhteenveto and
-  the night's chart. Asked for once when the page opens; nothing shows when nobody drank.
+  the night's chart, closed to one line. Asked for once when the page opens; nothing shows when nobody drank.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import type { GroupNight } from "#shared/api.ts";
   import { api } from "#lib/api.ts";
   import Chart from "#lib/components/Chart.svelte";
+  import FoldRow from "#lib/components/FoldRow.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { clock, decimal1 } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
@@ -22,11 +23,10 @@
 </script>
 
 {#if night}
-  <section class="card animate-fade-in" aria-labelledby="night-title">
-    <h2 id="night-title">{T.party.night}</h2>
-    <p class="m-0 font-bold">{fill(T.party.night_totals, { drinks: T.party.drinks(night.drinks), std: decimal1(night.standardDrinks), people: T.party.people(night.people) })}</p>
+  <ul class="card animate-fade-in p-0">
+    <FoldRow icon="sunrise" title={T.party.night} status={fill(T.party.night_totals, { drinks: T.party.drinks(night.drinks), std: decimal1(night.standardDrinks), people: T.party.people(night.people) })}>
     {#if night.busiestHour}
-      <p class="mt-1 mb-0 text-secondary">
+      <p class="m-0 text-secondary">
         {fill(T.party.busiest, { from: clock(night.busiestHour.start), to: clock(night.busiestHour.start + 3_600_000), drinks: T.party.drinks(night.busiestHour.drinks) })}
       </p>
     {/if}
@@ -47,5 +47,6 @@
       </button>
       {#if chartOpen}<div class="mt-3 animate-fade-in"><Chart data={night.chart} /></div>{/if}
     {/if}
-  </section>
+    </FoldRow>
+  </ul>
 {/if}
