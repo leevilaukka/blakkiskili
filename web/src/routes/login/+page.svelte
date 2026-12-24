@@ -8,7 +8,7 @@
   import { loadAnnouncements } from "#lib/announcements.ts";
   import Icon from "#lib/components/Icon.svelte";
   import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
-  import { session, takeReturn } from "#lib/session.svelte.ts";
+  import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
   import { lastLogin, noteLoginStart, rememberLogin } from "#lib/lastlogin.ts";
 
@@ -50,7 +50,7 @@
     // An invite link opened while signed out is waiting in sessionStorage (see /join).
     let pending: string | null = null;
     try {
-      pending = sessionStorage.getItem("kili-pikakutsu") ? `/liity/${sessionStorage.getItem("kili-pikakutsu")}` : sessionStorage.getItem("kili-invite") ? "/join" : null;
+      pending = keptJam() ? `/liity/${keptJam()}` : sessionStorage.getItem("kili-invite") ? "/join" : null;
     } catch {}
     const back = takeReturn();
     goto(pending ?? back ?? "/", { replaceState: true });

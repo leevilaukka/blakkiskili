@@ -29,8 +29,8 @@ import { fail, json } from "../http.ts";
 import type { OAuthPlatform } from "./context.ts";
 import { verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
-import { limitByIp, user } from "./guards.ts";
-import { finishPasskeySignup, PASSKEY_BODY_MAX } from "./passkeys.ts";
+import { limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import { finishPasskeySignup } from "./passkeys.ts";
 
 /** A 303 to a page of the site, setting and clearing cookies on the way. */
 function redirect(path: string, cookies: string[] = []): Response {
@@ -62,7 +62,6 @@ export function loginRoutes(api: Api): Routes {
   const { services, cookies, auth, now, opts } = api;
   const { flows } = auth;
   const signInLimit = limitByIp("signIn");
-  const signUpLimit = limitByIp("signUp");
   const usable = (p: Platform) => (auth.providers as readonly string[]).includes(p);
 
   const sessionCookie = (accountId: string, identityId: string) => {
@@ -174,7 +173,7 @@ export function loginRoutes(api: Api): Routes {
         const ticket = flows.signup.peek(c.req.cookies.get(cookies.signup));
         return ticket ? json({ method: ticket.ref.platform, name: ticket.names?.name ?? null }) : fail(404, "no_signup");
       }),
-      POST: signUpLimit(signup),
+      POST: limitSignUp()(signup),
     },
 
     "/api/auth/logins": {

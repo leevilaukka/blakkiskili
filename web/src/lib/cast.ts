@@ -62,8 +62,11 @@ export async function canCast(): Promise<boolean> {
 
 /** The sender page without a screen to send: the controls of the cast that is on. */
 export const CAST_CONTROLS = "/cast/send";
-/** `once`: the link was made for this cast and ends with it (the group page), so it can't be cast again. */
-export const castPage = (token: string, once = false) => `${CAST_CONTROLS}#t=${token}${once ? "&once=1" : ""}`;
+/**
+ * `once`: the link was made for this cast and ends with it (the group page), so it can't be cast
+ * again. `qr`: it was made to show a pikakutsu's QR code, so that switch is on for this cast.
+ */
+export const castPage = (token: string, { once = false, qr = false } = {}) => `${CAST_CONTROLS}#t=${token}${once ? "&once=1" : ""}${qr ? "&qr=1" : ""}`;
 
 /**
  * Tells the server the cast of `token` is over, which ends the link if casting made it (the server

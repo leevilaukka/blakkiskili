@@ -7,6 +7,7 @@
 
 import type { BunRequest, Server } from "bun";
 import { RateLimiter } from "../bot/ratelimit.ts";
+import { MAX_WEB_GROUP_MEMBERS } from "../services/groups.ts";
 import type { WebSession } from "../services/websessions.ts";
 import { accountRoutes } from "./api/account.ts";
 import { downloadRoutes } from "./api/downloads.ts";
@@ -108,6 +109,7 @@ export function createWebApp(opts: WebAppOptions) {
     limits: {
       signIn: new RateLimiter(60, 60_000, now),
       signUp: new RateLimiter(60, 60 * 60_000, now),
+      signUpInvited: new RateLimiter(MAX_WEB_GROUP_MEMBERS, 60 * 60_000, now),
       api: new RateLimiter(120, 60_000, now),
       photo: new RateLimiter(600, 60_000, now),
       barcode: new RateLimiter(30, 60_000, now),

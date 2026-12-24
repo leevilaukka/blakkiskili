@@ -26,10 +26,7 @@ import type { NewProfile } from "../../services/accounts.ts";
 import { Passkeys, PASSKEYS_PER_ACCOUNT } from "../../services/passkeys.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
-import { limitByIp, user } from "./guards.ts";
-
-/** A passkey's answer is larger than other bodies (a public key, and attestation if the device insists). */
-export const PASSKEY_BODY_MAX = 16 * 1024;
+import { limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
 
 const RP_NAME = "Bläkkiskili";
 
@@ -83,7 +80,6 @@ export function passkeyRoutes(api: Api): Routes {
   if (!auth.providers.includes("passkey")) return {};
   const flows = auth.flows.passkey;
   const signInLimit = limitByIp("signIn");
-  const signUpLimit = limitByIp("signUp");
 
   const withChallenge = (options: object, key: string) =>
     json(options, 200, { "set-cookie": cookies.set(cookies.passkey, key, now() + flows.ttlMs) });
@@ -139,7 +135,8 @@ export function passkeyRoutes(api: Api): Routes {
     },
 
     "/api/auth/passkey/signup/options": {
-      POST: signUpLimit(async (c) => {
+      // counted apart from the sign-up itself, which would otherwise count twice
+      POST: limitSignUp("options:")(async (c) => {
         const data = await c.body();
         const name = typeof data?.name === "string" ? data.name.trim().slice(0, 64) : "";
         const handle = Passkeys.newHandle();

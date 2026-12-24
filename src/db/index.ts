@@ -718,6 +718,14 @@ const MIGRATIONS: Migration[] = [
   -- when it was made). Such a link ends with its cast (services/screens.ts); NULL for all others.
   ALTER TABLE screen_tokens ADD COLUMN cast_seen_at INTEGER;
   `,
+
+  /* 46: how many joined with a pikakutsu, and pikakutsut on event screens */ `
+  -- Only a count: which member came with which link is not kept.
+  ALTER TABLE group_jams ADD COLUMN joins INTEGER NOT NULL DEFAULT 0;
+  -- The join link whose QR code the screen shows instead of the group page's, when its maker chose
+  -- one. When that link ends the screen goes back to the group's page.
+  ALTER TABLE screen_tokens ADD COLUMN jam_hash TEXT REFERENCES group_jams(code_hash) ON DELETE SET NULL;
+  `,
 ];
 
 /**

@@ -76,9 +76,9 @@
   let qrParam = $state(false);
   /** A transparent overlay: no red top or cards, only the plain chart (and board) over the video. */
   let bare = $state(false);
-  /** A QR code to the group's page (members can open it, e.g. to hide their name) in the footer. */
+  /** A QR code in the footer: to the pikakutsu its maker chose, or the group's page (members can open it, e.g. to hide their name). */
   const showQr = $derived(!!view?.groupId && (!embed || qrParam));
-  const groupUrl = $derived(view?.groupId && typeof location !== "undefined" ? `${location.origin}/groups/${view.groupId}` : "");
+  const qrUrl = $derived(view?.groupId && typeof location !== "undefined" ? `${location.origin}${view.invite ? `/liity/${view.invite}` : `/groups/${view.groupId}`}` : "");
 
   /** The link's token, kept in memory only, to build the embed link. Gone after a reload. */
   let linkToken = $state<string | null>(null);
@@ -553,8 +553,8 @@
       <div class="flex min-w-0 items-end gap-[calc(1rem*var(--k,1))]">
         {#if showQr}
           <figure class="m-0 w-[calc(5.5rem*var(--k,1))] flex-none text-center">
-            <figcaption class="mb-0.75 text-[0.85em] text-secondary">{T.screen.group_page}</figcaption>
-            <QrCode text={groupUrl} label={T.screen.qr_label} plain={bare} />
+            <figcaption class="mb-0.75 text-[0.85em] text-secondary">{view?.invite ? T.screen.join : T.screen.group_page}</figcaption>
+            <QrCode text={qrUrl} label={view?.invite ? T.screen.join_label : T.screen.qr_label} plain={bare} />
           </figure>
         {/if}
         {#if !embed}

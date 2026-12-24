@@ -51,6 +51,17 @@ export interface Jam {
   startedAt: number;
   /** Null: until someone ends it. */
   expiresAt: number | null;
+  /** How many have joined with it (who they were isn't kept). */
+  joins: number;
+}
+
+/** What may be changed of a jam that is going; what is left out stays. Its code never changes: it may be on paper. */
+export interface JamChanges {
+  /** From now on, held as in startJam; null: until someone ends it. */
+  durationMs?: number | null;
+  name?: string | null;
+  /** The member it belongs to from now on, and whose leaving ends it. */
+  startedBy?: string;
 }
 
 export type JoinResult = { ok: true; groupId: string } | { ok: false; reason: "invalid" | "already_member" | "full" };
@@ -107,6 +118,10 @@ export function cleanGroupName(raw: unknown, cut = false): string | null {
   if (cut) name = [...name].slice(0, GROUP_NAME_MAX).join("").trim();
   return name.length >= 1 && [...name].length <= GROUP_NAME_MAX ? name : null;
 }
+
+/** When a jam lasting `durationMs` from `now` ends (null: until someone ends it). */
+const jamEnd = (now: number, durationMs: number | null): number | null =>
+  durationMs === null ? null : now + Math.min(JAM_MAX_MS, Math.max(JAM_MIN_MS, Math.round(durationMs)));
 
 /** A jam's name, cut to JAM_NAME_MAX; null when there is none. */
 export const cleanJamName = (raw: string): string | null => [...raw.replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, JAM_NAME_MAX).join("").trim() || null;
@@ -514,11 +529,11 @@ export class Groups {
       const now = this.deps.now();
       const code = randomBytes(16).toString("base64url");
       const hash = this.deps.crypto.webTokenKey(code);
-      const expiresAt = durationMs === null ? null : now + Math.min(JAM_MAX_MS, Math.max(JAM_MIN_MS, Math.round(durationMs)));
+      const expiresAt = jamEnd(now, durationMs);
       this.deps.db
         .query("INSERT INTO group_jams (code_hash, group_id, code_enc, name_enc, started_by, started_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .run(hash, groupId, this.deps.crypto.encrypt(code), name === null ? null : this.deps.crypto.encrypt(name), startedBy, now, expiresAt);
-      return { ref: hash.slice(0, JAM_REF_LENGTH), groupId, code, name, startedBy, startedAt: now, expiresAt };
+      return { ref: hash.slice(0, JAM_REF_LENGTH), groupId, code, name, startedBy, startedAt: now, expiresAt, joins: 0 };
     })();
   }
 
@@ -526,10 +541,10 @@ export class Groups {
   jams(groupId: string): Jam[] {
     const rows = this.deps.db
       .query(
-        `SELECT code_hash, code_enc, name_enc, started_by, started_at, expires_at FROM group_jams
+        `SELECT code_hash, code_enc, name_enc, started_by, started_at, expires_at, joins FROM group_jams
          WHERE group_id = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY started_at DESC, rowid DESC`,
       )
-      .all(groupId, this.deps.now()) as { code_hash: string; code_enc: string; name_enc: string | null; started_by: string | null; started_at: number; expires_at: number | null }[];
+      .all(groupId, this.deps.now()) as { code_hash: string; code_enc: string; name_enc: string | null; started_by: string | null; started_at: number; expires_at: number | null; joins: number }[];
     return rows.map((r) => ({
       ref: r.code_hash.slice(0, JAM_REF_LENGTH),
       groupId,
@@ -538,6 +553,7 @@ export class Groups {
       startedBy: r.started_by,
       startedAt: r.started_at,
       expiresAt: r.expires_at,
+      joins: r.joins,
     }));
   }
 
@@ -549,6 +565,35 @@ export class Groups {
     return row ? { groupId: row.group_id, startedBy: row.started_by, startedAt: row.started_at, expiresAt: row.expires_at } : null;
   }
 
+  /** Changes one jam of the group that is going, by its ref. False when there is none. */
+  updateJam(groupId: string, ref: string, { durationMs, name, startedBy }: JamChanges): boolean {
+    const hash = this.jamHash(groupId, ref);
+    if (!hash) return false;
+    this.deps.db.transaction(() => {
+      const { db, crypto } = this.deps;
+      if (durationMs !== undefined) db.query("UPDATE group_jams SET expires_at = ? WHERE code_hash = ?").run(jamEnd(this.deps.now(), durationMs), hash);
+      if (name !== undefined) db.query("UPDATE group_jams SET name_enc = ? WHERE code_hash = ?").run(name === null ? null : crypto.encrypt(name), hash);
+      if (startedBy !== undefined) db.query("UPDATE group_jams SET started_by = ? WHERE code_hash = ?").run(startedBy, hash);
+    })();
+    return true;
+  }
+
+  /** What names a jam that is going in the database (a screen link keeps it), by its ref. */
+  jamHash(groupId: string, ref: string): string | null {
+    const row = this.deps.db
+      .query(`SELECT code_hash FROM group_jams WHERE group_id = ? AND substr(code_hash, 1, ${JAM_REF_LENGTH}) = ? AND (expires_at IS NULL OR expires_at > ?)`)
+      .get(groupId, ref, this.deps.now()) as { code_hash: string } | null;
+    return row?.code_hash ?? null;
+  }
+
+  /** The code of a jam by its hash, while it lasts: for the event screen that shows it. */
+  jamCode(hash: string): string | null {
+    const row = this.deps.db
+      .query("SELECT code_enc FROM group_jams WHERE code_hash = ? AND (expires_at IS NULL OR expires_at > ?)")
+      .get(hash, this.deps.now()) as { code_enc: string } | null;
+    return row ? this.deps.crypto.decrypt(row.code_enc) : null;
+  }
+
   /** Ends one jam of the group by its ref. */
   endJam(groupId: string, ref: string): boolean {
     return this.deps.db.query(`DELETE FROM group_jams WHERE group_id = ? AND substr(code_hash, 1, ${JAM_REF_LENGTH}) = ?`).run(groupId, ref).changes > 0;
@@ -557,7 +602,10 @@ export class Groups {
   /** Joins through a jam link. */
   joinJam(code: string, accountId: string): JoinResult {
     const jam = this.jamByCode(code);
-    return jam ? this.addMember(accountId, jam.groupId) : { ok: false, reason: "invalid" };
+    if (!jam) return { ok: false, reason: "invalid" };
+    const joined = this.addMember(accountId, jam.groupId);
+    if (joined.ok) this.deps.db.query("UPDATE group_jams SET joins = joins + 1 WHERE code_hash = ?").run(this.deps.crypto.webTokenKey(code));
+    return joined;
   }
 
   /** A member leaving ends the jams they started: a jam's link is a credential they hold, like a screen link. */

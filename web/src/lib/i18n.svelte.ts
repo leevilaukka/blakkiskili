@@ -125,7 +125,7 @@ export function around(template: string, key: string): [string, string] {
 const INTL: Record<Locale, string> = { fi: "fi-FI", en: "en-GB", sv: "sv-FI" };
 
 /** The locale for Intl and toLocale*String: Finland's Finnish or Swedish, or British English (24-hour clock, day first). */
-export const intlLocale = (): string => INTL[state.current];
+export const intlLocale = (locale: Locale = state.current): string => INTL[locale];
 
 /** A preset's name in the language in force (the Finnish one where it has no other). */
 export const presetLabel = (p: { name: string; nameEn?: string; nameSv?: string }): string =>

@@ -10,26 +10,11 @@
   import { dayClock } from "#lib/format.ts";
   import Icon from "#lib/components/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
-  import { rememberReturn, session } from "#lib/session.svelte.ts";
+  import { keepJam, keptJam, rememberReturn, session } from "#lib/session.svelte.ts";
 
   // A pikakutsu link is /liity/<code>: in the path, so the server can give link previews the
   // group's card (api/og.ts). The code waits in sessionStorage while someone signs in first, and
   // the sign-in page sends them back here.
-  const KEY = "kili-pikakutsu";
-  const keep = (code: string | null) => {
-    try {
-      if (code) sessionStorage.setItem(KEY, code);
-      else sessionStorage.removeItem(KEY);
-    } catch {}
-  };
-  const kept = () => {
-    try {
-      return sessionStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  };
-
   let code = $state<string | null>(null);
   let preview = $state<JamPreview | null>(null);
   let error = $state("");
@@ -39,19 +24,19 @@
   const signedIn = $derived(!!session.me && !session.local);
 
   onMount(async () => {
-    code = page.params.code ?? kept();
-    keep(code);
+    code = page.params.code ?? keptJam();
+    keepJam(code);
     if (!code) return goto("/groups", { replaceState: true });
     try {
       preview = await api.jamPreview(code);
     } catch (e) {
-      keep(null);
+      keepJam(null);
       error = errorText(e);
     }
   });
 
   async function joined(id: string) {
-    keep(null);
+    keepJam(null);
     goto(`/groups/${id}`, { replaceState: true });
   }
 
@@ -92,6 +77,8 @@
         <div class="mt-4 grid">
           <a class="btn btn-primary justify-center" href="/groups/{preview.groupId}">{T.pages.jam.member}</a>
         </div>
+      {:else if preview.full}
+        <p class="card card-panel mt-4 mb-0 text-center" role="status">{T.pages.jam.full}</p>
       {:else if signedIn}
         <div class="mt-4 grid">
           <button class="btn btn-primary justify-center" disabled={busy} onclick={join}><Icon name="plus" /> {T.pages.jam.join}</button>

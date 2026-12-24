@@ -49,3 +49,21 @@ export function takeReturn(): string | null {
     return null;
   }
 }
+
+// The code of the pikakutsu someone is on their way to (routes/liity), while they sign in or up.
+const JAM_KEY = "kili-pikakutsu";
+
+export function keepJam(code: string | null) {
+  try {
+    if (code) sessionStorage.setItem(JAM_KEY, code);
+    else sessionStorage.removeItem(JAM_KEY);
+  } catch {}
+}
+
+export function keptJam(): string | null {
+  try {
+    return sessionStorage.getItem(JAM_KEY);
+  } catch {
+    return null;
+  }
+}

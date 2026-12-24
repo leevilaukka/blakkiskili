@@ -55,6 +55,25 @@ export const limitByIp =
   (c) =>
     c.api.limits[limit].hit(prefix + c.ip) === "ok" ? h(c) : fail(429, "rate_limited");
 
+/** A passkey's answer (in a sign-up too) is larger than other bodies (a public key, and attestation if the device insists). */
+export const PASSKEY_BODY_MAX = 16 * 1024;
+
+/**
+ * New accounts, per client address. A whole event may sign up behind one address (the venue's
+ * Wi-Fi), so past the usual limit those on their way to a pikakutsu (`invite` in the body) have
+ * a larger one, while that invite goes and its group has room. `prefix` as in limitByIp.
+ */
+export const limitSignUp =
+  (prefix = ""): Guard =>
+  (h) =>
+  async (c) => {
+    const { limits, services } = c.api;
+    if (limits.signUp.hit(prefix + c.ip) === "ok") return h(c);
+    const invite = (await c.body(PASSKEY_BODY_MAX))?.invite;
+    const jam = typeof invite === "string" && invite.length <= 64 ? services.groups.jamByCode(invite) : null;
+    return jam && services.groups.hasRoom(jam.groupId) && limits.signUpInvited.hit(prefix + c.ip) === "ok" ? h(c) : fail(429, "rate_limited");
+  };
+
 /** Per account; inside signedIn. */
 export const limitByAccount =
   (limit: Limit): Guard =>

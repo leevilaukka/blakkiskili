@@ -168,17 +168,20 @@
     }
   }
 
+  /** The pikakutsu whose QR code a new screen shows ("": the group's page), while it goes. */
+  let screenJam = $state("");
+  const shownJam = $derived(view?.jams.some((j) => j.ref === screenJam) ? screenJam : undefined);
   const makeScreen = () =>
     run(async () => {
-      const r = await api.createGroupScreen(id, Number(hours));
+      const r = await api.createGroupScreen(id, { hours: Number(hours), invite: shownJam });
       fresh = { kind: "screen", url: `${origin()}/screen#t=${r.token}` };
       view = await api.group(id);
     });
   /** Makes a screen link and goes to send it to a display; the link is not shown, and ends with the cast. */
   const castNow = () =>
     run(async () => {
-      const r = await api.createGroupScreen(id, Number(hours), true);
-      location.assign(castPage(r.token, true)); // a full page load: only that page may load Google's SDK
+      const r = await api.createGroupScreen(id, { hours: Number(hours), cast: true, invite: shownJam });
+      location.assign(castPage(r.token, { once: true, qr: !!shownJam })); // a full page load: only that page may load Google's SDK
     });
   const revokeScreen = (ref: string) =>
     run(async () => {
@@ -192,8 +195,11 @@
   const setScreen = (screen: ScreenPresence) => run(async () => (view = await api.setScreenPresence(id, screen)));
   const SCREEN_CHOICES = $derived((["name", "anonymous", "absent"] as const).map((value: ScreenPresence) => ({ value, label: T.group.presences[value] })));
   const SCREEN_TAGS = $derived<Record<ScreenPresence, string | null>>({ name: null, ...T.group.screen_tags });
+  /** How many pikakutsut would end with this member leaving or no longer inviting (0 to a viewer who isn't shown them). */
+  const jamsOf = (ref: string | undefined) => (ref ? (view?.jams.filter((j) => j.startedByRef === ref).length ?? 0) : 0);
   const remove = async (ref: string, name: string) => {
-    if (!(await ask({ text: fill(T.group.remove_ask, { name }), ok: T.group.remove_member, danger: true }))) return;
+    const n = jamsOf(ref);
+    if (!(await ask({ text: `${fill(T.group.remove_ask, { name })}${n ? ` ${T.group.their_jams(n)}` : ""}`, ok: T.group.remove_member, danger: true }))) return;
     return run(async () => {
       await api.removeMember(id, ref);
       editing = null;
@@ -213,7 +219,12 @@
   const roleChoices = $derived(view?.group.role === "owner" ? ROLE_CHOICES : ROLE_CHOICES.filter((c) => c.value !== "admin"));
   /** The member whose role and removal are open. */
   let editing = $state<string | null>(null);
-  const setRole = (ref: string, role: AssignableRole) => run(async () => (view = await api.setMemberRole(id, ref, role)));
+  const setRole = async (m: BoardRow, select: HTMLSelectElement) => {
+    const role = select.value as AssignableRole;
+    const n = role === "member" ? jamsOf(m.ref) : 0;
+    const go = !n || (await ask({ text: `${fill(T.group.role_ask, { name: m.name })} ${T.group.their_jams(n)}`, ok: T.group.role_ok, danger: true }));
+    if (!go || !(await run(async () => (view = await api.setMemberRole(id, m.ref, role))))) select.value = m.role;
+  };
   /** Out of the group: neither it nor the list as kept shows it again. */
   function gone() {
     forget(viewKey);
@@ -222,7 +233,8 @@
   }
 
   const leave = async () => {
-    if (!(await ask({ text: T.group.leave_ask, ok: T.group.leave_ok, danger: true }))) return;
+    const n = jamsOf(view?.members.find((m) => m.isMe)?.ref);
+    if (!(await ask({ text: `${T.group.leave_ask}${n ? ` ${T.group.my_jams(n)}` : ""}`, ok: T.group.leave_ok, danger: true }))) return;
     if (await run(() => api.leaveGroup(id))) gone();
   };
   const destroy = async () => {
@@ -325,7 +337,7 @@
                 {#if editing === m.ref && canEdit(m)}
                   <div class="col-span-full flex flex-wrap items-end gap-3 rounded-sm bg-surface-1 p-3">
                     <label class="grid min-w-[12rem] flex-1 gap-1.25">{T.group.role}
-                      <select value={m.role} disabled={busy} onchange={(e) => setRole(m.ref, e.currentTarget.value as AssignableRole)}>
+                      <select value={m.role} disabled={busy} onchange={(e) => setRole(m, e.currentTarget)}>
                         {#each roleChoices as c (c.value)}<option value={c.value}>{c.label} – {c.hint}</option>{/each}
                       </select>
                     </label>
@@ -367,6 +379,14 @@
                   {#each ["6", "24", "72", "168"] as const as h (h)}<option value={h}>{T.group.screen_lengths[h]}</option>{/each}
                 </select>
               </label>
+              {#if view.jams.length}
+                <label class="grid min-w-0 flex-[1_1_14rem] grid-cols-[minmax(0,1fr)] gap-1.25">{T.group.screen_qr}
+                  <select bind:value={screenJam}>
+                    <option value="">{T.group.screen_qr_page}</option>
+                    {#each view.jams as j (j.ref)}<option value={j.ref}>{j.name ? fill(T.group.screen_qr_jam, { name: j.name }) : T.group.jam_unnamed}</option>{/each}
+                  </select>
+                </label>
+              {/if}
               <div class="flex flex-wrap gap-2 max-[480px]:flex-[1_1_100%] max-[480px]:*:flex-[1_1_0]">
                 <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> {T.group.make_screen}</button>
                 {#if castOffered}
@@ -377,6 +397,9 @@
               </div>
             </div>
 
+            {#if shownJam || (view.canInvite && !view.jams.length)}
+              <p class="mt-2 mb-0 text-sm text-secondary">{shownJam ? T.group.screen_qr_note : T.group.screen_qr_none}</p>
+            {/if}
             {#if fresh?.kind === "screen"}
               {@render freshLink(T.group.fresh_intro, T.group.screen_link, fresh.url)}
             {/if}

@@ -20,6 +20,7 @@ paths:
   - "web/src/lib/qrimage.ts"
   - "web/src/lib/components/JamBig.svelte"
   - "web/src/lib/components/JamPoster.svelte"
+  - "web/src/lib/components/JamPrint.svelte"
   - "test/qr.test.ts"
   - "test/groups.test.ts"
   - "test/groupsapi.test.ts"
@@ -46,7 +47,11 @@ paths:
 - A web group's join link, for an evening or an event: the owner, an admin or an inviter starts one, up to `MAX_JAMS_PER_GROUP` at once. It ends at the time chosen (30 min to a year ahead) or, with `expires_at` NULL, only when ended: every query for live jams has to allow for the NULL.
 - An optional name tells them apart (`name_enc`, encrypted). Only those who may invite see it: never in the preview, the link's card, the poster or the shared message.
 - Each is addressed by its `ref` (`/api/groups/:group/jams/:ref`, a prefix of the code's hash), never by its code.
-- They may be on paper (event maps), so ending one by accident is costly, but a jam still goes when its starter leaves, loses the right to invite or deletes their account (`started_by` cascades): *Ei vanhene* says so in the form.
+- They may be on paper (event maps), so ending one by accident is costly, but a jam still goes when its starter leaves, loses the right to invite or deletes their account (`started_by` cascades): *Ei vanhene* says so in the form. The group page's questions about leaving, removing and making someone a member say how many invites would end (`JamInfo.startedByRef`). The owner or an admin can take one over first (*Ota nimiisi*, `takeOver`), which makes them its starter.
+- `PATCH …/jams/:ref` (`updateJam`) changes the end and name of one that is going, by whoever may end it. The code never changes, as it may be printed. The form sends the end only when it was touched, because the server holds a new one to at least `JAM_MIN_MS` from now.
+- `joins` counts who joined with it. Never store which member came with which.
+- A full group (`JamPreview.full`) is said on `/liity` before anyone signs up, and the card tells those who may invite when a tenth or less of the room is left (`GroupView.memberLimit`).
+- Someone signing up on the way to a jam sends its code (`invite`, from `keptJam()` in `#lib/session.svelte.ts`): past the usual sign-ups per address, `limitSignUp` (`api/guards.ts`) lets them on with a larger limit, since an event's Wi-Fi is one address.
 - The card on the group's page is `#lib/components/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
 - Those who may invite can show it again (code kept encrypted besides the hash; other members are never sent it, as they could pass it on).
 - The starter, owner or an admin ends it, and members who joined stay.
@@ -67,7 +72,7 @@ paths:
 ## QR codes
 
 - `#lib/components/QrCode.svelte` draws every code (`#lib/qr.ts`): dark red, joined round modules (the user's choice, 2026-12-24). `goat` puts the goat (`#lib/qrgoat.ts`, built into the page: as a file it could fail to load alone and leave a broken image on the code) in the middle, with error correction Q: the pikakutsu's card, big view and poster. The event screen's and the receiver's go without it: they are small and read from afar. `plain` (black squares) only on a transparent overlay. `test/qr.test.ts` decodes the drawn code: run it after changing the shapes, colours or the goat's size.
-- *Näytä isona* is `JamBig.svelte` (a dialog over the window, the display kept awake), *Tulosta* `JamPoster.svelte`: an A4 page mounted into `<body>` only for printing (the print rules at the end of `app.css`), with the invite's end as a date. Not in the Mini App, whose webviews can't print.
+- *Näytä isona* is `JamBig.svelte` (a dialog over the window, the display kept awake), *Tulosta* `JamPrint.svelte`, which asks for the layout (poster, or eight A7 table cards to cut out) and the languages and mounts `JamPoster.svelte`: an A4 page put into `<body>` only for printing (the print rules at the end of `app.css`), with the invite's end as a date. Not in the Mini App, whose webviews can't print.
 
 ## Reading an invite's QR code
 
@@ -80,6 +85,7 @@ paths:
 
 ## Screen links
 
+- The screen's QR code opens the group's page, which in a web group only members can open. Its maker may choose a jam instead (`invite` in `POST …/screens`, `screen_tokens.jam_hash`; the answer's `ScreenView.invite` is its code), never by default: anyone who sees the screen can then join. When the jam ends, the screen goes back to the group's page by itself. Casting with one turns the TV's QR switch on (`qr=1` to the sender page).
 - The event screen has the site's look in a scope of its own (`data-screen` on `<html>`, as `data-cast` in `cast.md`): red top, the chart and the board each on a card. `bg=transparent` (an OBS overlay) never gets it (`bare` in `routes/screen`): no red, cards or `card` line colours, so people's overlays stay as they were.
 - Screen links are credentials their creator holds: when a membership ends (`Groups.leave`, `leaveGroup`) the leaver's links of that group are revoked, and so are the jams they started.
 - On screens every line has its own handle (`screenRef` in `src/server/boards.ts`), never `memberRef`, which members see next to names on the group page: nothing about a "Nimetön n" line (its id, its colour, which is a public hash of its key, or its number's order) may be derivable from that.

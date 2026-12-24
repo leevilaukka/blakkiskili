@@ -95,8 +95,8 @@ export async function signInWithPasskey(): Promise<boolean> {
 }
 
 /** Makes the first passkey of a new account; its answer goes with the sign-up form. Null if cancelled. */
-export async function createSignupPasskey(name: string): Promise<unknown | null> {
-  const options = (await api.passkeySignupOptions(name)) as unknown as PublicKeyCredentialCreationOptionsJSON;
+export async function createSignupPasskey(name: string, invite?: string): Promise<unknown | null> {
+  const options = (await api.passkeySignupOptions(name, invite)) as unknown as PublicKeyCredentialCreationOptionsJSON;
   return browserStep(() => startRegistration({ optionsJSON: options }));
 }
 

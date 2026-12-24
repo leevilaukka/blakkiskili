@@ -11,7 +11,7 @@
   import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/logins.ts";
   import { rememberLogin } from "#lib/lastlogin.ts";
   import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
-  import { session, takeReturn } from "#lib/session.svelte.ts";
+  import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { checkProfile, LocalError, me as localMe, newLocalData } from "#lib/local/core.ts";
   import { finishMove, isMoving, localProfile } from "#lib/local/migrate.ts";
   import { askToPersist, localStorageWorks, saveLocal } from "#lib/local/store.ts";
@@ -81,6 +81,7 @@
     if (!gender) return;
     busy = true;
     error = "";
+    const invite = keptJam() ?? undefined; // on the way to a group: the server allows more sign-ups from one address
     const profile = { name: name.trim(), weight: Number(weight), height: Number(height), gender, acceptTerms: true as const, locale: lang.current };
     try {
       if (method === "local") {
@@ -100,14 +101,14 @@
         return;
       }
       if (method === "passkey") {
-        const passkey = await createSignupPasskey(profile.name);
+        const passkey = await createSignupPasskey(profile.name, invite);
         if (!passkey) {
           busy = false; // closed the browser's dialog
           return;
         }
-        await api.signup({ ...profile, passkey });
+        await api.signup({ ...profile, invite, passkey });
       } else {
-        await api.signup(profile);
+        await api.signup({ ...profile, invite });
       }
       rememberLogin(method);
       session.local = false;
@@ -124,7 +125,7 @@
       }
       let pending: string | null = null;
       try {
-        pending = sessionStorage.getItem("kili-pikakutsu") ? `/liity/${sessionStorage.getItem("kili-pikakutsu")}` : sessionStorage.getItem("kili-invite") ? "/join" : null;
+        pending = keptJam() ? `/liity/${keptJam()}` : sessionStorage.getItem("kili-invite") ? "/join" : null;
       } catch {}
       const back = takeReturn();
       goto(pending ?? back ?? "/", { replaceState: true });

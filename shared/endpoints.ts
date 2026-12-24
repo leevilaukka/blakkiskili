@@ -53,6 +53,7 @@ import type {
   ScreenPresence,
   ScreenView,
   StartJamRequest,
+  UpdateJamRequest,
   SessionsInfo,
   SignupRequest,
   YearReview,
@@ -121,7 +122,7 @@ export interface Endpoints {
   "DELETE /api/auth/logins/:platform": { res: LoginsView };
   "POST /api/auth/passkey/login/options": { res: Record<string, unknown> };
   "POST /api/auth/passkey/login": { body: { response: unknown }; res: Ok };
-  "POST /api/auth/passkey/signup/options": { body: { name: string }; res: Record<string, unknown> };
+  "POST /api/auth/passkey/signup/options": { body: { name: string; invite?: string }; res: Record<string, unknown> };
   "POST /api/auth/passkey/add/options": { res: Record<string, unknown> };
   "POST /api/auth/passkey/add": { body: { response: unknown }; res: Ok };
   "DELETE /api/auth/passkeys/:id": { res: Ok };
@@ -159,6 +160,7 @@ export interface Endpoints {
   "DELETE /api/groups/:id/members/:ref": { res: Ok };
   "PATCH /api/groups/:id/members/:ref": { body: { role: AssignableRole }; res: GroupView };
   "POST /api/groups/:id/jams": { body: StartJamRequest; res: GroupView };
+  "PATCH /api/groups/:id/jams/:ref": { body: UpdateJamRequest; res: GroupView };
   "DELETE /api/groups/:id/jams/:ref": { res: GroupView };
   "POST /api/groups/:id/jams/:ref/share": { res: { id: string } };
   "POST /api/jam/preview": { body: { code: string }; res: JamPreview };
@@ -166,7 +168,7 @@ export interface Endpoints {
   "POST /api/groups/:id/invite": { res: { code: string; expiresAt: number } };
   "DELETE /api/groups/:id/invite": { res: Ok };
   /** `cast`: the link is for casting to a TV, and ends with the cast. */
-  "POST /api/groups/:id/screens": { body: { hours: number; cast?: true }; res: { token: string; expiresAt: number } };
+  "POST /api/groups/:id/screens": { body: { hours: number; cast?: true; invite?: string }; res: { token: string; expiresAt: number } };
   "DELETE /api/groups/:id/screens/:ref": { res: Ok };
   "GET /api/screens": { res: { screens: ScreenLinkItem[] } };
   "POST /api/screens": { body: { hours: number }; res: { token: string; expiresAt: number } };

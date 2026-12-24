@@ -174,6 +174,8 @@ export interface SignupRequest {
   acceptTerms: true;
   /** The site's language, which becomes the account's; Finnish when left out. */
   locale?: Locale;
+  /** The code of the pikakutsu they are on their way to: a whole event may sign up behind one address (guards.ts). */
+  invite?: string;
   /** Signing up with a passkey: the browser's answer to /api/auth/passkey/signup/options. */
   passkey?: unknown;
 }
@@ -603,6 +605,8 @@ export interface GroupView {
   inviteExpiresAt: number | null;
   /** The group's jams (join links) that are going, the newest first; web groups only, and only to those who may invite. */
   jams: JamInfo[];
+  /** How many members fit in a web group; null for the other kinds. */
+  memberLimit: number | null;
   /** May start a jam: the owner, admins and inviters of a web group. */
   canInvite: boolean;
   /** May make screen links: in a web group as canInvite, in a Telegram or Discord group every member. */
@@ -620,6 +624,16 @@ export interface StartJamRequest {
   name?: string;
 }
 
+/** PATCH /api/groups/:group/jams/:ref: what is left out stays, and so do the link and its QR code. */
+export interface UpdateJamRequest {
+  /** From now on; null: until someone ends it. */
+  hours?: number | null;
+  /** Empty: no name. */
+  name?: string;
+  /** The viewer (the owner or an admin) becomes the one who started it, so it doesn't end when that one leaves. */
+  takeOver?: true;
+}
+
 /** A jam ("pikakutsu" on the site) as those who may invite see it: its link is /liity/<code>. */
 export interface JamInfo {
   /** The handle to end or share it by. */
@@ -629,7 +643,11 @@ export interface JamInfo {
   /** Null: until someone ends it. */
   expiresAt: number | null;
   startedBy: string;
-  /** The one who started it, or the group's owner or an admin. */
+  /** The starter's BoardRow.ref: when they leave or may no longer invite, it ends. */
+  startedByRef: string | null;
+  /** How many have joined with it. */
+  joins: number;
+  /** May end or change it: the one who started it, or the group's owner or an admin. */
   canEnd: boolean;
 }
 
@@ -641,6 +659,8 @@ export interface JamPreview {
   memberCount: number;
   /** Null: until someone ends it. */
   expiresAt: number | null;
+  /** The group has no room: said before anyone signs up to join it. */
+  full: boolean;
   /** The signed-in visitor is in the group already. */
   member: boolean;
   /** The group, only for a member (to go to its page). */
@@ -711,6 +731,8 @@ export interface ScreenView {
   photo: boolean;
   /** The group's page on the website is /groups/<id> (members only); null for a person's screen. */
   groupId: string | null;
+  /** The code of the pikakutsu to show as a QR code instead of the group's page, if the screen's maker chose one that still goes. */
+  invite: string | null;
 }
 
 // ---------- calibration (breathalyzer measurements next to the estimate) ----------

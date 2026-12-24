@@ -26,6 +26,7 @@ import type {
   ObservationRequest,
   YearReviewEvent,
   StartJamRequest,
+  UpdateJamRequest,
 } from "#shared/api.ts";
 import type { CallArgs, CallResult, EndpointKey, Endpoints } from "#shared/endpoints.ts";
 import { localApi } from "./local/backend.ts";
@@ -161,7 +162,7 @@ const server = {
   linkTelegram: (body: unknown) => call("POST /api/auth/telegram/link", { body }),
   passkeyLoginOptions: () => call("POST /api/auth/passkey/login/options"),
   passkeyLogin: (response: unknown) => call("POST /api/auth/passkey/login", { body: { response } }),
-  passkeySignupOptions: (name: string) => call("POST /api/auth/passkey/signup/options", { body: { name } }),
+  passkeySignupOptions: (name: string, invite?: string) => call("POST /api/auth/passkey/signup/options", { body: { name, invite } }),
   passkeyAddOptions: () => call("POST /api/auth/passkey/add/options"),
   passkeyAdd: (response: unknown) => call("POST /api/auth/passkey/add", { body: { response } }),
   removePasskey: (id: string) => call("DELETE /api/auth/passkeys/:id", { params: { id } }),
@@ -202,6 +203,7 @@ const server = {
   removeMember: (id: string, ref: string) => call("DELETE /api/groups/:id/members/:ref", { params: { id, ref } }),
   setMemberRole: (id: string, ref: string, role: AssignableRole) => call("PATCH /api/groups/:id/members/:ref", { params: { id, ref }, body: { role } }),
   startJam: (id: string, body: StartJamRequest) => call("POST /api/groups/:id/jams", { params: { id }, body }),
+  updateJam: (id: string, ref: string, body: UpdateJamRequest) => call("PATCH /api/groups/:id/jams/:ref", { params: { id, ref }, body }),
   endJam: (id: string, ref: string) => call("DELETE /api/groups/:id/jams/:ref", { params: { id, ref } }),
   jamPreview: (code: string) => call("POST /api/jam/preview", { body: { code } }),
   jamJoin: (code: string) => call("POST /api/jam/join", { body: { code } }),
@@ -213,7 +215,7 @@ const server = {
   prepareChartShare: (path: string) => request<{ id: string }>("POST", path),
   /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/download.ts). */
   downloadLink: (path: string) => request<{ url: string; fileName: string }>("POST", path),
-  createGroupScreen: (id: string, hours: number, cast?: true) => call("POST /api/groups/:id/screens", { params: { id }, body: { hours, cast } }),
+  createGroupScreen: (id: string, body: { hours: number; cast?: true; invite?: string }) => call("POST /api/groups/:id/screens", { params: { id }, body }),
   revokeGroupScreen: (id: string, ref: string) => call("DELETE /api/groups/:id/screens/:ref", { params: { id, ref } }),
 
   myScreens: () => call("GET /api/screens"),

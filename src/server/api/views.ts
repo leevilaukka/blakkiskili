@@ -9,7 +9,7 @@ import { DEFAULT_LOCALE } from "../../i18n.ts";
 import { S } from "../../strings.ts";
 import { chartLabel, type Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
-import { canInvite, canMakeScreens, canManage, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
+import { canInvite, canMakeScreens, canManage, MAX_WEB_GROUP_MEMBERS, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
@@ -150,6 +150,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
       // A member who may not invite doesn't see the link either: they could pass it on.
       jams: info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [],
+      memberLimit: info.kind === "web" ? MAX_WEB_GROUP_MEMBERS : null,
       canInvite: info.kind === "web" && canInvite(role),
       canMakeScreens: canMakeScreens(info.kind, role),
       isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),
@@ -169,6 +170,8 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         code: jam.code,
         expiresAt: jam.expiresAt,
         startedBy: starter ? chartLabel(starter) : S.site.former_member,
+        startedByRef: jam.startedBy ? memberRef(services, groupId, jam.startedBy) : null,
+        joins: jam.joins,
         canEnd: canManage(role) || jam.startedBy === accountId,
       };
     });
@@ -193,12 +196,13 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         expiresAt: access.expiresAt,
         photo: hasPicture(access.groupId),
         groupId: access.groupId,
+        invite: access.jamHash && services.groups.jamCode(access.jamHash),
       };
     }
     const p = access.accountId ? services.accounts.get(access.accountId) : null;
     if (!p) return null;
     const b = board(`p:${p.id}`, p.id, () => [personAsMember(p)], false);
-    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null };
+    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, invite: null };
   }
 
   return { dashboard, summary, screenItems, groupView, screenView };

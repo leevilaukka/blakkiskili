@@ -7,7 +7,7 @@ import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
-import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest } from "../schemas.ts";
+import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import type { GroupJoinPreview, JamPreview, Locale } from "../../../shared/api.ts";
@@ -226,6 +226,24 @@ export function groupRoutes(api: Api): Routes {
       }),
     },
     "/api/groups/:group/jams/:ref": {
+      // Its end and name, by those who may end it. An admin may also take it over from whoever
+      // started it, so that it outlives their leaving. The link and code stay as they are.
+      PATCH: member(async (c, g) => {
+        const jam = jamOf(c, g);
+        if (!jam) return fail(404, "not_found");
+        if (!canManage(g.role) && jam.startedBy !== c.user.id) return fail(403, "not_admin");
+        const data = await c.parse(updateJamRequest);
+        if (!data) return fail(400, "bad_request");
+        const { hours, name, takeOver } = data;
+        if (takeOver && !canManage(g.role)) return fail(403, "not_admin");
+        groups.updateJam(g.id, jam.ref, {
+          ...(hours !== undefined && { durationMs: hours === null ? null : hours * HOUR_MS }),
+          ...(name !== undefined && { name: cleanJamName(name) }),
+          ...(takeOver && { startedBy: c.user.id }),
+        });
+        services.bus.emit({ groupId: g.id });
+        return view(c, g);
+      }),
       DELETE: member((c, g) => {
         const jam = jamOf(c, g);
         if (!jam) return fail(404, "not_found");
@@ -285,7 +303,11 @@ export function groupRoutes(api: Api): Routes {
       POST: member(async (c, g) => {
         if (!canMakeScreens(g.info.kind, g.role)) return fail(403, "not_inviter");
         const body = await c.body();
-        const made = screens.create({ groupId: g.id }, c.user.id, lifetime(body?.hours), { cast: body?.cast === true });
+        // Shows a pikakutsu's QR code: those who make a web group's screens may also invite, and
+        // the other kinds have no pikakutsut.
+        const jamHash = typeof body?.invite === "string" ? groups.jamHash(g.id, body.invite) : null;
+        if (body?.invite !== undefined && !jamHash) return fail(404, "invite_ended");
+        const made = screens.create({ groupId: g.id }, c.user.id, lifetime(body?.hours), { cast: body?.cast === true, jamHash });
         return made === "limit" ? fail(409, "too_many_screens") : json(made, 201);
       }),
     },
@@ -335,6 +357,7 @@ export function pikakutsu(services: Services, code: string, locale: Locale = "fi
       startedBy: starter?.screen === "name" ? chartLabel(starter) : locale === "en" ? "A group member" : locale === "sv" ? "En gruppmedlem" : "Ryhmän jäsen",
       memberCount: info.memberCount,
       expiresAt: jam.expiresAt,
+      full: !services.groups.hasRoom(jam.groupId),
     },
   };
 }

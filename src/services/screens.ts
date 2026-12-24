@@ -33,6 +33,8 @@ export interface ScreenAccess {
   groupId: string | null;
   accountId: string | null;
   expiresAt: number;
+  /** The group's pikakutsu whose QR code it shows (Groups.jamCode), when its maker chose one that hasn't ended. */
+  jamHash: string | null;
 }
 
 export interface ScreenLink {
@@ -54,8 +56,9 @@ export class Screens {
   /**
    * A new link for the target, or "limit" when it already has the maximum number of live ones.
    * `cast`: made to be cast to a TV, never shown to the person, and gone with the cast (CAST_IDLE_MS).
+   * `jamHash`: the group's pikakutsu to show on it (Groups.jamHash), which lets anyone who sees the screen join.
    */
-  create(target: ScreenTarget, createdBy: string, ttlMs = SCREEN_DEFAULT_TTL_MS, { cast = false } = {}): { token: string; expiresAt: number } | "limit" {
+  create(target: ScreenTarget, createdBy: string, ttlMs = SCREEN_DEFAULT_TTL_MS, { cast = false, jamHash = null as string | null } = {}): { token: string; expiresAt: number } | "limit" {
     const now = this.deps.now();
     const [column, id] = "groupId" in target ? ["group_id", target.groupId] : ["account_id", target.accountId];
     const live = this.deps.db.query(`SELECT count(*) AS n FROM screen_tokens WHERE ${column} = ? AND expires_at > ?`).get(id, now) as { n: number };
@@ -64,8 +67,8 @@ export class Screens {
     const token = randomBytes(24).toString("base64url");
     const expiresAt = now + ttl;
     this.deps.db
-      .query(`INSERT INTO screen_tokens (token_hash, ${column}, created_by, created_at, expires_at, cast_seen_at) VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(this.deps.crypto.webTokenKey(token), id, createdBy, now, expiresAt, cast ? now : null);
+      .query(`INSERT INTO screen_tokens (token_hash, ${column}, created_by, created_at, expires_at, cast_seen_at, jam_hash) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(this.deps.crypto.webTokenKey(token), id, createdBy, now, expiresAt, cast ? now : null, jamHash);
     return { token, expiresAt };
   }
 
@@ -77,14 +80,14 @@ export class Screens {
   byHash(hash: string): ScreenAccess | null {
     const now = this.deps.now();
     const row = this.deps.db
-      .query("SELECT group_id, account_id, expires_at FROM screen_tokens WHERE token_hash = ? AND expires_at > ?")
-      .get(hash, now) as { group_id: string | null; account_id: string | null; expires_at: number } | null;
-    if (row) return { hash, groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at };
+      .query("SELECT group_id, account_id, expires_at, jam_hash FROM screen_tokens WHERE token_hash = ? AND expires_at > ?")
+      .get(hash, now) as { group_id: string | null; account_id: string | null; expires_at: number; jam_hash: string | null } | null;
+    if (row) return { hash, groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at, jamHash: row.jam_hash };
     const activity = this.deps.db.query("SELECT group_id, expires_at FROM activity_screens WHERE token_hash = ? AND expires_at > ?").get(hash, now) as {
       group_id: string;
       expires_at: number;
     } | null;
-    return activity ? { hash, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at } : null;
+    return activity ? { hash, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at, jamHash: null } : null;
   }
 
   /**

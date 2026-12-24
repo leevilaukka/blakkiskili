@@ -172,6 +172,8 @@ export interface Api {
     signIn: RateLimiter;
     /** New accounts, per client address. */
     signUp: RateLimiter;
+    /** More of them, per client address, for those joining a group with a pikakutsu (guards.ts limitSignUp). */
+    signUpInvited: RateLimiter;
     /** Per account (or per address for event screens). */
     api: RateLimiter;
     /** A search shows up to 8 thumbnails, so photos get their own, larger budget. */

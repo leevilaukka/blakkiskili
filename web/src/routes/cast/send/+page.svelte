@@ -46,6 +46,7 @@
     const hash = new URLSearchParams(location.hash.slice(1));
     token = hash.get("t");
     once = hash.has("once");
+    if (hash.has("qr")) look.qr = true; // chosen for this cast, so not remembered
     hasToken = !!token;
     if (token) history.replaceState(history.state, "", location.pathname);
 

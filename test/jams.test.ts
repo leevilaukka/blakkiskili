@@ -37,7 +37,7 @@ function world() {
     return view.jams[0]!; // the newest first
   };
   const jamsFor = async (p: { id: string }) => ((await (await call("GET", `/api/groups/${group.id}`, { cookie: cookieOf(p) })).json()) as GroupView).jams;
-  return { ...w, alice, bob, carol, group, call, cookieOf, start, jamsFor };
+  return { ...w, app, alice, bob, carol, group, call, cookieOf, start, jamsFor };
 }
 
 describe("jams", () => {
@@ -117,7 +117,7 @@ describe("jams", () => {
     const w = world();
     const code = (await w.start(w.bob)).code;
     const preview = (await (await w.call("POST", "/api/jam/preview", { body: { code } })).json()) as JamPreview;
-    expect(preview).toEqual({ groupName: "Saunailta", startedBy: "bob", memberCount: 2, expiresAt: w.clock.now + 8 * HOUR_MS, member: false, groupId: null });
+    expect(preview).toEqual({ groupName: "Saunailta", startedBy: "bob", memberCount: 2, expiresAt: w.clock.now + 8 * HOUR_MS, full: false, member: false, groupId: null });
     expect(((await (await w.call("POST", "/api/jam/preview", { body: { code }, cookie: w.cookieOf(w.bob) })).json()) as JamPreview).member).toBe(true);
     expect((await w.call("POST", "/api/jam/preview", { body: { code: "x".repeat(22) } })).status).toBe(404);
 
@@ -155,6 +155,8 @@ describe("jams", () => {
       w.services.groups.joinJam(code3, w.services.accounts.register(tg(100 + i), { name: `m${i}`, weight: 70, height: 170, gender: "mies" }).profile.id);
     }
     expect((await w.call("POST", "/api/jam/join", { body: { code: code3 }, cookie: w.cookieOf(dave) })).status).toBe(409);
+    // Said before signing up for nothing.
+    expect(((await (await w.call("POST", "/api/jam/preview", { body: { code: code3 } })).json()) as JamPreview).full).toBe(true);
 
     // Joining without an account doesn't exist: groups always need one.
     expect((await w.call("POST", "/api/jam/guest", { body: { code: code3, name: "x", weight: 70, height: 170, gender: "mies", acceptTerms: true } })).status).toBe(404);
@@ -177,4 +179,94 @@ describe("jams", () => {
     expect((w.db.query("SELECT count(*) AS n FROM group_jams").get() as { n: number }).n).toBe(0);
   });
 
+  test("its end and name change, its code never does", async () => {
+    const w = world();
+    const jam = await w.start(w.bob, 1, "Kartta");
+    const patch = async (p: { id: string }, body: unknown) => w.call("PATCH", `/api/groups/${w.group.id}/jams/${jam.ref}`, { cookie: w.cookieOf(p), body });
+    const [longer] = ((await (await patch(w.bob, { hours: 48 })).json()) as GroupView).jams;
+    expect(longer).toEqual({ ...jam, expiresAt: w.clock.now + 48 * HOUR_MS });
+    w.clock.now += 2 * HOUR_MS; // past its first end
+    expect(w.services.groups.joinJam(jam.code, w.carol.id).ok).toBe(true);
+    // Only the name: the end stays. An empty one takes it away.
+    expect(((await (await patch(w.alice, { name: " Ovi " })).json()) as GroupView).jams[0]).toMatchObject({ name: "Ovi", expiresAt: longer!.expiresAt });
+    expect(((await (await patch(w.alice, { name: "", hours: null })).json()) as GroupView).jams[0]).toMatchObject({ name: null, expiresAt: null, code: jam.code });
+    expect(((await (await patch(w.alice, { hours: 100_000 })).json()) as GroupView).jams[0]!.expiresAt).toBe(w.clock.now + JAM_MAX_MS);
+
+    expect((await patch(w.alice, { hours: -1 })).status).toBe(400);
+    expect((await patch(w.carol, { hours: 1 })).status).toBe(403); // a plain member
+    const byAlice = await w.start(w.alice);
+    expect((await w.call("PATCH", `/api/groups/${w.group.id}/jams/${byAlice.ref}`, { cookie: w.cookieOf(w.bob), body: { hours: 1 } })).status).toBe(403); // an inviter, not their own
+    // One that has ended doesn't come back.
+    await patch(w.alice, { hours: 1 });
+    w.clock.now += 2 * HOUR_MS;
+    expect((await patch(w.alice, { hours: 1 })).status).toBe(404);
+  });
+
+  test("the owner takes one over, and it outlives the one who started it", async () => {
+    const w = world();
+    const kept = await w.start(w.bob, null);
+    const lost = await w.start(w.bob, null);
+    const bobRef = kept.startedByRef;
+    const take = (p: { id: string }, ref: string) => w.call("PATCH", `/api/groups/${w.group.id}/jams/${ref}`, { cookie: w.cookieOf(p), body: { takeOver: true } });
+    expect((await take(w.bob, kept.ref)).status).toBe(403); // an inviter can't
+    const view = (await (await take(w.alice, kept.ref)).json()) as GroupView;
+    expect(view.jams.find((j) => j.ref === kept.ref)).toMatchObject({ startedBy: "alice", startedByRef: view.members.find((m) => m.isMe)!.ref });
+    expect(view.jams.find((j) => j.ref === lost.ref)!.startedByRef).toBe(bobRef);
+    w.services.groups.leaveGroup(w.bob.id, w.group.id);
+    expect(w.services.groups.jamByCode(kept.code)).not.toBeNull();
+    expect(w.services.groups.jamByCode(lost.code)).toBeNull();
+  });
+
+  test("counts who joined with each, not who they were", async () => {
+    const w = world();
+    const map = await w.start(w.alice, 8, "Kartta");
+    await w.start(w.alice, 8, "Ovi");
+    w.services.groups.joinJam(map.code, w.carol.id);
+    w.services.groups.joinJam(map.code, w.carol.id); // in it already
+    expect((await w.jamsFor(w.alice)).map((j) => [j.name, j.joins])).toEqual([["Ovi", 0], ["Kartta", 1]]);
+    expect(JSON.stringify(w.db.query("SELECT * FROM group_jams").all())).not.toContain(w.carol.id);
+  });
+
+  test("a screen shows the invite chosen for it, until it ends", async () => {
+    const w = world();
+    const jam = await w.start(w.alice, 8);
+    const make = (body: object, p = w.alice, group = w.group.id) => w.call("POST", `/api/groups/${group}/screens`, { cookie: w.cookieOf(p), body: { hours: 24, ...body } });
+    const shows = async (token: string) => ((await (await w.app(new Request(`${ORIGIN}/api/screen`, { headers: { authorization: `Bearer ${token}` } }))).json()) as { invite: string | null }).invite;
+    const { token } = (await (await make({ invite: jam.ref })).json()) as { token: string };
+    const plain = (await (await make({})).json()) as { token: string };
+    expect(await shows(token)).toBe(jam.code);
+    expect(await shows(plain.token)).toBeNull(); // only when asked for: whoever sees it may join
+    w.clock.now += 9 * HOUR_MS; // expired, not cleared away yet
+    expect(await shows(token)).toBeNull();
+    w.services.groups.prune();
+    expect(await shows(token)).toBeNull(); // the screen itself goes on
+
+    expect((await make({ invite: jam.ref })).status).toBe(404); // ended
+    const next = await w.start(w.alice);
+    const second = (await (await make({ invite: next.ref })).json()) as { token: string };
+    await w.call("DELETE", `/api/groups/${w.group.id}/jams/${next.ref}`, { cookie: w.cookieOf(w.alice) });
+    expect(await shows(second.token)).toBeNull();
+    // Not another group's.
+    const other = w.services.groups.createWeb(w.carol.id, "Toinen");
+    if (other === "limit") throw new Error("limit");
+    const mine = await w.start(w.alice);
+    expect((await make({ invite: mine.ref }, w.carol, other.id)).status).toBe(404);
+  });
+
+  test("an event behind one address: more sign-ups for those with an invite that goes", async () => {
+    const w = world();
+    const { code } = await w.start(w.alice);
+    // Without a waiting login a sign-up past the limit's check answers 401.
+    const signUp = async (invite?: string, ip = "9.9.9.9") => (await w.call("POST", "/api/auth/signup", { ip, body: { name: "Kalle", weight: 80, height: 180, gender: "mies", acceptTerms: true, invite } })).status;
+    for (let i = 0; i < 60; i++) expect(await signUp()).toBe(401);
+    expect(await signUp()).toBe(429);
+    expect(await signUp("x".repeat(22))).toBe(429);
+    for (let i = 0; i < MAX_WEB_GROUP_MEMBERS; i++) expect(await signUp(code)).toBe(401);
+    expect(await signUp(code)).toBe(429); // that has a limit too
+    expect(await signUp(undefined, "8.8.8.8")).toBe(401);
+    for (let i = 0; i < 60; i++) await signUp(undefined, "7.7.7.7");
+    w.clock.now += 9 * HOUR_MS; // the hour is over, and so is the invite
+    for (let i = 0; i < 60; i++) await signUp(undefined, "7.7.7.7");
+    expect(await signUp(code, "7.7.7.7")).toBe(429);
+  });
 });

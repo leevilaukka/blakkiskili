@@ -44,7 +44,8 @@
   // Names hidden: only on this screen, and a person's own screen has theirs as its title too.
   const chart = $derived(view && look.hideNames ? { ...view.chart, lines: view.chart.lines.map((l) => ({ ...l, name: "" })) } : view?.chart);
   const title = $derived(look.hideNames && view?.kind === "person" ? "Bläkkiskili" : view?.title);
-  const groupUrl = $derived(look.qr && view?.groupId ? `${location.origin}/groups/${view.groupId}` : null);
+  /** The pikakutsu chosen for this screen, or the group's page (members only). */
+  const qrUrl = $derived(look.qr && view?.groupId ? `${location.origin}${view.invite ? `/liity/${view.invite}` : `/groups/${view.groupId}`}` : null);
 
   onMount(() => {
     document.documentElement.setAttribute("data-theme", "dark");
@@ -164,16 +165,16 @@
         flipped ? "flex-row-reverse text-right" : "flex-row text-left",
       ]}
     >
-      {#if groupUrl}
+      {#if qrUrl}
         <figure class="m-0 w-[calc(5.5rem*var(--k,1))] flex-none text-center">
-          <figcaption class="mb-0.75 text-[0.85em]">{T.screen.group_page}</figcaption>
-          <QrCode text={groupUrl} label={T.screen.qr_label} />
+          <figcaption class="mb-0.75 text-[0.85em]">{view.invite ? T.screen.join : T.screen.group_page}</figcaption>
+          <QrCode text={qrUrl} label={view.invite ? T.screen.join_label : T.screen.qr_label} />
         </figure>
       {/if}
       <div class="min-w-0">
         {T.screen.estimates}
         {#if view.kind === "group"}
-          {#if groupUrl}<br />{/if}
+          {#if qrUrl}<br />{/if}
           {@html anonymous[0]}{host}{@html anonymous[1]}
         {/if}
       </div>

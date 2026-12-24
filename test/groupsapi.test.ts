@@ -291,7 +291,7 @@ describe("event screens", () => {
     const view = await w.json(await w.call("GET", "/api/screen", { cookie }));
     expect(view).toMatchObject({ title: "Bileet", kind: "group" });
     expect(view.expiresAt).toBe(link.expiresAt);
-    expect(Object.keys(view).sort()).toEqual(["chart", "expiresAt", "groupId", "kind", "members", "now", "photo", "title"]);
+    expect(Object.keys(view).sort()).toEqual(["chart", "expiresAt", "groupId", "invite", "kind", "members", "now", "photo", "title"]);
     expect(view.photo).toBe(false); // a web group has no Telegram photo
     expect(view.groupId).toBe(w.services.groups.listFor(w.alice.id)[0]!.id); // for the QR code to the group page
     expect((await w.call("GET", "/api/screen/photo", { cookie })).status).toBe(404);

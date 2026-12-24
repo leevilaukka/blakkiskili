@@ -205,7 +205,7 @@ describe("migration 44: several pikakutsus per group", () => {
     db.run("INSERT INTO groups (id, created_at, name_enc, kind) VALUES ('g', 1, 'n', 'web')");
     db.run("INSERT INTO group_jams (group_id, code_hash, code_enc, started_by, started_at, expires_at) VALUES ('g', 'c', 'e', NULL, 1, 9)");
     migrate(db, { crypto });
-    expect(db.query("SELECT * FROM group_jams").all()).toEqual([{ code_hash: "c", group_id: "g", code_enc: "e", name_enc: null, started_by: null, started_at: 1, expires_at: 9 }]);
+    expect(db.query("SELECT * FROM group_jams").all()).toEqual([{ code_hash: "c", group_id: "g", code_enc: "e", name_enc: null, started_by: null, started_at: 1, expires_at: 9, joins: 0 }]);
     db.run("INSERT INTO group_jams (group_id, code_hash, code_enc, started_at) VALUES ('g', 'd', 'e', 2)");
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     db.run("DELETE FROM groups WHERE id = 'g'");
