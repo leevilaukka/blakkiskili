@@ -30,7 +30,7 @@
   onMount(async () => {
     if (photo !== "1") return;
     const blob = await takeSharedPhoto();
-    photoEan = blob ? await readPhoto(blob).catch(() => null) : null;
+    photoEan = blob ? await readPhoto(blob, "ean").catch(() => null) : null;
   });
 
   $effect(() => {

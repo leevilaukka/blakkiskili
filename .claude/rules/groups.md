@@ -53,6 +53,11 @@ paths:
 - The card shows the group's picture too: `/api/groups/:group/photo` also accepts an account `GroupJoin.confirmedIn` says the platform confirmed in the last 5 minutes (in memory, set by `check`; no extra platform call).
 - It creates no groups. Both rate limited by `limits.join`. Keep the privacy text (website part) in step.
 
+## Reading an invite's QR code
+
+- The join card on `/groups` reads a pikakutsu's or a screen's QR code: `#lib/components/CodeReader.svelte` (camera or photo, decoded in the browser, shared with the barcode reader, `products-barcodes.md`), or Telegram's own reader in the Mini App.
+- A read code and a pasted link both go through `invitePathFromUrl` (`src/lib/sharetarget.ts`): only invites and group pages open, never another page of the site (a sign-in link, say). Another code keeps the camera open and says so.
+
 ## Membership follows Telegram
 
 `src/bot/groupmembers.ts`: imported `groups.csv` memberships are adopted only after `getChatMember` confirms the person is in the chat (the file proves only who uploaded it), and `left_chat_member` messages and `chat_member` updates (admin bots only; it's in `ALLOWED_UPDATES`) remove leavers. Discord servers check members their own way (`discord.md`).

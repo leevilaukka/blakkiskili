@@ -9,12 +9,13 @@
   import type { GroupSummary } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
+  import CodeReader from "#lib/components/CodeReader.svelte";
   import GroupAvatar from "#lib/components/GroupAvatar.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
   import { session } from "#lib/session.svelte.ts";
   import { canScanQr, scanQr } from "#lib/miniapp.ts";
-  import { startPath } from "#shared/startapp.ts";
+  import { invitePathFromUrl } from "#core/sharetarget.ts";
 
   function startMove() {
     setMoving(true);
@@ -65,33 +66,27 @@
     }
   }
 
-  // In the Mini App, Telegram's own QR reader: a pikakutsu's or a screen's code (the group's page) opens here.
-  const scannable = $derived(session.miniApp && canScanQr()); // session.miniApp: the layout may start the Mini App after this page
+  // A pikakutsu's or a screen's QR code (the group's page) opens here: read by Telegram's own reader in
+  // the Mini App, elsewhere by the browser (CodeReader).
+  const telegramReader = $derived(session.miniApp && canScanQr()); // session.miniApp: the layout may start the Mini App after this page
   async function scan() {
-    const text = await scanQr(T.groups.scan_prompt);
-    if (text === null) return;
-    const path = ownPath(text.trim());
-    if (path) void goto(path);
-    else error = T.groups.not_ours;
+    const text = await scanQr(T.groups.scanner.aim);
+    if (text !== null) error = opened(text) ?? "";
   }
-  /** The site's page a read code points to: one of our addresses, or the bot's t.me startapp link. */
-  function ownPath(text: string): string | null {
-    let url: URL;
-    try {
-      url = new URL(text);
-    } catch {
-      return null;
-    }
-    if (url.origin === location.origin) return url.pathname + url.search + url.hash;
-    const param = url.hostname === "t.me" ? url.searchParams.get("startapp") : null;
-    return param ? startPath(param) : null;
+  /** Opens the invite a code holds, or says why not. */
+  function opened(text: string): string | void {
+    const path = invitePathFromUrl(text.trim(), location.origin);
+    if (!path) return T.groups.not_ours;
+    void goto(path);
   }
 
   async function join(e: SubmitEvent) {
     e.preventDefault();
-    busy = true;
     error = "";
-    // Accepts the whole link or just the code.
+    // Accepts the whole link (a pikakutsu's opens its page) or just an old invite's code.
+    const path = invitePathFromUrl(invite.trim(), location.origin);
+    if (path) return void goto(path);
+    busy = true;
     const code = invite.includes("#c=") ? invite.split("#c=")[1]! : invite.trim();
     try {
       const { id } = await api.joinGroup(code.trim());
@@ -164,9 +159,13 @@
         <input id="invite" type="text" bind:value={invite} placeholder={T.groups.invite_placeholder} required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <button class="btn" disabled={busy} type="submit">{T.groups.join_button}</button>
       </form>
-      {#if scannable}
-        <button class="btn mt-3" disabled={busy} onclick={scan}><Icon name="camera" /> {T.groups.scan}</button>
-      {/if}
+      <div class="mt-3">
+        {#if telegramReader}
+          <button class="btn" disabled={busy} onclick={scan}><Icon name="camera" /> {T.groups.scanner.open}</button>
+        {:else}
+          <CodeReader kind="qr" texts={T.groups.scanner} onCode={opened} disabled={busy} />
+        {/if}
+      </div>
     </section>
   </div>
   {/if}

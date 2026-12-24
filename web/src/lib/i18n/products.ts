@@ -59,6 +59,7 @@ export default messages(
       digits: "Viivakoodin numerot",
       digits_placeholder: "Tai kirjoita viivakoodin numerot",
       search: "Hae",
+      bad_digits: "Kirjoita viivakoodin kaikki numerot (8 tai 13).",
     },
     form: {
       editing: "Muokkaat viivakoodin {ean} tuotetta.",
@@ -135,6 +136,7 @@ export default messages(
       digits: "The barcode's numbers",
       digits_placeholder: "Or type the barcode's numbers",
       search: "Search",
+      bad_digits: "Type all of the barcode's digits (8 or 13).",
     },
     form: {
       editing: "You're editing the product of barcode {ean}.",
@@ -211,6 +213,7 @@ export default messages(
       digits: "Streckkodens siffror",
       digits_placeholder: "Eller skriv streckkodens siffror",
       search: "Sök",
+      bad_digits: "Skriv streckkodens alla siffror (8 eller 13).",
     },
     form: {
       editing: "Du redigerar produkten med streckkoden {ean}.",

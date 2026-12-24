@@ -1,7 +1,8 @@
-// Barcodes from the camera or a photo, read in the browser: the image never leaves the device,
-// only the number goes to the server (GET /api/barcodes/<ean>, the same lookup as the bot's).
+// Barcodes and QR codes from the camera or a photo, read in the browser: the image never leaves the
+// device. Of a barcode only the number goes to the server (GET /api/barcodes/<ean>, the same lookup
+// as the bot's); a QR code is an invite, whose page is opened (routes/groups).
 //
-// The browser's own BarcodeDetector is used where it reads EANs (Chrome on Android, for example);
+// The browser's own BarcodeDetector is used where it reads the kind asked for (Chrome on Android, for example);
 // elsewhere zxing-wasm, the decoder the bot uses for photos. Its WebAssembly file is bundled and
 // served from our own origin, since the CSP allows no CDN ('wasm-unsafe-eval' lets it compile).
 
@@ -16,24 +17,27 @@ interface NativeDetectorClass {
   getSupportedFormats(): Promise<string[]>;
 }
 
-const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a"];
-const ZXING_FORMATS: ("EAN-13" | "EAN-8" | "UPC-A")[] = ["EAN-13", "EAN-8", "UPC-A"];
+export type CodeKind = "ean" | "qr";
+
+/** The first of each kind is the one the browser's own reader must know to be used. */
+const NATIVE_FORMATS: Record<CodeKind, string[]> = { ean: ["ean_13", "ean_8", "upc_a"], qr: ["qr_code"] };
+const ZXING_FORMATS: Record<CodeKind, ("EAN-13" | "EAN-8" | "UPC-A" | "QRCode")[]> = { ean: ["EAN-13", "EAN-8", "UPC-A"], qr: ["QRCode"] };
 /** Frames are scaled down to this many pixels on the long side before zxing reads them. */
 const FRAME_MAX_PX = 960;
 
 /** Digits a barcode can have: EAN-8, UPC-A (12) or EAN-13. The server checks the rest. */
 export const plausibleBarcode = (s: string) => /^(\d{8}|\d{12}|\d{13})$/.test(s);
-const pick = (values: string[]) => values.find(plausibleBarcode) ?? null;
+const pick = (values: string[], kind: CodeKind) => values.find(kind === "ean" ? plausibleBarcode : (v) => v.trim() !== "") ?? null;
 
-let native: Promise<NativeDetector | null> | undefined;
-function nativeDetector(): Promise<NativeDetector | null> {
-  return (native ??= (async () => {
+const native: Partial<Record<CodeKind, Promise<NativeDetector | null>>> = {};
+function nativeDetector(kind: CodeKind): Promise<NativeDetector | null> {
+  return (native[kind] ??= (async () => {
     const Detector = (globalThis as { BarcodeDetector?: NativeDetectorClass }).BarcodeDetector;
     if (!Detector) return null;
     try {
       const supported = await Detector.getSupportedFormats();
-      if (!supported.includes("ean_13")) return null;
-      return new Detector({ formats: NATIVE_FORMATS.filter((f) => supported.includes(f)) });
+      if (!supported.includes(NATIVE_FORMATS[kind][0]!)) return null;
+      return new Detector({ formats: NATIVE_FORMATS[kind].filter((f) => supported.includes(f)) });
     } catch {
       return null;
     }
@@ -58,8 +62,8 @@ function zxingReader(): Promise<ZXing> {
 }
 
 /** Starts loading the decoder, so the first frame doesn't wait for it. */
-export function warmUpDecoder(): void {
-  void nativeDetector()
+export function warmUpDecoder(kind: CodeKind): void {
+  void nativeDetector(kind)
     .then((d) => (d ? null : zxingReader()))
     .catch(() => {}); // reported when a frame is read
 }
@@ -83,26 +87,26 @@ function frameData(video: HTMLVideoElement): ImageData | null {
   return ctx.getImageData(0, 0, cw, ch);
 }
 
-/** The barcode in the video's current frame, or null. */
-export async function readFrame(video: HTMLVideoElement): Promise<string | null> {
+/** The code in the video's current frame, or null. */
+export async function readFrame(video: HTMLVideoElement, kind: CodeKind): Promise<string | null> {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
-  const detector = await nativeDetector();
-  if (detector) return pick((await detector.detect(video)).map((b) => b.rawValue));
+  const detector = await nativeDetector(kind);
+  if (detector) return pick((await detector.detect(video)).map((b) => b.rawValue), kind);
   const data = frameData(video);
   if (!data) return null;
   const { readBarcodes } = await zxingReader();
-  const found = await readBarcodes(data, { formats: ZXING_FORMATS, maxNumberOfSymbols: 1 });
-  return pick(found.filter((b) => b.isValid).map((b) => b.text));
+  const found = await readBarcodes(data, { formats: ZXING_FORMATS[kind], maxNumberOfSymbols: 1 });
+  return pick(found.filter((b) => b.isValid).map((b) => b.text), kind);
 }
 
-/** The barcode in a photo, or null. */
-export async function readPhoto(file: Blob): Promise<string | null> {
-  const detector = await nativeDetector();
+/** The code in a photo, or null. */
+export async function readPhoto(file: Blob, kind: CodeKind): Promise<string | null> {
+  const detector = await nativeDetector(kind);
   if (detector) {
     try {
       const bitmap = await createImageBitmap(file);
       try {
-        const hit = pick((await detector.detect(bitmap)).map((b) => b.rawValue));
+        const hit = pick((await detector.detect(bitmap)).map((b) => b.rawValue), kind);
         if (hit) return hit;
       } finally {
         bitmap.close();
@@ -112,6 +116,6 @@ export async function readPhoto(file: Blob): Promise<string | null> {
     }
   }
   const { readBarcodes } = await zxingReader();
-  const found = await readBarcodes(file, { formats: ZXING_FORMATS, tryHarder: true, maxNumberOfSymbols: 1 });
-  return pick(found.filter((b) => b.isValid).map((b) => b.text));
+  const found = await readBarcodes(file, { formats: ZXING_FORMATS[kind], tryHarder: true, maxNumberOfSymbols: 1 });
+  return pick(found.filter((b) => b.isValid).map((b) => b.text), kind);
 }
