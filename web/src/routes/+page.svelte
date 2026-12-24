@@ -10,9 +10,9 @@
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import type { Dashboard } from "#shared/api.ts";
-  import { readView } from "#shared/chartwire.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
+  import { follow } from "#lib/live.ts";
   import { session } from "#lib/session.svelte.ts";
   import ShareChart from "#lib/components/ShareChart.svelte";
   import Chart from "#lib/components/Chart.svelte";
@@ -64,42 +64,26 @@
       };
     }
     // The server pushes a fresh dashboard whenever something changes (a drink from the bot or
-    // another tab) and every 15 s as the estimate falls with the clock. If nothing arrives for a
-    // while (a proxy buffering the stream, an old browser), fall back to asking.
-    let lastUpdate = Date.now();
-    const source = new EventSource("/api/events?chart=packed");
-    source.addEventListener("update", (e) => {
-      const fresh = keep<Dashboard>("dashboard", readView<Dashboard>((e as MessageEvent).data));
-      dash = fresh;
-      void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
-      error = "";
-      lastUpdate = Date.now();
-    });
-    // The account signed out everywhere (or was deleted): find out which and leave.
-    source.addEventListener("end", async () => {
-      source.close();
-      await api.me().catch((e) => {
+    // another tab) and every 15 s as the estimate falls with the clock.
+    const live = follow<Dashboard>("/api/events?chart=packed", {
+      ask: api.dashboard,
+      update(view) {
+        const fresh = keep<Dashboard>("dashboard", view);
+        dash = fresh;
+        void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
+        error = "";
+      },
+      // The account signed out everywhere (or was deleted): find out which and leave.
+      async end() {
+        await api.me().catch((e) => {
+          if (e instanceof ApiError && e.status === 401) session.me = null;
+        });
+      },
+      gone(e) {
         if (e instanceof ApiError && e.status === 401) session.me = null;
-      });
+      },
     });
-    source.onerror = async () => {
-      // The browser reconnects by itself; only check whether the session is the reason.
-      try {
-        await api.me();
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) {
-          source.close();
-          session.me = null;
-        }
-      }
-    };
-    const fallback = setInterval(() => {
-      if (Date.now() - lastUpdate > 45_000) load();
-    }, 15_000);
-    return () => {
-      source.close();
-      clearInterval(fallback);
-    };
+    return live.stop;
   });
 
   // The row folds away at once, as a phone's own lists do; the estimate follows the server's

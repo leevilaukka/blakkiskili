@@ -13,7 +13,6 @@
   //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
-  import { readView } from "#shared/chartwire.ts";
   import { api, ApiError } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/components/Chart.svelte";
@@ -26,6 +25,7 @@
   import QrCode from "#lib/components/QrCode.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { around, fill, T } from "#lib/i18n.svelte.ts";
+  import { follow, type Live } from "#lib/live.ts";
   import { applyTheme as applySiteTheme } from "#lib/theme.ts";
 
   type Theme = "auto" | "dark" | "light";
@@ -252,7 +252,7 @@
     const fixed = params.get("theme");
     if (fixed === "dark" || fixed === "light") applyTheme(fixed, false);
 
-    let source: EventSource | undefined;
+    let live: Live | undefined;
     let stopped = false;
     let wakeLock: WakeLockSentinel | undefined;
     let wakeLockPending = false;
@@ -288,28 +288,24 @@
     document.addEventListener("visibilitychange", keepAwake);
 
     function listen() {
-      source = new EventSource("/api/screen/events?chart=packed");
-      source.addEventListener("update", (e) => {
-        view = readView<ScreenView>((e as MessageEvent).data);
-        status = "live";
-      });
-      source.addEventListener("end", () => {
-        source?.close();
+      const ended = () => {
         status = "ended";
         letSleep();
-      });
-      source.onerror = async () => {
-        if (status === "live") status = "reconnecting";
-        try {
-          await api.screen(); // the browser retries by itself; this only tells whether the link is gone
-        } catch (e) {
-          if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
-            source?.close();
-            status = "ended";
-            letSleep();
-          }
-        }
       };
+      live = follow<ScreenView>(
+        "/api/screen/events?chart=packed",
+        {
+          ask: api.screen,
+          update(next) {
+            view = next;
+            status = "live";
+          },
+          end: ended,
+          gone: ended, // the link is no longer valid
+          lost: () => (status = "reconnecting"),
+        },
+        { always: true },
+      );
     }
 
     // A screen often starts on a TV whose connection is still coming up, or while the bot restarts.
@@ -351,7 +347,7 @@
 
     return () => {
       stopped = true;
-      source?.close();
+      live?.stop();
       document.removeEventListener("visibilitychange", keepAwake);
       clearTimeout(mouseTimer);
       letSleep();

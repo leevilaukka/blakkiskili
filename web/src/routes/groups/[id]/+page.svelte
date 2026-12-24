@@ -13,7 +13,6 @@
   import { backOut } from "svelte/easing";
   import { fly } from "svelte/transition";
   import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "#shared/api.ts";
-  import { readView } from "#shared/chartwire.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";
@@ -23,6 +22,7 @@
   import GroupAvatar from "#lib/components/GroupAvatar.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { hold } from "#lib/hold.ts";
+  import { follow, type Live } from "#lib/live.ts";
   import JamCard from "#lib/components/JamCard.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -84,43 +84,41 @@
   let offer = $state<GroupJoinPreview | null>(null);
   /** Not in the group, and Telegram or Discord doesn't put them in it either (or couldn't be asked): nothing is shown of the group. */
   let notFound = $state(false);
-  let source: EventSource | null = null;
+  let live: Live | null = null;
 
   function connect() {
-    source?.close();
-    const s = (source = new EventSource(`/api/groups/${id}/events?chart=packed`));
-    s.addEventListener("update", (e) => {
-      view = readView<GroupView>((e as MessageEvent).data);
-      rename ||= view!.group.name;
-      error = "";
-    });
-    // Deleted, or you were removed: back to the list.
-    s.addEventListener("end", () => {
-      s.close();
-      forget(viewKey);
-      forget("groups");
-      goto("/groups", { replaceState: true });
-    });
-    s.onerror = async () => {
-      try {
-        await api.group(id);
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) {
-          s.close();
-          forget(viewKey);
-          // Never in it (a QR code or link from a screen): Telegram or Discord says first whether they are in the chat or server, and only then is anything shown.
-          if (view) return goto("/groups", { replaceState: true });
-          try {
-            offer = await api.groupJoinPreview(id);
-          } catch {
-            notFound = true; // not in it, or it couldn't be found out: the same
-          }
-        } else if (e instanceof ApiError && e.status === 401) {
-          s.close();
+    live?.stop();
+    live = follow<GroupView>(`/api/groups/${id}/events?chart=packed`, {
+      ask: () => api.group(id),
+      update(next) {
+        view = next;
+        rename ||= next.group.name;
+        error = "";
+      },
+      // Deleted, or you were removed: back to the list.
+      end() {
+        forget(viewKey);
+        forget("groups");
+        goto("/groups", { replaceState: true });
+      },
+      async gone(e) {
+        if (e instanceof ApiError && e.status === 401) {
           session.me = null;
+          return;
         }
-      }
-    };
+        forget(viewKey);
+        // Never in it (a QR code or link from a screen): Telegram or Discord says first whether they are in the chat or server, and only then is anything shown.
+        if (view) return goto("/groups", { replaceState: true });
+        try {
+          offer = await api.groupJoinPreview(id);
+        } catch {
+          notFound = true; // not in it, or it couldn't be found out: the same
+        }
+      },
+      lost(e) {
+        if (e && !view) error = errorText(e);
+      },
+    });
   }
 
   // Pulled down in the app (#lib/components/PullToRefresh.svelte): the group as it is now, and the live
@@ -133,13 +131,13 @@
       } catch (e) {
         error = errorText(e);
       }
-      if (source?.readyState === EventSource.CLOSED) connect();
+      live?.retry();
     }),
   );
   onMount(() => {
     canCast().then((can) => (castOffered = can));
     connect();
-    return () => source?.close();
+    return () => live?.stop();
   });
 
   const joinHere = async () => {
