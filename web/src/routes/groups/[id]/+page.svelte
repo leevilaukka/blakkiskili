@@ -25,6 +25,9 @@
   import { follow, type Live } from "#lib/live.ts";
   import ScreenQrSelect from "#lib/components/ScreenQrSelect.svelte";
   import JamCard from "#lib/components/JamCard.svelte";
+  import EventCard from "#lib/components/EventCard.svelte";
+  import NightCard from "#lib/components/NightCard.svelte";
+  import NoteCard from "#lib/components/NoteCard.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
@@ -293,6 +296,7 @@
     {:else}
     <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
+        {#if view.group.kind === "web"}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
         <section class="card" aria-label={T.group.chart}>
           {#if view.chart.lines.length}
             <Chart data={view.chart} animate />
@@ -306,6 +310,8 @@
             <p class="text-secondary">{T.group.nobody}</p>
           {/if}
         </section>
+
+        <NightCard group={id} />
 
         <section class="card">
           <h2>{T.group.members}</h2>
@@ -376,6 +382,7 @@
         {/if}
 
         {#if view.group.kind === "web"}
+          <EventCard {view} {manages} onview={(next) => (view = next)} />
           <JamCard {view} onview={(next) => (view = next)} />
         {/if}
 

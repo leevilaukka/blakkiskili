@@ -24,7 +24,11 @@ import type {
   DrinkItem,
   DrinkLog,
   Favorites,
+  GroupEvent,
+  GroupEventAnswer,
   GroupJoinPreview,
+  GroupNight,
+  GroupNote,
   GroupSummary,
   GroupView,
   HangoverPrompt,
@@ -152,6 +156,12 @@ export interface Endpoints {
   "POST /api/groups": { body: { name: string }; res: GroupSummary };
   "POST /api/groups/join": { body: { code: string }; res: { id: string } };
   "GET /api/groups/:id/year/:year": { res: GroupYearAnswer };
+  /** Last night's recap; null outside the morning after (5–18) and when nobody drank. */
+  "GET /api/groups/:id/night": { res: { night: GroupNight | null } };
+  "PUT /api/groups/:id/note": { body: GroupNote; res: GroupView };
+  "GET /api/groups/:id/event": { res: GroupEventAnswer };
+  "PUT /api/groups/:id/event": { body: GroupEvent; res: GroupView };
+  "DELETE /api/groups/:id/event": { res: GroupView };
   "GET /api/groups/:id": { res: GroupView };
   "PATCH /api/groups/:id": { body: { name: string }; res: GroupView };
   "DELETE /api/groups/:id": { res: Ok };

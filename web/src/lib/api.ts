@@ -15,6 +15,8 @@ import type {
   ImportOutcome,
   ImportZipOutcome,
   AssignableRole,
+  GroupEvent,
+  GroupNote,
   LogDrinkRequest,
   LoginPlatform,
   PushSubscriptionRequest,
@@ -196,6 +198,13 @@ const server = {
   group: (id: string) => call("GET /api/groups/:id", { params: { id } }),
   /** The group's year review (routes/groups/[id]/year). */
   groupYear: (id: string, year: number) => call("GET /api/groups/:id/year/:year", { params: { id, year } }),
+  /** Last night in the group, on the morning after. */
+  groupNight: (id: string) => call("GET /api/groups/:id/night", { params: { id } }),
+  setGroupNote: (id: string, body: GroupNote) => call("PUT /api/groups/:id/note", { params: { id }, body }),
+  /** The group's event and its recap (routes/groups/[id]/event). */
+  groupEvent: (id: string) => call("GET /api/groups/:id/event", { params: { id } }),
+  setGroupEvent: (id: string, body: GroupEvent) => call("PUT /api/groups/:id/event", { params: { id }, body }),
+  removeGroupEvent: (id: string) => call("DELETE /api/groups/:id/event", { params: { id } }),
   groupJoinPreview: (id: string) => call("GET /api/groups/:id/join", { params: { id } }),
   joinGroupHere: (id: string) => call("POST /api/groups/:id/join", { params: { id } }),
   renameGroup: (id: string, name: string) => call("PATCH /api/groups/:id", { params: { id }, body: { name } }),

@@ -18,6 +18,7 @@ export default messages(
     invite: "Ladataan kutsua…",
     shared: "Avataan jakamaasi sisältöä…",
     year: "Ladataan vuottasi…",
+    event: "Ladataan tapahtuman koostetta…",
   },
   {
     sign_in: "Checking your sign-in…",
@@ -35,6 +36,7 @@ export default messages(
     invite: "Loading the invitation…",
     shared: "Opening what you shared…",
     year: "Loading your year…",
+    event: "Loading the event's recap…",
   },
   {
     sign_in: "Kontrollerar inloggningen…",
@@ -52,5 +54,6 @@ export default messages(
     invite: "Laddar inbjudan…",
     shared: "Öppnar det du delade…",
     year: "Laddar ditt år…",
+    event: "Laddar evenemangets sammanfattning…",
   },
 );

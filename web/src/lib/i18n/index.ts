@@ -17,12 +17,13 @@ import logbook from "./logbook.ts";
 import mixes from "./mixes.ts";
 import pages from "./pages.ts";
 import parts from "./parts.ts";
+import party from "./party.ts";
 import products from "./products.ts";
 import screen from "./screen.ts";
 import settings from "./settings.ts";
 import year from "./year.ts";
 
-export const AREAS = { admin, auth, calibrate, common, errors, group, groups, hangovers, home, install, layout, loading, log, logbook, mixes, pages, parts, products, screen, settings, year };
+export const AREAS = { admin, auth, calibrate, common, errors, group, groups, hangovers, home, install, layout, loading, log, logbook, mixes, pages, parts, party, products, screen, settings, year };
 
 /** The texts of every area in one language. */
 export type Texts = { [A in keyof typeof AREAS]: (typeof AREAS)[A]["fi"] };

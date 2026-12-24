@@ -3,6 +3,7 @@
 
 import { estimateFor, paramsAt } from "../../lib/bac.ts";
 import { buildChartData } from "../../lib/chart.ts";
+import { CLOSING_MS, eventRecap } from "../../lib/eventrecap.ts";
 import { emojiFor, isAlkoProductId, type CatalogDrink } from "../../lib/servings.ts";
 import { HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
 import { DEFAULT_LOCALE } from "../../i18n.ts";
@@ -164,6 +165,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         const ref = memberRef(services, groupId, accountId);
         return b.rows.find((r) => r.ref === ref)?.name ?? null;
       }, jams),
+      ...services.groups.extras(groupId),
     };
   }
 
@@ -188,6 +190,16 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     return { userId: p.id, name: p.name, fullName: p.fullName, chartName: p.chartName, body: p, drinks: services.drinks.since(p.id, now() - EBAC_WINDOW_MS), joinedAt: 0, screen: "name" };
   }
 
+  /** What a group's screens show of its note and, for CLOSING_MS after it, its event. In Finnish: a screen has no account whose language to follow. */
+  function screenExtras(groupId: string): Pick<ScreenView, "note" | "closing"> {
+    const { note, event } = services.groups.extras(groupId);
+    const over = event && now() >= event.to && now() < event.to + CLOSING_MS;
+    return {
+      note: note?.onScreen ? note.text : null,
+      closing: over ? eventRecap(services.groups.yearDrinks(groupId, event.from, event.to, { onScreen: true }), event, DEFAULT_LOCALE) : null,
+    };
+  }
+
   function screenView(access: ScreenAccess): ScreenView | null {
     if (access.groupId) {
       const info = services.groups.get(access.groupId);
@@ -204,12 +216,13 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         groupId: access.groupId,
         ref: access.ref,
         invite: access.jamHash && services.groups.jamCode(access.jamHash),
+        ...screenExtras(access.groupId),
       };
     }
     const p = access.accountId ? services.accounts.get(access.accountId) : null;
     if (!p) return null;
     const b = board(`p:${p.id}`, p.id, () => [personAsMember(p)], false);
-    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null };
+    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null, note: null, closing: null };
   }
 
   return { dashboard, summary, screenItems, groupView, screenView };

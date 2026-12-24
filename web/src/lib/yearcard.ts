@@ -4,6 +4,7 @@
 
 export interface YearCardText {
   kicker: string;
+  /** Or an event's dates. */
   year: string;
   stats: { label: string; value: string }[];
   /** Under the tiles, at most three. */
@@ -90,8 +91,7 @@ export async function drawYearCard(t: YearCardText): Promise<Blob> {
   ctx.globalAlpha = 0.8;
   fitText(ctx, t.kicker, pad, 270, W - 2 * pad, 44, 500);
   ctx.globalAlpha = 1;
-  ctx.font = `700 200px ${FONT}`;
-  ctx.fillText(t.year, pad - 8, 450);
+  fitText(ctx, t.year, pad - 8, 450, W - 2 * pad, 200); // an event's dates are longer than a year
 
   // Two by two tiles.
   const gap = 28;

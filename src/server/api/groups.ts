@@ -7,13 +7,17 @@ import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
-import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
+import { codeRequest, groupEventRequest, groupNoteRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds } from "../../lib/groupyear.ts";
-import { kindOfProduct, yearOf } from "../../lib/yearreview.ts";
+import { drinkNamer, kindOfProduct, yearOf } from "../../lib/yearreview.ts";
+import { eventRecap } from "../../lib/eventrecap.ts";
+import { isMorningAfter, nightWindow, summarizeNight } from "../../lib/recap.ts";
+import { buildChartData } from "../../lib/chart.ts";
+import { EBAC_WINDOW_MS } from "../../services/drinks.ts";
 import { currentLocale } from "../../i18n.ts";
-import type { DrinkKind, GroupJoinPreview, GroupYearAnswer, JamPreview, Locale } from "../../../shared/api.ts";
+import type { DrinkKind, GroupEventAnswer, GroupJoinPreview, GroupNight, GroupYearAnswer, JamPreview, Locale } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 import { chartPicture } from "./drinks.ts";
 import { groupChartSource } from "../../chartimage.ts";
@@ -58,6 +62,8 @@ export function groupRoutes(api: Api): Routes {
     if (target === c.user.id) return fail(400, "use_leave");
     return { userId: target, role: groups.roleOf(g.id, target) ?? "member" };
   };
+  /** The owner or an admin of a web group: its note and event. */
+  const webManager = (h: GroupHandler): Handler => manager((c, g) => (g.info.kind === "web" ? h(c, g) : fail(409, "telegram_group")));
   const view = (c: Ctx, g: Group) => json(views.groupView(c.user, g.id));
   /** The jam `:ref` names, among the group's own. */
   const jamOf = (c: Ctx, g: Group) => groups.jams(g.id).find((j) => j.ref === c.param("ref", /^[0-9a-f]{16}$/)) ?? null;
@@ -189,6 +195,58 @@ export function groupRoutes(api: Api): Routes {
           review: groupYear(groups.yearDrinks(g.id, from, to), year, now, currentLocale(), { ...groups.totalsBetween(g.id, before.from, before.to), toDate: before.toDate }, kind),
           minPeople: MIN_PEOPLE,
         } satisfies GroupYearAnswer);
+      }),
+    },
+
+    // Last night, as /yhteenveto tells a chat (lib/recap.ts), while it is the morning after.
+    "/api/groups/:group/night": {
+      GET: member((_c, g) => {
+        const now = services.deps.now();
+        const { from, to } = nightWindow(now);
+        const drinks = isMorningAfter(now) ? groups.drinksBetween(g.id, from, to) : [];
+        if (!drinks.length) return json({ night: null });
+        const drank = new Set(drinks.map((d) => d.userId));
+        // The chart ends at the last full hour: rounded up, a finished night would draw what is still a forecast.
+        const first = drinks[0]!.createdAt;
+        const series = groups
+          .historiesOf(g.id, now - from + EBAC_WINDOW_MS)
+          .filter((m) => drank.has(m.userId))
+          .map((m) => ({ id: memberRef(services, g.id, m.userId), colorKey: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks.filter((d) => d.createdAt <= to) }));
+        return json({
+          night: { from, to, ...summarizeNight(drinks, drinkNamer(currentLocale())), chart: buildChartData(series, to, { from: first, to: Math.max(to - (to % HOUR_MS), first + HOUR_MS) }) } satisfies GroupNight,
+        });
+      }),
+    },
+
+    // What the owner or an admin pinned on the page. Nobody is notified of it.
+    "/api/groups/:group/note": {
+      PUT: webManager(async (c, g) => {
+        const data = await c.parse(groupNoteRequest);
+        if (!data) return fail(400, "bad_request");
+        return groups.setNote(g.id, data) ? view(c, g) : fail(422, "invalid_note");
+      }),
+    },
+
+    // The group's event, and once it is over its recap without names (lib/eventrecap.ts), worked out when asked.
+    "/api/groups/:group/event": {
+      GET: member((c, g) => {
+        const { event } = groups.extras(g.id);
+        const over = event && services.deps.now() >= event.to;
+        return json({
+          name: g.info.name ?? "",
+          event,
+          recap: over ? eventRecap(groups.yearDrinks(g.id, event.from, event.to), event, currentLocale()) : null,
+          minPeople: MIN_PEOPLE,
+        } satisfies GroupEventAnswer);
+      }),
+      PUT: webManager(async (c, g) => {
+        const data = await c.parse(groupEventRequest);
+        if (!data) return fail(400, "bad_request");
+        return groups.setEvent(g.id, data) ? view(c, g) : fail(422, "invalid_event");
+      }),
+      DELETE: webManager((c, g) => {
+        groups.setEvent(g.id, null);
+        return view(c, g);
       }),
     },
 

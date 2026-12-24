@@ -9,6 +9,10 @@
   import { CAST_NAMESPACE, endCast, loadScript } from "#lib/cast.ts";
   import { type CastState, LOOK, lookOf, shownScreen } from "#lib/cast-core.ts";
   import Chart from "#lib/components/Chart.svelte";
+  import EventClosing from "#lib/components/EventClosing.svelte";
+  import NewYear from "#lib/components/NewYear.svelte";
+  import { minutesLeft } from "#lib/newyear.ts";
+  import { NewYearClock } from "#lib/newyear.svelte.ts";
   import QrCode from "#lib/components/QrCode.svelte";
   import { clock } from "#lib/format.ts";
   import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
@@ -29,6 +33,12 @@
   /** The anonymity note, with the site's address put in as text. */
   const anonymous = $derived(around(T.screen.cast_receiver.anonymous_html, "host"));
   let view = $state<ScreenView | null>(null);
+  /** New Year's Eve, by the server's clock: a TV's own may be off. */
+  const newYear = new NewYearClock();
+  $effect(() => {
+    if (view) newYear.sync(view.now);
+  });
+  $effect(() => () => newYear.stop());
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
   let minutes = $state(0);
   /** The sender's switches. */
@@ -151,14 +161,23 @@
       <p class="mt-0.75 mb-0 text-[clamp(1rem,calc(1.8vw*var(--size,1)),calc(1.4rem*var(--k,1)))] text-white/85">
         {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
+      {#if newYear.now?.phase === "soon"}
+          <p class={["absolute top-0 m-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] leading-tight text-white/85", flipped ? "left-0 text-left" : "right-0 text-right"]}>
+            {T.party.new_year_soon}
+            <span class="block text-[clamp(1.8rem,calc(4.5vw*var(--size,1)),calc(3.5rem*var(--k,1)))] leading-none font-bold text-white tabular-nums">{minutesLeft(newYear.now.left)}</span>
+          </p>
+        {/if}
     </header>
     <section class="card min-h-0 flex-1 px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]">
-      {#if chart.lines.length}
+      {#if view.closing}
+        <EventClosing recap={view.closing} />
+      {:else if chart.lines.length}
         <Chart data={chart} big legend fill {scale} mouseIdle animate onCard />
       {:else}
         <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
       {/if}
     </section>
+    {#if view.note}<p class="mt-3 mb-0 line-clamp-2 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 {view.note.replace(/\n+/g, " · ")}</p>{/if}
     <!-- the QR code, then the notes, as in the event screen's footer (routes/screen) -->
     <footer
       class={[
@@ -197,4 +216,5 @@
     </div>
   {/if}
 </main>
+<NewYear now={newYear.now} />
 </div>

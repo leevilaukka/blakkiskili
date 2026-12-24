@@ -13,7 +13,8 @@ import { modelHistories } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 import type { ChartName } from "./accounts.ts";
-import type { AssignableRole, GroupRole, ScreenPresence } from "../../shared/api.ts";
+import { validEvent, type EventTimes } from "../lib/eventrecap.ts";
+import type { AssignableRole, GroupNote, GroupRole, ScreenPresence } from "../../shared/api.ts";
 export type { AssignableRole, GroupRole };
 
 export interface GroupMemberStatus {
@@ -41,6 +42,8 @@ export const JAM_MAX_MS = 366 * DAY_MS;
 export const MAX_JAMS_PER_GROUP = 20;
 export const JAM_NAME_MAX = 40;
 const JAM_REF_LENGTH = 16;
+export const NOTE_MAX = 300;
+const NOTE_LINES = 8;
 
 export interface Jam {
   /** Public handle to end it by (a prefix of the code's hash; not enough to join with). */
@@ -119,6 +122,19 @@ export function cleanGroupName(raw: unknown, cut = false): string | null {
   let name = raw.replace(/[\p{C}\s]+/gu, " ").trim();
   if (cut) name = [...name].slice(0, GROUP_NAME_MAX).join("").trim();
   return name.length >= 1 && [...name].length <= GROUP_NAME_MAX ? name : null;
+}
+
+/** A group's note: lines trimmed, no blank ones in a row; "" when there is nothing, null when it is too long. */
+export function cleanNote(raw: string): string | null {
+  const text = raw
+    .replace(/\r\n?/g, "\n")
+    .replace(/[^\P{C}\n\u200D]+/gu, " ") // control characters; the joiner stays, emoji need it
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return [...text].length <= NOTE_MAX && text.split("\n").length <= NOTE_LINES ? text : null;
 }
 
 /** When a jam lasting `durationMs` from `now` ends (null: until someone ends it). */
@@ -344,6 +360,36 @@ export class Groups {
     const changed = this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'web'").run(this.encryptName(clean), groupId).changes > 0;
     if (changed) this.bus.emit({ groupId });
     return changed;
+  }
+
+  /** A web group's note and event; both null for the other kinds, which nobody manages. */
+  extras(groupId: string): { note: GroupNote | null; event: EventTimes | null } {
+    const r = this.deps.db.query("SELECT note_enc, note_on_screen, event_from, event_to FROM groups WHERE id = ? AND kind = 'web'").get(groupId) as
+      | { note_enc: string | null; note_on_screen: number; event_from: number | null; event_to: number | null }
+      | null;
+    return {
+      note: r?.note_enc ? { text: this.deps.crypto.decrypt(r.note_enc), onScreen: r.note_on_screen === 1 } : null,
+      event: r && r.event_from !== null && r.event_to !== null ? { from: r.event_from, to: r.event_to } : null,
+    };
+  }
+
+  /** Pins a note on a web group's page; an empty one takes it off. False when it is too long. Who wrote it isn't kept. */
+  setNote(groupId: string, { text, onScreen }: GroupNote): boolean {
+    const clean = cleanNote(text);
+    if (clean === null) return false;
+    this.deps.db
+      .query("UPDATE groups SET note_enc = ?, note_on_screen = ? WHERE id = ? AND kind = 'web'")
+      .run(clean ? this.deps.crypto.encrypt(clean) : null, clean && onScreen ? 1 : 0, groupId);
+    this.bus.emit({ groupId });
+    return true;
+  }
+
+  /** Sets a web group's event, replacing the one before; null removes it. False when the times won't do (validEvent). */
+  setEvent(groupId: string, event: EventTimes | null): boolean {
+    if (event && !validEvent(event, this.deps.now(), this.extras(groupId).event)) return false;
+    this.deps.db.query("UPDATE groups SET event_from = ?, event_to = ? WHERE id = ? AND kind = 'web'").run(event?.from ?? null, event?.to ?? null, groupId);
+    this.bus.emit({ groupId });
+    return true;
   }
 
   /** Takes the account out of the group (leaving or removed). An emptied web group is deleted with its links. */
@@ -677,13 +723,16 @@ export class Groups {
     return rows.map((r) => ({ userId: r.user_id, description: r.description, alcoholMg: r.alcohol_mg, createdAt: r.created_at }));
   }
 
-  /** The present members' drinks in [from, to), also from before they joined (the group's year review). */
-  yearDrinks(groupId: string, from: number, to: number): GroupYearDrink[] {
+  /**
+   * The present members' drinks in [from, to), also from before they joined (the group's year review
+   * and its event). `onScreen`: without the members who chose not to appear on screens at all.
+   */
+  yearDrinks(groupId: string, from: number, to: number, { onScreen = false } = {}): GroupYearDrink[] {
     return this.deps.db
       .query(
         `SELECT d.user_id AS userId, d.description, d.alcohol_mg AS alcoholMg, d.created_at AS createdAt, d.product_id AS productId
          FROM group_members m JOIN drinks d ON d.user_id = m.user_id
-         WHERE m.group_id = ? AND d.created_at >= ? AND d.created_at < ?`,
+         WHERE m.group_id = ? AND d.created_at >= ? AND d.created_at < ?${onScreen ? " AND m.on_screen != 'absent'" : ""}`,
       )
       .all(groupId, from, to) as GroupYearDrink[];
   }

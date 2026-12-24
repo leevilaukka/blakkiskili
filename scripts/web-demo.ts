@@ -156,7 +156,7 @@ if (group === "limit") throw new Error("unexpected");
 const join = services.groups.createInvite(group.id, demo.id);
 for (const p of [friend, ...extra]) services.groups.redeemInvite(join.code, p.id);
 extra.forEach((p, i) => {
-  for (const ago of [170 - i * 20, 110 - i * 15, 50 - i * 5]) services.drinks.add(p.id, findPreset(i % 2 ? "b50" : "w16")!.mg, "x", { at: now - ago * MINUTE_MS, kcal: 100 });
+  for (const ago of [170 - i * 20, 110 - i * 15, 50 - i * 5]) services.drinks.add(p.id, findPreset(i % 2 ? "b50" : "w16")!.mg, findPreset(i % 2 ? "b50" : "w16")!.name, { at: now - ago * MINUTE_MS, kcal: 100 });
 });
 // Their year, for the group's year review (/groups/<id>/year): weekends, and everyone on Vappu eve
 {
@@ -178,6 +178,9 @@ extra.forEach((p, i) => {
   });
 }
 services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
+services.groups.setNote(group.id, { text: "Sauna on lämmin klo 20 alkaen.\nOsoite: Kiliraitti 3 B", onScreen: true });
+// DEMO_EVENT=1: the group's event ended ten minutes ago, so its recap is ready and the screens show it
+if (process.env.DEMO_EVENT) services.groups.setEvent(group.id, { from: now - 6 * 60 * MINUTE_MS, to: now - 10 * MINUTE_MS });
 services.groups.setRole(group.id, friend.id, "admin");
 services.groups.setRole(group.id, extra[0]!.id, "inviter");
 const screen = services.screens.create({ groupId: group.id }, demo.id);

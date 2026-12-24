@@ -14,6 +14,7 @@
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
   import { session } from "#lib/session.svelte.ts";
+  import { fieldOf } from "#lib/timefield.ts";
 
   let { view, onview }: { view: GroupView; onview: (view: GroupView) => void } = $props();
   const id = $derived(view.group.id);
@@ -61,11 +62,6 @@
     return (morning.getTime() - d.getTime()) / HOUR;
   }
   const LENGTHS = ["morning", "h3", "day", "week", "pick", "never"] as const;
-  /** A time as a datetime-local field has it, in the device's own time. */
-  function fieldOf(at: Date): string {
-    const two = (n: number) => String(n).padStart(2, "0");
-    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`;
-  }
   /** `days` from today, on the hour. */
   function fieldTime(days: number, hour: number): string {
     const d = new Date();

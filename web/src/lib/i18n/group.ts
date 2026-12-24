@@ -29,7 +29,7 @@ export default messages(
     roles: {
       member: { label: "Jäsen", hint: "näkee ryhmän" },
       inviter: { label: "Kutsuja", hint: "voi luoda pikakutsuja ja näyttölinkkejä" },
-      admin: { label: "Ylläpitäjä", hint: "voi myös nimetä ryhmän, poistaa jäseniä ja antaa kutsujan roolin" },
+      admin: { label: "Ylläpitäjä", hint: "voi myös nimetä ryhmän, kirjoittaa ilmoituksen, asettaa tapahtuman, poistaa jäseniä ja antaa kutsujan roolin" },
     },
     remove_member: "Poista ryhmästä",
     remove_ask: "Poistetaanko {name} ryhmästä?",
@@ -164,7 +164,7 @@ export default messages(
     roles: {
       member: { label: "Member", hint: "sees the group" },
       inviter: { label: "Inviter", hint: "can make quick invites and screen links" },
-      admin: { label: "Admin", hint: "can also rename the group, remove members and make inviters" },
+      admin: { label: "Admin", hint: "can also rename the group, write its notice, set its event, remove members and make inviters" },
     },
     remove_member: "Remove from group",
     remove_ask: "Remove {name} from the group?",
@@ -298,7 +298,7 @@ export default messages(
     roles: {
       member: { label: "Medlem", hint: "ser gruppen" },
       inviter: { label: "Inbjudare", hint: "kan skapa snabbinbjudningar och skärmlänkar" },
-      admin: { label: "Administratör", hint: "kan också byta gruppens namn, ta bort medlemmar och ge rollen som inbjudare" },
+      admin: { label: "Administratör", hint: "kan också byta gruppens namn, skriva meddelandet, ange evenemanget, ta bort medlemmar och ge rollen som inbjudare" },
     },
     remove_member: "Ta bort ur gruppen",
     remove_ask: "Ska {name} tas bort ur gruppen?",

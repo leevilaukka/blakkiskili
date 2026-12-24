@@ -31,6 +31,13 @@ export function nightWindow(now: number): NightWindow {
   return { from: lastClockTime(noon - HOUR_MS, NIGHT_STARTS_AT, 0), to: noon };
 }
 
+/** The website's group page shows the night (so far) from this hour until 18:00: the morning after, not the evening itself. */
+const MORNING_FROM = 5;
+export function isMorningAfter(now: number): boolean {
+  const h = Number(hhmm(now).slice(0, 2));
+  return h >= MORNING_FROM && h < NIGHT_STARTS_AT + LAST_NIGHT_FOR_MS / HOUR_MS;
+}
+
 export interface RecapDrink {
   userId: string;
   description: string;
@@ -70,15 +77,15 @@ export function drinkName(description: string): string {
   return [...name].length > POPULAR_NAME_MAX ? [...name].slice(0, POPULAR_NAME_MAX - 1).join("") + "…" : name;
 }
 
-/** The numbers of a night's drinks (all of them in the window). */
-export function summarizeNight(drinks: readonly RecapDrink[]): NightSummary {
+/** The numbers of a night's drinks (all of them in the window). `nameOf`: the website names them in the viewer's language. */
+export function summarizeNight(drinks: readonly RecapDrink[], nameOf: (description: string) => string = drinkName): NightSummary {
   const hours = new Map<number, number>();
   const names = new Map<string, number>();
   for (const d of drinks) {
     // Hour buckets in UTC are the TIME_ZONE's hours too: its offsets are whole hours.
     const hour = d.createdAt - (d.createdAt % HOUR_MS);
     hours.set(hour, (hours.get(hour) ?? 0) + 1);
-    const name = drinkName(d.description);
+    const name = nameOf(d.description);
     names.set(name, (names.get(name) ?? 0) + 1);
   }
   let busiestHour: NightSummary["busiestHour"] = null;

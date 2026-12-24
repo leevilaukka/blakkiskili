@@ -667,6 +667,67 @@ export interface GroupView {
   /** An admin of the Telegram group: may stop any of its screen links, as a web group's owner may. */
   isTelegramAdmin: boolean;
   screens: ScreenLinkItem[];
+  /** What the owner or an admin pinned on the page; web groups only. */
+  note: GroupNote | null;
+  /** The group's event, coming, on or over; web groups only. */
+  event: GroupEvent | null;
+}
+
+/** PUT /api/groups/:group/note (an empty text takes it off). */
+export interface GroupNote {
+  text: string;
+  /** Also on the group's screens, where anyone who sees one can read it. */
+  onScreen: boolean;
+}
+
+/** PUT /api/groups/:group/event. Moments in ms. */
+export interface GroupEvent {
+  from: number;
+  to: number;
+}
+
+/**
+ * An event of a web group once it is over (src/lib/eventrecap.ts): the present members' drinks
+ * during it together, without names.
+ */
+export interface EventRecap {
+  from: number;
+  to: number;
+  /** Members who logged drinks. */
+  people: number;
+  drinks: number;
+  standardDrinks: number;
+  /** Where the first bar begins (a full hour), how many hours each is, and the drinks in each. */
+  start: number;
+  barHours: number;
+  bars: number[];
+  /** The hour with the most drinks, of those at least two members drank in. */
+  busiestHour: { start: number; drinks: number } | null;
+  /** The drinks most members had, at most five, only those at least two did. */
+  top: { name: string; people: number }[];
+  distinct: number;
+}
+
+/** GET /api/groups/:group/event, for the group's members. */
+export interface GroupEventAnswer {
+  name: string;
+  event: GroupEvent | null;
+  /** Null until the event is over, and when fewer than `minPeople` members logged drinks. */
+  recap: EventRecap | null;
+  minPeople: number;
+}
+
+/** Last night in the group (src/lib/recap.ts, as /yhteenveto), noon to noon. */
+export interface GroupNight {
+  from: number;
+  to: number;
+  drinks: number;
+  standardDrinks: number;
+  people: number;
+  busiestHour: { start: number; drinks: number } | null;
+  popular: { name: string; count: number }[];
+  /** Those who drank that night. */
+  chart: ChartData;
 }
 
 /** POST /api/groups/:group/jams. */
@@ -788,6 +849,10 @@ export interface ScreenView {
   ref: string | null;
   /** The code of the pikakutsu to show as a QR code instead of the group's page, if the screen's maker chose one that still goes. */
   invite: string | null;
+  /** The group's note, when it was pinned for the screens too. */
+  note: string | null;
+  /** For a while after the group's event: its recap, shown in the chart's place. Without the members who stay off screens. */
+  closing: EventRecap | null;
 }
 
 // ---------- calibration (breathalyzer measurements next to the estimate) ----------

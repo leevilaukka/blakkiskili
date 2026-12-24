@@ -22,6 +22,10 @@
   import SeriesKey, { slotsByName } from "#lib/components/SeriesKey.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import EventClosing from "#lib/components/EventClosing.svelte";
+  import NewYear from "#lib/components/NewYear.svelte";
+  import { minutesLeft } from "#lib/newyear.ts";
+  import { NewYearClock } from "#lib/newyear.svelte.ts";
   import QrCode from "#lib/components/QrCode.svelte";
   import ScreenQr from "#lib/components/ScreenQr.svelte";
   import { showError } from "#lib/toasts.svelte.ts";
@@ -33,6 +37,12 @@
   type Theme = "auto" | "dark" | "light";
 
   let view = $state<ScreenView | null>(null);
+  /** New Year's Eve, by the server's clock; not on an overlay over a video. */
+  const newYear = new NewYearClock();
+  $effect(() => {
+    if (view && !bare) newYear.sync(view.now);
+  });
+  $effect(() => () => newYear.stop());
   let status = $state<"loading" | "live" | "ended" | "reconnecting">("loading");
   let theme = $state<Theme>("auto");
   /** The group's picture failed to load (none, or its service unreachable): show the goat. */
@@ -412,6 +422,12 @@
           </h1>
           <p class={[subtitle, bare ? "text-secondary" : "text-white/85"]}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
         </div>
+        {#if newYear.now?.phase === "soon"}
+          <p class="m-0 ml-auto flex-none text-right leading-tight text-white/85 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]">
+            {T.party.new_year_soon}
+            <span class="block text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] leading-none font-bold text-white tabular-nums">{minutesLeft(newYear.now.left)}</span>
+          </p>
+        {/if}
         {#if !embed}
           <!-- presenting: only the board toggle and the way out, and only while the mouse moves;
                invisible rather than removed, so the heading doesn't reflow when they come and go -->
@@ -459,7 +475,9 @@
       ]}
     >
       <section class={[fit && "min-h-0", !bare && "card px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]"]}>
-        {#if view.chart.lines.length}
+        {#if view.closing && !bare}
+          <EventClosing recap={view.closing} />
+        {:else if view.chart.lines.length}
           <Chart data={view.chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate onCard={!bare} />
         {:else}
           <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
@@ -505,6 +523,7 @@
         </div>
       {/if}
     </div>
+    {#if view.note && !bare}<p class="m-0 flex-none line-clamp-3 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 {view.note.replace(/\n+/g, " · ")}</p>{/if}
   {/if}
 
   {#if !embed}
@@ -596,3 +615,4 @@
     </footer>
   {/if}
 </main>
+<NewYear now={newYear.now} />

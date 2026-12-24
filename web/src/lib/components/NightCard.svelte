@@ -1,0 +1,51 @@
+<!--
+  Last night on a group's page, on the morning after (5-18): the numbers of the bots' /yhteenveto and
+  the night's chart. Asked for once when the page opens; nothing shows when nobody drank.
+-->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type { GroupNight } from "#shared/api.ts";
+  import { api } from "#lib/api.ts";
+  import Chart from "#lib/components/Chart.svelte";
+  import Icon from "#lib/components/Icon.svelte";
+  import { clock, decimal1 } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
+  import { onRefresh } from "#lib/refresh.svelte.ts";
+
+  let { group }: { group: string } = $props();
+  let night = $state<GroupNight | null>(null);
+  let chartOpen = $state(false);
+  // An extra on the page: without an answer it just isn't there.
+  const load = () => api.groupNight(group).then((r) => void (night = r.night), () => {});
+  onMount(() => void load());
+  $effect(() => onRefresh(load));
+</script>
+
+{#if night}
+  <section class="card animate-fade-in" aria-labelledby="night-title">
+    <h2 id="night-title">{T.party.night}</h2>
+    <p class="m-0 font-bold">{fill(T.party.night_totals, { drinks: T.party.drinks(night.drinks), std: decimal1(night.standardDrinks), people: T.party.people(night.people) })}</p>
+    {#if night.busiestHour}
+      <p class="mt-1 mb-0 text-secondary">
+        {fill(T.party.busiest, { from: clock(night.busiestHour.start), to: clock(night.busiestHour.start + 3_600_000), drinks: T.party.drinks(night.busiestHour.drinks) })}
+      </p>
+    {/if}
+    {#if night.popular.length}
+      <h3 class="mt-3 mb-1 text-base">{T.party.popular}</h3>
+      <ol>
+        {#each night.popular as p (p.name)}
+          <li class="flex justify-between gap-3 border-t border-line-soft py-1.5 first:border-t-0">
+            <span class="min-w-0 wrap-anywhere">{p.name}</span><span class="shrink-0 text-secondary tabular-nums">{p.count} ×</span>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+    {#if night.chart.lines.length}
+      <button class="btn btn-sm mt-3" aria-expanded={chartOpen} onclick={() => (chartOpen = !chartOpen)}>
+        <span class={["flex transition-transform", chartOpen ? "rotate-90" : "rotate-0"]}><Icon name="chevron-right" /></span>
+        {chartOpen ? T.party.hide_chart : T.party.show_chart}
+      </button>
+      {#if chartOpen}<div class="mt-3 animate-fade-in"><Chart data={night.chart} /></div>{/if}
+    {/if}
+  </section>
+{/if}

@@ -26,6 +26,14 @@ paths:
   - "src/lib/groupyear.ts"
   - "web/src/lib/components/YearStory.svelte"
   - "test/groupyear.test.ts"
+  - "src/lib/eventrecap.ts"
+  - "web/src/lib/newyear*.ts"
+  - "web/src/lib/components/NewYear.svelte"
+  - "web/src/lib/components/EventCard.svelte"
+  - "web/src/lib/components/EventClosing.svelte"
+  - "web/src/lib/components/NightCard.svelte"
+  - "web/src/lib/components/NoteCard.svelte"
+  - "test/groupextras.test.ts"
   - "test/groups.test.ts"
   - "test/groupsapi.test.ts"
   - "test/jams.test.ts"
@@ -38,7 +46,7 @@ paths:
 `group_members.role`, `GroupRole` in `shared/api.ts`, `canManage`/`canInvite` in `src/services/groups.ts`.
 
 - The owner (`ownerOf`: the creator while a member, else the earliest admin, else the earliest member; leaving clears `owner_id`) does everything and alone appoints admins and deletes the group.
-- An admin renames, removes members and inviters (not the owner or other admins), makes members inviters and back, ends any jam and stops any screen link.
+- An admin renames, writes the note, sets the event, removes members and inviters (not the owner or other admins), makes members inviters and back, ends any jam and stops any screen link.
 - An inviter starts jams and makes screen links (`canMakeScreens`: in Telegram and Discord groups any member makes them).
 - `PATCH`/`DELETE /api/groups/:group/members/:member`. Every member sees everyone's role. Losing the right to invite ends the jams one started and revokes one's screen links (`setRole`).
 - Telegram and Discord groups have only members.
@@ -80,6 +88,17 @@ paths:
 - Without names (the user's choice, 2026-12-24; named awards would need each member's opt-in). It must not tell of one person: `MIN_PEOPLE` (3) members with drinks for a year to exist (also in the year picker and the comparison), `SHARED_BY` (2) for a listed drink, the shared and the biggest night; the latest drink's name is never sent. No money, ‰ or energy. The texts never claim members were together, only that they drank on the same night. The privacy text says all this.
 - Counts the present members' whole year, also from before they joined (the join dates of groups from the old bot start in November 2026). Nights are noon to noon as in `/yhteenveto`, and a drink belongs to its night's year; weekdays count each member's nights.
 - The page is the personal review's (`YearStory.svelte` with `group`): `asReview` in `#lib/year.ts` puts the group's numbers in `YearReview`'s shape so the common cards and the sounds are the same code; the group's texts are `T.year.group`.
+
+## Last night, the note and the event
+
+- `NightCard.svelte` shows the morning after on the group's page (all three kinds): `GET /api/groups/:group/night`, null outside 5-18 (`isMorningAfter`), the numbers of `summarizeNight` and `buildChartData` with a history. A request of its own, not part of `GroupView`, which goes to every open page at each tick.
+- The note (`groups.note_enc`, `setNote`, at most `NOTE_MAX` characters) and the event (`event_from`, `event_to`, one at a time) are a web group's, set by the owner and admins, and in `GroupView`. Nobody is notified of either. The note is on screens only when `note_on_screen` was chosen: whoever sees a screen can read it.
+- The event's recap (`src/lib/eventrecap.ts`, page `/groups/<id>/event`) follows the year review's rules: no names, `MIN_PEOPLE`, `SHARED_BY` (also for the busiest hour), no money or ‰, never stored. `validEvent` lets a start or end be at most a day back (`EVENT_BACK_MS`) unless unchanged: without that, whoever sets it could move the window over any past evening.
+- For `CLOSING_MS` after the event the group's screens and casts show the recap in the chart's place (`ScreenView.closing`, `EventClosing.svelte`), without members who are `absent` on screens. Not on a transparent overlay, nor the note or New Year.
+
+## New Year on the screens
+
+`#lib/newyear.ts` (pure, tested), used by `/screen` and `/cast`: ten minutes of countdown in the heading, the last ten seconds big, a minute of greeting (`NewYear.svelte`). The display's own time zone but the server's clock (`NewYearClock.sync` with each update's `now`), as a TV's may be off.
 
 ## QR codes
 

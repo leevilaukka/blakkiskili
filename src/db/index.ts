@@ -733,6 +733,15 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE groups ADD COLUMN year_post INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE groups ADD COLUMN posts_off INTEGER NOT NULL DEFAULT 0 CHECK (posts_off IN (0, 1));
   `,
+
+  /* 48: a web group's note and event */ `
+  -- The note its owner or an admin pinned on the group's page (encrypted), and whether its screens show it.
+  ALTER TABLE groups ADD COLUMN note_enc TEXT;
+  ALTER TABLE groups ADD COLUMN note_on_screen INTEGER NOT NULL DEFAULT 0 CHECK (note_on_screen IN (0, 1));
+  -- When the group's event begins and ends, for its recap (src/lib/eventrecap.ts); both or neither.
+  ALTER TABLE groups ADD COLUMN event_from INTEGER;
+  ALTER TABLE groups ADD COLUMN event_to INTEGER;
+  `,
 ];
 
 /**

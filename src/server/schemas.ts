@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type LogDrinkRequest, type ScreenPresence, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type ScreenPresence, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -51,6 +51,9 @@ export const memberRoleRequest = z.object({ role: oneOf<AssignableRole>(ASSIGNAB
 /** `hours` null: until someone ends it. */
 export const startJamRequest = z.object({ hours: z.number().positive().nullable(), name: z.string().max(200).optional() }) satisfies z.ZodType<StartJamRequest>;
 export const updateJamRequest = z.object({ hours: z.number().positive().nullable().optional(), name: z.string().max(200).optional(), takeOver: z.literal(true).optional() }) satisfies z.ZodType<UpdateJamRequest>;
+/** The route holds the text to NOTE_MAX (422 invalid_note) and the times to validEvent (422 invalid_event). */
+export const groupNoteRequest = z.object({ text: z.string().max(2000), onScreen: z.boolean() }) satisfies z.ZodType<GroupNote>;
+export const groupEventRequest = z.object({ from: z.number(), to: z.number() }) satisfies z.ZodType<GroupEvent>;
 export const confirmRequest = z.object({ confirm: z.literal(true) });
 export const trustAdderRequest = z.object({ trusted: z.boolean() });
 export const unsubscribeRequest = z.object({ endpoint: z.string().max(2000) });
