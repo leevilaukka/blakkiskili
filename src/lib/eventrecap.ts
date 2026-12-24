@@ -20,6 +20,8 @@ export const EVENT_AHEAD_MS = 366 * DAY_MS;
 export const EVENT_BACK_MS = DAY_MS;
 /** How long the group's screens show the recap after the event, before going back to the chart. */
 export const CLOSING_MS = 2 * HOUR_MS;
+/** How long before the event the group's screens start to count down to it. */
+export const COUNTDOWN_MS = DAY_MS;
 /** At most this many bars, each a whole number of hours. */
 const BARS = 24;
 

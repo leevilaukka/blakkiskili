@@ -117,7 +117,7 @@ describe("jams", () => {
     const w = world();
     const code = (await w.start(w.bob)).code;
     const preview = (await (await w.call("POST", "/api/jam/preview", { body: { code } })).json()) as JamPreview;
-    expect(preview).toEqual({ groupName: "Saunailta", startedBy: "bob", memberCount: 2, expiresAt: w.clock.now + 8 * HOUR_MS, full: false, member: false, groupId: null });
+    expect(preview).toEqual({ groupName: "Saunailta", startedBy: "bob", memberCount: 2, expiresAt: w.clock.now + 8 * HOUR_MS, event: null, full: false, member: false, groupId: null });
     expect(((await (await w.call("POST", "/api/jam/preview", { body: { code }, cookie: w.cookieOf(w.bob) })).json()) as JamPreview).member).toBe(true);
     expect((await w.call("POST", "/api/jam/preview", { body: { code: "x".repeat(22) } })).status).toBe(404);
 

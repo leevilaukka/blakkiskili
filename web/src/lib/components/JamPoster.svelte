@@ -19,6 +19,8 @@
     url: string;
     group: string;
     expiresAt: number | null;
+    /** When the group's event begins, if invites tell it. */
+    startsAt: number | null;
     layout: "poster" | "cards";
     /** At least one; the first is the largest on the poster. */
     locales: Locale[];
@@ -28,15 +30,19 @@
     mono: boolean;
     ondone: () => void;
   }
-  let { url, group, expiresAt, layout, locales, intro, mono, ondone }: Props = $props();
+  let { url, group, expiresAt, startsAt, layout, locales, intro, mono, ondone }: Props = $props();
 
-  /** The texts in each language, with the invite's end as a date (paper outlives "tomorrow")
+  /** The texts in each language, with the invite's end and the event's start as dates (paper outlives "tomorrow")
    *  that never breaks across lines. */
   const texts = $derived(
     locales.map((locale) => {
       const t = AREAS.group[locale];
-      const end = expiresAt === null ? null : dateClock(expiresAt, locale);
-      return { locale, scan: t.poster_scan, text: t.poster_text, intro: t.poster_intro, unfit: t.poster_unfit, until: end ? fill(t.poster_until, { ...end, day: end.day.replaceAll(" ", "\u00a0") }) : "" };
+      const said = (text: string, ms: number | null) => {
+        if (ms === null) return "";
+        const at = dateClock(ms, locale);
+        return fill(text, { ...at, day: at.day.replaceAll(" ", "\u00a0") });
+      };
+      return { locale, scan: t.poster_scan, text: t.poster_text, intro: t.poster_intro, unfit: t.poster_unfit, until: said(t.poster_until, expiresAt), event: said(t.poster_event, startsAt) };
     }),
   );
   const several = $derived(locales.length > 1);
@@ -87,7 +93,7 @@
   {#if layout === "poster"}
     <!-- landscape: the name and texts on the left, the code on the right, over the red's edge as in portrait -->
     <div class="landscape:relative landscape:h-[209mm] landscape:w-[297mm] landscape:overflow-hidden">
-      <header class={["bg-brand-4 px-[15mm] pt-[14mm] pb-[34mm] text-left text-white mono:border-b-[1mm] mono:border-black mono:bg-white mono:text-black landscape:pr-[177mm] landscape:pb-0", crowded ? "landscape:h-[82mm]" : "landscape:h-[92mm]"]}>
+      <header class={["bg-brand-4 px-[15mm] pt-[14mm] pb-[34mm] text-left text-white mono:border-b-[1mm] mono:border-black mono:bg-white mono:text-black landscape:pr-[177mm] landscape:pb-0", crowded ? (startsAt === null ? "landscape:h-[82mm]" : "landscape:h-[75mm]") : "landscape:h-[92mm]"]}>
         <p class="m-0 flex items-center gap-[4mm] text-[8mm] leading-none font-bold">{@render logo("size-[16mm] rounded-[3mm]")} Bläkkiskili</p>
         <h1 class={["mt-[9mm] mb-0 leading-[1.1] tracking-tight wrap-anywhere", group.length > 18 ? "text-[11mm]" : "text-[17mm] landscape:text-[15mm]"]}>{group}</h1>
       </header>
@@ -104,6 +110,7 @@
         {#each texts as t (t.locale)}
           <div lang={t.locale} class={crowded ? "mt-[4mm]" : several ? "mt-[6mm]" : "mt-[9mm]"}>
             <p class={["m-0 leading-tight font-bold", crowded ? "text-[6mm]" : several ? "text-[7mm]" : "text-[8.5mm]"]}>{t.scan}</p>
+            {#if t.event}<p class={["m-0 leading-tight font-bold text-brand-4 mono:text-black", crowded ? "text-[4mm]" : several ? "mt-[0.5mm] text-[5mm]" : "mt-[2mm] text-[6.5mm]"]}>{t.event}</p>{/if}
             <!-- one thing on each line: run together, they were a block nobody reads -->
             <div
               class={[
@@ -151,7 +158,9 @@
             {#each texts as t (t.locale)}
               <div lang={t.locale} class="mt-[2mm]">
                 <p class="m-0 text-[3.2mm] leading-tight font-bold">{t.scan}</p>
-                {#if t.until}<p class="mt-[0.4mm] mb-0 text-[2.5mm] leading-tight text-[#52525b] mono:text-black">{t.until}</p>{/if}
+                {#if t.event}<p class="mt-[0.4mm] mb-0 text-[2.5mm] leading-tight font-bold text-brand-4 mono:text-black">{t.event}</p>{/if}
+                <!-- in three languages there is room for one of the two; the page behind the code tells the other -->
+                {#if t.until && !(t.event && texts.length > 2)}<p class="mt-[0.4mm] mb-0 text-[2.5mm] leading-tight text-[#52525b] mono:text-black">{t.until}</p>{/if}
               </div>
             {/each}
           </div>

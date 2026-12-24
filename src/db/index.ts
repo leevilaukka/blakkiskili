@@ -742,6 +742,11 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE groups ADD COLUMN event_from INTEGER;
   ALTER TABLE groups ADD COLUMN event_to INTEGER;
   `,
+
+  /* 49: the event's time on invites */ `
+  -- Whether the group's join links (and what is printed of them) tell when its event is.
+  ALTER TABLE groups ADD COLUMN event_on_invites INTEGER NOT NULL DEFAULT 0 CHECK (event_on_invites IN (0, 1));
+  `,
 ];
 
 /**

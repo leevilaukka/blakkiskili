@@ -11,7 +11,8 @@
   import Chart from "#lib/components/Chart.svelte";
   import EventClosing from "#lib/components/EventClosing.svelte";
   import NewYear from "#lib/components/NewYear.svelte";
-  import { minutesLeft } from "#lib/newyear.ts";
+  import { EventClock } from "#lib/countdown.svelte.ts";
+  import ScreenCountdown from "#lib/components/ScreenCountdown.svelte";
   import { NewYearClock } from "#lib/newyear.svelte.ts";
   import NoteText from "#lib/components/NoteText.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
@@ -36,10 +37,18 @@
   let view = $state<ScreenView | null>(null);
   /** New Year's Eve, by the server's clock: a TV's own may be off. */
   const newYear = new NewYearClock();
+  const eventClock = new EventClock();
   $effect(() => {
-    if (view) newYear.sync(view.now);
+    if (!view) return;
+    newYear.sync(view.now);
+    eventClock.sync(view.now, view.startsAt);
   });
-  $effect(() => () => newYear.stop());
+  $effect(() => () => {
+    newYear.stop();
+    eventClock.stop();
+  });
+  /** Something counts down in the heading's corner. */
+  const corner = $derived(newYear.now?.phase === "soon" || !!eventClock.now);
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
   let minutes = $state(0);
   /** The sender's switches. */
@@ -155,17 +164,16 @@
   {#if view && chart}
     <header class={["page-top [--gap:1rem] [--over:calc(3.25rem*var(--k,1))]", flipped ? "text-right" : "text-left"]}>
       <span class="page-red" aria-hidden="true"></span>
-      <h1 class={["flex items-center gap-[0.4em] text-[clamp(1.8rem,calc(4.5vw*var(--size,1)),calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere", flipped ? "flex-row-reverse" : "flex-row"]}>
+      <h1 class={["flex items-center gap-[0.4em] text-[clamp(1.8rem,calc(4.5vw*var(--size,1)),calc(3.5rem*var(--k,1)))] tracking-normal wrap-anywhere", flipped ? "flex-row-reverse" : "flex-row", corner && "max-w-[72%]", corner && flipped && "ml-auto"]}>
         <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="48" height="48" />
         {title}
       </h1>
       <p class="mt-0.75 mb-0 text-[clamp(1rem,calc(1.8vw*var(--size,1)),calc(1.4rem*var(--k,1)))] text-white/85">
         {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
-      {#if newYear.now?.phase === "soon"}
+      {#if corner}
           <p class={["absolute top-0 m-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] leading-tight text-white/85", flipped ? "left-0 text-left" : "right-0 text-right"]}>
-            {T.party.new_year_soon}
-            <span class="block text-[clamp(1.8rem,calc(4.5vw*var(--size,1)),calc(3.5rem*var(--k,1)))] leading-none font-bold text-white tabular-nums">{minutesLeft(newYear.now.left)}</span>
+            <ScreenCountdown newYear={newYear.now} event={eventClock.now} startsAt={view.startsAt} />
           </p>
         {/if}
     </header>

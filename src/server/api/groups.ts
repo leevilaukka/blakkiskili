@@ -13,6 +13,7 @@ import { HOUR_MS } from "../../lib/units.ts";
 import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds } from "../../lib/groupyear.ts";
 import { drinkNamer, kindOfProduct, yearOf } from "../../lib/yearreview.ts";
 import { eventRecap } from "../../lib/eventrecap.ts";
+import { calendarFile } from "../../lib/ics.ts";
 import { isMorningAfter, nightWindow, summarizeNight } from "../../lib/recap.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { EBAC_WINDOW_MS } from "../../services/drinks.ts";
@@ -64,6 +65,17 @@ export function groupRoutes(api: Api): Routes {
   };
   /** The owner or an admin of a web group: its note and event. */
   const webManager = (h: GroupHandler): Handler => manager((c, g) => (g.info.kind === "web" ? h(c, g) : fail(409, "telegram_group")));
+  const eventCalendar = (c: Ctx, g: Group) => {
+    const { event } = groups.extras(g.id);
+    if (!event) return fail(404, "not_found");
+    const { origin } = c.api.opts;
+    // The start is in the id: a group has one event at a time, and the next must not take the last one's place in calendars.
+    const uid = `${services.deps.crypto.webTokenKey(`calendar:${g.id}`).slice(0, 24)}-${event.from}@${new URL(origin).hostname}`;
+    const body = calendarFile({ uid, from: event.from, to: event.to, title: g.info.name ?? "Bläkkiskili", url: `${origin}/groups/${g.id}` }, services.deps.now());
+    return new Response(body, {
+      headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'attachment; filename="tapahtuma.ics"', "cache-control": "private, no-store" },
+    });
+  };
   const view = (c: Ctx, g: Group) => json(views.groupView(c.user, g.id));
   /** The jam `:ref` names, among the group's own. */
   const jamOf = (c: Ctx, g: Group) => groups.jams(g.id).find((j) => j.ref === c.param("ref", /^[0-9a-f]{16}$/)) ?? null;
@@ -248,6 +260,12 @@ export function groupRoutes(api: Api): Routes {
         groups.setEvent(g.id, null);
         return view(c, g);
       }),
+    },
+
+    // The event for one's own calendar; a copy, which doesn't follow later changes.
+    "/api/groups/:group/event/calendar": {
+      GET: member((c, g) => eventCalendar(c, g)),
+      POST: member((c, g) => asDownloadLink((c) => eventCalendar(c, g))(c)), // a link for Telegram's downloader
     },
 
     "/api/groups/:group/photo": {
@@ -453,6 +471,7 @@ export function pikakutsu(services: Services, code: string, locale: Locale = "fi
   const jam = services.groups.jamByCode(code);
   const info = jam ? services.groups.get(jam.groupId) : null;
   if (!jam || !info) return null;
+  const { event } = services.groups.extras(jam.groupId);
   const starter = services.groups.members(jam.groupId).find((m) => m.userId === jam.startedBy);
   return {
     groupId: jam.groupId,
@@ -463,6 +482,7 @@ export function pikakutsu(services: Services, code: string, locale: Locale = "fi
       startedBy: starter?.screen === "name" ? chartLabel(starter) : locale === "en" ? "A group member" : locale === "sv" ? "En gruppmedlem" : "Ryhmän jäsen",
       memberCount: info.memberCount,
       expiresAt: jam.expiresAt,
+      event: event?.onInvites && services.deps.now() < event.to ? { from: event.from, to: event.to } : null,
       full: !services.groups.hasRoom(jam.groupId),
     },
   };

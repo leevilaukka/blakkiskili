@@ -13,8 +13,8 @@ import { modelHistories } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
 import type { ChartName } from "./accounts.ts";
-import { validEvent, type EventTimes } from "../lib/eventrecap.ts";
-import type { AssignableRole, GroupNote, GroupRole, ScreenPresence } from "../../shared/api.ts";
+import { validEvent } from "../lib/eventrecap.ts";
+import type { AssignableRole, GroupEvent, GroupNote, GroupRole, ScreenPresence } from "../../shared/api.ts";
 export type { AssignableRole, GroupRole };
 
 export interface GroupMemberStatus {
@@ -363,13 +363,13 @@ export class Groups {
   }
 
   /** A web group's note and event; both null for the other kinds, which nobody manages. */
-  extras(groupId: string): { note: GroupNote | null; event: EventTimes | null } {
-    const r = this.deps.db.query("SELECT note_enc, note_on_screen, event_from, event_to FROM groups WHERE id = ? AND kind = 'web'").get(groupId) as
-      | { note_enc: string | null; note_on_screen: number; event_from: number | null; event_to: number | null }
+  extras(groupId: string): { note: GroupNote | null; event: GroupEvent | null } {
+    const r = this.deps.db.query("SELECT note_enc, note_on_screen, event_from, event_to, event_on_invites FROM groups WHERE id = ? AND kind = 'web'").get(groupId) as
+      | { note_enc: string | null; note_on_screen: number; event_from: number | null; event_to: number | null; event_on_invites: number }
       | null;
     return {
       note: r?.note_enc ? { text: this.deps.crypto.decrypt(r.note_enc), onScreen: r.note_on_screen === 1 } : null,
-      event: r && r.event_from !== null && r.event_to !== null ? { from: r.event_from, to: r.event_to } : null,
+      event: r && r.event_from !== null && r.event_to !== null ? { from: r.event_from, to: r.event_to, onInvites: r.event_on_invites === 1 } : null,
     };
   }
 
@@ -385,9 +385,11 @@ export class Groups {
   }
 
   /** Sets a web group's event, replacing the one before; null removes it. False when the times won't do (validEvent). */
-  setEvent(groupId: string, event: EventTimes | null): boolean {
+  setEvent(groupId: string, event: GroupEvent | null): boolean {
     if (event && !validEvent(event, this.deps.now(), this.extras(groupId).event)) return false;
-    this.deps.db.query("UPDATE groups SET event_from = ?, event_to = ? WHERE id = ? AND kind = 'web'").run(event?.from ?? null, event?.to ?? null, groupId);
+    this.deps.db
+      .query("UPDATE groups SET event_from = ?, event_to = ?, event_on_invites = ? WHERE id = ? AND kind = 'web'")
+      .run(event?.from ?? null, event?.to ?? null, event?.onInvites ? 1 : 0, groupId);
     this.bus.emit({ groupId });
     return true;
   }

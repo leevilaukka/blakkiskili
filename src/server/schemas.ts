@@ -53,7 +53,7 @@ export const startJamRequest = z.object({ hours: z.number().positive().nullable(
 export const updateJamRequest = z.object({ hours: z.number().positive().nullable().optional(), name: z.string().max(200).optional(), takeOver: z.literal(true).optional() }) satisfies z.ZodType<UpdateJamRequest>;
 /** The route holds the text to NOTE_MAX (422 invalid_note) and the times to validEvent (422 invalid_event). */
 export const groupNoteRequest = z.object({ text: z.string().max(2000), onScreen: z.boolean() }) satisfies z.ZodType<GroupNote>;
-export const groupEventRequest = z.object({ from: z.number(), to: z.number() }) satisfies z.ZodType<GroupEvent>;
+export const groupEventRequest = z.object({ from: z.number(), to: z.number(), onInvites: z.boolean().default(false) }) satisfies z.ZodType<GroupEvent>;
 export const confirmRequest = z.object({ confirm: z.literal(true) });
 export const trustAdderRequest = z.object({ trusted: z.boolean() });
 export const unsubscribeRequest = z.object({ endpoint: z.string().max(2000) });

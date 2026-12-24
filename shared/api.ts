@@ -684,6 +684,8 @@ export interface GroupNote {
 export interface GroupEvent {
   from: number;
   to: number;
+  /** Also on the group's pikakutsut, on the page and in print, where anyone with the link can read it. */
+  onInvites: boolean;
 }
 
 /**
@@ -773,6 +775,8 @@ export interface JamPreview {
   memberCount: number;
   /** Null: until someone ends it. */
   expiresAt: number | null;
+  /** The group's event until it is over, when its times were chosen to be on invites. */
+  event: { from: number; to: number } | null;
   /** The group has no room: said before anyone signs up to join it. */
   full: boolean;
   /** The signed-in visitor is in the group already. */
@@ -851,6 +855,8 @@ export interface ScreenView {
   invite: string | null;
   /** The group's note, when it was pinned for the screens too. */
   note: string | null;
+  /** When the group's event begins, on the last day before it. */
+  startsAt: number | null;
   /** For a while after the group's event: its recap, shown in the chart's place. Without the members who stay off screens. */
   closing: EventRecap | null;
 }

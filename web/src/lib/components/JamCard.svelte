@@ -282,7 +282,7 @@
       {#if big === jam.ref}
         <JamBig url={urlOf(jam)} group={view.group.name} until={jam.expiresAt === null ? "" : fill(T.group.big_until, { until: dayClock(jam.expiresAt, view.now) })} onclose={() => (big = null)} />
       {/if}
-      <JamPrint url={urlOf(jam)} group={view.group.name} expiresAt={jam.expiresAt} open={printing === jam.ref} onclose={() => (printing = null)} />
+      <JamPrint url={urlOf(jam)} group={view.group.name} expiresAt={jam.expiresAt} startsAt={view.event?.onInvites && view.now < view.event.to ? view.event.from : null} open={printing === jam.ref} onclose={() => (printing = null)} />
     {/if}
   </li>
 {/snippet}

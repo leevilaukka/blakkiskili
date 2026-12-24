@@ -2,9 +2,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { GroupYearDrink } from "../src/lib/groupyear.ts";
 import { eventRecap, validEvent } from "../src/lib/eventrecap.ts";
+import { calendarFile } from "../src/lib/ics.ts";
 import { isMorningAfter } from "../src/lib/recap.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { cleanNote } from "../src/services/groups.ts";
+import { nextCount, screenCountdown, untilEvent } from "../web/src/lib/countdown.ts";
 import { minutesLeft, newYearAt, nextLook } from "../web/src/lib/newyear.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
@@ -35,7 +37,7 @@ function world(start: string) {
     return { status: res.status, body: (await res.json()) as any };
   };
   const drink = (p: Person, iso: string, name = "Lonkero") => w.services.drinks.add(p.id, 12_000, name, { at: at(iso) });
-  return { ...w, alice, bob, carol, dave, eve, id: group.id, call, drink };
+  return { ...w, app, alice, bob, carol, dave, eve, id: group.id, call, drink };
 }
 type Person = { id: string };
 
@@ -121,7 +123,7 @@ describe("the event", () => {
   test("set by the owner, a recap once over, on screens for two hours without who stays off them", async () => {
     const w = world("2026-11-06T18:00:00+02:00");
     const path = `/api/groups/${w.id}/event`;
-    const event = { from: at("2026-11-06T18:00:00+02:00"), to: at("2026-11-07T02:00:00+02:00") };
+    const event = { from: at("2026-11-06T18:00:00+02:00"), to: at("2026-11-07T02:00:00+02:00"), onInvites: false };
     expect((await w.call("PUT", path, w.bob, event)).status).toBe(403);
     expect((await w.call("PUT", path, w.alice, { ...event, to: event.from })).body.error).toBe("invalid_event");
     expect((await w.call("PUT", path, w.alice, event)).body.event).toEqual(event);
@@ -144,6 +146,64 @@ describe("the event", () => {
 
     expect((await w.call("DELETE", path, w.bob)).status).toBe(403);
     expect((await w.call("DELETE", path, w.alice)).body.event).toBeNull();
+  });
+
+  test("counts down on screens for a day, and is on invites only when chosen", async () => {
+    const w = world("2026-11-05T17:59:00+02:00");
+    const path = `/api/groups/${w.id}/event`;
+    const event = { from: at("2026-11-06T18:00:00+02:00"), to: at("2026-11-07T02:00:00+02:00") };
+    expect((await w.call("PUT", path, w.alice, event)).body.event).toEqual({ ...event, onInvites: false });
+    const screen = w.services.screens.create({ groupId: w.id }, w.alice.id, 48 * HOUR_MS);
+    if (screen === "limit") throw new Error("limit");
+    const startsAt = async () => (await w.call("GET", "/api/screen", { screen: screen.token })).body.startsAt;
+    expect(await startsAt()).toBeNull();
+    w.clock.now += MINUTE_MS;
+    expect(await startsAt()).toBe(event.from);
+
+    const { code } = (await w.call("POST", `/api/groups/${w.id}/jams`, w.alice, { hours: null })).body.jams[0];
+    const invited = async () => (await w.call("POST", "/api/jam/preview", w.eve, { code })).body.event;
+    expect(await invited()).toBeNull();
+    await w.call("PUT", path, w.alice, { ...event, onInvites: true });
+    expect(await invited()).toEqual(event);
+    w.clock.now = event.from;
+    expect(await startsAt()).toBeNull();
+    expect(await invited()).toEqual(event);
+    w.clock.now = event.to;
+    expect(await invited()).toBeNull();
+  });
+
+  test("a calendar file for members, also through Telegram's downloader", async () => {
+    const w = world("2026-11-05T18:00:00+02:00");
+    const path = `/api/groups/${w.id}/event/calendar`;
+    expect((await w.call("GET", path, w.bob)).status).toBe(404); // no event
+    w.services.groups.setEvent(w.id, { from: at("2026-11-06T18:00:00+02:00"), to: at("2026-11-07T02:00:00+02:00"), onInvites: false });
+    expect((await w.call("GET", path, w.eve)).status).toBe(404);
+    const cookie = `__Host-kili=${w.services.webSessions.createSession(w.bob.id, null).sessionToken}`;
+    const res = await w.app(new Request(`${ORIGIN}${path}`, { headers: { cookie } }));
+    expect(res.headers.get("content-type")).toStartWith("text/calendar");
+    const text = await res.text();
+    expect(text).toContain("DTSTART:20261106T160000Z\r\nDTEND:20261107T000000Z\r\nSUMMARY:Bileet\r\n");
+    const link = (await w.call("POST", path, w.bob)).body;
+    expect(link.fileName).toBe("tapahtuma.ics");
+    expect(await (await w.app(new Request(link.url))).text()).toBe(text);
+  });
+  test("a calendar file's lines are escaped and at most 75 bytes", () => {
+    const file = calendarFile({ uid: "u", from: now, to: now + HOUR_MS, title: `Mökki; sauna, \\o/ ${"🍻ä".repeat(30)}`, url: "https://kili.test/groups/x" }, now);
+    expect(file.split("\r\n").every((l) => Buffer.byteLength(l) <= 75)).toBe(true);
+    expect(file.replaceAll("\r\n ", "")).toContain(`SUMMARY:Mökki\\; sauna\\, \\\\o/ ${"🍻ä".repeat(30)}\r\n`);
+  });
+
+  test("how long until it", () => {
+    const local = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m).getTime();
+    expect(untilEvent(local(7, 18), local(5, 20))).toEqual({ unit: "days", n: 2 });
+    expect(untilEvent(local(6, 18), local(5, 10))).toEqual({ unit: "hours", n: 32 });
+    expect(untilEvent(local(6, 18), local(6, 16, 31))).toEqual({ unit: "minutes", n: 89 });
+    expect(untilEvent(now, now)).toBeNull();
+    expect(screenCountdown(now, now - 200 * MINUTE_MS)).toEqual({ h: 3, m: 20 });
+    expect(screenCountdown(now, now - 10 * MINUTE_MS)).toEqual({ seconds: 600 });
+    expect(screenCountdown(now, now)).toBeNull();
+    expect(nextCount(now, now - 10 * MINUTE_MS - 5)).toBe(5);
+    expect(nextCount(now, now - 9300)).toBe(300);
   });
 
   test("only web groups have a note and an event", async () => {

@@ -24,7 +24,8 @@
   import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import EventClosing from "#lib/components/EventClosing.svelte";
   import NewYear from "#lib/components/NewYear.svelte";
-  import { minutesLeft } from "#lib/newyear.ts";
+  import { EventClock } from "#lib/countdown.svelte.ts";
+  import ScreenCountdown from "#lib/components/ScreenCountdown.svelte";
   import { NewYearClock } from "#lib/newyear.svelte.ts";
   import NoteText from "#lib/components/NoteText.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
@@ -40,10 +41,16 @@
   let view = $state<ScreenView | null>(null);
   /** New Year's Eve, by the server's clock; not on an overlay over a video. */
   const newYear = new NewYearClock();
+  const eventClock = new EventClock();
   $effect(() => {
-    if (view && !bare) newYear.sync(view.now);
+    if (!view || bare) return;
+    newYear.sync(view.now);
+    eventClock.sync(view.now, view.startsAt);
   });
-  $effect(() => () => newYear.stop());
+  $effect(() => () => {
+    newYear.stop();
+    eventClock.stop();
+  });
   let status = $state<"loading" | "live" | "ended" | "reconnecting">("loading");
   let theme = $state<Theme>("auto");
   /** The group's picture failed to load (none, or its service unreachable): show the goat. */
@@ -423,10 +430,9 @@
           </h1>
           <p class={[subtitle, bare ? "text-secondary" : "text-white/85"]}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
         </div>
-        {#if newYear.now?.phase === "soon"}
+        {#if newYear.now?.phase === "soon" || eventClock.now}
           <p class="m-0 ml-auto flex-none text-right leading-tight text-white/85 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]">
-            {T.party.new_year_soon}
-            <span class="block text-[clamp(1.8rem,4.5vw,calc(3.5rem*var(--k,1)))] leading-none font-bold text-white tabular-nums">{minutesLeft(newYear.now.left)}</span>
+            <ScreenCountdown newYear={newYear.now} event={eventClock.now} startsAt={view.startsAt} />
           </p>
         {/if}
         {#if !embed}

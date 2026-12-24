@@ -7,7 +7,7 @@
   import Sheet from "#lib/components/Sheet.svelte";
   import { lang, LANGUAGE_NAMES, LOCALES, T } from "#lib/i18n.svelte.ts";
 
-  let { url, group, expiresAt, open, onclose }: { url: string; group: string; expiresAt: number | null; open: boolean; onclose: () => void } = $props();
+  let { url, group, expiresAt, startsAt, open, onclose }: { url: string; group: string; expiresAt: number | null; startsAt: number | null; open: boolean; onclose: () => void } = $props();
 
   const LAYOUTS = ["poster", "cards"] as const;
   let layout = $state<(typeof LAYOUTS)[number]>("poster");
@@ -63,5 +63,5 @@
 </Sheet>
 
 {#if printing}
-  <JamPoster {url} {group} {expiresAt} {layout} {locales} {intro} {mono} ondone={() => (printing = false)} />
+  <JamPoster {url} {group} {expiresAt} {startsAt} {layout} {locales} {intro} {mono} ondone={() => (printing = false)} />
 {/if}

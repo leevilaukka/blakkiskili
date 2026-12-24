@@ -69,6 +69,9 @@
         <span class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-brand-4 text-white [&_svg]:size-7" aria-hidden="true"><Icon name="users" /></span>
         <p class="m-0 text-secondary">{fill(T.pages.jam.invites, { name: preview.startedBy })}</p>
         <h1 class="my-1.5 wrap-anywhere">{preview.groupName}</h1>
+        {#if preview.event}
+          <p class="mt-0 mb-1.5 flex items-center justify-center gap-2 font-bold"><Icon name="calendar" /> {dayClock(preview.event.from, Date.now())} – {dayClock(preview.event.to, Date.now())}</p>
+        {/if}
         <p class="m-0 text-secondary">{T.pages.jam.members(preview.memberCount)}{preview.expiresAt === null ? "" : ` · ${fill(T.pages.jam.valid, { until: dayClock(preview.expiresAt, Date.now()) })}`}</p>
         <p class="mt-3 mb-0 text-sm text-secondary">{T.pages.jam.shared}</p>
       </section>

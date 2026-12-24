@@ -3,7 +3,7 @@
 
 import { estimateFor, paramsAt } from "../../lib/bac.ts";
 import { buildChartData } from "../../lib/chart.ts";
-import { CLOSING_MS, eventRecap } from "../../lib/eventrecap.ts";
+import { CLOSING_MS, COUNTDOWN_MS, eventRecap } from "../../lib/eventrecap.ts";
 import { emojiFor, isAlkoProductId, type CatalogDrink } from "../../lib/servings.ts";
 import { HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
 import { DEFAULT_LOCALE } from "../../i18n.ts";
@@ -190,12 +190,13 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     return { userId: p.id, name: p.name, fullName: p.fullName, chartName: p.chartName, body: p, drinks: services.drinks.since(p.id, now() - EBAC_WINDOW_MS), joinedAt: 0, screen: "name" };
   }
 
-  /** What a group's screens show of its note and, for CLOSING_MS after it, its event. In Finnish: a screen has no account whose language to follow. */
-  function screenExtras(groupId: string): Pick<ScreenView, "note" | "closing"> {
+  /** What a group's screens show of its note and its event: when it begins, for COUNTDOWN_MS before, and its recap for CLOSING_MS after. In Finnish: a screen has no account whose language to follow. */
+  function screenExtras(groupId: string): Pick<ScreenView, "note" | "startsAt" | "closing"> {
     const { note, event } = services.groups.extras(groupId);
     const over = event && now() >= event.to && now() < event.to + CLOSING_MS;
     return {
       note: note?.onScreen ? note.text : null,
+      startsAt: event && now() < event.from && now() >= event.from - COUNTDOWN_MS ? event.from : null,
       closing: over ? eventRecap(services.groups.yearDrinks(groupId, event.from, event.to, { onScreen: true }), event, DEFAULT_LOCALE) : null,
     };
   }
@@ -222,7 +223,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     const p = access.accountId ? services.accounts.get(access.accountId) : null;
     if (!p) return null;
     const b = board(`p:${p.id}`, p.id, () => [personAsMember(p)], false);
-    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null, note: null, closing: null };
+    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null, note: null, startsAt: null, closing: null };
   }
 
   return { dashboard, summary, screenItems, groupView, screenView };

@@ -180,7 +180,9 @@ extra.forEach((p, i) => {
 services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
 services.groups.setNote(group.id, { text: "**Sauna** on lämmin *klo 20 alkaen*.\n- Osoite: [Kiliraitti 3 B](https://www.openstreetmap.org)\n- Oma pyyhe mukaan", onScreen: true });
 // DEMO_EVENT=1: the group's event ended ten minutes ago, so its recap is ready and the screens show it
-if (process.env.DEMO_EVENT) services.groups.setEvent(group.id, { from: now - 6 * 60 * MINUTE_MS, to: now - 10 * MINUTE_MS });
+if (process.env.DEMO_EVENT) services.groups.setEvent(group.id, { from: now - 6 * 60 * MINUTE_MS, to: now - 10 * MINUTE_MS, onInvites: false });
+// DEMO_EVENT=soon: it begins in a bit over ten minutes, and the invites tell so
+if (process.env.DEMO_EVENT === "soon") services.groups.setEvent(group.id, { from: now + 11 * MINUTE_MS, to: now + 8 * 60 * MINUTE_MS, onInvites: true });
 services.groups.setRole(group.id, friend.id, "admin");
 services.groups.setRole(group.id, extra[0]!.id, "inviter");
 const screen = services.screens.create({ groupId: group.id }, demo.id);
