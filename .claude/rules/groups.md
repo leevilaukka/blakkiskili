@@ -76,7 +76,7 @@ paths:
 
 ## The group's year (`/groups/<id>/year`)
 
-- `GET /api/groups/:group/year/:year`, members only, all three kinds of group; worked out by `src/lib/groupyear.ts` when asked, never stored or counted. Linked from the group's page from three members up.
+- `GET /api/groups/:group/year/:year`, members only, all three kinds of group; worked out by `src/lib/groupyear.ts` when asked, never stored or counted. Linked from the group's page from three members up, only January 1-14 like the home page's card for one's own (`homeCardYear`; the user's choice), but also after it has been seen. The address works all year.
 - Without names (the user's choice, 2026-12-24; named awards would need each member's opt-in). It must not tell of one person: `MIN_PEOPLE` (3) members with drinks for a year to exist (also in the year picker and the comparison), `SHARED_BY` (2) for a listed drink, the shared and the biggest night; the latest drink's name is never sent. No money, ‰ or energy. The texts never claim members were together, only that they drank on the same night. The privacy text says all this.
 - Counts the present members' whole year, also from before they joined (the join dates of groups from the old bot start in November 2026). Nights are noon to noon as in `/yhteenveto`, and a drink belongs to its night's year; weekdays count each member's nights.
 - The page is the personal review's (`YearStory.svelte` with `group`): `asReview` in `#lib/year.ts` puts the group's numbers in `YearReview`'s shape so the common cards and the sounds are the same code; the group's texts are `T.year.group`.

@@ -28,6 +28,7 @@
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
+  import { homeCardYear } from "#lib/year.ts";
   import { canSendPrepared } from "#lib/miniapp.ts";
 
 
@@ -154,6 +155,9 @@
       busy = false;
     }
   };
+
+  /** The group's year review is offered when the home page offers one's own: January 1-14, the year that just ended. */
+  const reviewYear = homeCardYear(new Date());
 
   const origin = () => location.origin;
 
@@ -360,10 +364,8 @@
       </div>
 
       <div class="grid min-w-0 gap-4">
-        {#if view.group.memberCount >= 3}
-          <!-- December shows the year so far, as /year does -->
-          {@const reviewYear = new Date().getMonth() === 11 ? new Date().getFullYear() : new Date().getFullYear() - 1}
-          <a class="card press flex items-center gap-3 text-fg no-underline hover:bg-surface-2" href="/groups/{id}/year">
+        {#if reviewYear && view.group.memberCount >= 3}
+          <a class="card press flex items-center gap-3 text-fg no-underline hover:bg-surface-2" href="/groups/{id}/year?y={reviewYear}">
             <span class="text-2xl leading-none" aria-hidden="true">🎉</span>
             <span class="min-w-0 flex-1">
               <span class="block font-bold">{fill(T.year.group.link, { year: reviewYear })}</span>
