@@ -1,6 +1,9 @@
 <script lang="ts">
   // A pikakutsu as an A4 page ("Tulosta", JamPrint.svelte): a poster for the wall, or eight A7 cards
-  // to cut out for tables, in one or more languages. Mounted for printing, never seen on screen.
+  // to cut out for tables, in one or more languages. With `intro`, also what
+  // Bläkkiskili is: on the poster itself, and on the cards' backs, a second page for two-sided
+  // printing. Mounted for printing, never seen on screen. Portrait or landscape
+  // is the print dialog's choice: the landscape: classes follow the paper.
   // It moves to <body>, where the print rules in app.css hide everything beside it.
   import { onMount } from "svelte";
   import QrCode from "#lib/components/QrCode.svelte";
@@ -17,18 +20,22 @@
     layout: "poster" | "cards";
     /** At least one; the first is the largest on the poster. */
     locales: Locale[];
+    /** Say what Bläkkiskili is, for those who don't know it. */
+    intro: boolean;
     ondone: () => void;
   }
-  let { url, group, expiresAt, layout, locales, ondone }: Props = $props();
+  let { url, group, expiresAt, layout, locales, intro, ondone }: Props = $props();
 
   /** The texts in each language, with the invite's end as a date (paper outlives "tomorrow"). */
   const texts = $derived(
     locales.map((locale) => {
       const t = AREAS.group[locale];
-      return { locale, scan: t.poster_scan, text: t.poster_text, until: expiresAt === null ? "" : fill(t.poster_until, dateClock(expiresAt, locale)) };
+      return { locale, scan: t.poster_scan, text: t.poster_text, intro: t.poster_intro, until: expiresAt === null ? "" : fill(t.poster_until, dateClock(expiresAt, locale)) };
     }),
   );
   const several = $derived(locales.length > 1);
+  /** Several languages, each with the introduction: the poster's code and texts give way a little. */
+  const crowded = $derived(several && intro);
 
   let poster = $state<HTMLElement>();
   const host = location.host;
@@ -61,27 +68,54 @@
 
 <article bind:this={poster} data-poster class="hidden bg-white text-center font-brand text-[#18181b] print:block">
   {#if layout === "poster"}
-    <header class="bg-brand-4 px-[15mm] pt-[14mm] pb-[34mm] text-left text-white">
-      <p class="m-0 flex items-center gap-[4mm] text-[8mm] leading-none font-bold"><img class="size-[16mm] rounded-[3mm]" src="/kili-256.jpg" alt="" /> Bläkkiskili</p>
-      <h1 class={["mt-[9mm] mb-0 leading-[1.1] tracking-tight wrap-anywhere", group.length > 18 ? "text-[11mm]" : "text-[17mm]"]}>{group}</h1>
-    </header>
-    <!-- a smaller code leaves the room the other languages need -->
-    <div class={["mx-auto -mt-[23mm] rounded-[5mm] border border-[#e4e4e7] bg-white p-[3mm]", several ? "w-[118mm]" : "w-[135mm]"]}><QrCode text={url} label={T.group.jam_qr} goat /></div>
-    {#each texts as t (t.locale)}
-      <div lang={t.locale} class={several ? "mt-[6mm]" : "mt-[9mm]"}>
-        <p class={["m-0 leading-tight font-bold", several ? "text-[7mm]" : "text-[8.5mm]"]}>{t.scan}</p>
-        <p class={["mx-auto mb-0 text-[#52525b]", several ? "mt-[1.5mm] max-w-[180mm] text-[4.2mm] leading-snug" : "mt-[3mm] max-w-[150mm] text-[5mm] leading-normal"]}>{t.text} {t.until}</p>
+    <!-- landscape: the name and texts on the left, the code on the right, over the red's edge as in portrait -->
+    <div class="landscape:relative landscape:h-[209mm] landscape:w-[297mm] landscape:overflow-hidden">
+      <header class="bg-brand-4 px-[15mm] pt-[14mm] pb-[34mm] text-left text-white landscape:h-[92mm] landscape:pr-[177mm] landscape:pb-0">
+        <p class="m-0 flex items-center gap-[4mm] text-[8mm] leading-none font-bold"><img class="size-[16mm] rounded-[3mm]" src="/kili-256.jpg" alt="" /> Bläkkiskili</p>
+        <h1 class={["mt-[9mm] mb-0 leading-[1.1] tracking-tight wrap-anywhere", group.length > 18 ? "text-[11mm]" : "text-[17mm] landscape:text-[15mm]"]}>{group}</h1>
+      </header>
+      <!-- a smaller code leaves the room the other languages need -->
+      <div
+        class={[
+          "mx-auto -mt-[23mm] rounded-[5mm] border border-[#e4e4e7] bg-white p-[3mm] landscape:absolute landscape:top-[30mm] landscape:right-[15mm] landscape:m-0",
+          crowded ? "w-[102mm] landscape:w-[138mm]" : several ? "w-[118mm] landscape:w-[150mm]" : "w-[135mm] landscape:w-[150mm]",
+        ]}
+      >
+        <QrCode text={url} label={T.group.jam_qr} goat />
       </div>
-    {/each}
-    <p class={["mb-0 text-[4.5mm] text-[#52525b]", several ? "mt-[6mm]" : "mt-[9mm]"]}>{host}</p>
+      <div class={["landscape:ml-[15mm] landscape:text-left", crowded ? "landscape:w-[122mm]" : "landscape:w-[108mm]"]}>
+        {#each texts as t (t.locale)}
+          <div lang={t.locale} class={crowded ? "mt-[4mm]" : several ? "mt-[6mm]" : "mt-[9mm]"}>
+            <p class={["m-0 leading-tight font-bold", crowded ? "text-[6mm]" : several ? "text-[7mm]" : "text-[8.5mm]"]}>{t.scan}</p>
+            <p
+              class={[
+                "mx-auto mb-0 text-[#52525b]",
+                crowded ? "mt-[1mm] max-w-[180mm] text-[3.7mm] leading-snug" : several ? "mt-[1.5mm] max-w-[180mm] text-[4.2mm] leading-snug" : "mt-[3mm] max-w-[150mm] text-[5mm] leading-normal",
+              ]}
+            >
+              {#if intro}{t.intro}{" "}{/if}{t.text} {t.until}
+            </p>
+          </div>
+        {/each}
+        <p class={["mb-0 text-[4.5mm] text-[#52525b]", crowded ? "mt-[4mm]" : several ? "mt-[6mm]" : "mt-[9mm]"]}>{host}</p>
+      </div>
+    </div>
   {:else}
-    <!-- A4 is exactly eight A7s; the dashed lines are where to cut -->
-    <div class="grid h-[296mm] w-[210mm] grid-cols-2 grid-rows-4">
+    <!-- A4 is exactly eight A7s, lying in portrait and standing in landscape; the dashed lines are where to cut -->
+    <div class="grid h-[296mm] w-[210mm] grid-cols-2 grid-rows-4 landscape:h-[209mm] landscape:w-[297mm] landscape:grid-cols-4 landscape:grid-rows-2">
       {#each { length: 8 }, i (i)}
-        <section class={["flex items-center gap-[3mm] overflow-hidden border-dashed border-[#a1a1aa] py-[6mm] pr-[6mm] pl-[7mm] text-left", i % 2 === 0 && "border-r-[0.2mm]", i < 6 && "border-b-[0.2mm]"]}>
-          <div class="w-[50mm] flex-none"><QrCode text={url} label={T.group.jam_qr} goat /></div>
-          <div class="min-w-0 flex-1">
-            <p class="m-0 flex items-center gap-[1.5mm] text-[3.6mm] leading-none font-bold text-brand-4"><img class="size-[6mm] rounded-[1mm]" src="/kili-256.jpg" alt="" /> Bläkkiskili</p>
+        <section
+          class={[
+            "flex items-center gap-[3mm] overflow-hidden border-dashed border-[#a1a1aa] py-[6mm] pr-[6mm] pl-[7mm] text-left landscape:flex-col landscape:justify-center landscape:px-[6mm] landscape:py-[5mm] landscape:text-center",
+            i % 2 === 0 && "portrait:border-r-[0.2mm]",
+            i < 6 && "portrait:border-b-[0.2mm]",
+            i % 4 !== 3 && "landscape:border-r-[0.2mm]",
+            i < 4 && "landscape:border-b-[0.2mm]",
+          ]}
+        >
+          <div class="w-[50mm] flex-none landscape:w-[46mm]"><QrCode text={url} label={T.group.jam_qr} goat /></div>
+          <div class="min-w-0 flex-1 landscape:w-full landscape:flex-none">
+            <p class="m-0 flex items-center gap-[1.5mm] text-[3.6mm] leading-none font-bold text-brand-4 landscape:justify-center"><img class="size-[6mm] rounded-[1mm]" src="/kili-256.jpg" alt="" /> Bläkkiskili</p>
             <p class={["mt-[2.5mm] mb-0 leading-[1.1] font-bold wrap-anywhere", group.length > 18 ? "text-[4.2mm]" : "text-[5.5mm]"]}>{group}</p>
             {#each texts as t (t.locale)}
               <div lang={t.locale} class="mt-[2mm]">
@@ -93,5 +127,20 @@
         </section>
       {/each}
     </div>
+    {#if intro}
+      <!-- The backs: all alike, so they match the fronts whichever way the sheet is turned, and
+           without cutting lines, as the two sides never line up exactly -->
+      <div class="grid h-[296mm] w-[210mm] break-before-page grid-cols-2 grid-rows-4 landscape:h-[209mm] landscape:w-[297mm] landscape:grid-cols-4 landscape:grid-rows-2">
+        {#each { length: 8 }, i (i)}
+          <section data-back class="flex flex-col items-center justify-center overflow-hidden px-[8mm] py-[6mm] text-center">
+            <p class="m-0 flex items-center gap-[2mm] text-[5mm] leading-none font-bold text-brand-4"><img class="size-[9mm] rounded-[1.5mm]" src="/kili-256.jpg" alt="" /> Bläkkiskili</p>
+            {#each texts as t (t.locale)}
+              <p lang={t.locale} class={["mb-0 leading-snug", several ? "mt-[2mm] text-[3mm]" : "mt-[4mm] text-[4mm]"]}>{t.intro}</p>
+            {/each}
+            <p class={["mb-0 text-[3mm] leading-none text-[#52525b]", several ? "mt-[2.5mm]" : "mt-[4mm]"]}>{host}</p>
+          </section>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </article>

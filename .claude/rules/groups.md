@@ -72,7 +72,7 @@ paths:
 ## QR codes
 
 - `#lib/components/QrCode.svelte` draws every code (`#lib/qr.ts`): dark red, joined round modules (the user's choice, 2026-12-24). `goat` puts the goat (`#lib/qrgoat.ts`, built into the page: as a file it could fail to load alone and leave a broken image on the code) in the middle, with error correction Q: the pikakutsu's card, big view and poster. The event screen's and the receiver's go without it: they are small and read from afar. `plain` (black squares) only on a transparent overlay. `test/qr.test.ts` decodes the drawn code: run it after changing the shapes, colours or the goat's size.
-- *Näytä isona* is `JamBig.svelte` (a dialog over the window, the display kept awake), *Tulosta* `JamPrint.svelte`, which asks for the layout (poster, or eight A7 table cards to cut out) and the languages and mounts `JamPoster.svelte`: an A4 page put into `<body>` only for printing (the print rules at the end of `app.css`), with the invite's end as a date. Not in the Mini App, whose webviews can't print.
+- *Näytä isona* is `JamBig.svelte` (a dialog over the window, the display kept awake), *Tulosta* `JamPrint.svelte`, which asks for the layout (poster, or eight A7 table cards to cut out) and the languages and mounts `JamPoster.svelte`: an A4 page put into `<body>` only for printing, whose `landscape:` classes follow the print dialog's orientation (so `@page poster` must have no `size`), optionally with an introduction (`poster_intro`: on the poster itself, on the cards' backs as a second page for two-sided printing) (the print rules at the end of `app.css`), with the invite's end as a date. Not in the Mini App, whose webviews can't print.
 
 ## Reading an invite's QR code
 

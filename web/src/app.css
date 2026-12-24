@@ -1056,9 +1056,10 @@ html {
 }
 
 /* A pikakutsu's poster (JamPoster.svelte, put straight in <body> while it prints): the only thing on
-   the paper, to its edges and with its red. Printing any other page is as the browser does it. */
+   the paper, to its edges and with its red. No size: one would take the choice of portrait or
+   landscape away from the print dialog, and the poster has a layout for both (its landscape:
+   classes). Printing any other page is as the browser does it. */
 @page poster {
-  size: A4 portrait;
   margin: 0;
 }
 [data-poster] {
@@ -1073,5 +1074,11 @@ html {
   html:has(> body > [data-poster]),
   body:has(> [data-poster]) {
     background: #fff !important;
+  }
+}
+/* It is drawn for A4: on paper that is shorter (US Letter) it shrinks to stay on one page. */
+@media print and (orientation: portrait) and (max-height: 285mm), print and (orientation: landscape) and (max-width: 285mm) {
+  [data-poster] {
+    zoom: 0.94;
   }
 }
