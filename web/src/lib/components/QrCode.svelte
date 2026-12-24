@@ -28,13 +28,13 @@
   {#if plain}
     <path d={squares} fill="#000" />
   {:else}
-    <path d={qr.path} fill={QR_DARK} />
+    <path class="mono:fill-black" d={qr.path} fill={QR_DARK} />
     {#each qr.eyes as [x, y] (`${x} ${y}`)}
-      <rect x={x + 0.5} y={y + 0.5} width="6" height="6" rx="1.8" fill="none" stroke={QR_DARK} />
-      <rect x={x + 2} y={y + 2} width="3" height="3" rx="0.9" fill={QR_EYE} />
+      <rect class="mono:stroke-black" x={x + 0.5} y={y + 0.5} width="6" height="6" rx="1.8" fill="none" stroke={QR_DARK} />
+      <rect class="mono:fill-black" x={x + 2} y={y + 2} width="3" height="3" rx="0.9" fill={QR_EYE} />
     {/each}
     {#if box}
-      <rect {...box} rx="1.6" fill={QR_DARK} />
+      <rect class="mono:fill-black" {...box} rx="1.6" fill={QR_DARK} />
       <image {...box} href={QR_GOAT} />
     {/if}
   {/if}

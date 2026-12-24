@@ -15,6 +15,7 @@
   /** The language on screen first, then the others in their usual order. */
   const locales = $derived([...LOCALES].filter((l) => picked.includes(l)).sort((a, b) => Number(b === lang.current) - Number(a === lang.current)));
   let intro = $state(false);
+  let mono = $state(false);
   let printing = $state(false);
 
   function print(e: SubmitEvent) {
@@ -48,6 +49,10 @@
       <input class="mt-1" type="checkbox" name="intro" bind:checked={intro} />
       <span class="grid">{T.group.print_intro} <span class="text-sm text-secondary">{layout === "cards" ? T.group.print_intro_cards : T.group.print_intro_poster}</span></span>
     </label>
+    <label class="flex items-start gap-2.5">
+      <input class="mt-1" type="checkbox" name="mono" bind:checked={mono} />
+      <span class="grid">{T.group.print_mono} <span class="text-sm text-secondary">{T.group.print_mono_hint}</span></span>
+    </label>
     <p class="m-0 text-sm text-secondary">{T.group.print_note}</p>
     <div class="flex flex-col-reverse gap-2 min-[40rem]:flex-row min-[40rem]:justify-end">
       <button class="btn" type="button" onclick={onclose}>{T.parts.cancel}</button>
@@ -57,5 +62,5 @@
 </Sheet>
 
 {#if printing}
-  <JamPoster {url} {group} {expiresAt} {layout} {locales} {intro} ondone={() => (printing = false)} />
+  <JamPoster {url} {group} {expiresAt} {layout} {locales} {intro} {mono} ondone={() => (printing = false)} />
 {/if}

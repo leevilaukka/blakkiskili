@@ -1076,8 +1076,19 @@ html {
     background: #fff !important;
   }
 }
-/* It is drawn for A4: on paper that is shorter (US Letter) it shrinks to stay on one page. */
-@media print and (orientation: portrait) and (max-height: 285mm), print and (orientation: landscape) and (max-width: 285mm) {
+/* Only black on white, for grayscale and black-and-white printers: chosen in the print window
+   (data-mono), or the browser's own print dialog says so. Only Firefox passes that on (2026-12). */
+@custom-variant mono {
+  &:where([data-mono], [data-mono] *) {
+    @slot;
+  }
+  @media print and (monochrome) {
+    @slot;
+  }
+}
+/* It is drawn for A4: on paper that is shorter (US Letter) it shrinks to stay on one page. Told by the
+   paper's shape, not its size: Firefox answers with its usual margins taken off, also when there are none. */
+@media print and (orientation: portrait) and (min-aspect-ratio: 73/100), print and (orientation: landscape) and (max-aspect-ratio: 137/100) {
   [data-poster] {
     zoom: 0.94;
   }
