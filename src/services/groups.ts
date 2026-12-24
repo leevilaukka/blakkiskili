@@ -24,7 +24,12 @@ export interface GroupMemberStatus {
 }
 
 export const MAX_WEB_GROUPS_PER_OWNER = 10;
-export const MAX_WEB_GROUP_MEMBERS = 100;
+/**
+ * Everyone's chart line goes to every open page of the group on each change, so the cost grows with
+ * members times viewers: at 250 with 15% watching a push is about 28 MB, at 500 over 100 MB, too
+ * much for the server's one CPU and the bot's 384 MB (deploy/RUNBOOK.md, Capacity).
+ */
+export const MAX_WEB_GROUP_MEMBERS = 250;
 export const GROUP_NAME_MAX = 40;
 export const INVITE_TTL_MS = 7 * DAY_MS;
 /** How long a jam with an end may last: from half an hour (a bar stop) to a year (on an event's printed map). */
