@@ -111,7 +111,7 @@ export interface WebAppOptions {
   /** Discord user ids in ADMIN_IDS (discord:<id>); their sessions get /api/admin too. */
   adminDiscordIds?: readonly string[];
   /** Live-update timing; tests shorten it. */
-  live?: { tickMs?: number; minGapMs?: number; maxTotal?: number; maxPerOwner?: number };
+  live?: { tickMs?: number; minGapMs?: number; stallMs?: number; maxTotal?: number; maxPerOwner?: number };
 }
 
 export type OAuthPlatform = OidcPlatform | "discord" | "github";

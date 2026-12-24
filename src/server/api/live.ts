@@ -25,7 +25,7 @@ export function viewJson({ chart, ...rest }: { chart: ChartData }, packed: boole
   return `${JSON.stringify(rest).slice(0, -1)},"chart":${chartJson(chart, packed)}}`;
 }
 
-export function createLive(services: Services, views: Views, timing?: Pick<HubOptions, "tickMs" | "minGapMs" | "maxTotal" | "maxPerOwner">) {
+export function createLive(services: Services, views: Views, timing?: Pick<HubOptions, "tickMs" | "minGapMs" | "stallMs" | "maxTotal" | "maxPerOwner">) {
   const hub = new Hub({
     bus: services.bus,
     ...timing,

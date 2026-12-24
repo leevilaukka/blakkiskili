@@ -167,6 +167,53 @@ describe("Hub", () => {
     h.close();
   });
 
+  test("a tick lets other work in between channels, and still reaches every one", async () => {
+    let renders = 0;
+    let ticking = false;
+    let rendersWhenOthersRan = 0;
+    const { h } = hub({
+      tickMs: 60,
+      render: () => {
+        if (ticking && ++renders === 1) setImmediate(() => (rendersWhenOthersRan = renders));
+        for (const end = performance.now() + 4; performance.now() < end; );
+        return {};
+      },
+    });
+    const got = new Map<string, number>();
+    for (let i = 0; i < 12; i += 1) h.subscribe(`u:${i}`, String(i), () => got.set(`${i}`, (got.get(`${i}`) ?? 0) + 1));
+    ticking = true;
+    await sleep(250);
+    expect(rendersWhenOthersRan).toBeGreaterThan(0);
+    expect(rendersWhenOthersRan).toBeLessThan(12);
+    expect([...got.values()].every((n) => n >= 2)).toBe(true);
+    h.close();
+  });
+
+  test("a viewer stalled for long loses its place without a goodbye; one that caught up keeps it", async () => {
+    const { h } = hub({ tickMs: 20, stallMs: 100, maxTotal: 3 });
+    const got: Record<string, string[]> = { dead: [], back: [], ok: [] };
+    let closed = 0;
+    const stalled = { dead: false, back: false };
+    h.subscribe("u:1", "1", (t) => (stalled.dead ? false : void got.dead!.push(t)), () => void (closed += 1));
+    const back = h.subscribe("u:1", "2", (t) => (stalled.back ? false : void got.back!.push(t)))!;
+    h.subscribe("u:1", "3", (t) => void got.ok!.push(t));
+    expect(h.hasRoom("4")).toBe(false);
+    stalled.dead = stalled.back = true;
+    await sleep(50);
+    expect(h.viewers).toBe(3); // a short stall is forgiven
+    stalled.back = false;
+    back.drained();
+    await sleep(150);
+    expect(h.viewers).toBe(2);
+    expect(closed).toBe(1);
+    expect(got.dead!.join("")).not.toContain("event: end"); // its page may reconnect
+    expect(h.hasRoom("4")).toBe(true);
+    const n = got.back!.length;
+    await sleep(50);
+    expect(got.back!.length).toBeGreaterThan(n);
+    h.close();
+  });
+
   test("ticks while somebody watches, and stops when nobody does", async () => {
     const { h } = hub({ tickMs: 30 });
     const got: string[] = [];

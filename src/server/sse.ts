@@ -22,6 +22,8 @@ export interface HubOptions {
   /** A comment line sent to every viewer this often, so a quiet stream is never idle for long. */
   keepAliveMs?: number;
   minGapMs?: number;
+  /** A viewer that hasn't taken anything for this long loses its place; its page reconnects if it comes back. */
+  stallMs?: number;
   /** Open streams in total, and per owner (an account, or a screen token). */
   maxTotal?: number;
   maxPerOwner?: number;
@@ -53,8 +55,8 @@ interface Viewer {
   /** Wants the small form of the data (HubOptions.encode). */
   packed: boolean;
   send: Send;
-  /** A push was skipped because the one before hadn't left yet; the newest data goes when it has. */
-  behind: boolean;
+  /** Since when pushes have been skipped because the one before hasn't left yet (0: none have); the newest data goes when it has. */
+  behindSince: number;
   close?: () => void;
 }
 
@@ -69,16 +71,21 @@ interface Channel {
 /** 100 kB (a group page of about 190 people) a second: smaller pages keep to minGapMs. */
 const GAP_MS_PER_CHAR = 1000 / 100_000;
 
+/** How long a tick's pushes go on before other work gets a turn. */
+const SLICE_MS = 10;
+
 export class Hub {
   private readonly channels = new Map<string, Channel>();
   private readonly perOwner = new Map<string, number>();
   private total = 0;
+  private delivering = false;
   private ticker?: ReturnType<typeof setInterval>;
   private keeper?: ReturnType<typeof setInterval>;
   private readonly unsubscribe: () => void;
   private readonly tickMs: number;
   private readonly keepAliveMs: number;
   private readonly minGapMs: number;
+  private readonly stallMs: number;
   private readonly maxTotal: number;
   private readonly maxPerOwner: number;
 
@@ -86,7 +93,8 @@ export class Hub {
     this.tickMs = opts.tickMs ?? 15_000;
     this.keepAliveMs = opts.keepAliveMs ?? 5_000;
     this.minGapMs = opts.minGapMs ?? 1_000;
-    this.maxTotal = opts.maxTotal ?? 500;
+    this.stallMs = opts.stallMs ?? 120_000;
+    this.maxTotal = opts.maxTotal ?? 1_000;
     this.maxPerOwner = opts.maxPerOwner ?? 5;
     this.unsubscribe = opts.bus.subscribe((change) => {
       if (this.channels.size === 0) return;
@@ -108,7 +116,7 @@ export class Hub {
    */
   subscribe(channel: string, owner: string, send: Send, close?: () => void, session?: string, packed = false): Subscription | null {
     if (!this.hasRoom(owner)) return null;
-    const viewer: Viewer = { owner, session, packed, send, close, behind: false };
+    const viewer: Viewer = { owner, session, packed, send, close, behindSince: 0 };
     let ch = this.channels.get(channel);
     if (!ch) this.channels.set(channel, (ch = { viewers: new Set(), lastPush: 0, size: 0 }));
     ch.viewers.add(viewer);
@@ -120,7 +128,7 @@ export class Hub {
     this.deliver(channel, viewer);
     return Object.assign(() => this.remove(channel, viewer), {
       drained: () => {
-        if (viewer.behind && this.channels.get(channel)?.viewers.has(viewer)) this.deliver(channel, viewer);
+        if (viewer.behindSince && this.channels.get(channel)?.viewers.has(viewer)) this.deliver(channel, viewer);
       },
     });
   }
@@ -226,7 +234,7 @@ export class Hub {
       try {
         const text = textFor(v.packed);
         ch.size = Math.max(ch.size, text.length);
-        v.behind = v.send(text) === false;
+        v.behindSince = v.send(text) === false ? v.behindSince || Date.now() : 0;
       } catch {
         this.remove(channel, v); // the connection is already closed
       }
@@ -262,13 +270,50 @@ export class Hub {
     }
   }
 
+  /** Gives up on viewers that have been stalled for long. No goodbye ("end" means the page has nothing to come back to). */
+  private dropStalled() {
+    const before = Date.now() - this.stallMs;
+    for (const [channel, ch] of [...this.channels]) {
+      for (const v of [...ch.viewers]) {
+        if (!v.behindSince || v.behindSince > before) continue;
+        this.remove(channel, v);
+        try {
+          v.close?.();
+        } catch {
+          // already closed
+        }
+      }
+    }
+  }
+
+  /**
+   * Pushes to every channel, in slices: a thousand pages in one go would hold up the bot and every
+   * request for a second or two, and keep all their data in memory at once.
+   */
+  private async deliverAll() {
+    if (this.delivering) return; // the last tick's round is still going
+    this.delivering = true;
+    try {
+      let since = performance.now();
+      for (const channel of [...this.channels.keys()]) {
+        this.deliver(channel); // nothing if everyone left meanwhile
+        if (performance.now() - since < SLICE_MS) continue;
+        await new Promise((resolve) => setImmediate(resolve));
+        since = performance.now();
+      }
+    } finally {
+      this.delivering = false;
+    }
+  }
+
   private tick() {
+    this.dropStalled();
     const alive = this.opts.sessionAlive;
     if (alive) {
       const sessions = new Set<string>();
       for (const ch of this.channels.values()) for (const v of ch.viewers) if (v.session) sessions.add(v.session);
       for (const s of sessions) if (!alive(s)) this.endSession(s);
     }
-    for (const channel of [...this.channels.keys()]) this.deliver(channel);
+    void this.deliverAll();
   }
 }
