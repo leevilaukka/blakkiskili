@@ -10,6 +10,7 @@
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import CodeReader from "#lib/components/CodeReader.svelte";
+  import GroupsHelp from "#lib/components/GroupsHelp.svelte";
   import GroupAvatar from "#lib/components/GroupAvatar.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
@@ -30,6 +31,7 @@
   let name = $state("");
   let invite = $state("");
   let busy = $state(false);
+  let helping = $state(false);
   let discordInvite = $state<string | null>(null);
   let discordUserInstall = $state<string | null>(null);
   let telegramInvite = $state<string | null>(null);
@@ -143,8 +145,10 @@
   {/if}
 
   <div class="grid gap-4 min-[46rem]:grid-cols-2">
-    <section class="card card-panel">
-      <h2>{T.groups.create}</h2>
+    <section class="card card-panel relative">
+      <h2 class="pr-10">{T.groups.create}</h2>
+      <p class="text-secondary">{T.groups.create_note}{#if telegramInvite || discordInvite}{" "}<a class="whitespace-nowrap" href="#add-bot">{T.groups.create_note_bot}</a>{/if}</p>
+      <button class="btn btn-ghost btn-icon absolute top-2 right-2" onclick={() => (helping = true)} aria-haspopup="dialog" aria-label={T.groups.how.title} title={T.groups.how.title}><Icon name="info" /></button>
       <form class="flex gap-2" onsubmit={create}>
         <label class="sr-only" for="gname">{T.groups.name_label}</label>
         <input id="gname" type="text" bind:value={name} maxlength="40" placeholder={T.groups.name_placeholder} required />
@@ -171,7 +175,7 @@
   {/if}
 
   {#if telegramInvite || discordInvite}
-    <section class="card card-panel mt-4">
+    <section class="card card-panel mt-4" id="add-bot">
       <h2>{T.groups.add_bot}</h2>
       <p class="text-secondary">{@html T.groups.add_bot_html}</p>
       <div class="flex flex-wrap gap-2">
@@ -192,3 +196,5 @@
   {/if}
 </div>
 </main>
+
+<GroupsHelp open={helping} ondismiss={() => (helping = false)} />

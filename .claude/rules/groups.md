@@ -17,6 +17,7 @@ paths:
   - "web/src/lib/qr.ts"
   - "web/src/lib/components/QrCode.svelte"
   - "web/src/lib/components/JamCard.svelte"
+  - "web/src/lib/components/GroupsHelp.svelte"
   - "web/src/lib/qrimage.ts"
   - "web/src/lib/components/JamBig.svelte"
   - "web/src/lib/components/JamPoster.svelte"
@@ -38,6 +39,7 @@ paths:
 - An inviter starts jams and makes screen links (`canMakeScreens`: in Telegram and Discord groups any member makes them).
 - `PATCH`/`DELETE /api/groups/:group/members/:member`. Every member sees everyone's role. Losing the right to invite ends the jams one started and revokes one's screen links (`setRole`).
 - Telegram and Discord groups have only members.
+- The info icon of `/groups`' create card opens `GroupsHelp.svelte`, which compares web groups with Telegram and Discord ones (`T.groups.how`): starting, joining, roles, names, who makes screen links, size. A change to any of those updates it too.
 - The privacy text (website part) says who can do what; keep it in step.
 
 ## Pikakutsu ("jam" in code)

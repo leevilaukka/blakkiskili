@@ -1,6 +1,7 @@
 // The website's texts (web/src/lib/i18n/): English and Swedish have the same keys as Finnish and placeholders.
 
 import { describe, expect, test } from "bun:test";
+import { MAX_WEB_GROUP_MEMBERS } from "../src/services/groups.ts";
 import { AREAS } from "../web/src/lib/i18n/index.ts";
 
 type Leaf = { path: string; value: unknown };
@@ -45,4 +46,9 @@ describe("website texts", () => {
       }
       });
     }
+});
+
+test("the groups help names the real size of a web group", () => {
+  for (const lang of ["fi", "en", "sv"] as const)
+    expect(AREAS.groups[lang].how.rows.at(-1)!.web, lang).toContain(String(MAX_WEB_GROUP_MEMBERS));
 });
