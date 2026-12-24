@@ -5,7 +5,7 @@
 import { estimateFor } from "../lib/bac.ts";
 import { buildChartData, type ChartSeries } from "../lib/chart.ts";
 import { chartLabel } from "../services/accounts.ts";
-import type { Member } from "../services/groups.ts";
+import type { GroupRole, Member } from "../services/groups.ts";
 import type { Services } from "../services/index.ts";
 import { HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import type { BoardRow, ChartData } from "../../shared/api.ts";
@@ -16,6 +16,8 @@ export type SharedRow = Omit<BoardRow, "isMe" | "role">;
 export interface Board {
   chart: ChartData;
   rows: SharedRow[];
+  /** Each member's role by their ref; empty on a screen. */
+  roles: Map<string, GroupRole>;
 }
 
 /** A stable opaque handle for a member inside one group; reveals nothing about the account. */
@@ -58,16 +60,22 @@ export function buildBoard(
     body: m.body,
     drinks: m.drinks,
   }));
+  // Each ref is an HMAC: they are made here once, not again for everyone watching the group.
+  const roleOf = opts.screen ? null : services.groups.rolesOf(groupId);
+  const roles = new Map<string, GroupRole>();
   const rows = members.map((m): SharedRow => {
     const ebac = estimateFor(m.body, m.drinks, now);
     const grams12h = m.drinks.filter((d) => d.createdAt > now - 12 * HOUR_MS).reduce((sum, d) => sum + d.alcoholMg, 0) / 1000;
+    const ref = memberRef(services, groupId, m.userId);
+    const role = roleOf?.get(m.userId);
+    if (role) roles.set(ref, role);
     return {
-      ref: memberRef(services, groupId, m.userId),
+      ref,
       name: nameOf(m),
       permille: ebac.permilles,
       standardDrinks12h: grams12h / STANDARD_DRINK_GRAMS,
     };
   });
   rows.sort((a, b) => b.permille - a.permille || a.name.localeCompare(b.name, "fi"));
-  return { chart: buildChartData(series, now), rows };
+  return { chart: buildChartData(series, now), rows, roles };
 }

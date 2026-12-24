@@ -10,6 +10,7 @@
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import type { Dashboard } from "#shared/api.ts";
+  import { readView } from "#shared/chartwire.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { session } from "#lib/session.svelte.ts";
@@ -66,9 +67,9 @@
     // another tab) and every 15 s as the estimate falls with the clock. If nothing arrives for a
     // while (a proxy buffering the stream, an old browser), fall back to asking.
     let lastUpdate = Date.now();
-    const source = new EventSource("/api/events");
+    const source = new EventSource("/api/events?chart=packed");
     source.addEventListener("update", (e) => {
-      const fresh = keep<Dashboard>("dashboard", JSON.parse((e as MessageEvent).data));
+      const fresh = keep<Dashboard>("dashboard", readView<Dashboard>((e as MessageEvent).data));
       dash = fresh;
       void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
       error = "";

@@ -5,6 +5,7 @@
 // proxy holds the stream back, the page polls instead.
 
 import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "#shared/api.ts";
+import { readView } from "#shared/chartwire.ts";
 import { ApiError, responseError } from "./api.ts";
 
 /** Exchanges the Embedded App SDK's authorize code for a screen token (src/server/api/discord.ts). */
@@ -90,7 +91,7 @@ export function watchScreen(token: string, on: WatchHandlers): () => void {
     };
     try {
       silence();
-      const res = await fetch("/api/screen/events", { credentials: "omit", headers, signal: attempt.signal, cache: "no-store" });
+      const res = await fetch("/api/screen/events?chart=packed", { credentials: "omit", headers, signal: attempt.signal, cache: "no-store" });
       if (!res.ok) {
         const e = await responseError(res);
         return gone(e) ? "end" : "nothing";
@@ -114,7 +115,7 @@ export function watchScreen(token: string, on: WatchHandlers): () => void {
           }
           if (event === "end") return "end";
           if (event === "update" && data.length) {
-            on.update(JSON.parse(data.join("\n")) as ScreenView);
+            on.update(readView<ScreenView>(data.join("\n")));
             on.status("live");
             delivered = true;
           }

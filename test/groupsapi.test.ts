@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { assignColors } from "../src/lib/chart.ts";
+import { readView } from "../shared/chartwire.ts";
 import { findPreset } from "../src/lib/catalog.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { ADMINS_FRESH_MS, GroupAdmins } from "../src/server/groupadmins.ts";
@@ -669,6 +670,25 @@ describe("group and screen live updates", () => {
     expect(await tv.next(150)).toBeNull();
     await page.cancel();
     await tv.cancel();
+  });
+
+  test("?chart=packed sends the same view with a small chart; without it the chart is as before", async () => {
+    const w = world();
+    const { id } = await w.party();
+    w.services.drinks.add(w.alice.id, findPreset("b50")!.mg, "x", { at: w.clock.now - 20 * MINUTE_MS });
+    const cookie = (await w.call("POST", "/api/screen/open", { body: { token: (await w.json(await w.call("POST", `/api/groups/${id}/screens`, { as: w.alice, body: {} }))).token } })).headers.get("set-cookie")!.split(";")[0]!;
+    for (const [path, events, as] of [[`/api/groups/${id}`, `/api/groups/${id}/events`, { as: w.bob }], ["/api/screen", "/api/screen/events", { cookie }], ["/api/dashboard", "/api/events", { as: w.alice }]] as const) {
+      const full = await w.json(await w.call("GET", path, as));
+      expect(full.chart.lines).toHaveLength(1);
+      const plain = reader(await w.call("GET", events, as));
+      const small = reader(await w.call("GET", `${events}?chart=packed`, as));
+      expect((await plain.next())!.data).toEqual(full);
+      const { data } = (await small.next())!;
+      expect(data.chart.lines).toBeUndefined();
+      expect(readView<any>(JSON.stringify(data))).toEqual(full);
+      await plain.cancel();
+      await small.cancel();
+    }
   });
 
   test("hiding on screens changes the screen right away; revoking ends it", async () => {

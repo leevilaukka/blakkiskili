@@ -2,6 +2,7 @@
 paths:
   - "src/server/**"
   - "shared/api.ts"
+  - "shared/chartwire.ts"
   - "test/helpers.ts"
   - "test/web.test.ts"
   - "test/server.test.ts"
@@ -21,6 +22,7 @@ paths:
 - Routes that stay on `c.body()` and their own checks, because every field has its own error code or the body is signed: `PATCH /api/me`, mixes (`checkMix`, shared with local accounts), Calibrate's measurements, products and sign-up forms, Telegram's widget and launch data, passkey responses, the CSV and zip imports.
 - `shared/endpoints.ts` is the table of JSON endpoints (`"POST /api/groups/:id/jams"` → body, query, answer). The client's `call()` in `web/src/lib/api.ts` is typed from it; `test/endpoints.test.ts` checks every key in it against the server's real routes. A new route with a JSON answer goes in the table and in `server` there; its body, if validated, gets a schema.
 - The CSP forbids inline styles and scripts; `static.ts` hashes the one SvelteKit bootstrap script and the theme script in `app.html` into it. It allows only our own images: images from elsewhere (Alko product photos, Telegram group photos, Discord server icons) are fetched by the server in `src/server/photos.ts` (`GroupPictures` picks the group's) and served from `/api`, so browsers never contact those hosts.
+- A stream asked with `?chart=packed` gets its chart in the small form of `shared/chartwire.ts`, which pages read with `readView`; without it, plain `ChartData` as from the JSON routes, which pages and Cast receivers opened before a deploy still need. A new field in `ChartData` or `ChartLine` passes through both; a change to the points' times goes in `chartTimes`, used by `src/lib/chart.ts` too. `viewJson` (`api/live.ts`) writes a group's chart out once for all its viewers, so keep per-viewer data out of `chart`.
 - Live streams (`src/server/sse.ts`) opened with a session are bound to it: `/api/auth/logout` ends that browser's streams, and every tick ends streams whose session expired or was revoked.
 - Favourites are `api/favorites.ts`; backdated drinks are `at` in `LogDrinkRequest`, at most a week back. Its `key` (the site's offline outbox) is kept in `drinks.client_key`: the same key again answers 200 with the drink already logged. Export, import and account deletion are in `api/account.ts` (see `data-io.md`).
 - `/.well-known/`: files are in `web/static/.well-known/`, `passkey-endpoints` is a route in `api/passkeys.ts`, and anything else there is a 404, never the SPA shell.

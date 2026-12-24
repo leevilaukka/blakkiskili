@@ -1,11 +1,11 @@
 // Server-sent events: pushes fresh data to open pages without them asking.
 //
-// A channel is one thing people watch ("u:<account>" now; group screens later). Each channel
-// is rendered once per push and the same text is sent to all its viewers, so the cost grows
-// with the number of watched channels, not viewers (the VPS has one CPU).
+// A channel is one thing people watch (see api/live.ts). Each channel is rendered once per push and
+// written out once per format its viewers asked for, and the same text goes to all of them, so the
+// cost grows with the number of watched channels, not viewers (the VPS has one CPU).
 //
 // A push happens (a) when the ChangeBus says something in the channel changed, at most once per
-// `minGapMs`, and (b) every `tickMs` while anyone is watching, because the estimate falls with
+// `minGapMs` (less often when the pushes are big, see notify), and (b) every `tickMs` while anyone is watching, because the estimate falls with
 // the clock even when nothing is logged. The tick also keeps idle connections alive.
 
 import type { Change, ChangeBus } from "../services/changebus.ts";
@@ -14,6 +14,8 @@ export interface HubOptions {
   bus: ChangeBus;
   /** The data to send for a channel; null when it no longer exists (viewers are told to stop). */
   render: (channel: string) => unknown | null;
+  /** The data as JSON, in the form the viewer asked for; plain JSON by default. */
+  encode?: (data: unknown, packed: boolean) => string;
   /** Which of the channels people are watching right now a change affects. */
   channelsFor: (change: Change, watched: readonly string[]) => string[];
   tickMs?: number;
@@ -34,6 +36,8 @@ interface Viewer {
   owner: string;
   /** The sign-in session the stream belongs to (an account's page; not event screens). */
   session?: string;
+  /** Wants the small form of the data (HubOptions.encode). */
+  packed: boolean;
   send: (text: string) => void;
   close?: () => void;
 }
@@ -41,8 +45,13 @@ interface Viewer {
 interface Channel {
   viewers: Set<Viewer>;
   lastPush: number;
+  /** How long the last push was, in characters: the next change waits longer after a big one. */
+  size: number;
   timer?: ReturnType<typeof setTimeout>;
 }
+
+/** 100 kB (a group page of about 190 people) a second: smaller pages keep to minGapMs. */
+const GAP_MS_PER_CHAR = 1000 / 100_000;
 
 export class Hub {
   private readonly channels = new Map<string, Channel>();
@@ -81,11 +90,11 @@ export class Hub {
    * Starts sending to `send`, beginning with the current data. `close` ends the response (used by
    * endOwner and endSession). Returns how to stop, or null when full.
    */
-  subscribe(channel: string, owner: string, send: (text: string) => void, close?: () => void, session?: string): (() => void) | null {
+  subscribe(channel: string, owner: string, send: (text: string) => void, close?: () => void, session?: string, packed = false): (() => void) | null {
     if (!this.hasRoom(owner)) return null;
-    const viewer: Viewer = { owner, session, send, close };
+    const viewer: Viewer = { owner, session, packed, send, close };
     let ch = this.channels.get(channel);
-    if (!ch) this.channels.set(channel, (ch = { viewers: new Set(), lastPush: 0 }));
+    if (!ch) this.channels.set(channel, (ch = { viewers: new Set(), lastPush: 0, size: 0 }));
     ch.viewers.add(viewer);
     this.total += 1;
     this.perOwner.set(owner, (this.perOwner.get(owner) ?? 0) + 1);
@@ -156,37 +165,64 @@ export class Hub {
     }
   }
 
-  private message(channel: string): string | null {
+  /** What to send for the channel now, by format; each is written out when first asked for. */
+  private message(channel: string): (packed: boolean) => string {
+    const failed = (e: unknown) => {
+      console.error("SSE render failed:", e);
+      return ": render failed\n\n"; // keeps the connection alive; the next push tries again
+    };
     let data: unknown;
     try {
       data = this.opts.render(channel);
     } catch (e) {
-      console.error("SSE render failed:", e);
-      return ": render failed\n\n"; // keeps the connection alive; the next push tries again
+      const text = failed(e);
+      return () => text;
     }
-    return data === null ? null : `event: update\ndata: ${JSON.stringify(data)}\n\n`;
+    // The channel is gone (account deleted, screen link revoked). Tell the page to stop.
+    if (data === null) return () => "event: end\ndata: {}\n\n";
+    const encode = this.opts.encode ?? ((d: unknown) => JSON.stringify(d));
+    const texts = new Map<boolean, string>();
+    return (packed) => {
+      let text = texts.get(packed);
+      if (text === undefined) {
+        try {
+          text = `event: update\ndata: ${encode(data, packed)}\n\n`;
+        } catch (e) {
+          text = failed(e);
+        }
+        texts.set(packed, text);
+      }
+      return text;
+    };
   }
 
   private deliver(channel: string, only?: Viewer) {
     const ch = this.channels.get(channel);
     if (!ch) return;
-    const text = this.message(channel);
+    const textFor = this.message(channel);
     ch.lastPush = Date.now();
+    ch.size = 0;
     for (const v of only ? [only] : [...ch.viewers]) {
       try {
-        // null: the channel is gone (account deleted, screen link revoked). Tell the page to stop.
-        v.send(text ?? "event: end\ndata: {}\n\n");
+        const text = textFor(v.packed);
+        ch.size = Math.max(ch.size, text.length);
+        v.send(text);
       } catch {
         this.remove(channel, v); // the connection is already closed
       }
     }
   }
 
-  /** Something in the channel changed: push soon, but not more than once per minGapMs. */
+  /**
+   * Something in the channel changed: push soon, but not more than once per minGapMs, or per
+   * GAP_MS_PER_CHAR of the last push if that is longer. Telegram and Discord groups have no member
+   * limit, so on a busy night a huge one would otherwise send its whole page every second to everyone
+   * watching. Never later than the next tick, which pushes anyway.
+   */
   private notify(channel: string) {
     const ch = this.channels.get(channel);
     if (!ch || ch.timer) return;
-    const wait = Math.max(0, ch.lastPush + this.minGapMs - Date.now());
+    const wait = Math.max(0, ch.lastPush + Math.min(this.tickMs, Math.max(this.minGapMs, ch.size * GAP_MS_PER_CHAR)) - Date.now());
     ch.timer = setTimeout(() => {
       ch.timer = undefined;
       this.deliver(channel);

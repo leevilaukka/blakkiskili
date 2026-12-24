@@ -99,6 +99,40 @@ describe("Hub", () => {
     h.close();
   });
 
+  test("after a big push the next change waits longer, but not past a tick", async () => {
+    const big = "x".repeat(20_000); // 200 ms at 100 kB a second
+    for (const [tickMs, atLeast] of [[1_000_000, 150], [60, 0]] as const) {
+      const { bus, h } = hub({ render: () => ({ big }), tickMs });
+      const at: number[] = [];
+      h.subscribe("u:1", "1", () => at.push(Date.now()));
+      bus.emit({ accountId: "1" });
+      await sleep(100);
+      expect(at.length > 1).toBe(atLeast === 0);
+      await sleep(250);
+      expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(atLeast);
+      h.close();
+    }
+  });
+
+  test("viewers of one channel get the form each asked for, from one render", async () => {
+    let renders = 0;
+    const encoded: boolean[] = [];
+    const { bus, h } = hub({ render: () => ({ n: ++renders }), encode: (d, packed) => (encoded.push(packed), JSON.stringify({ ...(d as object), packed })) });
+    const got: Record<string, string[]> = { plain: [], small: [], small2: [] };
+    h.subscribe("u:1", "1", (t) => got.plain!.push(t));
+    h.subscribe("u:1", "2", (t) => got.small!.push(t), undefined, undefined, true);
+    h.subscribe("u:1", "3", (t) => got.small2!.push(t), undefined, undefined, true);
+    encoded.length = 0;
+    bus.emit({ accountId: "1" });
+    await sleep(60);
+    expect(renders).toBe(4); // three newcomers, one push
+    expect(encoded.sort()).toEqual([false, true]);
+    expect(parse(got.plain!.at(-1)!).data).toEqual({ n: 4, packed: false });
+    expect(parse(got.small!.at(-1)!).data).toEqual({ n: 4, packed: true });
+    expect(got.small2!.at(-1)).toBe(got.small!.at(-1)!);
+    h.close();
+  });
+
   test("ticks while somebody watches, and stops when nobody does", async () => {
     const { h } = hub({ tickMs: 30 });
     const got: string[] = [];

@@ -13,6 +13,7 @@
   //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
+  import { readView } from "#shared/chartwire.ts";
   import { api, ApiError } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/cast.ts";
   import Chart from "#lib/components/Chart.svelte";
@@ -287,9 +288,9 @@
     document.addEventListener("visibilitychange", keepAwake);
 
     function listen() {
-      source = new EventSource("/api/screen/events");
+      source = new EventSource("/api/screen/events?chart=packed");
       source.addEventListener("update", (e) => {
-        view = JSON.parse((e as MessageEvent).data);
+        view = readView<ScreenView>((e as MessageEvent).data);
         status = "live";
       });
       source.addEventListener("end", () => {

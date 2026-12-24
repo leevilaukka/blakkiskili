@@ -13,6 +13,7 @@
   import { backOut } from "svelte/easing";
   import { fly } from "svelte/transition";
   import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "#shared/api.ts";
+  import { readView } from "#shared/chartwire.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";
@@ -87,9 +88,9 @@
 
   function connect() {
     source?.close();
-    const s = (source = new EventSource(`/api/groups/${id}/events`));
+    const s = (source = new EventSource(`/api/groups/${id}/events?chart=packed`));
     s.addEventListener("update", (e) => {
-      view = JSON.parse((e as MessageEvent).data);
+      view = readView<GroupView>((e as MessageEvent).data);
       rename ||= view!.group.name;
       error = "";
     });

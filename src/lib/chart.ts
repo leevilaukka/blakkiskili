@@ -11,6 +11,7 @@ import type { DrinkSample } from "./alcomath.ts";
 import { estimateFor, type PersonBody } from "./bac.ts";
 import { hhmm, longDate, num, shortDate } from "./format.ts";
 import type { ChartData, ChartLine } from "../../shared/api.ts";
+import { chartTimes } from "../../shared/chartwire.ts";
 import { FIXED_COLORS, seriesColor } from "../../shared/colors.ts";
 
 export type { ChartData, ChartLine };
@@ -88,7 +89,6 @@ const WASH = "#f0efec";
 const FONT = "DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif";
 
 const DIRECT_LABEL_MAX = 4;
-const STEP_MS = 15 * 60_000;
 const PAST_MS = 24 * HOUR_MS;
 const FORECAST_MS = 12 * HOUR_MS;
 const MIN_SPAN_MS = 6 * HOUR_MS;
@@ -110,11 +110,7 @@ interface Point {
 }
 
 function sample(s: ChartSeries, from: number, to: number, now: number): Point[] {
-  const times: number[] = [];
-  for (let t = from; t <= to; t += STEP_MS) times.push(t);
-  if (!times.includes(now)) times.push(now);
-  times.sort((a, b) => a - b);
-  return times.map((t) => ({ t, v: estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles }));
+  return chartTimes({ from, to, now }).map((t) => ({ t, v: estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles }));
 }
 
 /**

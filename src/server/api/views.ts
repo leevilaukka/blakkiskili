@@ -139,16 +139,14 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     if (!info || !mine) return null;
     const b = board(`g:${groupId}`, groupId, () => services.groups.members(groupId), false);
     const me = memberRef(services, groupId, p.id);
-    const roles = new Map<string, GroupRole>();
-    for (const [accountId, role] of services.groups.rolesOf(groupId)) roles.set(memberRef(services, groupId, accountId), role);
-    const role = roles.get(me) ?? "member";
+    const role = services.groups.roleOf(groupId, p.id) ?? "member";
     return {
       now: now(),
       group: summary(info, p, mine.screen, role),
       chart: b.chart,
       // How someone appears on screens is theirs to know (only in their own group.screen): telling
       // the others would point out which line on a screen is whose.
-      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: roles.get(r.ref) ?? "member" })),
+      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: b.roles.get(r.ref) ?? "member" })),
       inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
       // A member who may not invite doesn't see the link either: they could pass it on.
       jams: info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [],

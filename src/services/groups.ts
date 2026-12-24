@@ -26,8 +26,9 @@ export interface GroupMemberStatus {
 export const MAX_WEB_GROUPS_PER_OWNER = 10;
 /**
  * Everyone's chart line goes to every open page of the group on each change, so the cost grows with
- * members times viewers: at 250 with 15% watching a push is about 28 MB, at 500 over 100 MB, too
- * much for the server's one CPU and the bot's 384 MB (deploy/RUNBOOK.md, Capacity).
+ * members times viewers: with 15% watching a push is about 5 MB at 250 and 20 MB at 500
+ * (deploy/RUNBOOK.md, Capacity). Telegram and Discord groups have no limit here (the chat decides who
+ * is in it); src/server/sse.ts slows the pushes of a very big group instead.
  */
 export const MAX_WEB_GROUP_MEMBERS = 250;
 export const GROUP_NAME_MAX = 40;
