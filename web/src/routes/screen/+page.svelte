@@ -553,7 +553,7 @@
         {#if showQr}
           <figure class="m-0 w-[calc(5.5rem*var(--k,1))] flex-none text-center">
             <figcaption class="mb-0.75 text-[0.85em] text-secondary">{T.screen.group_page}</figcaption>
-            <QrCode text={groupUrl} label={T.screen.qr_label} />
+            <QrCode text={groupUrl} label={T.screen.qr_label} plain={bare} />
           </figure>
         {/if}
         {#if !embed}

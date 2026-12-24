@@ -1054,3 +1054,24 @@ html {
     app-region: no-drag;
   }
 }
+
+/* A pikakutsu's poster (JamPoster.svelte, put straight in <body> while it prints): the only thing on
+   the paper, to its edges and with its red. Printing any other page is as the browser does it. */
+@page poster {
+  size: A4 portrait;
+  margin: 0;
+}
+[data-poster] {
+  page: poster;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media print {
+  body:has(> [data-poster]) > :not([data-poster]) {
+    display: none !important;
+  }
+  html:has(> body > [data-poster]),
+  body:has(> [data-poster]) {
+    background: #fff !important;
+  }
+}

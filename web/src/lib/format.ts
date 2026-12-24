@@ -27,6 +27,12 @@ export function dayClock(ms: number, now: number): string {
   return `${day} ${clock(ms)}`;
 }
 
+/** A moment's day and time apart, for a text that is read later too: { day: "su 27. joulukuuta", time: "12.00" }. */
+export const dateClock = (ms: number) => ({
+  day: new Date(ms).toLocaleDateString(intlLocale(), { weekday: "short", day: "numeric", month: "long" }),
+  time: clock(ms),
+});
+
 /** 1764000000000 → "24.11.2025" ("24/11/2025" in English) */
 export const date = (ms: number) => new Date(ms).toLocaleDateString(intlLocale());
 

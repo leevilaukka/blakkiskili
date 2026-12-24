@@ -22,8 +22,10 @@
   import GroupAvatar from "#lib/components/GroupAvatar.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import { hold } from "#lib/hold.ts";
+  import JamBig from "#lib/components/JamBig.svelte";
+  import JamPoster from "#lib/components/JamPoster.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
-  import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
+  import { clock, dateClock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
   import { canSendPrepared, postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
@@ -184,6 +186,11 @@
   let jamLength = $state(0);
   const jamUrl = $derived(view?.jam ? `${origin()}/liity/${view.jam.code}` : "");
   const jamText = $derived(view ? fill(T.group.join_text, { group: view.group.name, url: jamUrl }) : "");
+  /** The QR code over the whole window, and on its way to the printer. */
+  let jamBig = $state(false);
+  let jamPrinting = $state(false);
+  // Telegram's webviews can't print.
+  const canPrint = $derived(!session.miniApp && typeof window.print === "function");
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   // Without the device's share sheet (desktop browsers, Android's webview), "Jaa" offers these.
   const shareTargets = $derived([
@@ -403,7 +410,7 @@
               <p class="text-secondary">
                 {fill(T.group.jam_info, { who: view.jam.startedBy, until: dayClock(view.jam.expiresAt, view.now) })}
               </p>
-              <div class="mx-auto my-4 max-w-[15rem]"><QrCode text={jamUrl} label={T.group.jam_qr} /></div>
+              <div class="mx-auto my-4 max-w-[15rem]"><QrCode text={jamUrl} label={T.group.jam_qr} goat /></div>
               <div class="flex gap-2">
                 <input type="text" readonly value={jamUrl} onfocus={(e) => e.currentTarget.select()} aria-label={T.group.invite_link} />
                 <button class="btn" onclick={() => copy(jamUrl)}><Icon name={copied ? "check" : "copy"} /> {copied ? T.group.copied : T.group.copy}</button>
@@ -422,8 +429,16 @@
                     </div>
                   </details>
                 {/if}
+                <button class="btn" onclick={() => (jamBig = true)}><Icon name="maximize" /> {T.group.show_big}</button>
+                {#if canPrint}<button class="btn" onclick={() => (jamPrinting = true)}><Icon name="printer" /> {T.group.print}</button>{/if}
                 {#if view.jam.canEnd}<button class="btn btn-ghost ml-auto" disabled={busy} onclick={endJam}><Icon name="x" /> {T.group.end_jam}</button>{/if}
               </div>
+              {#if jamBig}
+                <JamBig url={jamUrl} group={view.group.name} until={fill(T.group.big_until, { until: dayClock(view.jam.expiresAt, view.now) })} onclose={() => (jamBig = false)} />
+              {/if}
+              {#if jamPrinting}
+                <JamPoster url={jamUrl} group={view.group.name} until={fill(T.group.poster_until, dateClock(view.jam.expiresAt))} ondone={() => (jamPrinting = false)} />
+              {/if}
             {:else}
               <p class="text-secondary">
                 {T.group.jam_intro}
