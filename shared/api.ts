@@ -591,6 +591,8 @@ export interface ScreenLinkItem {
   expiresAt: number;
   /** Created by the viewer (who can therefore revoke it even when not the owner). */
   mine: boolean;
+  /** Made by casting to a TV (never shown to anyone): it ends with the cast. */
+  cast: boolean;
   /** The creator's name as the group shows it; null when they are no longer in the group. */
   createdBy: string | null;
   /** The ref of the pikakutsu whose QR code it shows; null: the group's page (or the viewer may not invite). */

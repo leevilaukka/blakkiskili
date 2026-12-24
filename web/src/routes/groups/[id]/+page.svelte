@@ -407,7 +407,7 @@
             <ul class="mt-3">
               {#each view.screens as s (s.ref)}
                 <li class="flex flex-wrap items-center justify-between gap-2 border-t border-line py-1.5">
-                  <span class="min-w-0 flex-1 wrap-anywhere">{fill(T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
+                  <span class="min-w-0 flex-1 wrap-anywhere">{fill(s.cast ? T.group.screen_item_cast : T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
                   {#if s.mine || manages || view.isTelegramAdmin}
                     <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>{T.group.revoke}</button>
                   {/if}

@@ -133,6 +133,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       createdAt: l.createdAt,
       expiresAt: l.expiresAt,
       mine: l.createdBy === p.id,
+      cast: l.cast,
       createdBy: nameOf ? nameOf(l.createdBy) : chartLabel(p),
       invite: jams.find((j) => l.jamHash?.startsWith(j.ref))?.ref ?? null,
     }));

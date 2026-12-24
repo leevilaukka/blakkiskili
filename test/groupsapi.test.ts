@@ -425,7 +425,16 @@ describe("event screens", () => {
       expect((await end(token)).status).toBe(404);
       expect(await works(token)).toBe(200);
     }
-    expect((await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).screens).toHaveLength(2);
+    const listed = (await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).screens;
+    expect(listed.map((l: { cast: boolean }) => l.cast)).toEqual([false, false]);
+  });
+
+  test("a cast's link is told apart in the group's list", async () => {
+    const w = world();
+    const { id } = await w.party();
+    for (const body of [{ cast: true }, {}]) await w.call("POST", `/api/groups/${id}/screens`, { as: w.alice, body });
+    const { screens } = await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }));
+    expect(screens.map((l: { cast: boolean }) => l.cast)).toEqual([true, false]);
   });
 
   test("a member's links stop working when they leave or are removed; others' links stay", async () => {

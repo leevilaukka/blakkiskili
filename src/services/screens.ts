@@ -47,6 +47,8 @@ export interface ScreenLink {
   expiresAt: number;
   /** The pikakutsu chosen for it, which may have ended since. */
   jamHash: string | null;
+  /** Made by casting: it ends with the cast. */
+  cast: boolean;
 }
 
 const REF_LENGTH = 16;
@@ -139,9 +141,9 @@ export class Screens {
     const [column, id] = "groupId" in target ? ["group_id", target.groupId] : ["account_id", target.accountId];
     return (
       this.deps.db
-        .query(`SELECT token_hash, created_by, created_at, expires_at, jam_hash FROM screen_tokens WHERE ${column} = ? AND expires_at > ? ORDER BY created_at, rowid`)
-        .all(id, this.deps.now()) as { token_hash: string; created_by: string; created_at: number; expires_at: number; jam_hash: string | null }[]
-    ).map((r) => ({ ref: r.token_hash.slice(0, REF_LENGTH), createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at, jamHash: r.jam_hash }));
+        .query(`SELECT token_hash, created_by, created_at, expires_at, jam_hash, cast_seen_at FROM screen_tokens WHERE ${column} = ? AND expires_at > ? ORDER BY created_at, rowid`)
+        .all(id, this.deps.now()) as { token_hash: string; created_by: string; created_at: number; expires_at: number; jam_hash: string | null; cast_seen_at: number | null }[]
+    ).map((r) => ({ ref: r.token_hash.slice(0, REF_LENGTH), createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at, jamHash: r.jam_hash, cast: r.cast_seen_at !== null }));
   }
 
   /** Changes whose QR code a group's screen shows: a pikakutsu's (Groups.jamHash), or with null the group's page. */
