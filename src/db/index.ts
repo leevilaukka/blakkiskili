@@ -726,6 +726,13 @@ const MIGRATIONS: Migration[] = [
   -- one. When that link ends the screen goes back to the group's page.
   ALTER TABLE screen_tokens ADD COLUMN jam_hash TEXT REFERENCES group_jams(code_hash) ON DELETE SET NULL;
   `,
+
+  /* 47: the yearly post to Telegram groups */ `
+  -- The latest year whose review the group has been told of (src/bot/groupyearpost.ts), and whether
+  -- somebody in it turned such messages off.
+  ALTER TABLE groups ADD COLUMN year_post INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE groups ADD COLUMN posts_off INTEGER NOT NULL DEFAULT 0 CHECK (posts_off IN (0, 1));
+  `,
 ];
 
 /**

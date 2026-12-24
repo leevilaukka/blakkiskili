@@ -10,6 +10,7 @@ import { createServices } from "./services/index.ts";
 import { ALLOWED_UPDATES, createBot, publishCommandMenus } from "./bot/index.ts";
 import { PersonalMenus } from "./bot/personalmenus.ts";
 import { runAnnouncementJob } from "./bot/announcements.ts";
+import { runGroupYearPosts } from "./bot/groupyearpost.ts";
 import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
 import { writeSnapshot } from "./ops/backup.ts";
@@ -169,6 +170,7 @@ jobs.push({
     if (n > 0) console.log(`Removed ${n} ended account restriction(s)`);
   },
 });
+const appLink = (path: string) => (bot.isInited() && bot.botInfo.has_main_web_app ? miniAppLink(bot.botInfo.username ?? "", path) : null);
 jobs.push({
   name: "announcements",
   everyMs: 5 * 60_000,
@@ -180,7 +182,7 @@ jobs.push({
         services,
         push: webPush,
         discord: discordApi,
-        appLink: (path) => (bot.isInited() && bot.botInfo.has_main_web_app ? miniAppLink(bot.botInfo.username ?? "", path) : null),
+        appLink,
         webOrigin: config.web.origin,
       },
       Bun.sleep,
@@ -188,6 +190,20 @@ jobs.push({
     if (r.sent || r.undeliverable || r.failed) console.log("Announcements:", r);
   },
 });
+// The link leads to the website, so without it there is nothing to tell the groups.
+if (config.web.enabled) {
+  const webOrigin = config.web.origin;
+  jobs.push({
+    name: "group year posts",
+    everyMs: 5 * 60_000,
+    firstDelayMs: 90_000,
+    run: async () => {
+      if (!bot.isInited()) return; // whether there is a Mini App isn't known yet
+      const r = await runGroupYearPosts({ api: bot.api, services, appLink, webOrigin });
+      if (r.sent || r.undeliverable || r.failed) console.log("Group year posts:", r);
+    },
+  });
+}
 const stopJobs = startJobs(jobs, (job, err) => {
   void alert(job, describeError(err));
 });

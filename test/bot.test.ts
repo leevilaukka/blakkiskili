@@ -121,13 +121,13 @@ function harness(
     return calls.slice(before);
   };
 
-  const press = async (from: number, data: string) => {
+  const press = async (from: number, data: string, group?: { id: number; title: string }, keyboard?: { text: string; url?: string; callback_data?: string }[][]) => {
     const update = {
       update_id: ++updateId,
       callback_query: {
         id: String(updateId), chat_instance: "c", data,
         from: user(from, `user${from}`),
-        message: { message_id: 1, date: 0, chat: chatOf(from), text: "menu" },
+        message: { message_id: 1, date: 0, chat: group ? chatOf(group.id, group.title) : chatOf(from), text: "menu", ...(keyboard ? { reply_markup: { inline_keyboard: keyboard } } : {}) },
       },
     } as Update;
     const before = calls.length;
@@ -407,6 +407,15 @@ describe("bot end-to-end", () => {
     // command for groups from before it was kept
     const gid = h.services.groups.listFor(h.account(A))[0]!.id;
     expect(h.services.groups.telegramChatId(gid)).toBe(G.id);
+    // the yearly post's button: anyone in the group turns them off and on; the link stays
+    const postsOff = () => (h.services.deps.db.query("SELECT posts_off AS off FROM groups WHERE id = ?").get(gid) as { off: number }).off;
+    const post = [[{ text: "Avaa", url: "https://kili.test/x" }], [{ text: "Pois", callback_data: "gp:off" }]];
+    const off = (await h.press(999, "gp:off", G, post)).find((c) => c.method === "editMessageReplyMarkup")!.payload.reply_markup.inline_keyboard;
+    expect(postsOff()).toBe(1);
+    expect(off[0]).toEqual(post[0]);
+    expect(off[1][0].callback_data).toBe("gp:on");
+    await h.press(A, "gp:on", G, off);
+    expect(postsOff()).toBe(0);
     h.services.deps.db.query("UPDATE groups SET chat_enc = NULL").run();
 
     // /nimeton: in private, so choosing it isn't announced to the group

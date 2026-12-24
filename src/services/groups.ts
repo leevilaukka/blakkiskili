@@ -188,7 +188,7 @@ export class Groups {
       .run(this.deps.crypto.encrypt(String(chatId)), this.deps.crypto.groupKey(chatId));
   }
 
-  /** The Telegram chat id of a group, when recorded (see rememberChat); only for fetching its photo. */
+  /** The Telegram chat id of a group, when recorded (see rememberChat): for its photo and admins, and the yearly post. */
   telegramChatId(groupId: string): number | null {
     const row = this.deps.db.query("SELECT chat_enc FROM groups WHERE id = ? AND kind = 'telegram'").get(groupId) as { chat_enc: string | null } | null;
     if (!row?.chat_enc) return null;
@@ -713,6 +713,31 @@ export class Groups {
       if (this.totalsBetween(groupId, from, to).people >= MIN_PEOPLE) years.push(year);
     }
     return years;
+  }
+
+  /** The Telegram groups to tell that their review of `year` is ready: it exists, they haven't been told and haven't turned it off. */
+  yearPostsDue(year: number): { groupId: string; chatId: number }[] {
+    const rows = this.deps.db
+      .query("SELECT id FROM groups WHERE kind = 'telegram' AND chat_enc IS NOT NULL AND posts_off = 0 AND year_post < ? ORDER BY created_at, id")
+      .all(year) as { id: string }[];
+    const { from, to } = groupYearBounds(year);
+    return rows.flatMap(({ id }) => {
+      if (this.totalsBetween(id, from, to).people < MIN_PEOPLE) return [];
+      const chatId = this.telegramChatId(id);
+      return chatId === null ? [] : [{ groupId: id, chatId }];
+    });
+  }
+
+  /** Records that the group has been told of `year`'s review; returns the year recorded before. */
+  markYearPost(groupId: string, year: number): number {
+    const before = this.deps.db.query("SELECT year_post AS y FROM groups WHERE id = ?").get(groupId) as { y: number } | null;
+    this.deps.db.query("UPDATE groups SET year_post = ? WHERE id = ?").run(year, groupId);
+    return before?.y ?? 0;
+  }
+
+  /** Whether the bot may send the group its yearly post. */
+  setPosts(groupId: string, on: boolean) {
+    this.deps.db.query("UPDATE groups SET posts_off = ? WHERE id = ?").run(on ? 0 : 1, groupId);
   }
 
   /** Current status of every member who has drunk within the estimate window. */

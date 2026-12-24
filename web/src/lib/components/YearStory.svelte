@@ -16,7 +16,7 @@
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { GroupYear, GroupYearAnswer, YearReview, YearReviewEvent } from "#shared/api.ts";
-  import { api, errorText } from "#lib/api.ts";
+  import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import CountUp from "#lib/components/CountUp.svelte";
   import { saveBlob } from "#lib/download.ts";
@@ -107,6 +107,8 @@
       index = 0;
       paused = false;
     } catch (e) {
+      // Not in the group (the link in its chat reaches everyone there): its page offers joining.
+      if (group && e instanceof ApiError && e.status === 404) return goto(`/groups/${group}`, { replaceState: true });
       error = errorText(e);
     }
   }

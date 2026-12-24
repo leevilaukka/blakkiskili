@@ -13,6 +13,7 @@ import { BOT_ESCALATION, RateLimiter, rateLimit } from "./ratelimit.ts";
 import { SUSPENSION_EXEMPT_COMMANDS, SUSPENSION_EXEMPT_NODES, suspendedView } from "./restricted.ts";
 import { registerInline, type InlineOptions } from "./inline.ts";
 import { registerMembershipUpdates } from "./groupmembers.ts";
+import { CB_GROUP_POSTS, handleGroupPosts } from "./groupyearpost.ts";
 import { barcodeFromText, defaultBarcodeIO, handleBarcodePhoto, type BarcodeIO } from "./barcode.ts";
 import { S } from "../strings.ts";
 import { currentLocale, DEFAULT_LOCALE, withLocale } from "../i18n.ts";
@@ -149,6 +150,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
     await ctx.answerCallbackQuery().catch(() => {});
     if (data.startsWith(CB_MENU)) await handleMenuCallback(ctx, data.slice(CB_MENU.length));
     else if (data.startsWith(CB_CHART)) await handleChartPage(ctx, data.slice(CB_CHART.length));
+    else if (data.startsWith(CB_GROUP_POSTS)) await handleGroupPosts(ctx, data.slice(CB_GROUP_POSTS.length));
     else if (data.startsWith(CB_CHART_DEMO)) await handleDemoChartPage(ctx, data.slice(CB_CHART_DEMO.length));
   });
 
