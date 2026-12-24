@@ -643,6 +643,21 @@ export function registerView(body: string, keyboard: View["keyboard"] = [back("s
   return { text: header(S.register.title) + body, keyboard };
 }
 
+/**
+ * Registration's first screen. Someone without an account picks the account's language here (node
+ * r:l, Finnish unless picked). Telegram asks for the weight in the same message; Discord's form
+ * opens from the button.
+ */
+export function registerStartView(ctx: MenuCtx): View {
+  const now = currentLocale();
+  const languages = LOCALES.map((l) => btn(l === now ? S.language.current.replace("{name}", S.language.names[l]) : S.language.names[l], `r:l:${l}`));
+  const discord = ctx.kili.platform.ref?.platform === "discord";
+  const rows = ctx.kili.profile ? [] : [languages];
+  return discord
+    ? registerView(S.register.pick_language, [...rows, [btn(S.register.button, "r")], back("s")])
+    : registerView(S.register.on_select, [...rows, back("s")]);
+}
+
 export const genderKeyboard = (prefix: string) => [[btn(S.male, `${prefix}:m`), btn(S.female, `${prefix}:f`)]];
 
 export function registerTermsView(ctx: MenuCtx): View {
@@ -1004,7 +1019,16 @@ const NODES: Record<string, Handler> = {
   r: (ctx) => {
     if (!ctx.kili.identityId) return startView(ctx);
     ctx.kili.services.pending.set(ctx.kili.identityId, { kind: "register", step: "weight" });
-    return registerView(S.register.on_select);
+    return registerStartView(ctx);
+  },
+  "r:l": (ctx, arg) => {
+    const { profile, identityId, services } = ctx.kili;
+    if (!identityId || profile || !isLocale(arg)) return startView(ctx);
+    rememberLanguage(identityId, arg, services.deps.now());
+    switchLocale(arg);
+    ctx.kili.locale = arg;
+    services.pending.set(identityId, { kind: "register", step: "weight" });
+    return registerStartView(ctx);
   },
   "r:g": (ctx, arg) => {
     const { identityId: userId, services } = ctx.kili;

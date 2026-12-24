@@ -1581,18 +1581,20 @@ describe("restrictions", () => {
 });
 
 describe("English", () => {
-  test("the bot speaks English to someone whose Telegram is in English, and Finnish in groups", async () => {
+  test("Finnish until English is picked in registration, and always Finnish in groups", async () => {
     const h = harness();
     const A = 9001;
     h.setLanguage(A, "en-GB");
     const group = { id: -900, title: "Crew" };
 
-    const start = await h.send(A, "/start");
-    expect(textOf(start)).toContain("Bläkkiskili helps you and your friends");
-    expect(buttonsOf(start).map((b) => b.text)).toContain("🌟 Create account");
+    // Telegram's language doesn't decide.
+    expect(textOf(await h.send(A, "/start"))).toContain("Bläkkiskili auttaa sinua");
 
-    // Registration in English, and the account keeps the language.
-    expect(textOf(await h.press(A, "m:r"))).toContain("Start by entering your weight");
+    // Picked on registration's first screen, and the account keeps the language.
+    const first = await h.press(A, "m:r");
+    expect(textOf(first)).toContain("Aloita syöttämällä painosi");
+    expect(buttonsOf(first).map((b) => b.text)).toEqual(["✅ 🇫🇮 Suomi", "🇬🇧 English", "🇸🇪 Svenska", "« Takaisin"]);
+    expect(textOf(await h.press(A, "m:r:l:en"))).toContain("Start by entering your weight");
     expect(textOf(await h.send(A, "eighty"))).toContain("Enter your weight again");
     await h.send(A, "80");
     const sex = await h.send(A, "180");
@@ -1646,6 +1648,7 @@ describe("English", () => {
     expect(await menuCalls(() => h.send(A, "/start"))).toEqual([{ method: "deleteMyCommands", payload: chat }]);
     expect(await menuCalls(() => h.send(A, "/start"))).toEqual([]);
     await h.press(A, "m:r");
+    await h.press(A, "m:r:l:en");
     await h.send(A, "80");
     await h.send(A, "180");
     await h.press(A, "m:r:g:m");
@@ -1681,6 +1684,7 @@ describe("English", () => {
     const h = harness();
     const A = 9003;
     h.setLanguage(A, "en");
+    await h.press(A, "m:kl:en");
     await registerUser(h, A);
     const uid = h.account(A);
     h.services.restrictions.set(uid, "products", null);
@@ -1693,6 +1697,7 @@ describe("English", () => {
     const h = harness();
     const A = 9004;
     h.setLanguage(A, "en");
+    await h.press(A, "m:kl:en");
     await registerUser(h, A);
     await h.press(A, "m:d:b50");
     const chart = await h.send(A, "/kuvaaja");

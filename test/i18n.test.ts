@@ -118,13 +118,11 @@ describe("the language in force", () => {
     expect(platformLocale("fil")).toBe("en"); // Filipino isn't Finnish
   });
 
-  test("the account's choice wins over the platform's language", () => {
-    const profile = { locale: "fi" } as Parameters<typeof personalLocale>[0];
-    expect(personalLocale(profile, "id", "en-GB", 0)).toBe("fi");
-    expect(personalLocale({ ...profile!, locale: null }, "id", "en-GB", 0)).toBe("en");
-    expect(personalLocale(null, null, "de", 0)).toBe("en");
-    expect(personalLocale(null, null, "sv", 0)).toBe("sv");
-    expect(personalLocale({ ...profile!, locale: "sv" }, "id", "fi", 0)).toBe("sv");
+  test("the account's choice, else Finnish", () => {
+    const profile = { locale: "sv" } as Parameters<typeof personalLocale>[0];
+    expect(personalLocale(profile, "id", 0)).toBe("sv");
+    expect(personalLocale({ ...profile!, locale: null }, "id", 0)).toBe("fi");
+    expect(personalLocale(null, null, 0)).toBe("fi");
   });
 });
 

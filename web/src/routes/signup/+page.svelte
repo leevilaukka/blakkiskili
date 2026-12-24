@@ -7,7 +7,7 @@
   import type { Gender, LoginPlatform } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon from "#lib/components/Icon.svelte";
-  import { fill, lang, T } from "#lib/i18n.svelte.ts";
+  import { fill, LANGUAGE_NAMES, lang, LOCALES, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
   import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/logins.ts";
   import { rememberLogin } from "#lib/lastlogin.ts";
   import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
@@ -186,6 +186,14 @@
       {/if}
 
       <form class="card card-panel mt-4 grid gap-4" onsubmit={submit} oninput={() => (touched = true)}>
+        <!-- The account's language: Finnish unless chosen here or on the sign-in page. -->
+        <label class="grid gap-1.25">{T.settings.language}
+          <select value={lang.current} onchange={(e) => setLocale(e.currentTarget.value as Locale)}>
+            {#each LOCALES as l (l)}
+              <option value={l} lang={l}>{LANGUAGE_NAMES[l]}</option>
+            {/each}
+          </select>
+        </label>
         {#if givenName}
           <p class="m-0">{T.auth.signup.nickname}: <strong>{givenName}</strong><br /><span class="text-sm text-secondary">{T.auth.signup.from_telegram}</span></p>
         {:else}

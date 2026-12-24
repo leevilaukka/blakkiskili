@@ -290,9 +290,10 @@ async function harness(
   };
   const autocomplete = (user: string, options: unknown[]) => send(user, { type: 4, data: { name: "juoma", options } });
 
-  /** /tunnus: one form with the body data, gender and the terms. */
+  /** /tunnus, then its "Luo tunnus" button: one form with the body data, gender and the terms. */
   async function register(user: string) {
-    const m = await command(user, "tunnus");
+    await command(user, "tunnus");
+    const m = await press(user, "m:r");
     expect(m.answer.type).toBe(9);
     const done = await submit(user, "f:r", { weight: "80", height: "180", gender: { choice: "m" }, terms: true }, false);
     expect(done.text).toContain("luotiin onnistuneesti");
@@ -364,9 +365,11 @@ describe("Discord: requests", () => {
 });
 
 describe("Discord: accounts", () => {
-  test("/tunnus opens one form: body data, gender, and the terms with a checkbox; it creates the account", async () => {
+  test("/tunnus offers the language, then opens one form: body data, gender, and the terms; it creates the account", async () => {
     const h = await harness();
-    const form = await h.command("21", "tunnus");
+    const start = await h.command("21", "tunnus");
+    expect(h.buttons(start)).toEqual(expect.arrayContaining(["m:r:l:fi", "m:r:l:en", "m:r:l:sv", "m:r"]));
+    const form = await h.press("21", "m:r");
     expect(form.answer.type).toBe(9);
     const parts = form.answer.data.components as any[];
     expect(parts.map((c) => (c.type === 18 ? c.component.type : c.type))).toEqual([4, 4, 21, 10, 23]);
@@ -1121,10 +1124,14 @@ describe("Discord: the application's emojis", () => {
 });
 
 describe("Discord: English", () => {
-  test("a person whose Discord is in English gets English, privately; public answers on a server stay Finnish", async () => {
+  test("a person who picks English gets English, privately; public answers on a server stay Finnish", async () => {
     const h = await harness();
     const en = { locale: "en-US" };
-    const form = await h.send("91", { type: 2, ...en, data: { name: "tunnus", type: 1, options: [] } });
+    // Discord's language doesn't decide: Finnish until picked.
+    const start = await h.send("91", { type: 2, ...en, data: { name: "tunnus", type: 1, options: [] } });
+    expect(start.text).toContain("Valitse kieli");
+    expect((await h.press("91", "m:r:l:en")).text).toContain("Choose your language");
+    const form = await h.press("91", "m:r");
     expect(form.answer.type).toBe(9);
     expect(JSON.stringify(form.answer.data)).toContain("Terms of use");
     const done = await h.send("91", {

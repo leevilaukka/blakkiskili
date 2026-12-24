@@ -1,5 +1,5 @@
-// The site's language: the account's (Me.locale) once signed in, before that this browser's choice
-// or its languages. `T.area.key` reads the text in the language in force and is reactive, so read
+// The site's language: the account's (Me.locale) once signed in, before that this browser's choice,
+// else Finnish. `T.area.key` reads the text in the language in force and is reactive, so read
 // it where it is shown (markup, $derived), not into a constant at the top of a script.
 
 import type { Locale } from "#shared/api.ts";
@@ -25,16 +25,6 @@ export function localeOfUrl(url: URL): Locale | null {
   return isLocale(l) ? l : null;
 }
 
-/** Finnish, Swedish or English from the browser's languages: the first of them that is one; else English. */
-export function browserLocale(languages: readonly string[]): Locale {
-  for (const l of languages) {
-    if (/^fi\b/i.test(l)) return "fi";
-    if (/^sv\b/i.test(l)) return "sv";
-    if (/^en\b/i.test(l)) return "en";
-  }
-  return languages.length ? "en" : "fi";
-}
-
 /** The language chosen in this browser (Settings, or the account's, which the layout saves); null if none. */
 function chosen(): Locale | null {
   try {
@@ -46,8 +36,8 @@ function chosen(): Locale | null {
 
 /**
  * The language to start in: one chosen in this browser first, so a link or search result in the
- * other language never overrides it; else the address's ?lang= (kept for this tab), then the
- * browser's languages. A crawler has no choice saved, so ?lang= decides what it sees.
+ * other language never overrides it; else the address's ?lang= (kept for this tab), then
+ * Finnish (the browser's languages don't decide). A crawler has no choice saved, so ?lang= decides what it sees.
  */
 function initial(): Locale {
   const saved = chosen();
@@ -58,8 +48,7 @@ function initial(): Locale {
     const tab = fromUrl ?? sessionStorage.getItem(TAB_KEY);
     if (isLocale(tab)) return tab;
   } catch {}
-  if (typeof navigator === "undefined") return "fi";
-  return browserLocale(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  return "fi";
 }
 
 const state = $state<{ current: Locale }>({ current: initial() });

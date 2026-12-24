@@ -77,7 +77,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
       if (name && services.identities.setNames(services.identities.key(ref), name, full)) profile = services.accounts.get(profile.id);
     }
     const inGroup = !!ctx.chat && ctx.chat.type !== "private";
-    const locale = inGroup ? DEFAULT_LOCALE : personalLocale(profile, identityId, from?.language_code, services.deps.now());
+    const locale = inGroup ? DEFAULT_LOCALE : personalLocale(profile, identityId, services.deps.now());
     ctx.kili = {
       identityId,
       profile,
@@ -104,7 +104,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
       // After the handler, which may have changed the language or made the account. In the background.
       if (opts.menus && from && ctx.chat?.type === "private") {
         const now = identityId ? services.accounts.byIdentity(identityId) : null;
-        void opts.menus.follow(from.id, now?.locale ?? null, from.language_code);
+        void opts.menus.follow(from.id, now ? (now.locale ?? DEFAULT_LOCALE) : null, from.language_code);
       }
     }
   });
@@ -205,8 +205,8 @@ function suspensionExempt(ctx: BotContext): boolean {
 /**
  * The "/" menus: in Finnish by default, in English for English Telegram and in Swedish for Swedish
  * Telegram, so the bot's existing (Finnish) users see no change. Telegram can't target "every
- * language but Finnish", so other languages get the Finnish menu though the bot answers them in
- * English (src/i18n.ts platformLocale).
+ * language but Finnish", so other languages get the Finnish menu, which is also what the bot speaks
+ * to them until they pick a language.
  * The Finnish-only list an earlier version set is taken away, as it would no longer be kept up to date.
  */
 export async function publishCommandMenus(bot: Bot<BotContext>, config: Config) {

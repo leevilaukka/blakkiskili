@@ -39,7 +39,7 @@ import {
   type ChartSource,
 } from "../bot/commands.ts";
 import { contactExtras, importResultText, zipImportText, termsHtml } from "../bot/context.ts";
-import { anonymityView, barcodeView, customAmountView, drankText, findDrink, juoView, logServing, productView, renderNode, searchResultsView, startView } from "../bot/menu.ts";
+import { anonymityView, barcodeView, customAmountView, drankText, findDrink, juoView, logServing, productView, registerStartView, renderNode, searchResultsView, startView } from "../bot/menu.ts";
 import type { View } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { KALJA033, KALJA05 } from "../lib/catalog.ts";
@@ -366,7 +366,7 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     form: "vk",
     run: barcodeCommand,
   },
-  { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", sv: "skapa eller uppdatera ditt konto", needsUser: false, form: "r", run: (ctx) => startView(ctx) },
+  { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", sv: "skapa eller uppdatera ditt konto", needsUser: false, form: "r", run: (ctx) => registerStartView(ctx) },
   {
     name: "tuo",
     description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi",

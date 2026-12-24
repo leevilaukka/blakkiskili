@@ -1,7 +1,7 @@
 import type { Bot } from "grammy";
 import type { BotContext, MenuCtx } from "./context.ts";
 import { contactExtras, isPrivate, termsHtml } from "./context.ts";
-import { anonymityView, importIntro, juoView, lateView, registerView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
+import { anonymityView, importIntro, juoView, lateView, registerStartView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
 import { sendExport, sendGdprExport, sendHtml, sendView } from "./ui.ts";
 import { InputFile } from "grammy";
 import { buildPermilleChart, type ChartSeries } from "../lib/chart.ts";
@@ -404,7 +404,7 @@ export const COMMANDS: CommandDef[] = [
       if (args === "juo" && p) return sendView(ctx, juoView(ctx, p));
       if (args === "tunnus" && ctx.kili.identityId) {
         ctx.kili.services.pending.set(ctx.kili.identityId, { kind: "register", step: "weight" });
-        return sendView(ctx, registerView(S.register.on_select));
+        return sendView(ctx, registerStartView(ctx));
       }
       return sendView(ctx, startView(ctx));
     },
@@ -448,7 +448,7 @@ export const COMMANDS: CommandDef[] = [
   { name: "laatta", description: "poista viimeisin juoma", en: "remove your latest drink", sv: "ta bort din senaste dryck", scope: "private", needsUser: true, run: async (ctx) => sendView(ctx, await renderNode(ctx, "ju")) },
   { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", sv: "skapa eller uppdatera ditt konto", scope: "private", needsUser: false, run: async (ctx) => {
       ctx.kili.services.pending.set(ctx.kili.identityId!, { kind: "register", step: "weight" });
-      await sendView(ctx, registerView(S.register.on_select));
+      await sendView(ctx, registerStartView(ctx));
     } },
   { name: "tuo", description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi", scope: "private", needsUser: false, run: (ctx) => sendView(ctx, importIntro(ctx)) },
   { name: "data", description: "lataa vanhat CSV-tiedostot zip-pakettina", en: "download the old CSV files as a zip", sv: "ladda ner de gamla CSV-filerna som zip", scope: "private", needsUser: false, run: (ctx) => sendExport(ctx, ctx.from!.id) },

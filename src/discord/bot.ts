@@ -237,7 +237,8 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     if (def.needsUser && p && !p.acceptedTerms) return reply(D.terms_required);
     const input = commandInput(i);
     // /tunnus, /jalkikellotus, /viivakoodi without options: the form at once (a modal can't follow a deferred answer).
-    if (def.form && Object.keys(input.options).length === 0) {
+    // Without an account /tunnus shows the language choice first: the form has no room for it.
+    if (def.form && Object.keys(input.options).length === 0 && !(def.form === "r" && !p)) {
       const form = formFor(ctx, def.form);
       if (form) return json({ type: InteractionResponseType.Modal, data: formModal(def.form, form) });
     }
@@ -466,7 +467,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   function localeFor(i: Interaction, user: DiscordUser): Locale {
     if (guildOf(i) && i.message && ((i.message.flags ?? 0) & EPHEMERAL) === 0) return DEFAULT_LOCALE;
     const identityId = services.identities.key({ platform: "discord", platformUserId: user.id });
-    return personalLocale(services.accounts.byIdentity(identityId), identityId, i.locale, services.deps.now());
+    return personalLocale(services.accounts.byIdentity(identityId), identityId, services.deps.now());
   }
 
   function dispatch(i: Interaction, user: DiscordUser): Response {

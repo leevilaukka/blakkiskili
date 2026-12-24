@@ -2,9 +2,8 @@
 // chosen once at its start (`withLocale`), and the string tables in strings.ts (S, D,
 // PLATFORM_NAMES) answer in it. Code outside an update (the website, start-up) gets Finnish.
 //
-// Which language: the account's choice (users.locale), else the platform's language for the person
-// (Telegram's language_code, Discord's locale): Finnish for Finnish, Swedish for Swedish, English
-// for anything else.
+// Which language: the account's choice (users.locale), else one picked before registering, else
+// Finnish (src/bot/language.ts).
 // What a whole group sees (Telegram groups, a server's public answers) is Finnish.
 //
 // Not in src/lib: AsyncLocalStorage is Node's, and src/lib must stay browser-safe.

@@ -1,14 +1,14 @@
 // Which language the bots use with a person (src/i18n.ts): the account's choice, else one picked
-// before registering (the start menu's language button), else the platform's language. Shared by
-// the Telegram and Discord bots; messages a whole group sees are Finnish (DEFAULT_LOCALE).
+// before registering (the start menu's language button), else Finnish. The platform's language
+// doesn't decide. Shared by the Telegram and Discord bots; messages a whole group sees are Finnish.
 
-import { platformLocale, type Locale } from "../i18n.ts";
+import { DEFAULT_LOCALE, type Locale } from "../i18n.ts";
 import type { Profile } from "../services/accounts.ts";
 import { DAY_MS } from "../lib/units.ts";
 
 /**
  * Languages picked before an account exists, by login key, until registration stores them in the
- * account. In memory only and for a day: after a restart the platform's language decides again.
+ * account. In memory only and for a day: after a restart it is Finnish again.
  */
 const chosenBeforeAccount = new Map<string, { locale: Locale; at: number }>();
 const MAX_REMEMBERED = 10_000;
@@ -21,13 +21,10 @@ export function rememberLanguage(identityId: string, locale: Locale, now: number
   chosenBeforeAccount.set(identityId, { locale, at: now });
 }
 
-/**
- * The language of a person's own answers. `platformCode`: Telegram's language_code or Discord's
- * locale of the person.
- */
-export function personalLocale(profile: Profile | null, identityId: string | null, platformCode: string | null | undefined, now: number): Locale {
+/** The language of a person's own answers. */
+export function personalLocale(profile: Profile | null, identityId: string | null, now: number): Locale {
   if (profile?.locale) return profile.locale;
   const chosen = identityId ? chosenBeforeAccount.get(identityId) : undefined;
   if (chosen && now - chosen.at <= DAY_MS) return chosen.locale;
-  return platformLocale(platformCode);
+  return DEFAULT_LOCALE;
 }
