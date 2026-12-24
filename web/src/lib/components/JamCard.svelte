@@ -167,8 +167,8 @@
             </select>
           </label>
           {#if length === "pick"}
-            <label class="grid min-w-[12rem] flex-1 gap-1.25">{T.group.jam_ends}
-              <input type="datetime-local" bind:value={ends} min={fieldTime(0, new Date().getHours() + 1)} max={fieldTime(YEAR_DAYS, 12)} required />
+            <label class="grid min-w-0 flex-[1_1_14rem] grid-cols-[minmax(0,1fr)] gap-1.25">{T.group.jam_ends}
+              <input class="min-w-0" type="datetime-local" bind:value={ends} min={fieldTime(0, new Date().getHours() + 1)} max={fieldTime(YEAR_DAYS, 12)} required />
             </label>
           {/if}
         </div>
