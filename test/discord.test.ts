@@ -680,6 +680,23 @@ describe("Discord: a server is a group", () => {
     expect((h.services.accounts.exportGdpr(profile.id)!["logins.json"] as any).identities.find((i: any) => i.platform === "discord").names).toEqual({ name: "uusi", fullName: "Uusi Nimi" });
   });
 
+  test("Ryhmät shows the account's web groups, not the server's", async () => {
+    const h = await harness();
+    const p = await h.register("28");
+    h.discord.members.add("28");
+    await h.command("28", "moro", [], {});
+    expect(h.buttons(await h.press("28", "m:w"))).toEqual(["https://kili.test", "m:g", "m:s"]);
+    expect((await h.press("28", "m:g")).text).toContain("Et ole missään verkkoryhmässä");
+    const web = h.services.groups.createWeb(p.id, "Verkko");
+    if (web === "limit") throw new Error("limit");
+    await h.command("28", "kalja05");
+    h.clock.now += 30 * 60_000;
+    const shown = await h.press("28", "m:g");
+    expect(shown.text).toContain("Verkko");
+    expect(shown.text).toContain("user28");
+    expect(h.buttons(shown)).toEqual([`https://kili.test/groups/${web.id}`, "m:w"]);
+  });
+
   test("an own name is typed in a form; the server still shows the Discord names", async () => {
     const h = await harness();
     await h.register("27");

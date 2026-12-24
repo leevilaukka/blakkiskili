@@ -24,6 +24,7 @@ import type { IdentityRef } from "../services/identities.ts";
 import type { Config } from "../config.ts";
 import type { InlineKeyboardButton } from "grammy/types";
 import { describeError } from "../lib/redact.ts";
+import { groupListingText } from "./grouplisting.ts";
 import { adoptLegacyMembers } from "./groupmembers.ts";
 import { askToRegister } from "./moro.ts";
 
@@ -222,28 +223,6 @@ const personalSummary = (ctx: BotContext, p: Profile) => sendHtml(ctx, personalS
 
 const groupListing = (ctx: BotContext, kind: "permilles" | "standardDrinks") =>
   sendHtml(ctx, groupListingText(ctx, ctx.kili.services.deps.crypto.groupKey(ctx.chat!.id), chatTitle(ctx), kind));
-
-/** A group's /promillet or /annokset listing. */
-export function groupListingText(ctx: MenuCtx, groupId: string, title: string, kind: "permilles" | "standardDrinks"): string {
-  const statuses = ctx.kili.services.groups
-    .statusesOf(groupId)
-    .filter((s) => s[kind] > 0)
-    .sort((a, b) => b[kind] - a[kind]);
-  const item = kind === "permilles" ? S.commands.promillet_item : S.commands.annokset_item;
-  const list = statuses
-    .map((s) =>
-      fmt(item, {
-        name: s.name,
-        permilles: num(s.permilles),
-        standard_drinks: num(s.standardDrinks),
-        std12h: num(s.std12h),
-        std24h: num(s.std24h),
-      }),
-    )
-    .join("\n");
-  const template = kind === "permilles" ? S.commands.promillet_group : S.commands.annokset_group;
-  return fmt(template, { chat_title: title, list: raw(list || S.commands.nobody) });
-}
 
 async function stats(ctx: BotContext, p: Profile | null, args: string, metric: "count" | "grams") {
   const days = daysArg(args);

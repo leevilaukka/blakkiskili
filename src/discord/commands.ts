@@ -25,7 +25,6 @@ import {
   demoChartSource,
   drinkShortcutText,
   groupChartSource,
-  groupListingText,
   groupPageText,
   groupStatsText,
   measurementText,
@@ -40,6 +39,7 @@ import {
 } from "../bot/commands.ts";
 import { contactExtras, importResultText, zipImportText, termsHtml } from "../bot/context.ts";
 import { anonymityView, barcodeView, customAmountView, drankText, findDrink, juoView, logServing, productView, registerStartView, renderNode, searchResultsView, startView } from "../bot/menu.ts";
+import { groupListingText } from "../bot/grouplisting.ts";
 import type { View } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { KALJA033, KALJA05 } from "../lib/catalog.ts";

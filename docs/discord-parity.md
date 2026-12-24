@@ -96,6 +96,8 @@ Discord (marked *modal*).
 | `jk` | backdated drinks | *modal* (hours, drinks) → `flowStep` `late`, then the same `jks` button |
 | `jks` | save backdated drinks | ported |
 | `ju`, `juy` | undo the last drink | ported |
+| `w` | Web: opens the site, and Ryhmät | ported; the site is a plain link instead of the Mini App |
+| `g[:id]` | Web → Ryhmät: the account's web groups and their `/promillet` listing | ported; the page's button is a plain link, as there is no Mini App |
 | `t`, `tk[:n]`, `to` | statistics | ported (typed day count: `/stats paivat:`) |
 | `a` | settings | ported |
 | `am` | profile | ported |

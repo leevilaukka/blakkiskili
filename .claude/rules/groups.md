@@ -64,6 +64,11 @@ paths:
 - The info icon of `/groups`' create card opens `GroupsHelp.svelte`, which compares web groups with Telegram and Discord ones (`T.groups.how`): starting, joining, roles, names, who makes screen links, size. A change to any of those updates it too.
 - The privacy text (website part) says who can do what; keep it in step.
 
+## Web groups in the bots
+
+- *Web → Ryhmät* in both bots' private menu (node `g` under `w`, `groupsView` in `src/bot/menu.ts`): the account's web groups, each with its `/promillet` listing (`src/bot/grouplisting.ts`) and a button to its page. It stays out of the start view (the user's choice, 2026-12-25). Telegram and Discord groups are left out: they have their listings in the chat, and the platform says who still belongs there. The bots never send anything about a web group unasked.
+- The members' names and ‰ then pass through Telegram or Discord, which the privacy text (website part) says.
+
 ## Pikakutsu ("jam" in code)
 
 `group_jams`, `Groups.startJam`…, routes in `src/server/api/groups.ts`, page `/liity/<code>` (the code in the path on purpose so link previews can show the group; `/liity#k=` and `/jam#j=` only redirect old links).

@@ -12,7 +12,8 @@ Bläkkiskili is a Bun + TypeScript project based on the original [BläkkisVuohi]
   - **Juo:** presets (Miedot, Viinit, Shotit), custom drink, Alko search, favourites, mixed drinks made on the website (*Omat drinkit*, shown once there is one), late logging (*Jälkikellotus*), undo, quick buttons for the two latest drinks.
   - **Tilastoja:** consumption (alcohol and energy) over N days, the last 72 h (*Otinko*).
   - **Asetukset:** profile, chart name, visibility on screens, linked services, data export, deleting the account.
-  - **Help**, and **Web**, which opens the website as a Mini App, already signed in.
+  - **Web:** the website as a Mini App, already signed in, and *Ryhmät*, the permilles of your web groups.
+  - **Help.**
 - Group commands: `/moro`, `/poistu`, `/promillet`, `/annokset`, `/stats [days]`, `/stats2 [days]`, `/web` (the group's page on the website).
 - `/kuvaaja`: a chart image of everyone's estimated ‰ over the last hours plus a 12 h forecast, in a group or for yourself.
 - `/yhteenveto`: the group's night for the morning after (noon to noon, Helsinki time): the night's chart, total drinks, the busiest hour and the most popular drinks.

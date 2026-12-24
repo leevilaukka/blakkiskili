@@ -45,6 +45,7 @@ import { alkoKnows, PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../services
 import { limitNotice } from "./admin.ts";
 import { SCREEN_PRESENCES } from "../../shared/api.ts";
 import { restrictionText } from "./restricted.ts";
+import { groupListingText } from "./grouplisting.ts";
 
 type Handler = (ctx: MenuCtx, arg: string | undefined) => View | Promise<View>;
 
@@ -94,12 +95,6 @@ export function shortPermilles(ctx: MenuCtx, profile: Profile): string {
 export function startView(ctx: MenuCtx, notice = ""): View {
   const p = ctx.kili.profile;
   const prefix = notice ? notice + "\n\n" : "";
-  // Telegram (private chats) opens the site as the Mini App, signed in; elsewhere it is a link.
-  const { origin } = ctx.kili.config.web;
-  const webButton =
-    ctx.kili.config.web.enabled && origin.startsWith("https://")
-      ? [ctx.kili.platform.miniApp ? { text: S.start.web_button, web_app: { url: `${origin}${MINI_APP_PATH}` } } : { text: S.start.web_button, url: origin }]
-      : [];
   if (!p) {
     return {
       text: header(S.start.title) + prefix + S.start.on_select_nonuser,
@@ -131,9 +126,52 @@ export function startView(ctx: MenuCtx, notice = ""): View {
       [
         btn(S.asetukset.button, "a"),
         btn(S.help.button, "h"),
-        ...webButton,
+        ...(ctx.kili.config.web.enabled ? [btn(S.verkko.button, "w")] : []),
       ],
     ],
+  };
+}
+
+// ---------- Web ----------
+
+/** Web: the site, and the web groups' permilles without going there. */
+function webView(ctx: MenuCtx): View {
+  const { origin } = ctx.kili.config.web;
+  // Telegram (private chats) opens the site as the Mini App, signed in; elsewhere it is a link.
+  // Telegram refuses buttons to a development site's plain http.
+  const open: InlineKeyboardButton[] = !origin.startsWith("https://")
+    ? []
+    : [ctx.kili.platform.miniApp ? { text: S.verkko.open, web_app: { url: `${origin}${MINI_APP_PATH}` } } : { text: S.verkko.open, url: origin }];
+  return { text: header(S.verkko.title) + S.verkko.on_select, keyboard: [[...open, btn(S.ryhmat.button, "g")], back("s")] };
+}
+
+// ---------- Ryhmät ----------
+
+/**
+ * The account's web groups. Only these: a Telegram or Discord group has its listings in the chat,
+ * and who still belongs there is the platform's to say.
+ */
+const webGroups = (ctx: MenuCtx, p: Profile) => ctx.kili.services.groups.listFor(p.id).filter((g) => g.kind === "web");
+
+/** Ryhmät: a button per web group (by the first 16 hex characters of its id, as anonymityView), or the only one at once. */
+function groupsView(ctx: MenuCtx, p: Profile, ref?: string): View {
+  const groups = webGroups(ctx, p);
+  // A press only ever matches the person's own groups; a button of one they have left shows what remains.
+  const group = groups.length === 1 ? groups[0] : ref && /^[0-9a-f]{16}$/.test(ref) ? groups.find((g) => g.id.startsWith(ref)) : undefined;
+  const unnamed = S.asetukset.nimettomyys.unnamed;
+  if (!group) {
+    return {
+      text: header(S.ryhmat.title) + (groups.length ? S.ryhmat.on_select : S.ryhmat.none),
+      // Button labels are plain text, not HTML.
+      keyboard: [...groups.map((g) => [btn(g.name ?? unnamed, `g:${g.id.slice(0, 16)}`)]), back("w")],
+    };
+  }
+  const path = `/groups/${group.id}`;
+  // The Mini App in Telegram, signed in; Telegram refuses buttons to a development site's plain http.
+  const url = ctx.kili.platform.appLink(path) ?? `${ctx.kili.config.web.origin}${path}`;
+  return {
+    text: header(S.ryhmat.title) + groupListingText(ctx, group.id, group.name ?? unnamed, "permilles"),
+    keyboard: [...(url.startsWith("https://") ? [[{ text: S.links.open_group, url }]] : []), back(groups.length === 1 ? "w" : "g")],
   };
 }
 
@@ -858,6 +896,10 @@ const NODES: Record<string, Handler> = {
     const e = drinks.ebacFor(p);
     return juoView(ctx, p, fmt(S.juo.undo.success, { permilles: num(e.permilles), permilles30Min: num(e.permilles30Min) }));
   }),
+
+  // Web, and the web groups under it (not in the start view: the user's choice, 2026-12-25)
+  w: withProfile((ctx) => (ctx.kili.config.web.enabled ? webView(ctx) : startView(ctx))),
+  g: withProfile((ctx, p, arg) => (ctx.kili.config.web.enabled ? groupsView(ctx, p, arg) : startView(ctx))),
 
   // Tilastoja
   t: withProfile(() => ({

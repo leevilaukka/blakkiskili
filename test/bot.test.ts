@@ -313,7 +313,8 @@ describe("bot end-to-end", () => {
     expect(textOf(await h.press(A, "m:r:t:y"))).toContain("Moikka user1001");
     // In a private chat "Web" opens the site as the Mini App, signed in, not as a link.
     const menu = await h.send(A, "/start");
-    expect(buttonsOf(menu)).toContainEqual({ text: E.web + " Web", web_app: { url: "https://kili.test/tg" } } as never);
+    expect(buttonsOf(menu)).toContainEqual({ text: E.web + " Web", callback_data: "m:w" });
+    expect(buttonsOf(await h.press(A, "m:w"))).toContainEqual({ text: E.web + " Avaa sivusto", web_app: { url: "https://kili.test/tg" } } as never);
     expect(urlButtonsOf(menu)).toEqual([]);
     const uid = h.account(A);
     expect(h.services.accounts.get(uid)).toMatchObject({ weight: 80, height: 180, gender: "mies" });
@@ -1745,5 +1746,58 @@ describe("mixed drinks", () => {
     await registerUser(h, 6302);
     expect(textOf(await h.press(6302, `m:jml:${saved.mix.id}`))).toContain("Drinkkiä ei löytynyt");
     expect(h.services.drinks.since(h.account(6302), 0)).toHaveLength(0);
+  });
+});
+
+describe("Ryhmät: web groups in the menu", () => {
+  const made = (h: ReturnType<typeof harness>, owner: number, name: string) => {
+    const g = h.services.groups.createWeb(h.account(owner), name);
+    if (g === "limit") throw new Error("limit");
+    return g;
+  };
+  const hasButton = (calls: Call[]) => buttonsOf(calls).some((b) => b.callback_data === "m:g");
+
+  test("one group opens at once, several as a list, and only one's own", async () => {
+    const h = harness();
+    for (const id of [6401, 6402, 6403]) await registerUser(h, id);
+    // Under Web, not in the start view.
+    expect(hasButton(await h.press(6401, "m:s"))).toBe(false);
+    expect(hasButton(await h.press(6401, "m:w"))).toBe(true);
+    // A Telegram group isn't listed.
+    await h.send(6401, "/moro", { id: -6400, title: "Chatti" });
+    expect(textOf(await h.press(6401, "m:g"))).toContain("Et ole missään verkkoryhmässä");
+
+    const first = made(h, 6401, "Sauna <3 & kalja");
+    h.services.groups.redeemInvite(h.services.groups.createInvite(first.id, h.account(6401)).code, h.account(6402));
+    await h.send(6402, "/kalja05");
+    h.clock.now += 30 * 60_000;
+
+    const only = await h.press(6401, "m:g");
+    expect(textOf(only)).toContain("Sauna &lt;3 &amp; kalja");
+    expect(textOf(only)).toContain("user6402...");
+    expect(urlButtonsOf(only)[0]!.url).toBe(`https://kili.test/groups/${first.id}`);
+    expect(buttonsOf(only).at(-1)!.callback_data).toBe("m:w");
+
+    const second = made(h, 6401, "Mökki");
+    const list = await h.press(6401, "m:g");
+    expect(buttonsOf(list).map((b) => b.text)).toEqual(expect.arrayContaining(["Mökki", "Sauna <3 & kalja"]));
+    expect(buttonsOf(list)).toHaveLength(3); // no Chatti
+    const opened = await h.press(6401, `m:g:${second.id.slice(0, 16)}`);
+    expect(textOf(opened)).toContain("Mökki");
+    expect(textOf(opened)).toContain("Kukaan ei ole juonut");
+    expect(buttonsOf(opened).at(-1)!.callback_data).toBe("m:g");
+
+    // An outsider's press shows nothing of the group.
+    const outsider = textOf(await h.press(6403, `m:g:${first.id.slice(0, 16)}`));
+    expect(outsider).not.toContain("Sauna");
+    expect(outsider).not.toContain("user6402");
+  });
+
+  test("not there without the website", async () => {
+    const h = harness(undefined, [], undefined, { web: { ...config.web, enabled: false } });
+    await registerUser(h, 6411);
+    made(h, 6411, "Piilossa");
+    expect(hasButton(await h.press(6411, "m:w"))).toBe(false);
+    expect(textOf(await h.press(6411, "m:g"))).not.toContain("Piilossa");
   });
 });
