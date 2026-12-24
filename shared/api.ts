@@ -601,8 +601,8 @@ export interface GroupView {
   members: BoardRow[];
   /** When the live invite link expires; null when there is none. Only the owner sees this. */
   inviteExpiresAt: number | null;
-  /** The group's jam (join link of the evening) while it lasts; web groups only, and only to those who may invite. */
-  jam: JamInfo | null;
+  /** The group's jams (join links) that are going, the newest first; web groups only, and only to those who may invite. */
+  jams: JamInfo[];
   /** May start a jam: the owner, admins and inviters of a web group. */
   canInvite: boolean;
   /** May make screen links: in a web group as canInvite, in a Telegram or Discord group every member. */
@@ -612,10 +612,22 @@ export interface GroupView {
   screens: ScreenLinkItem[];
 }
 
-/** A jam ("pikakutsu" on the site) as members see it: its link is /liity#k=<code>. */
+/** POST /api/groups/:group/jams. */
+export interface StartJamRequest {
+  /** Null: until someone ends it. */
+  hours: number | null;
+  /** Tells it from the group's other invites; only those who may invite see it. */
+  name?: string;
+}
+
+/** A jam ("pikakutsu" on the site) as those who may invite see it: its link is /liity/<code>. */
 export interface JamInfo {
+  /** The handle to end or share it by. */
+  ref: string;
+  name: string | null;
   code: string;
-  expiresAt: number;
+  /** Null: until someone ends it. */
+  expiresAt: number | null;
   startedBy: string;
   /** The one who started it, or the group's owner or an admin. */
   canEnd: boolean;
@@ -627,7 +639,8 @@ export interface JamPreview {
   /** Who started the jam ("Ryhmän jäsen" if they appear anonymously on screens). */
   startedBy: string;
   memberCount: number;
-  expiresAt: number;
+  /** Null: until someone ends it. */
+  expiresAt: number | null;
   /** The signed-in visitor is in the group already. */
   member: boolean;
   /** The group, only for a member (to go to its page). */

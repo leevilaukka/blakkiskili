@@ -24,7 +24,7 @@ import { escapeMarkdown } from "../../discord/markdown.ts";
 import { HOUR_MS, MINUTE_MS } from "../../lib/units.ts";
 import { fail } from "../http.ts";
 import type { Locale } from "../../../shared/api.ts";
-import { cardTexts, inviteCardSvg, OG_HEIGHT, OG_WIDTH, ogPng, siteCardSvg, untilTime, type CardFrame } from "../ogimage.ts";
+import { cardTexts, inviteCardSvg, OG_HEIGHT, OG_WIDTH, ogPng, siteCardSvg, untilText, type CardFrame } from "../ogimage.ts";
 import type { PageMeta } from "../static.ts";
 import type { Api, Routes } from "./context.ts";
 import { limitByIp } from "./guards.ts";
@@ -138,10 +138,11 @@ export function createOg({ services, opts, now }: Api) {
     const p = pikakutsu(services, code, locale);
     if (!p) return null;
     const id = `${locale}:${code}`;
-    const key = JSON.stringify(p.public);
+    const until = untilText(p.public.expiresAt, locale, now());
+    const key = JSON.stringify([p.public, until]);
     const hit = cards.get(id);
     if (hit && hit.key === key && now() - hit.at < CARD_TTL_MS) return hit.png;
-    const png = ogPng(inviteCardSvg({ ...p.public, inviter: p.public.startedBy }, frame, locale));
+    const png = ogPng(inviteCardSvg({ ...p.public, until, inviter: p.public.startedBy }, frame, locale));
     // A failed drawing isn't kept: the next request draws it again.
     png.catch(() => {
       if (cards.get(id)?.png === png) cards.delete(id);
@@ -212,7 +213,7 @@ export function createOg({ services, opts, now }: Api) {
       const card = cardTexts(l);
       const title = t.jamTitle(startedBy, groupName);
       const members = card.members(memberCount);
-      const until = card.until(untilTime(expiresAt, l));
+      const until = untilText(expiresAt, l, now());
       const image = `${opts.origin}/api/og/liity/${code}${langQuery(lang)}`;
       const imageAlt = t.jamAlt(groupName);
       return {

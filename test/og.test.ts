@@ -38,6 +38,7 @@ function world({ indexable = true } = {}) {
   if (group === "limit") throw new Error("limit");
   w.services.groups.redeemInvite(w.services.groups.createInvite(group.id, alice.id).code, bob.id);
   const jam = w.services.groups.startJam(group.id, bob.id, 8 * HOUR_MS);
+  if (jam === "limit") throw new Error("limit");
 
   const dir = mkdtempSync(join(tmpdir(), "kili-og-"));
   writeFileSync(join(dir, "index.html"), SHELL);
@@ -59,6 +60,21 @@ function world({ indexable = true } = {}) {
 const isPng = (b: ArrayBuffer) => Buffer.from(b).subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 
 describe("link previews", () => {
+  test("an invite without an end says so, and a far end has its date", async () => {
+    const w = world();
+    const description = async (durationMs: number | null, lang = "") => {
+      const jam = w.services.groups.startJam(w.group.id, w.bob.id, durationMs, "Kartta A3");
+      if (jam === "limit") throw new Error("limit");
+      const t = await w.tags(`/liity/${jam.code}${lang}`);
+      expect(JSON.stringify(t)).not.toContain("Kartta"); // its name is for those who may invite
+      expect((await w.get(`/api/og/liity/${jam.code}`)).status).toBe(200);
+      return t["og:description"];
+    };
+    expect(await description(null)).toContain("voimassa toistaiseksi");
+    expect(await description(null, "?lang=en")).toContain("no end date");
+    expect(await description(30 * 24 * HOUR_MS)).toMatch(/voimassa [a-z]{2} \d+\.\d+\. .*asti/);
+  });
+
   test("a pikakutsu link previews the group, escaped", async () => {
     const w = world();
     const t = await w.tags(`/liity/${w.jam.code}`);
@@ -90,7 +106,7 @@ describe("link previews", () => {
     expect(component.components[1].items[0].media.url).toBe(`${ORIGIN}/api/og/liity/${w.jam.code}`);
     expect(component.components[2].components[0]).toEqual({ type: 2, style: 5, label: "Liity ryhmään", url: `${ORIGIN}/liity/${w.jam.code}` });
     // Nothing of an ended pikakutsu, and no embed for other pages.
-    w.services.groups.endJam(w.group.id);
+    w.services.groups.endJam(w.group.id, w.jam.ref);
     expect(await (await w.get(`/liity/${w.jam.code}`)).text()).not.toContain("discord:component-embed");
     expect(await (await w.get("/help")).text()).not.toContain("discord:component-embed");
   });
@@ -105,7 +121,7 @@ describe("link previews", () => {
     const w = world();
     w.services.groups.setScreen(w.bob.id, w.group.id, "anonymous");
     expect((await w.tags(`/liity/${w.jam.code}`))["og:title"]).toStartWith("Ryhmän jäsen kutsuu");
-    w.services.groups.endJam(w.group.id);
+    w.services.groups.endJam(w.group.id, w.jam.ref);
     const t = await w.tags(`/liity/${w.jam.code}`);
     expect(t["og:title"]).toBe("Pikakutsu · Bläkkiskili");
     expect(JSON.stringify(t)).not.toContain("Sauna");

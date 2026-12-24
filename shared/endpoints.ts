@@ -52,6 +52,7 @@ import type {
   ScreenLinkItem,
   ScreenPresence,
   ScreenView,
+  StartJamRequest,
   SessionsInfo,
   SignupRequest,
   YearReview,
@@ -157,9 +158,9 @@ export interface Endpoints {
   "POST /api/groups/:id/leave": { res: Ok };
   "DELETE /api/groups/:id/members/:ref": { res: Ok };
   "PATCH /api/groups/:id/members/:ref": { body: { role: AssignableRole }; res: GroupView };
-  "POST /api/groups/:id/jam": { body: { hours: number }; res: GroupView };
-  "DELETE /api/groups/:id/jam": { res: GroupView };
-  "POST /api/groups/:id/jam/share": { res: { id: string } };
+  "POST /api/groups/:id/jams": { body: StartJamRequest; res: GroupView };
+  "DELETE /api/groups/:id/jams/:ref": { res: GroupView };
+  "POST /api/groups/:id/jams/:ref/share": { res: { id: string } };
   "POST /api/jam/preview": { body: { code: string }; res: JamPreview };
   "POST /api/jam/join": { body: { code: string }; res: { id: string } };
   "POST /api/groups/:id/invite": { res: { code: string; expiresAt: number } };

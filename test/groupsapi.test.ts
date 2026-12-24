@@ -184,7 +184,8 @@ describe("groups API", () => {
     await call("POST", `/api/groups/${id}/leave`, { as: alice });
     expect(services.groups.ownerOf(id)).toBe(carol.id); // the admin, though bob joined earlier
     expect((await json(await call("GET", `/api/groups/${id}`, { as: carol }))).group.role).toBe("owner");
-    expect(services.groups.joinJam(services.groups.startJam(id, carol.id, HOUR_MS).code, alice.id).ok).toBe(true);
+    const jam = services.groups.startJam(id, carol.id, HOUR_MS);
+    expect(jam !== "limit" && services.groups.joinJam(jam.code, alice.id).ok).toBe(true);
     expect(services.groups.roleOf(id, alice.id)).toBe("member");
     expect(services.groups.roleOf(id, bob.id)).toBe("member");
   });

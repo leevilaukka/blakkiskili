@@ -151,7 +151,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: roles.get(r.ref) ?? "member" })),
       inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
       // A member who may not invite doesn't see the link either: they could pass it on.
-      jam: info.kind === "web" && canInvite(role) ? jamInfo(groupId, p.id, role) : null,
+      jams: info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [],
       canInvite: info.kind === "web" && canInvite(role),
       canMakeScreens: canMakeScreens(info.kind, role),
       isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),
@@ -162,16 +162,18 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     };
   }
 
-  function jamInfo(groupId: string, accountId: string, role: GroupRole): JamInfo | null {
-    const jam = services.groups.jam(groupId);
-    if (!jam) return null;
-    const starter = jam.startedBy ? services.accounts.get(jam.startedBy) : null;
-    return {
-      code: jam.code,
-      expiresAt: jam.expiresAt,
-      startedBy: starter ? chartLabel(starter) : S.site.former_member,
-      canEnd: canManage(role) || jam.startedBy === accountId,
-    };
+  function jamInfos(groupId: string, accountId: string, role: GroupRole): JamInfo[] {
+    return services.groups.jams(groupId).map((jam) => {
+      const starter = jam.startedBy ? services.accounts.get(jam.startedBy) : null;
+      return {
+        ref: jam.ref,
+        name: jam.name,
+        code: jam.code,
+        expiresAt: jam.expiresAt,
+        startedBy: starter ? chartLabel(starter) : S.site.former_member,
+        canEnd: canManage(role) || jam.startedBy === accountId,
+      };
+    });
   }
 
   /** The account as a one-person group, for the personal screen. */

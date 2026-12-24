@@ -84,7 +84,7 @@
         <span class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-brand-4 text-white [&_svg]:size-7" aria-hidden="true"><Icon name="users" /></span>
         <p class="m-0 text-secondary">{fill(T.pages.jam.invites, { name: preview.startedBy })}</p>
         <h1 class="my-1.5 wrap-anywhere">{preview.groupName}</h1>
-        <p class="m-0 text-secondary">{T.pages.jam.members(preview.memberCount)} · {fill(T.pages.jam.valid, { until: dayClock(preview.expiresAt, Date.now()) })}</p>
+        <p class="m-0 text-secondary">{T.pages.jam.members(preview.memberCount)}{preview.expiresAt === null ? "" : ` · ${fill(T.pages.jam.valid, { until: dayClock(preview.expiresAt, Date.now()) })}`}</p>
         <p class="mt-3 mb-0 text-sm text-secondary">{T.pages.jam.shared}</p>
       </section>
 

@@ -704,9 +704,14 @@ export class Accounts {
 
     const jams = (
       this.deps.db
-        .query("SELECT group_id, started_at, expires_at FROM group_jams WHERE started_by = ? ORDER BY started_at")
-        .all(userId) as { group_id: string; started_at: number; expires_at: number }[]
-    ).map((j) => ({ groupId: j.group_id, startedAt: iso(j.started_at), expiresAt: iso(j.expires_at) }));
+        .query("SELECT group_id, name_enc, started_at, expires_at FROM group_jams WHERE started_by = ? ORDER BY started_at")
+        .all(userId) as { group_id: string; name_enc: string | null; started_at: number; expires_at: number | null }[]
+    ).map((j) => ({
+      groupId: j.group_id,
+      name: j.name_enc === null ? null : this.deps.crypto.decrypt(j.name_enc),
+      startedAt: iso(j.started_at),
+      expiresAt: j.expires_at === null ? null : iso(j.expires_at),
+    }));
 
     const calibration = (
       this.deps.db

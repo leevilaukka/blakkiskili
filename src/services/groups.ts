@@ -27,16 +27,24 @@ export const MAX_WEB_GROUPS_PER_OWNER = 10;
 export const MAX_WEB_GROUP_MEMBERS = 100;
 export const GROUP_NAME_MAX = 40;
 export const INVITE_TTL_MS = 7 * DAY_MS;
-/** How long a jam may last: from half an hour (a bar stop) to a week (a festival). */
+/** How long a jam with an end may last: from half an hour (a bar stop) to a year (on an event's printed map). */
 export const JAM_MIN_MS = 30 * 60 * 1000;
-export const JAM_MAX_MS = 7 * DAY_MS;
+export const JAM_MAX_MS = 366 * DAY_MS;
+export const MAX_JAMS_PER_GROUP = 20;
+export const JAM_NAME_MAX = 40;
+const JAM_REF_LENGTH = 16;
 
 export interface Jam {
+  /** Public handle to end it by (a prefix of the code's hash; not enough to join with). */
+  ref: string;
   groupId: string;
   code: string;
+  /** What tells it from the group's other jams; only for those who may invite. */
+  name: string | null;
   startedBy: string | null;
   startedAt: number;
-  expiresAt: number;
+  /** Null: until someone ends it. */
+  expiresAt: number | null;
 }
 
 export type JoinResult = { ok: true; groupId: string } | { ok: false; reason: "invalid" | "already_member" | "full" };
@@ -93,6 +101,9 @@ export function cleanGroupName(raw: unknown, cut = false): string | null {
   if (cut) name = [...name].slice(0, GROUP_NAME_MAX).join("").trim();
   return name.length >= 1 && [...name].length <= GROUP_NAME_MAX ? name : null;
 }
+
+/** A jam's name, cut to JAM_NAME_MAX; null when there is none. */
+export const cleanJamName = (raw: string): string | null => [...raw.replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, JAM_NAME_MAX).join("").trim() || null;
 
 /**
  * A Telegram or Discord group shows its members by the names their login there has (both columns
@@ -488,43 +499,53 @@ export class Groups {
   // ---------- jams (web groups) ----------
 
   /**
-   * Starts the group's jam, lasting `durationMs` (held to JAM_MIN_MS…JAM_MAX_MS). If one is
-   * already going, that one is returned unchanged: two members tapping "start" share one link.
+   * Starts a jam of the group, lasting `durationMs` (held to JAM_MIN_MS…JAM_MAX_MS), or until it is
+   * ended when that is null. "limit" when the group has MAX_JAMS_PER_GROUP going.
    */
-  startJam(groupId: string, startedBy: string, durationMs: number): Jam {
+  startJam(groupId: string, startedBy: string, durationMs: number | null, name: string | null = null): Jam | "limit" {
     return this.deps.db.transaction(() => {
-      const current = this.jam(groupId);
-      if (current) return current;
+      if (this.jams(groupId).length >= MAX_JAMS_PER_GROUP) return "limit" as const;
       const now = this.deps.now();
       const code = randomBytes(16).toString("base64url");
-      const expiresAt = now + Math.min(JAM_MAX_MS, Math.max(JAM_MIN_MS, Math.round(durationMs)));
-      this.deps.db.query("DELETE FROM group_jams WHERE group_id = ?").run(groupId);
+      const hash = this.deps.crypto.webTokenKey(code);
+      const expiresAt = durationMs === null ? null : now + Math.min(JAM_MAX_MS, Math.max(JAM_MIN_MS, Math.round(durationMs)));
       this.deps.db
-        .query("INSERT INTO group_jams (group_id, code_hash, code_enc, started_by, started_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(groupId, this.deps.crypto.webTokenKey(code), this.deps.crypto.encrypt(code), startedBy, now, expiresAt);
-      return { groupId, code, startedBy, startedAt: now, expiresAt };
+        .query("INSERT INTO group_jams (code_hash, group_id, code_enc, name_enc, started_by, started_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(hash, groupId, this.deps.crypto.encrypt(code), name === null ? null : this.deps.crypto.encrypt(name), startedBy, now, expiresAt);
+      return { ref: hash.slice(0, JAM_REF_LENGTH), groupId, code, name, startedBy, startedAt: now, expiresAt };
     })();
   }
 
-  /** The group's jam while it lasts. */
-  jam(groupId: string): Jam | null {
-    const row = this.deps.db
-      .query("SELECT code_enc, started_by, started_at, expires_at FROM group_jams WHERE group_id = ? AND expires_at > ?")
-      .get(groupId, this.deps.now()) as { code_enc: string; started_by: string | null; started_at: number; expires_at: number } | null;
-    if (!row) return null;
-    return { groupId, code: this.deps.crypto.decrypt(row.code_enc), startedBy: row.started_by, startedAt: row.started_at, expiresAt: row.expires_at };
+  /** The group's jams that are going, the newest first. */
+  jams(groupId: string): Jam[] {
+    const rows = this.deps.db
+      .query(
+        `SELECT code_hash, code_enc, name_enc, started_by, started_at, expires_at FROM group_jams
+         WHERE group_id = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY started_at DESC, rowid DESC`,
+      )
+      .all(groupId, this.deps.now()) as { code_hash: string; code_enc: string; name_enc: string | null; started_by: string | null; started_at: number; expires_at: number | null }[];
+    return rows.map((r) => ({
+      ref: r.code_hash.slice(0, JAM_REF_LENGTH),
+      groupId,
+      code: this.deps.crypto.decrypt(r.code_enc),
+      name: r.name_enc === null ? null : this.deps.crypto.decrypt(r.name_enc),
+      startedBy: r.started_by,
+      startedAt: r.started_at,
+      expiresAt: r.expires_at,
+    }));
   }
 
-  /** The jam a link's code belongs to, while it lasts (no code needs decrypting). */
-  jamByCode(code: string): Omit<Jam, "code"> | null {
+  /** The jam a link's code belongs to, while it lasts (nothing needs decrypting). */
+  jamByCode(code: string): Pick<Jam, "groupId" | "startedBy" | "startedAt" | "expiresAt"> | null {
     const row = this.deps.db
-      .query("SELECT group_id, started_by, started_at, expires_at FROM group_jams WHERE code_hash = ? AND expires_at > ?")
-      .get(this.deps.crypto.webTokenKey(code), this.deps.now()) as { group_id: string; started_by: string | null; started_at: number; expires_at: number } | null;
+      .query("SELECT group_id, started_by, started_at, expires_at FROM group_jams WHERE code_hash = ? AND (expires_at IS NULL OR expires_at > ?)")
+      .get(this.deps.crypto.webTokenKey(code), this.deps.now()) as { group_id: string; started_by: string | null; started_at: number; expires_at: number | null } | null;
     return row ? { groupId: row.group_id, startedBy: row.started_by, startedAt: row.started_at, expiresAt: row.expires_at } : null;
   }
 
-  endJam(groupId: string): boolean {
-    return this.deps.db.query("DELETE FROM group_jams WHERE group_id = ?").run(groupId).changes > 0;
+  /** Ends one jam of the group by its ref. */
+  endJam(groupId: string, ref: string): boolean {
+    return this.deps.db.query(`DELETE FROM group_jams WHERE group_id = ? AND substr(code_hash, 1, ${JAM_REF_LENGTH}) = ?`).run(groupId, ref).changes > 0;
   }
 
   /** Joins through a jam link. */
@@ -533,7 +554,7 @@ export class Groups {
     return jam ? this.addMember(accountId, jam.groupId) : { ok: false, reason: "invalid" };
   }
 
-  /** A member leaving ends the jam they started: its link is a credential they hold, like a screen link. */
+  /** A member leaving ends the jams they started: a jam's link is a credential they hold, like a screen link. */
   private endJamsOf(accountId: string, groupId: string) {
     this.deps.db.query("DELETE FROM group_jams WHERE group_id = ? AND started_by = ?").run(groupId, accountId);
   }

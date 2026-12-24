@@ -1,0 +1,231 @@
+<script lang="ts">
+  // A web group's pikakutsut (jams): the ones going, each opening to its QR code, link and ways to
+  // pass it on, and the form for a new one. Several can go at once, so each may have a name.
+  import type { GroupView, JamInfo } from "#shared/api.ts";
+  import { api, errorText } from "#lib/api.ts";
+  import { ask } from "#lib/confirm.svelte.ts";
+  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import Icon from "#lib/components/Icon.svelte";
+  import JamBig from "#lib/components/JamBig.svelte";
+  import JamPoster from "#lib/components/JamPoster.svelte";
+  import QrCode from "#lib/components/QrCode.svelte";
+  import { saveBlob } from "#lib/download.ts";
+  import { dateClock, dayClock } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
+  import { postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
+  import { session } from "#lib/session.svelte.ts";
+
+  let { view, onview }: { view: GroupView; onview: (view: GroupView) => void } = $props();
+  const id = $derived(view.group.id);
+
+  let busy = $state(false);
+  let error = $state("");
+  let copied = $state(false);
+  /** The open invite; until one is chosen, the only one there is. */
+  let chosen = $state<string | null | undefined>(undefined);
+  const open = $derived(chosen === undefined ? (view.jams.length === 1 ? view.jams[0]!.ref : null) : chosen);
+  let adding = $state(false);
+  /** Whose code is over the whole window, and whose is on its way to the printer. */
+  let big = $state<string | null>(null);
+  let printing = $state<string | null>(null);
+
+  async function run(action: () => Promise<unknown>) {
+    busy = true;
+    error = "";
+    try {
+      await action();
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---------- a new one ----------
+  const HOUR = 3_600_000;
+  const YEAR_DAYS = 365;
+  /** Hours from now until 6 in the morning (the next one, at least an hour away). */
+  function untilMorning(): number {
+    const d = new Date();
+    const morning = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 6);
+    if (morning.getTime() - d.getTime() < HOUR) morning.setDate(morning.getDate() + 1);
+    return (morning.getTime() - d.getTime()) / HOUR;
+  }
+  const LENGTHS = ["morning", "h3", "day", "week", "pick", "never"] as const;
+  /** A time `days` from today as a datetime-local field has it, in the device's own time. */
+  function fieldTime(days: number, hour: number): string {
+    const d = new Date();
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:00`;
+  }
+  let name = $state("");
+  let length = $state<(typeof LENGTHS)[number]>("morning");
+  let ends = $state(fieldTime(14, 12));
+
+  function create(e: SubmitEvent) {
+    e.preventDefault();
+    const hours = { morning: untilMorning, h3: () => 3, day: () => 24, week: () => 7 * 24, pick: () => (new Date(ends).getTime() - Date.now()) / HOUR, never: () => null }[length]();
+    if (hours !== null && !(hours > 0)) {
+      error = T.group.jam_past;
+      return;
+    }
+    void run(async () => {
+      const next = await api.startJam(id, { hours, name: name.trim() || undefined });
+      onview(next);
+      chosen = next.jams[0]?.ref; // the newest first
+      adding = false;
+      name = "";
+    });
+  }
+
+  async function end(jam: JamInfo) {
+    if (!(await ask({ text: T.group.end_ask, ok: T.group.end_ok, danger: true }))) return;
+    void run(async () => {
+      onview(await api.endJam(id, jam.ref));
+      chosen = undefined;
+    });
+  }
+
+  // ---------- passing one on ----------
+  const urlOf = (jam: JamInfo) => `${location.origin}/liity/${jam.code}`;
+  const textOf = (jam: JamInfo) => fill(T.group.join_text, { group: view.group.name, url: urlOf(jam) });
+  const canShare = typeof navigator !== "undefined" && "share" in navigator;
+  // Telegram's webviews can neither print nor save a picture the page made.
+  const onPaper = $derived(!session.miniApp);
+  const canPrint = $derived(onPaper && typeof window.print === "function");
+  // Without the device's share sheet (desktop browsers, Android's webview), "Jaa" offers these.
+  const shareTargets = (jam: JamInfo) => [
+    { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(textOf(jam))}` },
+    { label: T.group.email, href: `mailto:?${new URLSearchParams({ subject: fill(T.group.join_subject, { group: view.group.name }), body: textOf(jam) }).toString().replaceAll("+", "%20")}` },
+    { label: T.group.sms, href: `sms:?&body=${encodeURIComponent(textOf(jam))}` },
+  ];
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+      setTimeout(() => (copied = false), 2000);
+    } catch {
+      error = T.group.copy_failed;
+    }
+  }
+
+  // Only in Telegram's Mini App: the bot prepares the invite as a message (the site's invite card
+  // as its preview, a button into the app) and Telegram's dialog sends it to a chat the person
+  // picks. Clients older than Bot API 8.0, or a failure, get Telegram's share link to the site.
+  async function shareToTelegram(jam: JamInfo) {
+    if (supports("8.0")) {
+      try {
+        sendPreparedMessage((await api.prepareJamShare(id, jam.ref)).id);
+        return;
+      } catch {}
+    }
+    postEvent("web_app_open_tg_link", { path_full: `/share/url?${new URLSearchParams({ url: urlOf(jam), text: fill(T.group.join_telegram, { group: view.group.name }) })}` });
+  }
+
+  async function share(jam: JamInfo) {
+    try {
+      await navigator.share({ title: view.group.name, text: textOf(jam).replace(`: ${urlOf(jam)}`, ""), url: urlOf(jam) });
+    } catch {} // cancelled
+  }
+
+  const download = (jam: JamInfo) =>
+    run(async () => {
+      const { qrPng } = await import("#lib/qrimage.ts");
+      const file = `${view.group.name} ${jam.name ?? ""}`.trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase();
+      saveBlob(await qrPng(urlOf(jam)), `qr-${file || "bläkkiskili"}.png`);
+    });
+</script>
+
+<section class="card card-panel">
+  <h2 class="flex items-center gap-2"><Icon name="link" /> {T.group.jam}</h2>
+  {#if error}<ErrorToast message={error} />{/if}
+  {#if !view.canInvite}
+    <p class="text-secondary">{T.group.jam_not_allowed}</p>
+  {:else}
+    <p class="text-secondary">{T.group.jam_intro}</p>
+    {#if view.jams.length}
+      <ul class="mt-3 border-b border-line">
+        {#each view.jams as jam (jam.ref)}
+          {@render invite(jam)}
+        {/each}
+      </ul>
+    {/if}
+    {#if view.jams.length && !adding}
+      <button class="btn mt-3" onclick={() => (adding = true)}><Icon name="plus" /> {T.group.new_jam}</button>
+    {:else}
+      <form class="mt-3 grid gap-3" onsubmit={create}>
+        <label class="grid gap-1.25">{T.group.jam_name}
+          <input type="text" bind:value={name} maxlength="40" placeholder={T.group.jam_name_placeholder} autocomplete="off" />
+          <span class="text-sm text-secondary">{T.group.jam_name_note}</span>
+        </label>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="grid min-w-[9rem] gap-1.25">{T.group.valid}
+            <select bind:value={length}>
+              {#each LENGTHS as l (l)}<option value={l}>{T.group.jam_lengths[l]}</option>{/each}
+            </select>
+          </label>
+          {#if length === "pick"}
+            <label class="grid min-w-[12rem] flex-1 gap-1.25">{T.group.jam_ends}
+              <input type="datetime-local" bind:value={ends} min={fieldTime(0, new Date().getHours() + 1)} max={fieldTime(YEAR_DAYS, 12)} required />
+            </label>
+          {/if}
+        </div>
+        {#if length === "never"}<p class="m-0 text-sm text-secondary">{T.group.jam_never_note}</p>{/if}
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="plus" /> {T.group.start_jam}</button>
+          {#if view.jams.length}<button class="btn btn-ghost" type="button" onclick={() => (adding = false)}>{T.group.jam_cancel}</button>{/if}
+        </div>
+      </form>
+    {/if}
+  {/if}
+</section>
+
+{#snippet invite(jam: JamInfo)}
+  <li class="border-t border-line">
+    <button class="press flex w-full items-center gap-3 rounded-sm py-2.5 text-left" aria-expanded={open === jam.ref} onclick={() => (chosen = open === jam.ref ? null : jam.ref)}>
+      <span class="grid min-w-0 flex-1">
+        <span class="font-bold wrap-anywhere">{jam.name ?? T.group.jam_unnamed}</span>
+        <span class="text-sm wrap-anywhere text-secondary">
+          {jam.startedBy} · {jam.expiresAt === null ? T.group.jam_open : fill(T.group.jam_until, { until: dayClock(jam.expiresAt, view.now) })}
+        </span>
+      </span>
+      <span class={["flex transition-transform", open === jam.ref ? "rotate-90" : "rotate-0"]}><Icon name="chevron-right" /></span>
+    </button>
+    {#if open === jam.ref}
+      <div class="animate-fade-in pb-4">
+        <div class="mx-auto mt-1 mb-4 max-w-[15rem]"><QrCode text={urlOf(jam)} label={T.group.jam_qr} goat /></div>
+        <div class="flex gap-2">
+          <input type="text" readonly value={urlOf(jam)} onfocus={(e) => e.currentTarget.select()} aria-label={T.group.invite_link} />
+          <button class="btn" onclick={() => copy(urlOf(jam))}><Icon name={copied ? "check" : "copy"} /> {copied ? T.group.copied : T.group.copy}</button>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {#if session.miniApp}<button class="btn btn-primary" onclick={() => shareToTelegram(jam)}><Icon name="send" /> {T.group.share_telegram}</button>{/if}
+          {#if canShare}
+            <button class={["btn", !session.miniApp && "btn-primary"]} onclick={() => share(jam)}><Icon name="send" /> {T.group.share}</button>
+          {:else}
+            <details class="relative">
+              <summary class={["btn list-none [&::-webkit-details-marker]:hidden", !session.miniApp && "btn-primary"]}><Icon name="send" /> {T.group.share}</summary>
+              <div class="card absolute left-0 z-10 mt-1 grid min-w-[11rem] gap-1 p-1.5">
+                {#each shareTargets(jam) as t (t.label)}
+                  <a class="btn btn-ghost justify-start" href={t.href} target="_blank" rel="noopener">{t.label}</a>
+                {/each}
+              </div>
+            </details>
+          {/if}
+          <button class="btn" onclick={() => (big = jam.ref)}><Icon name="maximize" /> {T.group.show_big}</button>
+          {#if canPrint}<button class="btn" onclick={() => (printing = jam.ref)}><Icon name="printer" /> {T.group.print}</button>{/if}
+          {#if onPaper}<button class="btn" disabled={busy} title={T.group.download_title} onclick={() => download(jam)}><Icon name="download" /> {T.group.download}</button>{/if}
+          {#if jam.canEnd}<button class="btn btn-ghost ml-auto" disabled={busy} onclick={() => end(jam)}><Icon name="x" /> {T.group.end_jam}</button>{/if}
+        </div>
+      </div>
+      {#if big === jam.ref}
+        <JamBig url={urlOf(jam)} group={view.group.name} until={jam.expiresAt === null ? "" : fill(T.group.big_until, { until: dayClock(jam.expiresAt, view.now) })} onclose={() => (big = null)} />
+      {/if}
+      {#if printing === jam.ref}
+        <JamPoster url={urlOf(jam)} group={view.group.name} until={jam.expiresAt === null ? "" : fill(T.group.poster_until, dateClock(jam.expiresAt))} ondone={() => (printing = null)} />
+      {/if}
+    {/if}
+  </li>
+{/snippet}

@@ -257,7 +257,7 @@ export class Stats {
       webGroups30: one("SELECT count(*) AS n FROM groups WHERE kind = 'web' AND created_at > ?", now - 30 * DAY_MS),
       screenLinks: one("SELECT count(*) AS n FROM screen_tokens WHERE expires_at > ?", now),
       screenLinks30: one("SELECT count(*) AS n FROM screen_tokens WHERE created_at > ?", now - 30 * DAY_MS),
-      activeJams: one("SELECT count(*) AS n FROM group_jams WHERE expires_at > ?", now),
+      activeJams: one("SELECT count(*) AS n FROM group_jams WHERE expires_at IS NULL OR expires_at > ?", now),
       drinks24h: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - DAY_MS),
     };
   }

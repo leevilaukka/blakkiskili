@@ -16,6 +16,8 @@ paths:
   - "web/src/routes/screen/**"
   - "web/src/lib/qr.ts"
   - "web/src/lib/components/QrCode.svelte"
+  - "web/src/lib/components/JamCard.svelte"
+  - "web/src/lib/qrimage.ts"
   - "web/src/lib/components/JamBig.svelte"
   - "web/src/lib/components/JamPoster.svelte"
   - "test/qr.test.ts"
@@ -33,7 +35,7 @@ paths:
 - The owner (`ownerOf`: the creator while a member, else the earliest admin, else the earliest member; leaving clears `owner_id`) does everything and alone appoints admins and deletes the group.
 - An admin renames, removes members and inviters (not the owner or other admins), makes members inviters and back, ends any jam and stops any screen link.
 - An inviter starts jams and makes screen links (`canMakeScreens`: in Telegram and Discord groups any member makes them).
-- `PATCH`/`DELETE /api/groups/:group/members/:member`. Every member sees everyone's role. Losing the right to invite ends the jam one started and revokes one's screen links (`setRole`).
+- `PATCH`/`DELETE /api/groups/:group/members/:member`. Every member sees everyone's role. Losing the right to invite ends the jams one started and revokes one's screen links (`setRole`).
 - Telegram and Discord groups have only members.
 - The privacy text (website part) says who can do what; keep it in step.
 
@@ -41,7 +43,11 @@ paths:
 
 `group_jams`, `Groups.startJam`…, routes in `src/server/api/groups.ts`, page `/liity/<code>` (the code in the path on purpose so link previews can show the group; `/liity#k=` and `/jam#j=` only redirect old links).
 
-- A web group's join link of an evening: the owner, an admin or an inviter starts one (one per group, 30 min to 7 days).
+- A web group's join link, for an evening or an event: the owner, an admin or an inviter starts one, up to `MAX_JAMS_PER_GROUP` at once. It ends at the time chosen (30 min to a year ahead) or, with `expires_at` NULL, only when ended: every query for live jams has to allow for the NULL.
+- An optional name tells them apart (`name_enc`, encrypted). Only those who may invite see it: never in the preview, the link's card, the poster or the shared message.
+- Each is addressed by its `ref` (`/api/groups/:group/jams/:ref`, a prefix of the code's hash), never by its code.
+- They may be on paper (event maps), so ending one by accident is costly, but a jam still goes when its starter leaves, loses the right to invite or deletes their account (`started_by` cascades): *Ei vanhene* says so in the form.
+- The card on the group's page is `#lib/components/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
 - Those who may invite can show it again (code kept encrypted besides the hash; other members are never sent it, as they could pass it on).
 - The starter, owner or an admin ends it, and members who joined stay.
 - Anyone with the link sees a preview (`POST /api/jam/preview`; a starter hidden on screens isn't named).
@@ -75,6 +81,6 @@ paths:
 ## Screen links
 
 - The event screen has the site's look in a scope of its own (`data-screen` on `<html>`, as `data-cast` in `cast.md`): red top, the chart and the board each on a card. `bg=transparent` (an OBS overlay) never gets it (`bare` in `routes/screen`): no red, cards or `card` line colours, so people's overlays stay as they were.
-- Screen links are credentials their creator holds: when a membership ends (`Groups.leave`, `leaveGroup`) the leaver's links of that group are revoked, and so is a jam they started.
+- Screen links are credentials their creator holds: when a membership ends (`Groups.leave`, `leaveGroup`) the leaver's links of that group are revoked, and so are the jams they started.
 - On screens every line has its own handle (`screenRef` in `src/server/boards.ts`), never `memberRef`, which members see next to names on the group page: nothing about a "Nimetön n" line (its id, its colour, which is a public hash of its key, or its number's order) may be derivable from that.
 - Telegram group admins (`src/server/groupadmins.ts`: `getChatAdministrators`, needs the group's recorded chat id, answers cached 5 min) may stop any of their group's screen links, as a web group's owner may. Not to be confused with site admins (`website-auth.md`).

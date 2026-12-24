@@ -1,7 +1,7 @@
 // Groups: listing, creating and joining them, and everything under /api/groups/<id>, which only
 // members reach.
 
-import { canInvite, canMakeScreens, canManage, cleanGroupName, type GroupInfo, type GroupRole } from "../../services/groups.ts";
+import { canInvite, canMakeScreens, canManage, cleanGroupName, cleanJamName, type GroupInfo, type GroupRole } from "../../services/groups.ts";
 import { fail, json, photoResponse } from "../http.ts";
 import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
@@ -56,6 +56,8 @@ export function groupRoutes(api: Api): Routes {
     return { userId: target, role: groups.roleOf(g.id, target) ?? "member" };
   };
   const view = (c: Ctx, g: Group) => json(views.groupView(c.user, g.id));
+  /** The jam `:ref` names, among the group's own. */
+  const jamOf = (c: Ctx, g: Group) => groups.jams(g.id).find((j) => j.ref === c.param("ref", /^[0-9a-f]{16}$/)) ?? null;
 
   return {
     "/api/groups": {
@@ -70,7 +72,7 @@ export function groupRoutes(api: Api): Routes {
       }),
     },
 
-    // ---------- Jams: the evening's join link of a web group ----------
+    // ---------- Jams: a web group's join links ----------
 
     // What the link shows before joining. Anyone with the link: it is the invitation.
     "/api/jam/preview": {
@@ -210,22 +212,25 @@ export function groupRoutes(api: Api): Routes {
       }),
     },
 
-    "/api/groups/:group/jam": {
-      // The owner, an admin or an inviter starts it; while one is going, starting again gives the same link.
+    "/api/groups/:group/jams": {
+      // The owner, an admin or an inviter starts one.
       POST: member(async (c, g) => {
         if (g.info.kind !== "web") return fail(409, "telegram_group");
         if (!canInvite(g.role)) return fail(403, "not_inviter");
         const data = await c.parse(startJamRequest);
         if (!data) return fail(400, "bad_request");
-        groups.startJam(g.id, c.user.id, data.hours * HOUR_MS);
+        const made = groups.startJam(g.id, c.user.id, data.hours === null ? null : data.hours * HOUR_MS, cleanJamName(data.name ?? ""));
+        if (made === "limit") return fail(409, "too_many_jams");
         services.bus.emit({ groupId: g.id });
         return view(c, g);
       }),
+    },
+    "/api/groups/:group/jams/:ref": {
       DELETE: member((c, g) => {
-        const jam = groups.jam(g.id);
+        const jam = jamOf(c, g);
         if (!jam) return fail(404, "not_found");
         if (!canManage(g.role) && jam.startedBy !== c.user.id) return fail(403, "not_admin");
-        groups.endJam(g.id);
+        groups.endJam(g.id, jam.ref);
         services.bus.emit({ groupId: g.id });
         return view(c, g);
       }),
@@ -237,10 +242,10 @@ export function groupRoutes(api: Api): Routes {
     // the invite in the Mini App (the site's page without a Main Mini App). Only what the card
     // already shows goes to Telegram: the group's name, the link and when it ends. Only those who
     // may invite.
-    "/api/groups/:group/jam/share": {
+    "/api/groups/:group/jams/:ref/share": {
       POST: member(async (c, g) => {
         if (!canInvite(g.role)) return fail(403, "not_inviter"); // they aren't shown the link either
-        const jam = groups.jam(g.id);
+        const jam = jamOf(c, g);
         if (!opts.prepareMessage || !jam) return fail(404, "not_found");
         const telegramUserId = telegramUserOf(services, c.user.id);
         if (telegramUserId === null) return fail(409, "no_telegram");
@@ -256,7 +261,7 @@ export function groupRoutes(api: Api): Routes {
           id: sharedResultId(), // not a drink to log (bot/inline.ts)
           title: S.jam_share.title.replace("{group}", group), // plain text, not HTML
           input_message_content: {
-            message_text: fmt(S.jam_share.text, { group, until: dateTime(jam.expiresAt) }),
+            message_text: jam.expiresAt === null ? fmt(S.jam_share.text_open, { group }) : fmt(S.jam_share.text, { group, until: dateTime(jam.expiresAt) }),
             parse_mode: "HTML",
             link_preview_options: { url: site, prefer_large_media: true },
           },

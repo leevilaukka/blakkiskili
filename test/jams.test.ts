@@ -1,9 +1,9 @@
-// Jams: a web group's join link of the evening, made and shown by its owner, admins and inviters,
+// Jams: a web group's join links, made and shown by its owner, admins and inviters,
 // with a preview. Joining always needs an account.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { DAY_MS, HOUR_MS } from "../src/lib/units.ts";
-import { JAM_MAX_MS, MAX_WEB_GROUP_MEMBERS } from "../src/services/groups.ts";
+import { JAM_MAX_MS, MAX_JAMS_PER_GROUP, MAX_WEB_GROUP_MEMBERS } from "../src/services/groups.ts";
 import type { GroupView, JamPreview } from "../shared/api.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
@@ -32,43 +32,90 @@ function world() {
     if (method !== "GET") Object.assign(headers, { origin: ORIGIN, "x-kili": "1" });
     return app(new Request(`${ORIGIN}${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) }), opts.ip);
   };
-  const start = async (p: { id: string }, hours = 8) => (await (await call("POST", `/api/groups/${group.id}/jam`, { cookie: cookieOf(p), body: { hours } })).json()) as GroupView;
-  return { ...w, alice, bob, carol, group, call, cookieOf, start };
+  const start = async (p: { id: string }, hours: number | null = 8, name?: string) => {
+    const view = (await (await call("POST", `/api/groups/${group.id}/jams`, { cookie: cookieOf(p), body: { hours, name } })).json()) as GroupView;
+    return view.jams[0]!; // the newest first
+  };
+  const jamsFor = async (p: { id: string }) => ((await (await call("GET", `/api/groups/${group.id}`, { cookie: cookieOf(p) })).json()) as GroupView).jams;
+  return { ...w, alice, bob, carol, group, call, cookieOf, start, jamsFor };
 }
 
 describe("jams", () => {
-  test("an inviter starts one; those who may invite see the same link; starting again keeps it", async () => {
+  test("an inviter starts one; those who may invite see the same link, others don't", async () => {
     const w = world();
     const byBob = await w.start(w.bob);
-    expect(byBob.jam).toMatchObject({ startedBy: "bob", canEnd: true, expiresAt: w.clock.now + 8 * HOUR_MS });
-    const forAlice = (await (await w.call("GET", `/api/groups/${w.group.id}`, { cookie: w.cookieOf(w.alice) })).json()) as GroupView;
-    expect(forAlice.jam?.code).toBe(byBob.jam!.code);
-    expect(forAlice.jam?.canEnd).toBe(true); // the owner
-    const again = await w.start(w.alice, 2);
-    expect(again.jam?.code).toBe(byBob.jam!.code);
+    expect(byBob).toMatchObject({ startedBy: "bob", name: null, canEnd: true, expiresAt: w.clock.now + 8 * HOUR_MS });
+    expect(await w.jamsFor(w.alice)).toEqual([byBob]); // the owner may end it too
     // A plain member can't start one, and isn't shown the link to pass on.
     const dave = w.services.accounts.register(tg(4), { name: "dave", weight: 80, height: 180, gender: "mies" }).profile;
-    w.services.groups.joinJam(byBob.jam!.code, dave.id);
-    expect((await w.call("POST", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(dave), body: { hours: 1 } })).status).toBe(403);
+    w.services.groups.joinJam(byBob.code, dave.id);
+    expect((await w.call("POST", `/api/groups/${w.group.id}/jams`, { cookie: w.cookieOf(dave), body: { hours: 1 } })).status).toBe(403);
     const forDave = (await (await w.call("GET", `/api/groups/${w.group.id}`, { cookie: w.cookieOf(dave) })).json()) as GroupView;
-    expect(forDave).toMatchObject({ jam: null, canInvite: false });
-    expect(JSON.stringify(forDave)).not.toContain(byBob.jam!.code);
+    expect(forDave).toMatchObject({ jams: [], canInvite: false });
+    expect(JSON.stringify(forDave)).not.toContain(byBob.code);
     // Outsiders can't start or see it.
-    expect((await w.call("POST", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.carol), body: { hours: 1 } })).status).toBe(404);
-    // The code is stored hashed and encrypted, not as is.
-    const row = w.db.query("SELECT * FROM group_jams").get() as Record<string, string>;
-    expect(JSON.stringify(row)).not.toContain(byBob.jam!.code);
+    expect((await w.call("POST", `/api/groups/${w.group.id}/jams`, { cookie: w.cookieOf(w.carol), body: { hours: 1 } })).status).toBe(404);
   });
 
-  test("duration is held to half an hour … a week", async () => {
+  test("several at once, told apart by name; ending one leaves the others", async () => {
     const w = world();
-    expect((await w.start(w.alice, 1000)).jam?.expiresAt).toBe(w.clock.now + JAM_MAX_MS);
-    expect((await w.call("POST", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.alice), body: { hours: -1 } })).status).toBe(400);
+    const door = await w.start(w.bob, 8, "  Saunan\n ovi ");
+    const map = await w.start(w.alice, null, "Kartta");
+    expect(door.name).toBe("Saunan ovi");
+    expect((await w.jamsFor(w.bob)).map((j) => [j.name, j.canEnd])).toEqual([["Kartta", false], ["Saunan ovi", true]]); // the newest first
+    // The codes and names are stored encrypted, not as they are.
+    const rows = JSON.stringify(w.db.query("SELECT * FROM group_jams").all());
+    for (const secret of [door.code, map.code, "Kartta", "Saunan"]) expect(rows).not.toContain(secret);
+    // The name is only for those who may invite.
+    const preview = await (await w.call("POST", "/api/jam/preview", { body: { code: map.code } })).text();
+    expect(preview).not.toContain("Kartta");
+    // Bob is no admin: only his own.
+    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jams/${map.ref}`, { cookie: w.cookieOf(w.bob) })).status).toBe(403);
+    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jams/${door.ref}`, { cookie: w.cookieOf(w.bob) })).status).toBe(200);
+    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jams/${door.ref}`, { cookie: w.cookieOf(w.bob) })).status).toBe(404);
+    expect(w.services.groups.joinJam(door.code, w.carol.id)).toEqual({ ok: false, reason: "invalid" });
+    expect(w.services.groups.joinJam(map.code, w.carol.id).ok).toBe(true);
+    // Another group's owner can't end it through their own group.
+    const other = w.services.groups.createWeb(w.carol.id, "Toinen");
+    if (other === "limit") throw new Error("limit");
+    expect((await w.call("DELETE", `/api/groups/${other.id}/jams/${map.ref}`, { cookie: w.cookieOf(w.carol) })).status).toBe(404);
+    expect((await w.jamsFor(w.alice)).length).toBe(1);
+  });
+
+  test("a group has a limit of them", async () => {
+    const w = world();
+    for (let i = 0; i < MAX_JAMS_PER_GROUP; i++) await w.start(w.alice, 1);
+    const post = () => w.call("POST", `/api/groups/${w.group.id}/jams`, { cookie: w.cookieOf(w.alice), body: { hours: 1 } });
+    const res = await post();
+    expect([res.status, await res.json()]).toEqual([409, { error: "too_many_jams" }]);
+    w.clock.now += 2 * HOUR_MS; // ended ones don't count
+    expect((await post()).status).toBe(200);
+  });
+
+  test("one without an end works until it is ended, or its starter's account is gone", async () => {
+    const w = world();
+    const jam = await w.start(w.bob, null);
+    expect(jam.expiresAt).toBeNull();
+    w.clock.now += 3 * 366 * DAY_MS;
+    w.services.groups.prune();
+    expect(w.services.groups.jamByCode(jam.code)?.expiresAt).toBeNull();
+    expect(w.services.groups.joinJam(jam.code, w.carol.id).ok).toBe(true);
+    w.services.accounts.delete(w.bob.id);
+    expect(w.services.groups.jams(w.group.id)).toEqual([]);
+    expect(w.services.groups.jamByCode(jam.code)).toBeNull();
+  });
+
+  test("duration is held to half an hour … a year", async () => {
+    const w = world();
+    expect((await w.start(w.alice, 100_000)).expiresAt).toBe(w.clock.now + JAM_MAX_MS);
+    expect((await w.call("POST", `/api/groups/${w.group.id}/jams`, { cookie: w.cookieOf(w.alice), body: { hours: -1 } })).status).toBe(400);
+    // Without an end only when asked for: leaving it out isn't.
+    expect((await w.call("POST", `/api/groups/${w.group.id}/jams`, { cookie: w.cookieOf(w.alice), body: {} })).status).toBe(400);
   });
 
   test("preview, then a signed-in person joins", async () => {
     const w = world();
-    const code = (await w.start(w.bob)).jam!.code;
+    const code = (await w.start(w.bob)).code;
     const preview = (await (await w.call("POST", "/api/jam/preview", { body: { code } })).json()) as JamPreview;
     expect(preview).toEqual({ groupName: "Saunailta", startedBy: "bob", memberCount: 2, expiresAt: w.clock.now + 8 * HOUR_MS, member: false, groupId: null });
     expect(((await (await w.call("POST", "/api/jam/preview", { body: { code }, cookie: w.cookieOf(w.bob) })).json()) as JamPreview).member).toBe(true);
@@ -89,21 +136,21 @@ describe("jams", () => {
 
   test("ended, expired or full: no joining; members who joined stay; no guest joining at all", async () => {
     const w = world();
-    const code = (await w.start(w.bob)).jam!.code;
+    const { code, ref } = await w.start(w.bob);
     await w.call("POST", "/api/jam/join", { body: { code }, cookie: w.cookieOf(w.carol) });
     // Only the starter, the owner or an admin ends it.
-    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.carol) })).status).toBe(403);
-    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jam`, { cookie: w.cookieOf(w.alice) })).status).toBe(200);
+    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jams/${ref}`, { cookie: w.cookieOf(w.carol) })).status).toBe(403);
+    expect((await w.call("DELETE", `/api/groups/${w.group.id}/jams/${ref}`, { cookie: w.cookieOf(w.alice) })).status).toBe(200);
     expect(w.services.groups.isMemberOf(w.carol.id, w.group.id)).toBe(true);
     const dave = w.services.accounts.register(tg(4), { name: "dave", weight: 80, height: 180, gender: "mies" }).profile;
     expect((await w.call("POST", "/api/jam/join", { body: { code }, cookie: w.cookieOf(dave) })).status).toBe(404);
 
-    const code2 = (await w.start(w.alice, 1)).jam!.code;
+    const code2 = (await w.start(w.alice, 1)).code;
     w.clock.now += 2 * HOUR_MS;
     expect((await w.call("POST", "/api/jam/preview", { body: { code: code2 } })).status).toBe(404);
     expect((await w.call("POST", "/api/jam/join", { body: { code: code2 }, cookie: w.cookieOf(dave) })).status).toBe(404);
 
-    const code3 = (await w.start(w.alice, 1)).jam!.code;
+    const code3 = (await w.start(w.alice, 1)).code;
     for (let i = (w.db.query("SELECT count(*) AS n FROM group_members WHERE group_id = ?").get(w.group.id) as { n: number }).n; i < MAX_WEB_GROUP_MEMBERS; i++) {
       w.services.groups.joinJam(code3, w.services.accounts.register(tg(100 + i), { name: `m${i}`, weight: 70, height: 170, gender: "mies" }).profile.id);
     }
@@ -113,17 +160,17 @@ describe("jams", () => {
     expect((await w.call("POST", "/api/jam/guest", { body: { code: code3, name: "x", weight: 70, height: 170, gender: "mies", acceptTerms: true } })).status).toBe(404);
   });
 
-  test("the starter leaving, or losing the right to invite, ends their jam; prune clears expired ones", async () => {
+  test("the starter leaving, or losing the right to invite, ends their jams; prune clears expired ones", async () => {
     const w = world();
     await w.start(w.bob);
     w.services.groups.setRole(w.group.id, w.bob.id, "admin"); // still may invite
-    expect(w.services.groups.jam(w.group.id)).not.toBeNull();
+    expect(w.services.groups.jams(w.group.id)).toHaveLength(1);
     w.services.groups.setRole(w.group.id, w.bob.id, "member");
-    expect(w.services.groups.jam(w.group.id)).toBeNull();
+    expect(w.services.groups.jams(w.group.id)).toEqual([]);
     w.services.groups.setRole(w.group.id, w.bob.id, "inviter");
     await w.start(w.bob);
     w.services.groups.leaveGroup(w.bob.id, w.group.id);
-    expect(w.services.groups.jam(w.group.id)).toBeNull();
+    expect(w.services.groups.jams(w.group.id)).toEqual([]);
     await w.start(w.alice, 1);
     w.clock.now += DAY_MS;
     w.services.groups.prune();

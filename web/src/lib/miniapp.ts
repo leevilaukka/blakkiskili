@@ -89,7 +89,7 @@ export function supports(min: string): boolean {
 /** Telegram's dialog for prepared messages (Bot API 8.0); only in the Mini App. */
 export const canSendPrepared = () => active && supports("8.0");
 
-/** Opens Telegram's dialog for sending a message the bot prepared (POST …/jam/share, …/chart/share) to a chat the person picks. */
+/** Opens Telegram's dialog for sending a message the bot prepared (POST …/jams/:ref/share, …/chart/share) to a chat the person picks. */
 export function sendPreparedMessage(id: string) {
   postEvent("web_app_send_prepared_message", { id });
 }

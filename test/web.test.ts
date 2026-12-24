@@ -219,11 +219,11 @@ describe("API: sharing a pikakutsu from the Mini App", () => {
     });
     const cookie = telegramCookie(alice.id, 1);
     const group = (await (await call("POST", "/api/groups", { cookie, body: { name: "Sauna & co" } })).json()) as { id: string };
-    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie })).status).toBe(404); // no jam yet
-    const started = (await (await call("POST", `/api/groups/${group.id}/jam`, { cookie, body: { hours: 3 } })).json()) as { jam: { code: string } };
-    const code = started.jam.code;
+    expect((await call("POST", `/api/groups/${group.id}/jams/${"0".repeat(16)}/share`, { cookie })).status).toBe(404); // no such jam
+    const started = (await (await call("POST", `/api/groups/${group.id}/jams`, { cookie, body: { hours: 3 } })).json()) as { jams: { code: string; ref: string }[] };
+    const { code, ref } = started.jams[0]!;
 
-    const res = await call("POST", `/api/groups/${group.id}/jam/share`, { cookie });
+    const res = await call("POST", `/api/groups/${group.id}/jams/${ref}/share`, { cookie });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: "prep-1" });
     const { user, result } = prepared[0]!;
@@ -235,10 +235,10 @@ describe("API: sharing a pikakutsu from the Mini App", () => {
     expect(result.reply_markup.inline_keyboard).toEqual([[{ text: "Liity ryhmään", url: `https://t.me/kili_bot?startapp=j_${code}` }]]);
 
     // Not a member: as for a group that doesn't exist.
-    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(404);
+    expect((await call("POST", `/api/groups/${group.id}/jams/${ref}/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(404);
     // A member who may not invite: they aren't shown the link, so they can't share it either.
     expect((await call("POST", "/api/jam/join", { cookie: telegramCookie(bob.id, 2), body: { code } })).status).toBe(200);
-    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(403);
+    expect((await call("POST", `/api/groups/${group.id}/jams/${ref}/share`, { cookie: telegramCookie(bob.id, 2) })).status).toBe(403);
     expect(prepared).toHaveLength(1);
   });
 
@@ -247,8 +247,8 @@ describe("API: sharing a pikakutsu from the Mini App", () => {
     const { call, alice, telegramCookie } = world({ prepareMessage: async (_u, result) => (prepared.push(result), "prep-2") });
     const cookie = telegramCookie(alice.id, 1);
     const group = (await (await call("POST", "/api/groups", { cookie, body: { name: "Mökki" } })).json()) as { id: string };
-    const code = ((await (await call("POST", `/api/groups/${group.id}/jam`, { cookie, body: { hours: 3 } })).json()) as { jam: { code: string } }).jam.code;
-    expect((await call("POST", `/api/groups/${group.id}/jam/share`, { cookie })).status).toBe(200);
+    const { code, ref } = ((await (await call("POST", `/api/groups/${group.id}/jams`, { cookie, body: { hours: null } })).json()) as { jams: { code: string; ref: string }[] }).jams[0]!;
+    expect((await call("POST", `/api/groups/${group.id}/jams/${ref}/share`, { cookie })).status).toBe(200);
     expect(prepared[0].reply_markup.inline_keyboard[0][0].url).toBe(`${ORIGIN}/liity/${code}`);
   });
 });

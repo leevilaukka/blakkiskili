@@ -692,6 +692,26 @@ const MIGRATIONS: Migration[] = [
   `,
 
   /* 43: the account's name apart from its logins' */ splitNames,
+
+  /* 44: several pikakutsus per group, with names, also without an end */ `
+  -- A group may have several join links at once (one for each poster or event map, say), told apart
+  -- by an optional name only those who may invite see. A NULL expires_at never ends by itself, so a
+  -- link now goes with its starter's account (it used to stay, for a week at most).
+  CREATE TABLE group_jams_new (
+    code_hash  TEXT PRIMARY KEY,                 -- Crypto.webTokenKey
+    group_id   TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    code_enc   TEXT NOT NULL,                    -- AES-GCM, for showing the link to those who may invite
+    name_enc   TEXT,                             -- AES-GCM
+    started_by TEXT REFERENCES users(id) ON DELETE CASCADE,
+    started_at INTEGER NOT NULL,                 -- epoch ms
+    expires_at INTEGER                           -- epoch ms, NULL = until ended
+  ) STRICT;
+  INSERT INTO group_jams_new (code_hash, group_id, code_enc, started_by, started_at, expires_at)
+    SELECT code_hash, group_id, code_enc, started_by, started_at, expires_at FROM group_jams;
+  DROP TABLE group_jams;
+  ALTER TABLE group_jams_new RENAME TO group_jams;
+  CREATE INDEX group_jams_group ON group_jams (group_id);
+  `,
 ];
 
 /**

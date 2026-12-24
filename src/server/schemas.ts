@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type LogDrinkRequest, type ScreenPresence, type YearReviewEvent } from "../../shared/api.ts";
+import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type LogDrinkRequest, type ScreenPresence, type StartJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -46,7 +46,8 @@ export const screenOpenRequest = z.object({ token: z.string().max(200) });
 export const loginLinkRequest = z.object({ token: z.string().max(200) });
 export const screenPresenceRequest = z.object({ screen: oneOf<ScreenPresence>(SCREEN_PRESENCES) });
 export const memberRoleRequest = z.object({ role: oneOf<AssignableRole>(ASSIGNABLE_ROLES) });
-export const startJamRequest = z.object({ hours: z.number().positive() });
+/** `hours` null: until someone ends it. */
+export const startJamRequest = z.object({ hours: z.number().positive().nullable(), name: z.string().max(200).optional() }) satisfies z.ZodType<StartJamRequest>;
 export const confirmRequest = z.object({ confirm: z.literal(true) });
 export const trustAdderRequest = z.object({ trusted: z.boolean() });
 export const unsubscribeRequest = z.object({ endpoint: z.string().max(2000) });

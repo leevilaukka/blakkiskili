@@ -7,6 +7,7 @@
 import type { Locale } from "../../shared/api.ts";
 import { escapeAttribute, TIME_ZONE } from "../lib/format.ts";
 import { svgToPng } from "../lib/render.ts";
+import { DAY_MS } from "../lib/units.ts";
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
@@ -70,6 +71,7 @@ const CARD_TEXTS = {
     invites: (name: string) => `${name} kutsuu sinut ryhmään`,
     members: (n: number) => `${n} ${n === 1 ? "jäsen" : "jäsentä"}`,
     until: (when: string) => `voimassa ${when} asti`,
+    open: "voimassa toistaiseksi",
     intl: "fi-FI",
   },
   en: {
@@ -79,6 +81,7 @@ const CARD_TEXTS = {
     invites: (name: string) => `${name} invites you to join`,
     members: (n: number) => `${n} ${n === 1 ? "member" : "members"}`,
     until: (when: string) => `valid until ${when}`,
+    open: "no end date",
     intl: "en-GB",
   },
   sv: {
@@ -88,6 +91,7 @@ const CARD_TEXTS = {
     invites: (name: string) => `${name} bjuder in dig till gruppen`,
     members: (n: number) => `${n} ${n === 1 ? "medlem" : "medlemmar"}`,
     until: (when: string) => `giltig till ${when}`,
+    open: "gäller tills vidare",
     intl: "sv-FI",
   },
 } satisfies Record<Locale, unknown>;
@@ -95,12 +99,20 @@ const CARD_TEXTS = {
 /** The card's words in `locale`, also for the page's own preview tags (api/og.ts). */
 export const cardTexts = (locale: Locale) => CARD_TEXTS[locale];
 
-const untilFormats = new Map<Locale, Intl.DateTimeFormat>();
-/** "la 23.00" / "Sat 23:00" / "lör 23.00": a pikakutsu's end, in Finnish time. */
-export function untilTime(at: number, locale: Locale): string {
-  let f = untilFormats.get(locale);
-  if (!f) untilFormats.set(locale, (f = new Intl.DateTimeFormat(CARD_TEXTS[locale].intl, { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE })));
-  return f.format(at);
+const untilFormats = new Map<string, Intl.DateTimeFormat>();
+/**
+ * "voimassa la 23.00 asti" / "valid until Sat 23:00" / "giltig till lör 23.00": a pikakutsu's end, in
+ * Finnish time; with the date when the weekday alone could mean another week, and without an end
+ * "voimassa toistaiseksi".
+ */
+export function untilText(at: number | null, locale: Locale, now: number): string {
+  const t = CARD_TEXTS[locale];
+  if (at === null) return t.open;
+  const far = at - now > 6 * DAY_MS;
+  const key = `${locale}:${far}`;
+  let f = untilFormats.get(key);
+  if (!f) untilFormats.set(key, (f = new Intl.DateTimeFormat(t.intl, { weekday: "short", ...(far && { day: "numeric", month: "numeric" }), hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE })));
+  return t.until(f.format(at));
 }
 
 /** The site's own card (every link without a card of its own). */
@@ -121,7 +133,8 @@ export interface InviteCard {
   groupName: string;
   inviter: string;
   memberCount: number;
-  expiresAt: number;
+  /** From untilText(). */
+  until: string;
 }
 
 export function inviteCardSvg(c: InviteCard, f: CardFrame, locale: Locale = "fi"): string {
@@ -140,7 +153,7 @@ export function inviteCardSvg(c: InviteCard, f: CardFrame, locale: Locale = "fi"
     ${name.map((l, i) => `<tspan x="${X}" y="${Math.round(nameY + i * size * 1.1)}">${xml(l)}</tspan>`).join("")}
   </text>
   <text x="${X}" y="${Math.round(nameY + (name.length - 1) * size * 1.1 + 64)}" font-size="28" fill="${INK_SOFT}">${xml(
-    `${t.members(c.memberCount)} · ${t.until(untilTime(c.expiresAt, locale))}`,
+    `${t.members(c.memberCount)} · ${c.until}`,
   )}</text>`,
     f,
   );

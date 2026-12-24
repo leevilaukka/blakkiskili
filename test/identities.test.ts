@@ -196,6 +196,23 @@ describe("migration 29: staying off screens", () => {
   });
 });
 
+describe("migration 44: several pikakutsus per group", () => {
+  test("keeps the links that were going, then allows more per group and ones without an end", () => {
+    const db = new Database(":memory:", { strict: true });
+    db.run("PRAGMA foreign_keys = ON");
+    const crypto = createCrypto(TEST_SECRET);
+    migrate(db, { to: 43, crypto });
+    db.run("INSERT INTO groups (id, created_at, name_enc, kind) VALUES ('g', 1, 'n', 'web')");
+    db.run("INSERT INTO group_jams (group_id, code_hash, code_enc, started_by, started_at, expires_at) VALUES ('g', 'c', 'e', NULL, 1, 9)");
+    migrate(db, { crypto });
+    expect(db.query("SELECT * FROM group_jams").all()).toEqual([{ code_hash: "c", group_id: "g", code_enc: "e", name_enc: null, started_by: null, started_at: 1, expires_at: 9 }]);
+    db.run("INSERT INTO group_jams (group_id, code_hash, code_enc, started_at) VALUES ('g', 'd', 'e', 2)");
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    db.run("DELETE FROM groups WHERE id = 'g'");
+    expect(db.query("SELECT count(*) AS n FROM group_jams").get()).toEqual({ n: 0 });
+  });
+});
+
 describe("migration 25: Discord servers as groups", () => {
   test("the groups table is rebuilt without losing what refers to it, and foreign keys still hold", () => {
     const db = new Database(":memory:", { strict: true });

@@ -16,14 +16,20 @@ export const decimal1 = (v: number) => fixed(1).format(v);
 
 export const clock = (ms: number) => new Date(ms).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
 
-/** "tänään 21:30", "huomenna 02:10" or "ma 21:30" (in English "today 21:30", "Mon 21:30"). */
+/** "tänään 21:30", "huomenna 02:10" or "ma 21:30" (in English "today 21:30", "Mon 21:30"); a week or more ahead with the date, "ma 4.1. 21:30". */
 export function dayClock(ms: number, now: number): string {
   const a = new Date(ms);
   const b = new Date(now);
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((midnight(a) - midnight(b)) / 86_400_000);
   const day =
-    days === 0 ? T.common.today : days === 1 ? T.common.tomorrow : days === -1 ? T.common.yesterday : a.toLocaleDateString(intlLocale(), { weekday: "short" });
+    days === 0
+      ? T.common.today
+      : days === 1
+        ? T.common.tomorrow
+        : days === -1
+          ? T.common.yesterday
+          : a.toLocaleDateString(intlLocale(), { weekday: "short", ...(days > 6 && { day: "numeric", month: "numeric" }) });
   return `${day} ${clock(ms)}`;
 }
 

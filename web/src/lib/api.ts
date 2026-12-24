@@ -25,6 +25,7 @@ import type {
   LocalImportRequest,
   ObservationRequest,
   YearReviewEvent,
+  StartJamRequest,
 } from "#shared/api.ts";
 import type { CallArgs, CallResult, EndpointKey, Endpoints } from "#shared/endpoints.ts";
 import { localApi } from "./local/backend.ts";
@@ -200,14 +201,14 @@ const server = {
   deleteGroup: (id: string) => call("DELETE /api/groups/:id", { params: { id } }),
   removeMember: (id: string, ref: string) => call("DELETE /api/groups/:id/members/:ref", { params: { id, ref } }),
   setMemberRole: (id: string, ref: string, role: AssignableRole) => call("PATCH /api/groups/:id/members/:ref", { params: { id, ref }, body: { role } }),
-  startJam: (id: string, hours: number) => call("POST /api/groups/:id/jam", { params: { id }, body: { hours } }),
-  endJam: (id: string) => call("DELETE /api/groups/:id/jam", { params: { id } }),
+  startJam: (id: string, body: StartJamRequest) => call("POST /api/groups/:id/jams", { params: { id }, body }),
+  endJam: (id: string, ref: string) => call("DELETE /api/groups/:id/jams/:ref", { params: { id, ref } }),
   jamPreview: (code: string) => call("POST /api/jam/preview", { body: { code } }),
   jamJoin: (code: string) => call("POST /api/jam/join", { body: { code } }),
   createInvite: (id: string) => call("POST /api/groups/:id/invite", { params: { id } }),
   revokeInvite: (id: string) => call("DELETE /api/groups/:id/invite", { params: { id } }),
   /** The bot prepares the jam's invite as a Telegram message (the Mini App's "Jaa Telegramiin"). */
-  prepareJamShare: (id: string) => call("POST /api/groups/:id/jam/share", { params: { id } }),
+  prepareJamShare: (id: string, ref: string) => call("POST /api/groups/:id/jams/:ref/share", { params: { id, ref } }),
   /** The bot prepares a chart (`…/chart/share`) as a Telegram photo message (the Mini App's "Jaa kuvana"). */
   prepareChartShare: (path: string) => request<{ id: string }>("POST", path),
   /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/download.ts). */
