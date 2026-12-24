@@ -4,7 +4,7 @@
 import type { Locale } from "#shared/api.ts";
 
 /** The switches of the cast menu, in its order, as they are until someone picks. */
-export const LOOK = { large: false, qr: false, hideNames: false, oledSaver: true };
+export const LOOK = { large: false, qr: false, hideNames: false, sounds: false, oledSaver: true };
 export type CastLook = typeof LOOK;
 export const LOOK_KEYS = Object.keys(LOOK) as (keyof CastLook)[];
 

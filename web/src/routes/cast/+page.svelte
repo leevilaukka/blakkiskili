@@ -17,6 +17,7 @@
   import NoteText from "#lib/components/NoteText.svelte";
   import QrCode from "#lib/components/QrCode.svelte";
   import { clock } from "#lib/format.ts";
+  import { ScreenSound } from "#lib/screensound.ts";
   import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
 
@@ -47,6 +48,14 @@
     newYear.stop();
     eventClock.stop();
   });
+  /** Off unless the sender turned them on (look.sounds). */
+  const sound = new ScreenSound();
+  $effect(() => sound.set(look.sounds));
+  $effect(() => {
+    if (view) sound.update(view.members);
+  });
+  $effect(() => sound.count(newYear.now, eventClock.now));
+  $effect(() => () => sound.close());
   /** Something counts down in the heading's corner. */
   const corner = $derived(newYear.now?.phase === "soon" || !!eventClock.now);
   let status = $state<WatchStatus | "waiting" | "ended" | "failed">("waiting");
@@ -91,6 +100,7 @@
       clearTimeout(closing);
       shown = token;
       view = null;
+      sound.forget();
       soberSince = undefined;
       status = "waiting";
       stopWatching = watchScreen(token, {

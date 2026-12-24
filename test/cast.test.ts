@@ -81,7 +81,7 @@ describe("the cast menu's choices", () => {
   });
 
   test("are read back as saved, and broken storage is the defaults", () => {
-    const look = { large: true, qr: true, hideNames: true, oledSaver: false };
+    const look = { large: true, qr: true, hideNames: true, sounds: true, oledSaver: false };
     expect(parseChoices(JSON.stringify({ ...look, locale: "sv" }))).toEqual({ look, locale: "sv" });
     for (const raw of [null, "", "{", "null", "7"]) expect(parseChoices(raw)).toEqual({ look: LOOK, locale: undefined });
   });

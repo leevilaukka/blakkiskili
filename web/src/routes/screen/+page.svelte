@@ -24,6 +24,7 @@
   import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import EventClosing from "#lib/components/EventClosing.svelte";
   import NewYear from "#lib/components/NewYear.svelte";
+  import { ScreenSound } from "#lib/screensound.ts";
   import { EventClock } from "#lib/countdown.svelte.ts";
   import ScreenCountdown from "#lib/components/ScreenCountdown.svelte";
   import { NewYearClock } from "#lib/newyear.svelte.ts";
@@ -51,6 +52,33 @@
     newYear.stop();
     eventClock.stop();
   });
+  // Sound effects (#lib/screensound.ts), off until turned on here (kept in this browser) or in the embed link.
+  const sound = new ScreenSound();
+  let soundOn = $state(false);
+  /** On, but the browser waits for a tap or a key before it plays (after a reload). */
+  let soundBlocked = $state(false);
+  sound.onstate = () => (soundBlocked = sound.blocked);
+  function setSound(on: boolean) {
+    soundOn = on;
+    sound.set(on);
+    soundBlocked = sound.blocked;
+  }
+  function toggleSound() {
+    if (soundOn && soundBlocked) return sound.unlock();
+    setSound(!soundOn);
+    try {
+      localStorage.setItem("kili-screen-sound", soundOn ? "on" : "off");
+    } catch {}
+  }
+  /** Any tap or key will do for the browser; the button's own is toggleSound's. */
+  function allowSound(e: Event) {
+    if (soundBlocked && !(e.target instanceof Element && e.target.closest("[data-sound]"))) sound.unlock();
+  }
+  $effect(() => {
+    if (view) sound.update(view.members);
+  });
+  $effect(() => sound.count(newYear.now, eventClock.now));
+  $effect(() => () => sound.close());
   let status = $state<"loading" | "live" | "ended" | "reconnecting">("loading");
   let theme = $state<Theme>("auto");
   /** The group's picture failed to load (none, or its service unreachable): show the goat. */
@@ -129,6 +157,15 @@
   /** A mouse has moved in the last few seconds: while presenting, the header buttons show then. */
   let mouseSeen = $state(false);
   const cursorShown = $derived(mouseSeen && !mouseStopped);
+  /**
+   * A countdown and the header's buttons share the corner: the buttons are there while the mouse
+   * moves (or the keyboard is on them), the countdown otherwise. Without a mouse both stay.
+   */
+  const counting = $derived(newYear.now?.phase === "soon" || !!eventClock.now);
+  let hasMouse = $state(false);
+  let buttonsFocused = $state(false);
+  const sharing = $derived(counting && hasMouse && !embed);
+  const buttonsShown = $derived(sharing ? cursorShown || buttonsFocused || panelOpen : !presenting || cursorShown);
   let mouseTimer: ReturnType<typeof setTimeout> | undefined;
   function onMouse(e: PointerEvent) {
     if (e.pointerType !== "mouse") return;
@@ -154,7 +191,7 @@
   }
   let castOffered = $state(false);
   let copied = $state(false);
-  const opt = $state({ title: true, legend: true, board: false, scroll: false, qr: false, transparent: true, theme: "dark" as Theme });
+  const opt = $state({ title: true, legend: true, board: false, scroll: false, qr: false, sound: false, transparent: true, theme: "dark" as Theme });
   const embedUrl = $derived.by(() => {
     if (typeof location === "undefined") return "";
     const p = new URLSearchParams({ embed: "1" });
@@ -163,6 +200,7 @@
     if (opt.board) p.set("board", "1");
     if (opt.board && opt.scroll) p.set("scroll", "1");
     if (opt.qr) p.set("qr", "1");
+    if (opt.sound) p.set("sound", "1");
     if (opt.transparent) p.set("bg", "transparent");
     if (opt.theme !== "auto") p.set("theme", opt.theme);
     return `${location.origin}/screen?${p}${linkToken ? `#t=${linkToken}` : ""}`;
@@ -226,6 +264,7 @@
   /** The anonymity note, with the site's address put in as text. */
   const anonymous = $derived(around(T.screen.anonymous_html, "host"));
   const subtitle = "mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]";
+  const cornerFade = "transition-[opacity,visibility] duration-300 motion-reduce:transition-none";
   const headerButton = "btn flex-none border-transparent bg-white/14 text-white shadow-none hover:bg-white/22 text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
   const themeButton =
     "rounded-(--radius-control) border border-line bg-raised px-2.5 py-1 text-secondary aria-expanded:bg-surface-2 aria-expanded:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg";
@@ -250,6 +289,7 @@
   }
 
   onMount(() => {
+    hasMouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
     canCast().then((can) => (castOffered = can));
     const params = new URLSearchParams(location.search);
     embed = params.get("embed") === "1";
@@ -269,6 +309,9 @@
       autoScroll = !embed && localStorage.getItem("kili-screen-autoscroll") === "on";
     } catch {}
     if (params.has("scroll")) autoScroll = params.get("scroll") === "1";
+    try {
+      if (embed ? params.get("sound") === "1" : localStorage.getItem("kili-screen-sound") === "on") setSound(true);
+    } catch {}
     const fixed = params.get("theme");
     if (fixed === "dark" || fixed === "light") applyTheme(fixed, false);
 
@@ -384,6 +427,8 @@
   bind:innerHeight
   onpointermove={onMouse}
   onpointerdown={onMouse}
+  onpointerup={allowSound}
+  onkeydown={allowSound}
 />
 <svelte:document onfullscreenchange={onFullscreenChange} />
 
@@ -430,8 +475,9 @@
           </h1>
           <p class={[subtitle, bare ? "text-secondary" : "text-white/85"]}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
         </div>
-        {#if newYear.now?.phase === "soon" || eventClock.now}
-          <p class="m-0 ml-auto flex-none text-right leading-tight text-white/85 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]">
+        <div class={sharing ? "ml-auto grid flex-none items-start justify-items-end *:[grid-area:1/1]" : "contents"}>
+        {#if counting}
+          <p class={["m-0 ml-auto flex-none text-right leading-tight text-white/85 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]", cornerFade, sharing && buttonsShown && "opacity-0"]}>
             <ScreenCountdown newYear={newYear.now} event={eventClock.now} startsAt={view.startsAt} />
           </p>
         {/if}
@@ -441,9 +487,13 @@
           <!-- the fade: visibility flips at the end of a fade-out and at the start of a fade-in -->
           <div
             class={[
-              "flex flex-none flex-wrap justify-end gap-2 max-[40rem]:flex-initial max-[40rem]:justify-start transition-[opacity,visibility] duration-200 motion-reduce:transition-none",
-              presenting && !cursorShown && "invisible opacity-0",
+              "flex flex-none flex-wrap justify-end gap-2 max-[40rem]:flex-initial max-[40rem]:justify-start",
+              cornerFade,
+              // in a window the keyboard still finds them, which brings them back
+              !buttonsShown && (presenting ? "invisible opacity-0" : "opacity-0"),
             ]}
+            onfocusin={(e) => (buttonsFocused = e.target instanceof Element && e.target.matches(":focus-visible"))}
+            onfocusout={() => (buttonsFocused = false)}
           >
             {#if view.members.length > 1}
               <button class={headerButton} aria-expanded={showBoard} aria-controls="board" onclick={toggleBoard}>
@@ -467,6 +517,7 @@
             {/if}
           </div>
         {/if}
+        </div>
       </header>
     {/if}
 
@@ -546,6 +597,7 @@
           <label><input type="checkbox" switch bind:checked={opt.board} /> {T.screen.opt_board}</label>
           {#if opt.board}<label><input type="checkbox" switch bind:checked={opt.scroll} /> {T.screen.opt_scroll}</label>{/if}
           {#if view?.groupId}<label><input type="checkbox" switch bind:checked={opt.qr} /> {T.screen.opt_qr}</label>{/if}
+          <label><input type="checkbox" switch bind:checked={opt.sound} /> {T.screen.sound}</label>
           <label><input type="checkbox" switch bind:checked={opt.transparent} /> {T.screen.opt_transparent}</label>
           <label>{T.screen.colours}
             <select class="w-auto" bind:value={opt.theme}>
@@ -611,6 +663,11 @@
         {/if}
         {#if showBoard}
           <button class={themeButton} aria-pressed={autoScroll} onclick={toggleAutoScroll} title={T.screen.scroll_title}>{T.screen.scroll}</button>
+        {/if}
+        {#if view}
+          <button class={[themeButton, "flex items-center gap-1.5"]} data-sound aria-pressed={soundOn} onclick={toggleSound} title={T.screen.sound_title}>
+            <Icon name={soundOn && !soundBlocked ? "volume" : "volume-off"} /> {soundOn && soundBlocked ? T.screen.sound_blocked : T.screen.sound}
+          </button>
         {/if}
         <span class="flex gap-1" role="group" aria-label={T.screen.theme}>
           {#each [["auto", T.screen.auto], ["dark", T.screen.dark], ["light", T.screen.light]] as [value, label]}

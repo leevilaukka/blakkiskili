@@ -50,6 +50,9 @@ const fi = {
   obs: "OBS-upotus",
   scroll_title: "Vierittää tilannetta itsestään, kun siinä on enemmän rivejä kuin mahtuu.",
   scroll: "Vieritä",
+  sound: "Äänet",
+  sound_title: "Kilahdus, kun joku kirjaa juoman, ja äänet lähtölaskentoihin.",
+  sound_blocked: "Salli äänet napauttamalla",
   theme: "Teema",
 
   activity: {
@@ -111,6 +114,7 @@ const fi = {
       large: { title: "Iso teksti", text: "Nimet, lukemat ja kellonaika näkyvät kauemmas." },
       qr: { title: "QR-koodi", text: "Avaa puhelimella ryhmän sivun tai näytölle valitun pikakutsun." },
       hideNames: { title: "Piilota nimet", text: "Näytöllä näkyvät vain viivat ja lukemat." },
+      sounds: { title: "Äänet", text: "Kilahdus, kun joku kirjaa juoman, ja äänet lähtölaskentoihin." },
       oledSaver: { title: "OLED-suojaus", text: "Siirtää kuvaa hieman minuutin välein, ettei se pala kiinni näyttöön." },
     },
     change_failed: "Muutos ei mennyt näytölle: yhteys katkesi.",
@@ -168,6 +172,9 @@ const en: typeof fi = {
   obs: "OBS embed",
   scroll_title: "Scrolls the standings by themselves when there are more rows than fit.",
   scroll: "Scroll",
+  sound: "Sounds",
+  sound_title: "A clink when someone logs a drink, and sounds for countdowns.",
+  sound_blocked: "Tap to allow sounds",
   theme: "Theme",
 
   activity: {
@@ -229,6 +236,7 @@ const en: typeof fi = {
       large: { title: "Large text", text: "Names, figures and the time can be read from further away." },
       qr: { title: "QR code", text: "Opens the group's page, or the quick invite chosen for the screen, on a phone." },
       hideNames: { title: "Hide names", text: "The screen shows only the lines and figures." },
+      sounds: { title: "Sounds", text: "A clink when someone logs a drink, and sounds for countdowns." },
       oledSaver: { title: "OLED saver", text: "Moves the picture slightly every minute so it doesn't burn into the screen." },
     },
     change_failed: "The change didn't reach the screen: the connection was lost.",
@@ -286,6 +294,9 @@ const sv: typeof fi = {
   obs: "OBS-inbäddning",
   scroll_title: "Rullar läget av sig självt när det har fler rader än det får plats.",
   scroll: "Rulla",
+  sound: "Ljud",
+  sound_title: "Ett klirr när någon loggar en dryck, och ljud till nedräkningar.",
+  sound_blocked: "Tryck för att tillåta ljud",
   theme: "Tema",
 
   activity: {
@@ -347,6 +358,7 @@ const sv: typeof fi = {
       large: { title: "Stor text", text: "Namn, värden och klockslag syns på längre håll." },
       qr: { title: "QR-kod", text: "Öppnar gruppens sida, eller snabbinbjudan som valts för skärmen, på telefonen." },
       hideNames: { title: "Dölj namnen", text: "Skärmen visar bara linjerna och värdena." },
+      sounds: { title: "Ljud", text: "Ett klirr när någon loggar en dryck, och ljud till nedräkningar." },
       oledSaver: { title: "OLED-skydd", text: "Flyttar bilden lite varje minut så att den inte bränns in i skärmen." },
     },
     change_failed: "Ändringen nådde inte skärmen: anslutningen bröts.",
