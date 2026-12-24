@@ -4,7 +4,7 @@
 
 Please report it privately through GitHub: [Report a vulnerability](https://github.com/leevilaukka/blakkiskili/security/advisories/new). Don't open a public issue or pull request for it.
 
-Say what you found, how to reproduce it and what someone could do with it. Reports in Finnish, English or Swedish are all fine.
+Say what you found, how to reproduce it and what someone could do with it. Please write in Finnish or English.
 
 This is a hobby project: reports are handled as soon as possible, but there is no guaranteed response time and no bug bounty. Please give us a chance to fix the problem before you publish it.
 

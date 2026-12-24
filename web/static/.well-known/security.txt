@@ -2,5 +2,5 @@
 Contact: https://github.com/leevilaukka/blakkiskili/security/advisories/new
 Expires: 2027-12-01T00:00:00.000Z
 Policy: https://github.com/leevilaukka/blakkiskili/security/policy
-Preferred-Languages: fi, en, sv
+Preferred-Languages: fi, en
 Canonical: https://blakkiskili.party/.well-known/security.txt
