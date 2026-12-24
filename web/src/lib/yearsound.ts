@@ -10,7 +10,7 @@
  * as it does other web page sounds.
  */
 import type { DrinkKind, YearReview } from "#shared/api.ts";
-import { change, dayDate, holidayOf, persona, pie, PIZZA_KCAL, type PersonaId, type SlideId } from "#lib/year.ts";
+import { change, dayDate, holidayOf, pie, PIZZA_KCAL, type PersonaId, type SlideId } from "#lib/year.ts";
 
 const STORAGE_KEY = "kili-year-sound";
 const MASTER = 0.5;
@@ -111,8 +111,9 @@ export class YearSound {
    * The cues follow the card's numbers: the calendar plays the year, the drink types each have
    * their own sound, the latest drink's hour is struck as a clock strikes. A bigger number makes a
    * longer or fuller sound, never a more triumphant one: the review shouldn't cheer drinking on.
+   * A group's year comes as `asReview` makes it; `tune` is the drinker type's (or group type's) motif.
    */
-  card(slide: SlideId, review: YearReview, { index, back, still, quip }: { index: number; back: boolean; still: boolean; quip: boolean }) {
+  card(slide: SlideId, review: YearReview, { index, back, still, quip, tune }: { index: number; back: boolean; still: boolean; quip: boolean; tune: PersonaId }) {
     const t = this.now();
     if (t === null) return;
     const bus = this.newBus();
@@ -230,7 +231,7 @@ export class YearSound {
       }
       case "persona":
         this.drumroll(bus, t, 0.2);
-        this.motif(bus, at(220), persona(r).id, chord);
+        this.motif(bus, at(220), tune, chord);
         break;
       case "summary":
         this.fanfare(bus, at(100), chord);

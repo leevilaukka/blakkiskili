@@ -194,6 +194,8 @@ const server = {
   createGroup: (name: string) => call("POST /api/groups", { body: { name } }),
   joinGroup: (code: string) => call("POST /api/groups/join", { body: { code } }),
   group: (id: string) => call("GET /api/groups/:id", { params: { id } }),
+  /** The group's year review (routes/groups/[id]/year). */
+  groupYear: (id: string, year: number) => call("GET /api/groups/:id/year/:year", { params: { id, year } }),
   groupJoinPreview: (id: string) => call("GET /api/groups/:id/join", { params: { id } }),
   joinGroupHere: (id: string) => call("POST /api/groups/:id/join", { params: { id } }),
   renameGroup: (id: string, name: string) => call("PATCH /api/groups/:id", { params: { id }, body: { name } }),

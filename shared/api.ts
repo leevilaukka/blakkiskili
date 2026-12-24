@@ -268,6 +268,55 @@ export interface YearReview {
   previous: { standardDrinks: number; nights: number; toDate: boolean } | null;
 }
 
+/**
+ * A group's year (src/lib/groupyear.ts): its present members' drinks together, without names.
+ * Nights are noon to noon, and a drink belongs to its night's date.
+ */
+export interface GroupYear {
+  year: number;
+  /** Members who logged drinks. */
+  people: number;
+  drinks: number;
+  standardDrinks: number;
+  /** Litres of pure alcohol. */
+  alcoholLitres: number;
+  /** Nights on which anyone drank. */
+  nights: number;
+  /** The year's nights so far (all of them once it is over). */
+  days: number;
+  /** How many members drank on each night of the year, 1 January first (also those still ahead). */
+  perNight: number[];
+  /** Standard drinks in each month, January first. */
+  months: number[];
+  /** Nights by weekday, Monday first, each member's counted. */
+  weekdays: number[];
+  /** The night the most members drank on; null when no two ever did on the same one. */
+  sharedNight: { date: string; people: number; drinks: number } | null;
+  /** The night with the most alcohol, of those at least two members drank on. */
+  biggestNight: { date: string; drinks: number; standardDrinks: number } | null;
+  /** The latest drink of any night by the clock; what it was isn't told, as it could give away whose. */
+  latest: { date: string; time: string } | null;
+  /** Drinks by kind, most first, only kinds that were had. */
+  kinds: { kind: DrinkKind; count: number }[];
+  /** The drinks most members had, at most five, only those at least two did. */
+  top: { name: string; people: number; productId: string | null }[];
+  /** How many different drinks. */
+  distinct: number;
+  /** The same members the year before (to the same date while `year` is going); null when too few of them drank then. */
+  previous: { standardDrinks: number; people: number; toDate: boolean } | null;
+}
+
+/** GET /api/groups/:group/year/:year, for the group's members. */
+export interface GroupYearAnswer {
+  name: string | null;
+  year: number;
+  /** Years with enough members who drank for a review, newest first. */
+  years: number[];
+  /** Null when fewer than `minPeople` members logged drinks that year. */
+  review: GroupYear | null;
+  minPeople: number;
+}
+
 export interface Dashboard {
   now: number;
   me: Omit<Me, "admin" | "telegram" | "restrictions">;

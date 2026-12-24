@@ -6,10 +6,8 @@ export interface YearCardText {
   kicker: string;
   year: string;
   stats: { label: string; value: string }[];
-  topLabel: string;
-  top: string | null;
-  personaLabel: string;
-  persona: string;
+  /** Under the tiles, at most three. */
+  lines: { label: string; value: string }[];
   footer: string;
 }
 
@@ -113,17 +111,14 @@ export async function drawYearCard(t: YearCardText): Promise<Blob> {
     ctx.globalAlpha = 1;
   });
 
-  let y = tilesTop + 2 * (tileH + gap) + 80;
-  for (const [label, value] of [
-    [t.topLabel, t.top],
-    [t.personaLabel, t.persona],
-  ] as const) {
-    if (!value) continue;
+  const tight = t.lines.length > 2;
+  let y = tilesTop + 2 * (tileH + gap) + (tight ? 50 : 80);
+  for (const { label, value } of t.lines.slice(0, 3)) {
     ctx.globalAlpha = 0.75;
     fitText(ctx, label, pad, y, W - 2 * pad, 32, 500);
     ctx.globalAlpha = 1;
-    fitText(ctx, value, pad, y + 58, W - 2 * pad, 52);
-    y += 140;
+    fitText(ctx, value, pad, y + (tight ? 48 : 58), W - 2 * pad, tight ? 42 : 52);
+    y += tight ? 102 : 140;
   }
 
   ctx.globalAlpha = 0.7;

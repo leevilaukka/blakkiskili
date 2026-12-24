@@ -158,6 +158,25 @@ for (const p of [friend, ...extra]) services.groups.redeemInvite(join.code, p.id
 extra.forEach((p, i) => {
   for (const ago of [170 - i * 20, 110 - i * 15, 50 - i * 5]) services.drinks.add(p.id, findPreset(i % 2 ? "b50" : "w16")!.mg, "x", { at: now - ago * MINUTE_MS, kcal: 100 });
 });
+// Their year, for the group's year review (/groups/<id>/year): weekends, and everyone on Vappu eve
+{
+  let seed = 23;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const menu = (["b33a", "b50", "w16", "sid", "lonk"] as const).map((id) => findPreset(id)!);
+  [friend, ...extra].forEach((p, who) => {
+    for (let day = 3; day < 700; day += 1) {
+      const at = new Date(now - day * 24 * 60 * MINUTE_MS);
+      const vappu = at.getMonth() === 3 && at.getDate() === 30;
+      if (!vappu && random() > (at.getDay() === 5 || at.getDay() === 6 ? 0.35 : 0.03)) continue;
+      at.setHours(18 + Math.floor(random() * 4), Math.floor(random() * 60), 0, 0);
+      const count = 1 + Math.floor(random() * 5);
+      for (let i = 0; i < count; i++) {
+        const d = menu[Math.floor(random() * (2 + who))]!;
+        services.drinks.add(p.id, d.mg, d.name, { at: at.getTime() + i * 50 * MINUTE_MS, kcal: d.kcal });
+      }
+    }
+  });
+}
 services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
 services.groups.setRole(group.id, friend.id, "admin");
 services.groups.setRole(group.id, extra[0]!.id, "inviter");

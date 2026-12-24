@@ -31,7 +31,7 @@ const NAME_MAX = 40;
 /** From this hour until noon a drink isn't a night's latest. */
 const LATEST_ENDS = 8;
 
-interface LocalTime {
+export interface LocalTime {
   y: number;
   m: number;
   d: number;
@@ -42,7 +42,7 @@ interface LocalTime {
 let wallClock: Intl.DateTimeFormat | null = null;
 
 /** The wall-clock date and time in TIME_ZONE. */
-function local(ms: number): LocalTime {
+export function local(ms: number): LocalTime {
   wallClock ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: TIME_ZONE,
     year: "numeric",
@@ -61,14 +61,21 @@ function local(ms: number): LocalTime {
 export const yearOf = (ms: number): number => local(ms).y;
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const isoDate = (t: LocalTime) => `${t.y}-${pad(t.m)}-${pad(t.d)}`;
-const time = (t: LocalTime) => `${pad(t.h)}:${pad(t.min)}`;
+export const isoDate = (t: LocalTime) => `${t.y}-${pad(t.m)}-${pad(t.d)}`;
+export const time = (t: LocalTime) => `${pad(t.h)}:${pad(t.min)}`;
 /** Days since 1 January of the date's year (0 for 1 January). */
-const dayOfYear = (t: LocalTime) => Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / DAY_MS);
-const daysIn = (year: number) => Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY_MS);
-const dateOfDay = (year: number, day: number) => new Date(Date.UTC(year, 0, 1 + day)).toISOString().slice(0, 10);
+export const dayOfYear = (t: LocalTime) => Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / DAY_MS);
+export const daysIn = (year: number) => Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY_MS);
+export const dateOfDay = (year: number, day: number) => new Date(Date.UTC(year, 0, 1 + day)).toISOString().slice(0, 10);
 /** Monday 0 … Sunday 6. */
-const weekday = (t: LocalTime) => (new Date(Date.UTC(t.y, t.m - 1, t.d)).getUTCDay() + 6) % 7;
+export const weekday = (t: LocalTime) => (new Date(Date.UTC(t.y, t.m - 1, t.d)).getUTCDay() + 6) % 7;
+
+/**
+ * How late in its night: minutes from noon, so 01:00 is later than 23:00. A drink in the morning
+ * (from LATEST_ENDS on) is the next day's, not a night's latest (isLateDrink).
+ */
+export const minutesFromNoon = (t: LocalTime) => (t.h * 60 + t.min - 12 * 60 + 24 * 60) % (24 * 60);
+export const isLateDrink = (t: LocalTime) => t.h < LATEST_ENDS || t.h >= 12;
 
 /** Every preset's name in any language, and the old bot's shortcuts, to the name in `locale`. */
 function presetNames(locale: string): Map<string, string> {
@@ -94,6 +101,17 @@ function nameOf(description: string, presets: ReadonlyMap<string, string>): stri
   if (preset) return preset;
   const name = trimmed.replace(/\s*\(\d+(?:[.,]\d+)?\s*cl\)$/, "").trim() || trimmed;
   return [...name].length > NAME_MAX ? [...name].slice(0, NAME_MAX - 1).join("") + "…" : name;
+}
+
+/** `nameOf` for many drinks: each description's name is worked out once. */
+export function drinkNamer(locale: string): (description: string) => string {
+  const presets = presetNames(locale);
+  const known = new Map<string, string>();
+  return (description) => {
+    let name = known.get(description);
+    if (name === undefined) known.set(description, (name = nameOf(description, presets)));
+    return name;
+  };
 }
 
 /**
@@ -192,10 +210,8 @@ export function yearReview(
     counts.set(name, entry);
     const kind = kindKnown(d) ?? kindOf(d.description);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
-    // How late in its night: minutes from noon, so 01:00 is later than 23:00. A drink in the
-    // morning (from LATEST_ENDS on) is the next day's, not the night's latest.
-    const minutes = (t.h * 60 + t.min - 12 * 60 + 24 * 60) % (24 * 60);
-    if ((t.h < LATEST_ENDS || t.h >= 12) && (!latest || minutes > latest.minutes)) latest = { minutes, d };
+    const minutes = minutesFromNoon(t);
+    if (isLateDrink(t) && (!latest || minutes > latest.minutes)) latest = { minutes, d };
   }
 
   const yearNights = nights(drinks);

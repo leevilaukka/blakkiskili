@@ -360,6 +360,19 @@
       </div>
 
       <div class="grid min-w-0 gap-4">
+        {#if view.group.memberCount >= 3}
+          <!-- December shows the year so far, as /year does -->
+          {@const reviewYear = new Date().getMonth() === 11 ? new Date().getFullYear() : new Date().getFullYear() - 1}
+          <a class="card press flex items-center gap-3 text-fg no-underline hover:bg-surface-2" href="/groups/{id}/year">
+            <span class="text-2xl leading-none" aria-hidden="true">🎉</span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-bold">{fill(T.year.group.link, { year: reviewYear })}</span>
+              <span class="block text-sm text-secondary">{T.year.group.link_text}</span>
+            </span>
+            <Icon name="chevron-right" />
+          </a>
+        {/if}
+
         {#if view.group.kind === "web"}
           <JamCard {view} onview={(next) => (view = next)} />
         {/if}

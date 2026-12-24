@@ -10,7 +10,10 @@ import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { codeRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import type { GroupJoinPreview, JamPreview, Locale } from "../../../shared/api.ts";
+import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds } from "../../lib/groupyear.ts";
+import { kindOfProduct, yearOf } from "../../lib/yearreview.ts";
+import { currentLocale } from "../../i18n.ts";
+import type { DrinkKind, GroupJoinPreview, GroupYearAnswer, JamPreview, Locale } from "../../../shared/api.ts";
 import { lifetime } from "./screens.ts";
 import { chartPicture } from "./drinks.ts";
 import { groupChartSource } from "../../chartimage.ts";
@@ -158,6 +161,35 @@ export function groupRoutes(api: Api): Routes {
     },
     "/api/groups/:group/chart/share": {
       POST: member((c, g) => shareChart(api, c, groupChartSource(services, g.id, g.info.name ?? ""))),
+    },
+
+    // The group's year without names, worked out when asked and not stored (lib/groupyear.ts).
+    "/api/groups/:group/year/:year": {
+      GET: member((c, g) => {
+        const year = Number(c.param("year", /^\d{4}$/) ?? NaN);
+        const now = services.deps.now();
+        if (!(year >= FIRST_YEAR && year <= yearOf(now))) return fail(404, "not_found");
+        const { from, to } = groupYearBounds(year);
+        const before = previousBounds(year, now);
+        // A big group's year has the same products over and over: each one's kind is looked up once.
+        const kinds = new Map<string, DrinkKind | null>();
+        const kind = ({ productId }: { productId: string | null }) => {
+          if (!productId) return null;
+          let known = kinds.get(productId);
+          if (known === undefined) {
+            const product = services.products.get(productId)?.product;
+            kinds.set(productId, (known = product ? kindOfProduct(product) : null));
+          }
+          return known;
+        };
+        return json({
+          name: g.info.name,
+          year,
+          years: groups.reviewYears(g.id, now),
+          review: groupYear(groups.yearDrinks(g.id, from, to), year, now, currentLocale(), { ...groups.totalsBetween(g.id, before.from, before.to), toDate: before.toDate }, kind),
+          minPeople: MIN_PEOPLE,
+        } satisfies GroupYearAnswer);
+      }),
     },
 
     "/api/groups/:group/photo": {

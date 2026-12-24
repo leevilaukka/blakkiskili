@@ -1,7 +1,7 @@
 // The year review's pieces that aren't markup (routes/year): which cards a year gets, the drinker
 // type, and the dates and numbers as shown. No runes or DOM, so bun's tests can import it.
 
-import type { DrinkKind, YearReview } from "#shared/api.ts";
+import type { DrinkKind, GroupYear, YearReview } from "#shared/api.ts";
 import yearTexts from "./i18n/year.ts";
 
 export type PersonaId = "rare" | "loyal" | "explorer" | "weekend" | "owl" | "early" | "steady";
@@ -196,6 +196,86 @@ export function quipOf(slide: SlideId, r: YearReview): QuipId | null {
       const pct = r.previous ? change(r.standardDrinks, r.previous.standardDrinks) : null;
       return pct === null ? null : pct <= -10 ? "less" : pct >= 10 ? "more" : null;
     }
+    default:
+      return null;
+  }
+}
+
+// ---------- A group's year (routes/groups/[id]/year) ----------
+
+/**
+ * A group's year in the shape of one person's, so the cards both have (and the sounds, which follow
+ * the numbers) are the same code. What a group has no number for is empty, which leaves its card out.
+ */
+export function asReview(g: GroupYear, years: number[]): YearReview {
+  return {
+    year: g.year,
+    years,
+    drinks: g.drinks,
+    standardDrinks: g.standardDrinks,
+    alcoholLitres: g.alcoholLitres,
+    kcal: 0,
+    kcalUnknown: 0,
+    nights: g.nights,
+    drinkingDays: g.nights,
+    days: g.days,
+    longestBreak: null,
+    months: g.months,
+    perDay: g.perNight,
+    weekdays: g.weekdays,
+    usualStart: null,
+    biggestNight: g.biggestNight,
+    latest: g.latest && { ...g.latest, name: "" },
+    first: null,
+    kinds: g.kinds,
+    top: g.top.map((t) => ({ name: t.name, count: t.people, productId: t.productId })),
+    distinct: g.distinct,
+    previous: g.previous && { standardDrinks: g.previous.standardDrinks, nights: 0, toDate: g.previous.toDate },
+  };
+}
+
+/** The cards of a group's year: as one person's, less the days without drinks and the energy. */
+export function groupSlidesOf(g: GroupYear): SlideId[] {
+  return slidesOf(asReview(g, [])).filter((s) => s !== "sober" && s !== "energy" && (s !== "nights" || g.sharedNight !== null));
+}
+
+export type GroupTypeId = "rare" | "together" | "weekend" | "owl" | "explorer" | "steady";
+export interface GroupType {
+  id: GroupTypeId;
+  emoji: string;
+  values: Record<string, string | number>;
+  /** The drinker type whose tune it gets (yearsound.ts). */
+  tune: PersonaId;
+}
+
+/** The first type that fits, in this order; "steady" when none does. */
+export function groupType(g: GroupYear): GroupType {
+  if (g.nights < FEW_NIGHTS) return { id: "rare", emoji: "🦄", values: {}, tune: "rare" };
+  // Everyone at once is a feat only from four people up.
+  if (g.sharedNight && g.people >= 4 && g.sharedNight.people === g.people) return { id: "together", emoji: "🤝", values: {}, tune: "loyal" };
+  const evenings = g.weekdays.reduce((s, n) => s + n, 0);
+  const weekend = (g.weekdays[4]! + g.weekdays[5]!) / Math.max(1, evenings);
+  if (weekend >= 0.65) return { id: "weekend", emoji: "🎉", values: { pct: Math.round(weekend * 100) }, tune: "weekend" };
+  if (g.latest && minutesAfterNoon(g.latest.time) >= 16 * 60) return { id: "owl", emoji: "🦉", values: { time: g.latest.time }, tune: "owl" }; // 04:00 or later
+  if (g.distinct >= 50) return { id: "explorer", emoji: "🧭", values: { n: g.distinct }, tune: "explorer" };
+  return { id: "steady", emoji: "🐢", values: {}, tune: "steady" };
+}
+
+/** A group card's quip: the personal ones that fit several people too, and the shared night's holiday. */
+export function groupQuipOf(slide: SlideId, g: GroupYear): QuipId | null {
+  switch (slide) {
+    case "nights":
+      return g.sharedNight && holidayOf(g.sharedNight.date);
+    case "big":
+      // the same night as the shared one's: its quip was just read
+      return g.biggestNight?.date === g.sharedNight?.date ? null : quipOf(slide, asReview(g, []));
+    case "late":
+      return "group_late";
+    case "months":
+    case "week":
+    case "kinds":
+    case "compare":
+      return quipOf(slide, asReview(g, []));
     default:
       return null;
   }

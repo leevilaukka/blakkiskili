@@ -5,6 +5,8 @@ import { legacyHash, type Crypto } from "../lib/ids.ts";
 import { S } from "../strings.ts";
 import { openBody } from "../db/body.ts";
 import type { RecapDrink } from "../lib/recap.ts";
+import { FIRST_YEAR, MIN_PEOPLE, groupYearBounds, type GroupYearDrink } from "../lib/groupyear.ts";
+import { yearOf } from "../lib/yearreview.ts";
 import { DAY_MS, HOUR_MS, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { EBAC_WINDOW_MS } from "./drinks.ts";
 import { modelHistories } from "./bacmodel.ts";
@@ -673,6 +675,44 @@ export class Groups {
       )
       .all(groupId, from, to) as { user_id: string; description: string; alcohol_mg: number; created_at: number }[];
     return rows.map((r) => ({ userId: r.user_id, description: r.description, alcoholMg: r.alcohol_mg, createdAt: r.created_at }));
+  }
+
+  /** The present members' drinks in [from, to), also from before they joined (the group's year review). */
+  yearDrinks(groupId: string, from: number, to: number): GroupYearDrink[] {
+    return this.deps.db
+      .query(
+        `SELECT d.user_id AS userId, d.description, d.alcohol_mg AS alcoholMg, d.created_at AS createdAt, d.product_id AS productId
+         FROM group_members m JOIN drinks d ON d.user_id = m.user_id
+         WHERE m.group_id = ? AND d.created_at >= ? AND d.created_at < ?`,
+      )
+      .all(groupId, from, to) as GroupYearDrink[];
+  }
+
+  /** How many of the present members drank in [from, to), and how much. */
+  totalsBetween(groupId: string, from: number, to: number): { people: number; standardDrinks: number } {
+    const r = this.deps.db
+      .query(
+        `SELECT COUNT(DISTINCT d.user_id) AS people, COALESCE(SUM(d.alcohol_mg), 0) AS mg
+         FROM group_members m JOIN drinks d ON d.user_id = m.user_id
+         WHERE m.group_id = ? AND d.created_at >= ? AND d.created_at < ?`,
+      )
+      .get(groupId, from, to) as { people: number; mg: number };
+    return { people: r.people, standardDrinks: r.mg / 1000 / STANDARD_DRINK_GRAMS };
+  }
+
+  /** The years, newest first, in which enough of the present members drank for a review (groupyear.ts). */
+  reviewYears(groupId: string, now: number): number[] {
+    const { first } = this.deps.db
+      .query("SELECT MIN(d.created_at) AS first FROM group_members m JOIN drinks d ON d.user_id = m.user_id WHERE m.group_id = ?")
+      .get(groupId) as { first: number | null };
+    if (first === null) return [];
+    const years: number[] = [];
+    // from the year before: the small hours of 1 January are the old year's
+    for (let year = yearOf(now); year >= Math.max(FIRST_YEAR, yearOf(first) - 1); year--) {
+      const { from, to } = groupYearBounds(year);
+      if (this.totalsBetween(groupId, from, to).people >= MIN_PEOPLE) years.push(year);
+    }
+    return years;
   }
 
   /** Current status of every member who has drunk within the estimate window. */

@@ -56,6 +56,7 @@ import type {
   UpdateJamRequest,
   SessionsInfo,
   SignupRequest,
+  GroupYearAnswer,
   YearReview,
   YearReviewEvent,
 } from "./api.ts";
@@ -150,6 +151,7 @@ export interface Endpoints {
   "GET /api/groups": { res: { groups: GroupSummary[] } };
   "POST /api/groups": { body: { name: string }; res: GroupSummary };
   "POST /api/groups/join": { body: { code: string }; res: { id: string } };
+  "GET /api/groups/:id/year/:year": { res: GroupYearAnswer };
   "GET /api/groups/:id": { res: GroupView };
   "PATCH /api/groups/:id": { body: { name: string }; res: GroupView };
   "DELETE /api/groups/:id": { res: Ok };

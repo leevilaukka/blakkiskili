@@ -115,6 +115,8 @@ Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
 
 Kili pureskeli koko vuoden kirjaukset ja kokosi niistä korttipinon: montako iltaa, mikä juoma vei voiton, mikä oli vuoden isoin ilta ja kuinka pitkään valvottiin. Lopuksi selviää, millainen juoja olet, ja yhteenvedon voi jakaa kuvana.
 
+👥 Ryhmilläkin on omansa, ilman nimiä: se löytyy ryhmän sivulta verkosta.
+
 👉 Selaimella osoitteessa <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (kirjautumislinkki: /web)
 
 Hyvää uutta vuotta! 🐐`,
@@ -122,12 +124,16 @@ Hyvää uutta vuotta! 🐐`,
 
 Kili chewed through the whole year's drinks and made a stack of cards out of them: how many nights, which drink won, the biggest night of the year and how late it went. At the end you find out what kind of drinker you are, and the summary can be shared as a picture.
 
+👥 Groups have one too, without names: find it on the group's page on the website.
+
 👉 In a browser at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web)
 
 Happy New Year! 🐐`,
     textSv: `🎉 <b>Bääää! Ditt 2026 i Bläkkiskili är klart</b>
 
 Kili tuggade igenom hela årets loggningar och gjorde en kortlek av dem: hur många kvällar, vilken dryck som vann, årets största kväll och hur länge ni var uppe. Till slut får du veta vilken sorts drickare du är, och sammanfattningen kan delas som bild.
+
+👥 Grupper har också en egen, utan namn: den finns på gruppens sida på webben.
 
 👉 I webbläsaren på adressen <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (inloggningslänk: /web)
 
