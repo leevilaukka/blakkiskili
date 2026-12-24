@@ -2,7 +2,9 @@
   Aamut: how the mornings after felt, rated by the person, next to what each night was (drinks,
   the estimate's peak), and once there are enough what kind of nights the bad mornings followed
   (src/lib/hangover.ts, worked out by the server on every visit). The last 30 days' nights can be
-  rated here; older rated ones stay listed. Only the person sees any of it.
+  rated here; older rated ones stay listed. A rated night is one row, which opens to change the
+  rating, and only the latest nights show until "Näytä vanhemmat", so the page stays short as the
+  mornings add up. Only the person sees any of it.
 -->
 <script lang="ts">
   import Loading from "#lib/components/Loading.svelte";
@@ -12,7 +14,7 @@
   import { cached, keep } from "#lib/cache.ts";
   import ErrorToast from "#lib/components/ErrorToast.svelte";
   import { decimal1, permille } from "#lib/format.ts";
-  import { fill, T } from "#lib/i18n.svelte.ts";
+  import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
   import { FACES, nightName, RATINGS } from "#lib/mornings.ts";
@@ -23,6 +25,29 @@
   let view = $state<HangoverView | null>(kept ?? null);
   let error = $state("");
   let busy = $state<string | null>(null);
+
+  // How many nights are listed: the latest ones first, more with the button. Kept with the answer,
+  // so that coming back finds the page as long as it was left.
+  const FIRST = 10;
+  const MORE = 30;
+  let shown = $state(cached<number>("hangoversShown") ?? FIRST);
+  const showMore = () => (shown = keep("hangoversShown", shown + MORE));
+
+  /** Rated nights whose faces show. One just rated stays open, so nothing moves under the finger. */
+  let open = $state<string[]>([]);
+  const toggle = (night: string) => (open = open.includes(night) ? open.filter((k) => k !== night) : [...open, night]);
+
+  const monthLabel = (ms: number) => new Date(ms).toLocaleDateString(intlLocale(), { month: "long", year: "numeric" });
+  /** The listed nights by the month they began in, newest first. */
+  const months = $derived.by(() => {
+    const groups: { label: string; nights: HangoverNight[] }[] = [];
+    for (const n of view?.nights.slice(0, shown) ?? []) {
+      const label = monthLabel(n.from);
+      if (groups.at(-1)?.label === label) groups.at(-1)!.nights.push(n);
+      else groups.push({ label, nights: [n] });
+    }
+    return groups;
+  });
 
   async function load() {
     try {
@@ -38,6 +63,7 @@
   async function rate(n: HangoverNight, r: HangoverRating | null) {
     if (!view) return;
     const before = view;
+    if (r !== null && !open.includes(n.night)) open = [...open, n.night];
     view = { ...view, nights: view.nights.map((x) => (x.night === n.night ? { ...x, rating: r } : x)) };
     busy = n.night;
     try {
@@ -58,6 +84,13 @@
     }
   }
 </script>
+
+{#snippet heading(n: HangoverNight, name: string)}
+  <span class="flex min-w-0 flex-1 items-baseline gap-x-3 max-[40rem]:flex-col">
+    <span class="font-medium">{name}</span>
+    <span class="text-sm text-secondary tabular-nums">{fill(T.hangovers.night_numbers, { std: decimal1(n.standardDrinks), peak: permille(n.peak) })}</span>
+  </span>
+{/snippet}
 
 <svelte:head><title>{T.hangovers.title} · Bläkkiskili</title></svelte:head>
 
@@ -102,36 +135,55 @@
       <section class="card card-panel mt-4" aria-labelledby="nights-heading">
         <h2 id="nights-heading">{T.hangovers.nights}</h2>
         {#if view.nights.length}
-          <ul>
-            {#each view.nights as n (n.night)}
-              {@const name = nightName(n.from)}
-              <li class="grid gap-2 border-t border-line-soft py-3 first:border-t-0 first:pt-0 [content-visibility:auto]">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span class="font-medium">{name}</span>
-                  <span class="text-sm text-secondary tabular-nums">{fill(T.hangovers.night_numbers, { std: decimal1(n.standardDrinks), peak: permille(n.peak) })}</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <div class="grid flex-1 grid-cols-5 gap-1.5" role="group" aria-label={name}>
-                    {#each RATINGS as r (r)}
-                      <button
-                        class={["btn flex-col gap-0.5 px-1 py-1.5 whitespace-normal", n.rating === r && "btn-primary"]}
-                        aria-pressed={n.rating === r}
-                        aria-label={fill(T.hangovers.rating_aria, { night: name, rating: T.hangovers.ratings[r] ?? "" })}
-                        disabled={busy === n.night}
-                        onclick={() => rate(n, r)}
-                      >
-                        <span class="text-xl leading-none" aria-hidden="true">{FACES[r]}</span>
-                        <span class="text-sm max-[30rem]:sr-only" aria-hidden="true">{T.hangovers.ratings[r]}</span>
+          {#each months as m, i (m.label)}
+            {#if months.length > 1}
+              <h3 class={["mb-1 text-base text-secondary first-letter:uppercase", i > 0 && "mt-4"]}>{m.label}</h3>
+            {/if}
+            <ul>
+              {#each m.nights as n (n.night)}
+                {@const name = nightName(n.from)}
+                {@const isOpen = n.rating === null || open.includes(n.night)}
+                <li class="border-t border-line-soft first:border-t-0">
+                  {#if n.rating === null}
+                    <div class="flex items-center gap-3 py-2.5">{@render heading(n, name)}</div>
+                  {:else}
+                    <button class="press flex w-full items-center gap-3 rounded-sm py-2.5 text-left" aria-expanded={isOpen} onclick={() => toggle(n.night)}>
+                      {@render heading(n, name)}
+                      <span class="flex shrink-0 items-center gap-1.5">
+                        <span class="text-xl leading-none" aria-hidden="true">{FACES[n.rating]}</span>
+                        <span class="text-sm">{T.hangovers.ratings[n.rating]}</span>
+                        <span class={["flex text-secondary transition-transform", isOpen ? "rotate-90" : "rotate-0"]}><Icon name="chevron-right" /></span>
+                      </span>
+                    </button>
+                  {/if}
+                  {#if isOpen}
+                    <div class="flex items-center gap-1.5 pb-3">
+                      <div class="grid flex-1 grid-cols-5 gap-1.5" role="group" aria-label={name}>
+                        {#each RATINGS as r (r)}
+                          <button
+                            class={["btn flex-col gap-0.5 px-1 py-1.5 whitespace-normal", n.rating === r && "btn-primary"]}
+                            aria-pressed={n.rating === r}
+                            aria-label={fill(T.hangovers.rating_aria, { night: name, rating: T.hangovers.ratings[r] ?? "" })}
+                            disabled={busy === n.night}
+                            onclick={() => rate(n, r)}
+                          >
+                            <span class="text-xl leading-none" aria-hidden="true">{FACES[r]}</span>
+                            <span class="text-sm max-[30rem]:sr-only" aria-hidden="true">{T.hangovers.ratings[r]}</span>
+                          </button>
+                        {/each}
+                      </div>
+                      <button class={["btn btn-ghost btn-sm btn-icon", n.rating === null && "invisible"]} disabled={busy === n.night || n.rating === null} onclick={() => rate(n, null)} aria-label={T.hangovers.clear} title={T.hangovers.clear}>
+                        <Icon name="x" />
                       </button>
-                    {/each}
-                  </div>
-                  <button class={["btn btn-ghost btn-sm btn-icon", n.rating === null && "invisible"]} disabled={busy === n.night || n.rating === null} onclick={() => rate(n, null)} aria-label={T.hangovers.clear} title={T.hangovers.clear}>
-                    <Icon name="x" />
-                  </button>
-                </div>
-              </li>
-            {/each}
-          </ul>
+                    </div>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/each}
+          {#if view.nights.length > shown}
+            <div class="mt-3 flex justify-center"><button class="btn" onclick={showMore}>{T.logbook.older}</button></div>
+          {/if}
         {:else}
           <p class="mb-0 text-secondary">{T.hangovers.no_nights}</p>
         {/if}
