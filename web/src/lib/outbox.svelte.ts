@@ -8,7 +8,8 @@
  *
  * Every drink this sends carries a random key (LogDrinkRequest.key), so sending one again after
  * an answer was lost doesn't log it twice: the server answers with the drink it logged. A drink is
- * sent only while the account it was logged for is signed in (Me.outboxTag). A local account's
+ * sent only while the account it was logged for is signed in (Me.outboxTag), and says which that
+ * is: another tab may have signed in to another account since. A local account's
  * drinks never leave the browser anyway, so nothing of it is queued.
  *
  * Nothing that runs inside a $effect may read this module's state before its first await, or the
@@ -18,8 +19,8 @@ import type { DrinkItem, LogDrinkRequest } from "#shared/api.ts";
 import { fill, T } from "./i18n.svelte.ts";
 import { api, ApiError, errorText } from "./api.ts";
 import { showNote } from "./drinknote.svelte.ts";
-import { ANSWER_MS, createCourier, OUTBOX_LOCK, type Trigger } from "./outbox-core.ts";
-import { clearQueue, dequeue, enqueue, queued, type QueuedDrink } from "./outbox-store.ts";
+import { ANSWER_MS, createCourier, OUTBOX_LOCK, undoOf, type Trigger } from "./outbox-core.ts";
+import { clearQueue, dequeue, enqueue, queued, replace, type QueuedDrink, type QueuedItem } from "./outbox-store.ts";
 import { session } from "./session.svelte.ts";
 import { showError } from "./toasts.svelte.ts";
 
@@ -27,7 +28,7 @@ import { showError } from "./toasts.svelte.ts";
 const WEEK_MS = 7 * 24 * 3600_000;
 export const SYNC_TAG = "kili-outbox";
 
-/** The signed-in account's drinks that wait, oldest first. */
+/** The signed-in account's drinks that wait, oldest first (not those taken back, which only the server has yet to hear of). */
 export const outbox = $state<{ waiting: QueuedDrink[]; sending: boolean }>({ waiting: [], sending: false });
 
 const owner = () => (session.local ? undefined : session.me?.outboxTag);
@@ -56,7 +57,7 @@ export async function logDrink(drink: LogDrinkRequest, label: string): Promise<{
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ANSWER_MS);
   try {
-    return { drink: await api.log(now, abort.signal) };
+    return { drink: await api.log({ ...now, owner: tag }, abort.signal) };
   } catch (e) {
     if (!abort.signal.aborted && !lostConnection(e)) throw e;
     const waiting: QueuedDrink = { key: sent.key, owner: tag, request: sent, label };
@@ -70,21 +71,30 @@ export async function logDrink(drink: LogDrinkRequest, label: string): Promise<{
   }
 }
 
-/** Takes a waiting drink back (the note's Kumoa); false if it was sent meanwhile. */
+/**
+ * Takes a waiting drink back (the note's Kumoa); false if it was sent meanwhile. It waits only
+ * because no answer came, so the server may have it after all, or be getting it right now: it is
+ * told to delete it too, now or when the connection is back.
+ */
 export async function cancel(key: string): Promise<boolean> {
-  const was = outbox.waiting.some((d) => d.key === key);
-  await dequeue(key);
+  const drink = outbox.waiting.find((d) => d.key === key);
   outbox.waiting = outbox.waiting.filter((d) => d.key !== key);
-  return was;
+  if (!drink) return false;
+  await replace(key, undoOf($state.snapshot(drink) as QueuedDrink));
+  // Twice: a pass already running was loaded before this and knows nothing of it.
+  void flush("manual").then(() => flush("start"));
+  void askBackgroundSync();
+  return true;
 }
 
-/** The signed-in account's waiting drinks; another account's that the server would no longer take go. */
-async function reload(): Promise<QueuedDrink[]> {
+/** What waits for the signed-in account; another account's that the server would no longer take go. */
+async function reload(): Promise<QueuedItem[]> {
   const tag = owner();
   const all = await queued();
   for (const d of all) if (d.owner !== tag && d.request.at < Date.now() - WEEK_MS) await dequeue(d.key);
-  outbox.waiting = tag ? all.filter((d) => d.owner === tag) : []; // signed out: another account's drinks aren't shown or sent
-  return outbox.waiting;
+  const own = tag ? all.filter((d) => d.owner === tag) : []; // signed out: another account's drinks aren't shown or sent
+  outbox.waiting = own.filter((d): d is QueuedDrink => d.undo === undefined);
+  return own;
 }
 
 type Locks = { request(name: string, options: { ifAvailable: boolean }, work: (lock: unknown) => Promise<boolean>): Promise<boolean> };
@@ -92,16 +102,17 @@ const locks = (): Locks | undefined => (navigator as Navigator & { locks?: Locks
 
 const courier = createCourier({
   load: reload,
-  send: async (d, signal) => void (await api.log(d.request, signal)),
+  send: async (d, signal) => void (await (d.undo !== undefined ? api.unlog(d.undo, d.owner, signal) : api.log({ ...d.request, owner: d.owner }, signal))),
   remove: async (key) => {
     await dequeue(key);
     outbox.waiting = outbox.waiting.filter((w) => w.key !== key);
   },
-  // 401: signed out meanwhile; 429 and 5xx: try later. Anything else the server won't take (a week old, a favourite since removed…).
-  classify: (e) => (lostConnection(e) || (e instanceof ApiError && (e.status === 401 || e.status === 429 || e.status >= 500)) ? "retry" : "refused"),
-  refused: (d, e) => showError(fill(T.parts.outbox.refused, { drink: d.label, error: errorText(e) })),
+  // 401: signed out meanwhile; other_account: another tab signed in to another account, so they wait for theirs;
+  // 429 and 5xx: try later. Anything else the server won't take (a week old, a favourite since removed…).
+  classify: (e) => (lostConnection(e) || (e instanceof ApiError && (e.status === 401 || e.code === "other_account" || e.status === 429 || e.status >= 500)) ? "retry" : "refused"),
+  refused: (d, e) => void (d.undo || showError(fill(T.parts.outbox.refused, { drink: d.label, error: errorText(e) }))),
   delivered: (sent) => {
-    showNote(T.parts.outbox.sent(sent));
+    if (sent) showNote(T.parts.outbox.sent(sent));
     window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "outbox" }));
   },
   sending: (on) => {

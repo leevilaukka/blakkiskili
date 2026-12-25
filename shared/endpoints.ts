@@ -87,6 +87,7 @@ export interface Endpoints {
   "POST /api/drinks/undo": { res: DrinkItem };
   "PATCH /api/drinks/:id": { body: MoveDrinkRequest; res: DrinkItem };
   "DELETE /api/drinks/:id": { res: Ok };
+  "DELETE /api/drinks/key/:key": { query: { owner?: string }; res: { ok: true; deleted: boolean } };
 
   "GET /api/favorites": { res: Favorites };
   "POST /api/favorites": { body: { drinkId: number }; res: Favorites };

@@ -7,21 +7,48 @@
 // - one pass at a time: a call while one runs shares it;
 // - after a pass that couldn't get through, automatic tries wait a backoff (2 s, 5 s, 10 s, 30 s,
 //   then every 60 s, each ±20%), with one timer; the browser's "online" and the person's own button
-//   go at once, and a pass that gets through resets it;
+//   go at once ("online" at most every ONLINE_GAP_MS: a flapping connection fires it over and over),
+//   and a pass that gets through resets it;
+// - a pass that breaks off for any other reason (IndexedDB failing after a send) counts as one that
+//   couldn't get through, or the drink still in the queue would be sent again at every trigger;
 // - across tabs and the service worker, one pass holds a lock (Web Locks, where there are).
 
 import type { LogDrinkRequest } from "#shared/api.ts";
 
-/** A drink waiting in this browser's IndexedDB (#lib/outbox-store.ts). */
-export interface QueuedDrink {
-  /** The request's own key too (LogDrinkRequest.key): sending it again logs nothing new. */
+/** What waits in this browser's IndexedDB (#lib/outbox-store.ts). */
+interface Queued {
+  /** Its own in the queue; a drink's is the request's too (LogDrinkRequest.key): sending it again logs nothing new. */
   key: string;
-  /** Me.outboxTag of the account it was logged for: only sent while that account is signed in. */
+  /** Me.outboxTag of the account it was logged for: only sent while that account is signed in, and the server checks it. */
   owner: string;
-  /** With `at` (when it was tapped) and `key`. */
-  request: LogDrinkRequest & { at: number; key: string };
   /** What the note and the waiting notice call it. */
   label: string;
+}
+
+export interface QueuedDrink extends Queued {
+  /** With `at` (when it was tapped) and `key`. */
+  request: LogDrinkRequest & { at: number; key: string };
+  undo?: undefined;
+}
+
+/**
+ * A waiting drink the person took back. Its first try may have reached the server with only the
+ * answer lost, or another try may be on its way right now, so the server is told to delete whatever
+ * it logged under the drink's key.
+ */
+export interface QueuedUndo extends Queued {
+  /** The key of the drink taken back. */
+  undo: string;
+  /** `at` is the drink's, for its place in the queue. The kind is none the server logs, should an older page or worker send this as a drink. */
+  request: { kind: "undo"; at: number; key: string };
+}
+
+export type QueuedItem = QueuedDrink | QueuedUndo;
+
+/** What takes the place of a waiting drink that was taken back. */
+export function undoOf(drink: QueuedDrink): QueuedUndo {
+  const key = `undo_${drink.key}`;
+  return { key, owner: drink.owner, label: drink.label, undo: drink.key, request: { kind: "undo", at: drink.request.at, key } };
 }
 
 /** What asked for a pass: automatic ones wait for the backoff, `BYPASS` ones don't. */
@@ -29,6 +56,8 @@ export type Trigger = "start" | "account" | "visible" | "timer" | "sync" | "onli
 const BYPASS: ReadonlySet<Trigger> = new Set(["online", "manual"]);
 
 export const BACKOFF_MS = [2_000, 5_000, 10_000, 30_000, 60_000] as const;
+/** "online" goes at once this long after the last time it did; sooner, it waits for the backoff as the rest. */
+export const ONLINE_GAP_MS = 2_000;
 /** No answer in this time: the request is aborted and counts as a lost connection. */
 export const ANSWER_MS = 12_000;
 /** The Web Locks name the page and the service worker share. */
@@ -44,15 +73,15 @@ export function backoffDelay(failures: number, random: () => number = Math.rando
 export type Outcome = "retry" | "refused";
 
 export interface CourierDeps {
-  /** The signed-in account's waiting drinks, oldest first (also what the page shows). */
-  load(): Promise<QueuedDrink[]>;
-  /** Sends one; throws when it didn't get logged. */
-  send(drink: QueuedDrink, signal: AbortSignal): Promise<void>;
+  /** What waits for the signed-in account, oldest first. */
+  load(): Promise<QueuedItem[]>;
+  /** Sends one; throws when it didn't get logged (or, taken back, deleted). */
+  send(item: QueuedItem, signal: AbortSignal): Promise<void>;
   remove(key: string): Promise<void>;
   classify(e: unknown): Outcome;
-  /** A drink the server refused (already removed from the queue). */
-  refused(drink: QueuedDrink, e: unknown): void;
-  /** `sent` drinks got through in a pass. */
+  /** A drink the server refused (removed from the queue next). */
+  refused(item: QueuedItem, e: unknown): void;
+  /** `sent` drinks got through in a pass (0 when only ones taken back did). */
   delivered(sent: number): void;
   sending(on: boolean): void;
   /** Runs `work` holding the outbox lock; false without running it if another tab holds it. Absent: no lock. */
@@ -80,6 +109,7 @@ export function createCourier(deps: CourierDeps): Courier {
   let running: Promise<void> | null = null;
   let failures = 0;
   let notBefore = 0;
+  let onlineAt = -Infinity;
   let timer: unknown = null;
 
   function cancelTimer() {
@@ -118,6 +148,7 @@ export function createCourier(deps: CourierDeps): Courier {
     }
     log("outbox.flush.start", { trigger, queued: waiting.length, attempt: failures + 1 });
     let sent = 0;
+    let undone = 0;
     let stopped = false;
     for (const drink of waiting) {
       const abort = new AbortController();
@@ -127,7 +158,8 @@ export function createCourier(deps: CourierDeps): Courier {
       try {
         await deps.send(drink, abort.signal);
         log("outbox.request.success", { key: drink.key, ms: deps.now() - started });
-        sent++;
+        if (drink.undo) undone++;
+        else sent++;
       } catch (e) {
         const outcome = abort.signal.aborted ? "retry" : deps.classify(e);
         log("outbox.request.failure", { key: drink.key, ms: deps.now() - started, error: abort.signal.aborted ? "timeout" : errorClass(e), outcome });
@@ -146,8 +178,8 @@ export function createCourier(deps: CourierDeps): Courier {
       cancelTimer();
       scheduleRetry("flush");
     } else reset();
-    log("outbox.flush.end", { trigger, sent, left: waiting.length - sent, stopped });
-    if (sent > 0) deps.delivered(sent);
+    log("outbox.flush.end", { trigger, sent, left: waiting.length - sent - undone, stopped });
+    if (sent + undone > 0) deps.delivered(sent);
   }
 
   async function guarded(trigger: Trigger): Promise<void> {
@@ -160,8 +192,12 @@ export function createCourier(deps: CourierDeps): Courier {
         scheduleRetry("locked");
       }
     } catch (e) {
-      // IndexedDB unavailable or the lock refused: nothing can be sent from here now
+      // IndexedDB failed or the lock was refused. What was sent but couldn't be taken off the queue
+      // is sent again later (its key logs it once), after a wait like any other failure.
       log("outbox.flush.skip", { trigger, reason: "error", error: errorClass(e) });
+      failures++;
+      cancelTimer();
+      scheduleRetry("error");
     } finally {
       deps.sending(false);
     }
@@ -172,9 +208,14 @@ export function createCourier(deps: CourierDeps): Courier {
       log("outbox.flush.skip", { trigger, reason: "running" });
       return running;
     }
-    if (trigger === "online") reset(); // the connection is back: the backoff was about it
-    if (!BYPASS.has(trigger) && deps.now() < notBefore) {
-      log("outbox.flush.skip", { trigger, reason: "backoff", inMs: notBefore - deps.now() });
+    const now = deps.now();
+    const settled = trigger !== "online" || now - onlineAt >= ONLINE_GAP_MS;
+    if (trigger === "online" && settled) {
+      onlineAt = now;
+      reset(); // the connection is back: the backoff was about it
+    }
+    if (!(BYPASS.has(trigger) && settled) && now < notBefore) {
+      log("outbox.flush.skip", { trigger, reason: "backoff", inMs: notBefore - now });
       return Promise.resolve();
     }
     running = guarded(trigger).finally(() => {

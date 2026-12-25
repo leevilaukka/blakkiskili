@@ -60,6 +60,7 @@ export default messages(
       invalid_login: "Anna Telegram-käyttäjän numero tai discord:numero.",
       admin: "Ylläpitäjän tunnusta ei voi rajoittaa.",
       invalid_drink_time: "Ajan pitää olla vuoden 2000 jälkeen, eikä tulevaisuudessa.",
+      other_account: "Tällä selaimella on kirjauduttu nyt toiselle tunnukselle. Lataa sivu uudelleen.",
       invalid_time: "Ajan pitää olla enintään viikon takaa, eikä tulevaisuudessa.",
       no_telegram: "Tälle tunnukselle ei löydy Telegram-kirjautumista, jota tietojen lataus ja tuonti tarvitsevat.",
       // Sign-in, sign-up and logins
@@ -157,6 +158,7 @@ export default messages(
       invalid_login: "Enter the Telegram user's number or discord:number.",
       admin: "An admin's account can't be restricted.",
       invalid_drink_time: "The time must be after the year 2000, and not in the future.",
+      other_account: "This browser is now signed in to another account. Reload the page.",
       invalid_time: "The time must be at most a week ago, and not in the future.",
       no_telegram: "This account has no Telegram login, which downloading and importing data need.",
       cancelled: "The sign-in was cancelled.",
@@ -253,6 +255,7 @@ export default messages(
       invalid_login: "Ange Telegram-användarens nummer eller discord:nummer.",
       admin: "En administratörs konto kan inte begränsas.",
       invalid_drink_time: "Tiden ska vara efter år 2000 och inte i framtiden.",
+      other_account: "Den här webbläsaren är nu inloggad på ett annat konto. Ladda om sidan.",
       invalid_time: "Tiden ska ligga högst en vecka bakåt och inte i framtiden.",
       no_telegram: "För det här kontot finns ingen Telegram-inloggning, som nedladdningen och importen av uppgifter kräver.",
       cancelled: "Inloggningen avbröts.",

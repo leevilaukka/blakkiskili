@@ -24,6 +24,8 @@ const drinkExtras = {
   /** Against the clock by the route (422 invalid_time). */
   at: routeChecked().optional(),
   key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
+  /** Against the session's account by the route (409 other_account). */
+  owner: z.string().max(64).optional(),
 };
 
 export const logDrinkRequest = z.discriminatedUnion("kind", [

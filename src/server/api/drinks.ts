@@ -15,7 +15,7 @@ import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { user } from "./guards.ts";
 import { logDrinkRequest, moveDrinkRequest } from "../schemas.ts";
-import { toItem } from "./views.ts";
+import { outboxTag, toItem } from "./views.ts";
 import { servingDrink } from "./products.ts";
 import { chartImage, personalChartSource, type ChartSource } from "../../chartimage.ts";
 import { asDownloadLink } from "./downloads.ts";
@@ -122,6 +122,19 @@ export function drinkRoutes(api: Api): Routes {
       }),
     },
 
+    // The outbox's drink taken back before its answer came (web/src/lib/outbox-core.ts): it may have
+    // been logged or not, and both are fine.
+    "/api/drinks/key/:key": {
+      DELETE: user((c) => {
+        const key = c.param("key", /^[A-Za-z0-9_-]{16,64}$/);
+        if (!key) return fail(404, "not_found");
+        const owner = c.url.searchParams.get("owner");
+        if (owner && owner !== outboxTag(c.user.id)) return fail(409, "other_account");
+        const drink = drinks.byKey(c.user.id, key);
+        return json({ ok: true, deleted: !!drink && drinks.delete(c.user.id, drink.id) });
+      }),
+    },
+
     "/api/drinks/:id": {
       // Another time for a drink logged at the wrong one.
       PATCH: user(async (c) => {
@@ -144,6 +157,7 @@ export function drinkRoutes(api: Api): Routes {
     const r = await c.parse(logDrinkRequest);
     if (!r) return fail(400, "bad_request");
     const id = c.user.id;
+    if (r.owner !== undefined && r.owner !== outboxTag(id)) return fail(409, "other_account");
     // A forgotten drink: dated now by default, at most a week back, never ahead of the clock.
     let at: number | undefined;
     if (r.at !== undefined) {
@@ -159,10 +173,14 @@ export function drinkRoutes(api: Api): Routes {
       const logged = drinks.byKey(id, key);
       if (logged) return json(toItem(logged), 200);
     }
-    const added = addDrink(services, id, r, at);
-    if (added instanceof Response) return added;
-    if (key) drinks.setKey(id, added.id, key); // nothing awaited since the lookup: no other request in between
-    return json(toItem(added), 201);
+    // Nothing awaited since the lookup: no other request in between. In one transaction: a drink left
+    // without its key (a crash, a full disk) would be logged again when the outbox tries again.
+    const added = services.deps.db.transaction(() => {
+      const drink = addDrink(services, id, r, at);
+      if (key && !(drink instanceof Response)) drinks.setKey(id, drink.id, key);
+      return drink;
+    })();
+    return added instanceof Response ? added : json(toItem(added), 201);
   }
 
   /** A session's curve: from an hour before the first drink until the estimate is long gone (at most 12 h after the last), never past now. */

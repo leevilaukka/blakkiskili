@@ -2,9 +2,9 @@
 // browser's IndexedDB until they are. Used by the page and by the service worker (Background Sync),
 // so nothing here may touch `window`.
 
-import type { QueuedDrink } from "./outbox-core.ts";
+import type { QueuedDrink, QueuedItem } from "./outbox-core.ts";
 
-export type { QueuedDrink };
+export type { QueuedDrink, QueuedItem };
 
 const DB = "kili-outbox";
 const STORE = "drinks";
@@ -34,12 +34,19 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 }
 
 /** Everything waiting, oldest tap first (the order they were drunk in, which "repeat" depends on). */
-export async function queued(): Promise<QueuedDrink[]> {
-  const all = await run("readonly", (s) => s.getAll() as IDBRequest<QueuedDrink[]>);
+export async function queued(): Promise<QueuedItem[]> {
+  const all = await run("readonly", (s) => s.getAll() as IDBRequest<QueuedItem[]>);
   return all.sort((a, b) => a.request.at - b.request.at);
 }
 
-export const enqueue = (drink: QueuedDrink) => run("readwrite", (s) => s.put(drink)).then(() => undefined);
+export const enqueue = (item: QueuedItem) => run("readwrite", (s) => s.put(item)).then(() => undefined);
+
+/** Puts `item` in the place of the one under `key`, both or neither. */
+export const replace = (key: string, item: QueuedItem) =>
+  run("readwrite", (s) => {
+    s.delete(key);
+    return s.put(item);
+  }).then(() => undefined);
 
 export const dequeue = (key: string) => run("readwrite", (s) => s.delete(key)).then(() => undefined);
 

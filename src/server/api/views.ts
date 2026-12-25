@@ -39,7 +39,7 @@ export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions
 });
 
 /** Me.outboxTag: the account's id is itself derived from APP_SECRET, so its labelled hash tells nothing more. */
-const outboxTag = (accountId: string) => new Bun.CryptoHasher("sha256").update(`outbox:${accountId}`).digest("base64url").slice(0, 22);
+export const outboxTag = (accountId: string) => new Bun.CryptoHasher("sha256").update(`outbox:${accountId}`).digest("base64url").slice(0, 22);
 
 export const toItem = (d: Drink): DrinkItem => ({
   id: d.id,

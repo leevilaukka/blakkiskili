@@ -139,6 +139,8 @@ const server = {
   reportCustomProduct: (ean: string, message: string) => call("POST /api/barcodes/:ean/report", { params: { ean }, body: { message } }),
   /** `signal`: the outbox aborts a send that gets no answer in time (#lib/outbox-core.ts). */
   log: (body: LogDrinkRequest, signal?: AbortSignal) => call("POST /api/drinks", { body, signal }),
+  /** Deletes the drink logged under the outbox's `key`, if one was. */
+  unlog: (key: string, owner: string, signal?: AbortSignal) => call("DELETE /api/drinks/key/:key", { params: { key }, query: { owner }, signal }),
   /** The logbook; see DrinkLog for the parameters. */
   drinks: (query: Endpoints["GET /api/drinks"]["query"]) => call("GET /api/drinks", { query }),
   /** The estimate over a past session, first to last drink (epoch ms). */

@@ -249,13 +249,15 @@ async function sendOutbox() {
   if (!me.ok) return; // signed out: they wait for their account
   const { outboxTag } = (await me.json()) as { outboxTag?: string };
   for (const drink of waiting.filter((d) => d.owner === outboxTag)) {
-    const res = await fetch("/api/drinks", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json", "x-kili": "1" },
-      body: JSON.stringify(drink.request),
-      signal: AbortSignal.timeout(ANSWER_MS),
-    });
+    const init = { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) } as const;
+    const res = drink.undo
+      ? await fetch(`/api/drinks/key/${drink.undo}?owner=${encodeURIComponent(drink.owner)}`, { ...init, method: "DELETE", headers: { "x-kili": "1" } })
+      : await fetch("/api/drinks", {
+          ...init,
+          method: "POST",
+          headers: { "content-type": "application/json", "x-kili": "1" },
+          body: JSON.stringify({ ...drink.request, owner: drink.owner }),
+        });
     if (res.ok) await dequeue(drink.key);
     else if (res.status === 429 || res.status >= 500) throw new Error(`outbox: ${res.status}`);
     else return; // refused or signed out: the page reports it

@@ -427,6 +427,11 @@ export type LogDrinkRequest = (
    * again answers 200 with the drink logged the first time instead of logging another.
    */
   key?: string;
+  /**
+   * The Me.outboxTag of the account the drink is for: 409 other_account if the session is another's
+   * (another tab signed in to it), instead of logging it there.
+   */
+  owner?: string;
 };
 
 /** A pinned drink (GET /api/favorites): logging it adds the same amount again. */
