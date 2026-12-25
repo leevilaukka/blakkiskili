@@ -473,6 +473,7 @@ export function registerCommands(bot: Bot<BotContext>) {
       if (priv && identityId) services.pending.clear(identityId);
 
       if (!priv && ctx.chat) {
+        services.groups.setTitle(ctx.chat.id, ctx.chat.title); // in case it was renamed unnoticed
         const adopted = await adoptLegacyMembers(ctx);
         if (adopted > 0) await sendHtml(ctx, fmt(S.commands.adopted, { count: adopted }));
       }

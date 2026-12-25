@@ -7,6 +7,8 @@
 // Leaving: someone who leaves or is removed from the chat is taken off its listings and website
 // group. Telegram sends the bot a "left the chat" service message (except in large groups, which
 // may hide them) and, when the bot is an admin, a chat_member update for every change.
+//
+// Renaming: a "changed the group's name" service message renames the group here too.
 
 import { GrammyError, type Bot } from "grammy";
 import type { ChatMember, User } from "grammy/types";
@@ -76,8 +78,9 @@ function removeFromGroup(ctx: BotContext, user: User) {
   if (accountId) groups.leave(accountId, chatId);
 }
 
-export function registerMembershipUpdates(bot: Bot<BotContext>) {
+export function registerGroupUpdates(bot: Bot<BotContext>) {
   bot.on("message:left_chat_member", (ctx) => removeFromGroup(ctx, ctx.message.left_chat_member));
+  bot.on("message:new_chat_title", (ctx) => ctx.kili.services.groups.setTitle(ctx.chat.id, ctx.message.new_chat_title));
   bot.on("chat_member", (ctx) => {
     const { old_chat_member: before, new_chat_member: after } = ctx.chatMember;
     if (inChat(before) && !inChat(after)) removeFromGroup(ctx, after.user);

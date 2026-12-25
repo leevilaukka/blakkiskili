@@ -12,7 +12,7 @@ import { joinWaitingGroups } from "./moro.ts";
 import { BOT_ESCALATION, RateLimiter, rateLimit } from "./ratelimit.ts";
 import { SUSPENSION_EXEMPT_COMMANDS, SUSPENSION_EXEMPT_NODES, suspendedView } from "./restricted.ts";
 import { registerInline, type InlineOptions } from "./inline.ts";
-import { registerMembershipUpdates } from "./groupmembers.ts";
+import { registerGroupUpdates } from "./groupmembers.ts";
 import { CB_GROUP_POSTS, handleGroupPosts } from "./groupyearpost.ts";
 import { barcodeFromText, defaultBarcodeIO, handleBarcodePhoto, type BarcodeIO } from "./barcode.ts";
 import { S } from "../strings.ts";
@@ -162,7 +162,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
   // Before commands and the text handler: messages sent "via" the bot are not typed input.
   registerInline(bot, opts);
   registerCommands(bot);
-  registerMembershipUpdates(bot);
+  registerGroupUpdates(bot);
 
   bot.on("callback_query:data", async (ctx) => {
     const data = ctx.callbackQuery.data;
@@ -215,8 +215,8 @@ export function updateLabel(ctx: BotContext): string {
 
 /** What a suspended account may still do on Telegram (see restricted.ts), and updates that aren't theirs to stop. */
 function suspensionExempt(ctx: BotContext): boolean {
-  // Membership changes keep group listings true (groupmembers.ts), whoever they come from.
-  if (ctx.chatMember || ctx.myChatMember || ctx.message?.left_chat_member || ctx.message?.new_chat_members) return true;
+  // Membership changes and renames keep groups true (groupmembers.ts), whoever they come from.
+  if (ctx.chatMember || ctx.myChatMember || ctx.message?.left_chat_member || ctx.message?.new_chat_members || ctx.message?.new_chat_title) return true;
   const command = /^\/([A-Za-z0-9_]+)(?:@\w+)?(?:\s|$)/.exec(ctx.message?.text ?? "")?.[1];
   if (command) return SUSPENSION_EXEMPT_COMMANDS.has(command.toLowerCase());
   const data = ctx.callbackQuery?.data;

@@ -5,7 +5,7 @@
 export interface Change {
   /** An account's drinks, body data or name changed (or it left or joined a group). */
   accountId?: string;
-  /** A group's membership changed. */
+  /** A group's membership or name changed. */
   groupId?: string;
   /** A screen link was revoked: its open screens must stop. */
   screenHash?: string;

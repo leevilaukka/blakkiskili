@@ -145,6 +145,8 @@ paths:
 
 `src/bot/groupmembers.ts`: imported `groups.csv` memberships are adopted only after `getChatMember` confirms the person is in the chat (the file proves only who uploaded it), and `left_chat_member` messages and `chat_member` updates (admin bots only; it's in `ALLOWED_UPDATES`) remove leavers. Discord servers check members their own way (`discord.md`).
 
+A Telegram group's name is the chat's title, cut to `GROUP_NAME_MAX`: `Groups.setTitle` keeps it so on every command in the chat and on `new_chat_title` messages, and does nothing for a chat without a group.
+
 ## Screen links
 
 - The screen's QR code opens the group's page, which in a web group only members can open. Its maker may choose a jam instead (`invite` in `POST …/screens`, `screen_tokens.jam_hash`; the answer's `ScreenView.invite` is its code), never by default: anyone who sees the screen can then join. It can be changed while the screen is on (`PATCH …/screens/:ref`, `Screens.setJam`: who may invite, on their own screens or, owner and admins, any): from the group's page, and on `/screen` and in the Cast menu by `ScreenQr.svelte`, which shows only when someone allowed is signed in to that browser (`ScreenView.ref` names the link; the token alone never can). When the jam ends, the screen goes back to the group's page by itself. Casting with one turns the TV's QR switch on (`qr=1` to the sender page).

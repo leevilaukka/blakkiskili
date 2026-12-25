@@ -202,6 +202,16 @@ function harness(
     return calls.slice(before);
   };
 
+  /** A service message: the chat was renamed (`group.title` is the new title). */
+  const renameChat = async (by: number, group: { id: number; title: string }) => {
+    const before = calls.length;
+    await bot.handleUpdate({
+      update_id: ++updateId,
+      message: { message_id: ++messageId, date: 0, from: user(by, `user${by}`), chat: chatOf(group.id, group.title), new_chat_title: group.title },
+    } as Update);
+    return calls.slice(before);
+  };
+
   /** A chat_member update (sent when the bot is an admin of the chat). */
   const memberChange = async (who: number, group: { id: number; title: string }, from: string, to: string) => {
     const before = calls.length;
@@ -218,7 +228,7 @@ function harness(
     env.services.accounts.byIdentity(env.crypto.identityKey("telegram", telegramId))?.id ?? "none";
 
   return {
-    ...env, bot, calls, send, press, sendDocument, sendPhoto, inlineQuery, chooseInline, sendViaBot, account, leaveChat, memberChange, chatMembers,
+    ...env, bot, calls, send, press, sendDocument, sendPhoto, inlineQuery, chooseInline, sendViaBot, account, leaveChat, renameChat, memberChange, chatMembers,
     setTelegramDown: (down: boolean) => (telegramDown = down),
     setLanguage: (id: number, code: string) => languages.set(id, code),
   };
@@ -565,6 +575,38 @@ describe("bot end-to-end", () => {
     expect([isMember(OUTSIDER), isMember(MEMBER), isMember(SPEAKER)]).toEqual([false, true, true]);
     expect(h.services.groups.legacyMembers(G.id)).toEqual([]); // the outsider's row is forgotten
     expect(textOf(await h.send(9, "/promillet", G))).not.toContain("Toin");
+  });
+
+  test("a renamed Telegram group gets its new name without /moro", async () => {
+    const h = harness();
+    const G = { id: -100889, title: "Porukka" };
+    await registerUser(h, 5101);
+    await h.send(5101, "/moro", G);
+    const stored = () => h.services.deps.db.query("SELECT name_enc FROM groups").all() as { name_enc: string | null }[];
+    const name = () => h.services.groups.listFor(h.account(5101))[0]!.name;
+
+    // Telegram tells of the new title, whoever changed it; nothing is said in the chat
+    expect(await h.renameChat(777, { ...G, title: "Uusi porukka" })).toEqual([]);
+    expect(name()).toBe("Uusi porukka");
+
+    // The message was missed: any command brings the title along, also from someone without an account
+    await h.send(778, "/promillet", { ...G, title: "Kolmas nimi" });
+    expect(name()).toBe("Kolmas nimi");
+    h.services.deps.db.query("UPDATE groups SET name_enc = NULL").run();
+    await h.send(5101, "/promillet", { ...G, title: "Kolmas nimi" });
+    expect(name()).toBe("Kolmas nimi");
+
+    // The same title isn't written again, and a chat nobody has joined doesn't become a group
+    const before = stored();
+    await h.send(5101, "/promillet", { ...G, title: "Kolmas nimi" });
+    await h.renameChat(5101, { id: -100890, title: "Muu" });
+    await h.send(5101, "/promillet", { id: -100890, title: "Muu" });
+    expect(stored()).toEqual(before);
+
+    // A suspended account's rename counts too: the title is the group's
+    h.services.restrictions.set(h.account(5101), "all", null);
+    await h.renameChat(5101, { ...G, title: "Neljäs" });
+    expect(name()).toBe("Neljäs");
   });
 
   test("leaving or being removed from the Telegram group takes you off its listings", async () => {

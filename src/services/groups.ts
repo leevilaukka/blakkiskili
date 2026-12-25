@@ -89,7 +89,7 @@ export const canMakeScreens = (kind: GroupKind, role: GroupRole | null) => role 
 
 export interface GroupInfo {
   id: string;
-  /** Null for Telegram groups until someone says /moro in the chat after names were introduced, and for Discord servers whose name the bot couldn't read. */
+  /** Null for Telegram groups from before names were introduced until the bot is used in the chat, and for Discord servers whose name the bot couldn't read. */
   name: string | null;
   kind: GroupKind;
   createdAt: number;
@@ -191,9 +191,23 @@ export class Groups {
     this.deps.db
       .query("INSERT OR IGNORE INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)")
       .run(userId, groupId, this.deps.now());
-    const name = cleanGroupName(title, true);
-    if (name) this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'telegram'").run(this.encryptName(name), groupId);
+    this.setTitle(chatId, title);
     this.bus.emit({ accountId: userId, groupId });
+  }
+
+  /**
+   * The chat's title now, as its group's name. Does nothing for chats no Kili user has joined, and
+   * an empty title keeps the old name. Writes only when the name changed: every command calls this.
+   */
+  setTitle(chatId: number, title?: string) {
+    const name = cleanGroupName(title, true);
+    if (!name) return;
+    const { db, crypto } = this.deps;
+    const groupId = crypto.groupKey(chatId);
+    const row = db.query("SELECT name_enc FROM groups WHERE id = ? AND kind = 'telegram'").get(groupId) as { name_enc: string | null } | null;
+    if (!row || (row.name_enc !== null && crypto.decrypt(row.name_enc) === name)) return;
+    db.query("UPDATE groups SET name_enc = ? WHERE id = ?").run(this.encryptName(name), groupId);
+    this.bus.emit({ groupId });
   }
 
   /**
