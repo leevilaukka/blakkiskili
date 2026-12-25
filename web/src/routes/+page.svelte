@@ -14,6 +14,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { follow } from "#lib/live.ts";
+  import { homeEstimate, noteEstimate } from "#lib/headerestimate.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
   import ShareChart from "#lib/components/ShareChart.svelte";
   import Chart from "#lib/components/Chart.svelte";
@@ -42,6 +43,7 @@
     try {
       const fresh = keep("dashboard", await api.dashboard());
       dash = fresh;
+      noteEstimate(fresh.permille);
       error = "";
       void updateBadge(fresh);
       prefetchTabs();
@@ -71,6 +73,7 @@
       update(view) {
         const fresh = keep<Dashboard>("dashboard", view);
         dash = fresh;
+        noteEstimate(fresh.permille); // the header's, once this page's has scrolled away
         void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
         error = "";
       },
@@ -132,7 +135,7 @@
               <h1 class="m-0 text-lg font-medium tracking-normal text-white/80">{T.home.estimate}</h1>
               <button class="btn btn-ghost btn-icon absolute top-1/2 left-full -translate-y-1/2 text-white/80 hover:bg-white/15 hover:text-white" onclick={() => (helping = true)} aria-haspopup="dialog" aria-label={T.home.how.title} title={T.home.how.title}><Icon name="info" /></button>
             </div>
-            <p class="mt-0.5 mb-0 text-[clamp(3.6rem,16vw,5.5rem)] leading-none font-bold tracking-tighter tabular-nums">
+            <p use:homeEstimate class="mt-0.5 mb-0 text-[clamp(3.6rem,16vw,5.5rem)] leading-none font-bold tracking-tighter tabular-nums">
               <!-- counts to each new estimate in step with the chart; screen readers get the value once -->
               <span class="sr-only">{permille(dash.permille)}</span><span aria-hidden="true"><CountTo value={dash.permille} format={permille} /></span><span class="ml-[0.12em] text-[0.42em] tracking-normal text-white/80">‰</span>
             </p>

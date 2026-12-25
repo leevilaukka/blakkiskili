@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { noteEstimate } from "#lib/headerestimate.svelte.ts";
   import Loading from "#lib/components/Loading.svelte";
   import FloatChart from "#lib/components/FloatChart.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
@@ -98,6 +99,8 @@
       ask: () => api.group(id),
       update(next) {
         view = next;
+        const mine = next.members.find((m) => m.isMe);
+        if (mine) noteEstimate(mine.permille); // the header's says the same as the list
         rename ||= next.group.name;
         error = "";
       },

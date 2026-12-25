@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refreshEstimate } from "#lib/headerestimate.svelte.ts";
   import Loading from "#lib/components/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
@@ -64,6 +65,11 @@
     message = "";
     form?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+
+  // The model chosen here, or refitted from the readings, changes the header's estimate.
+  $effect(() => {
+    if (view?.model) void refreshEstimate();
+  });
 
   async function load() {
     try {

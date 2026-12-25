@@ -1,3 +1,5 @@
+import { watchUnderHeader } from "./underheader.ts";
+
 /**
  * Large titles, as a phone's own apps have them: a page's big heading scrolls up under the header,
  * and once it has gone the header names the page in place of the wordmark (the layout's brand,
@@ -12,27 +14,15 @@ let owner: HTMLElement | null = null;
 export function largeTitle(node: HTMLElement, text?: string) {
   owner = node;
   pageTitle.text = (text ?? node.textContent ?? "").trim();
-  let frame = 0;
-  const check = () => {
-    frame = 0;
-    if (owner !== node) return;
-    const header = document.querySelector("header[data-titlebar]")?.getBoundingClientRect().bottom ?? 0;
-    pageTitle.shown = node.getBoundingClientRect().bottom <= header;
-  };
-  const onScroll = () => {
-    if (!frame) frame = requestAnimationFrame(check);
-  };
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll, { passive: true });
-  check();
+  const stop = watchUnderHeader(node, (under) => {
+    if (owner === node) pageTitle.shown = under;
+  });
   return {
     update(next?: string) {
       if (owner === node) pageTitle.text = (next ?? node.textContent ?? "").trim();
     },
     destroy() {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      cancelAnimationFrame(frame);
+      stop();
       if (owner !== node) return;
       owner = null;
       pageTitle.text = "";

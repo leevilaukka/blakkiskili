@@ -10,6 +10,9 @@
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/Icon.svelte";
   import CastButton from "#lib/components/CastButton.svelte";
+  import HeaderEstimate from "#lib/components/HeaderEstimate.svelte";
+  import { headerEstimate, refreshEstimate, resetEstimate } from "#lib/headerestimate.svelte.ts";
+  import { FRESH_MS, inHeader, REFRESH_MS } from "#lib/headerestimate-core.ts";
   import NavMenu from "#lib/components/NavMenu.svelte";
   import GroupsTab from "#lib/components/GroupsTab.svelte";
   import { noteCast } from "#lib/cast.ts";
@@ -160,6 +163,36 @@
     forgetAll();
     tabScroll.clear();
   });
+
+  // The estimate in the header (#lib/headerestimate.svelte.ts), asked for while the page is seen;
+  // the home page has its own live one and hands it over. Not for a suspended account.
+  const estimating = $derived(session.ready && !!session.me && !onScreen && !suspension);
+  $effect(() => {
+    void owner;
+    if (!estimating) return;
+    const ask = (olderThan = 0) => {
+      if (document.visibilityState === "visible" && location.pathname !== "/") void refreshEstimate(olderThan);
+    };
+    const changed = () => ask();
+    const timer = setInterval(changed, REFRESH_MS);
+    window.addEventListener("kili:drinks", changed);
+    document.addEventListener("visibilitychange", changed);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("kili:drinks", changed);
+      document.removeEventListener("visibilitychange", changed);
+      resetEstimate();
+    };
+  });
+  // the weight or another detail changed in Asetukset
+  $effect(() => {
+    void session.me;
+    if (estimating) untrack(() => page.url.pathname !== "/" && void refreshEstimate());
+  });
+  afterNavigate((nav) => {
+    if (estimating && nav.to?.url.pathname !== "/") void refreshEstimate(FRESH_MS);
+  });
+  const estimateShown = $derived(estimating && inHeader(headerEstimate.permille, page.url.pathname, headerEstimate.homeScrolledAway));
 
   // Drinks logged without a connection (#lib/outbox.svelte.ts) go once their account is signed in;
   // the icon badge (#lib/badge.ts) follows the account too. This runs again when the account
@@ -499,15 +532,16 @@
 <svelte:head><title>Bläkkiskili</title></svelte:head>
 
 {#snippet brand(href: string, label: string)}
-  <a class="mr-auto flex shrink-0 items-center gap-3 no-underline" {href} aria-label={label} aria-keyshortcuts={href === "/" ? "1" : undefined}>
-    <img class="block size-[40px] rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
-    <!-- phones have at most the sign-out icon beside it (the buttons are the bottom tab bar), so it always fits.
+  <a class="mr-auto flex min-w-0 items-center gap-3 no-underline" {href} aria-label={label} aria-keyshortcuts={href === "/" ? "1" : undefined}>
+    <img class="block size-[40px] shrink-0 rounded-md" src="/kili-head-96.jpg" alt="" width="40" height="40" />
+    <!-- phones have the estimate, a running cast or the sign-out icon beside it (the buttons are the bottom
+         tab bar); a name too long for what is left ends in an ellipsis.
          There, once the page's big heading has scrolled under the header, the page's name takes
          the wordmark's place, as an app's bar names its screen (#lib/pagetitle.svelte.ts). -->
-    <span class="grid min-w-0 items-center">
+    <span class="grid min-w-0 grid-cols-[minmax(0,auto)] items-center">
       <span
         class={[
-          "col-start-1 row-start-1 text-[1.75rem] leading-none font-brand tracking-tight text-white transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
+          "col-start-1 row-start-1 overflow-x-clip text-[1.75rem] text-ellipsis whitespace-nowrap leading-none font-brand tracking-tight text-white transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
           titleInHeader && "max-[40rem]:-translate-y-2 max-[40rem]:opacity-0",
         ]}>Bläkkiskili</span
       >
@@ -527,10 +561,12 @@
 {#if (session.me || loadingFrame) && !onScreen}
   <header class={header} data-titlebar bind:clientHeight={headerHeight}>
     {@render brand("/", T.layout.brand_home)}
+    <!-- before the Cast button, which then stays put as this comes and goes -->
+    {#if estimateShown}<HeaderEstimate permille={headerEstimate.permille ?? 0} />{/if}
     {#if session.me}<CastButton class={navButton} />{/if}
     <!-- phones: the links are the bottom tab bar, so this keeps only a suspended account's sign-out;
          without it it goes, so screen readers don't list an empty menu -->
-    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && "max-[40rem]:hidden"]} aria-label={T.layout.main_menu}>
+    <nav class={["flex items-center gap-2 max-[40rem]:gap-1.5", links.length > 0 && "max-[40rem]:hidden", estimateShown && "max-[48rem]:[&>a>svg]:hidden max-[48rem]:[&>div>button>svg]:hidden"]} aria-label={T.layout.main_menu}>
       {#each hasMenu ? links.filter((l) => l.href !== "/settings") : links as item (item.href)}
         <a
           class={navButton}

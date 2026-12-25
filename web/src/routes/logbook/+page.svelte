@@ -318,6 +318,7 @@
     drinks = drinks.filter((x) => x.id !== d.id);
     try {
       await api.remove(d.id);
+      window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "logbook" }));
       // The totals, the night's numbers and its curve are the server's; ask for them again.
       if (typeof filter !== "string") keepShown(filter);
       await load(filter);
