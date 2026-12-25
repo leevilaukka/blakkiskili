@@ -115,7 +115,7 @@ export interface Member extends MemberHistory {
 
 /**
  * "  Kaverit\n 2026 " → "Kaverit 2026"; null when empty or too long, or with `cut`, a long name cut
- * to GROUP_NAME_MAX (a Discord server's name may be 100 characters).
+ * to GROUP_NAME_MAX (a Telegram chat's title may be 128 characters, a Discord server's name 100).
  */
 export function cleanGroupName(raw: unknown, cut = false): string | null {
   if (typeof raw !== "string") return null;
@@ -191,7 +191,7 @@ export class Groups {
     this.deps.db
       .query("INSERT OR IGNORE INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)")
       .run(userId, groupId, this.deps.now());
-    const name = cleanGroupName(title);
+    const name = cleanGroupName(title, true);
     if (name) this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'telegram'").run(this.encryptName(name), groupId);
     this.bus.emit({ accountId: userId, groupId });
   }

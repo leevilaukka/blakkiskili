@@ -21,6 +21,18 @@ describe("group names", () => {
     expect(cleanGroupName("a\u0000b‮evil")).toBe("a b evil"); // control and bidi characters become spaces
     expect(cleanGroupName(42)).toBeNull();
   });
+
+  test("a Telegram chat's long title is cut, as Telegram allows longer ones than Kili", () => {
+    const { services, alice, bob } = world();
+    const name = () => services.groups.listFor(alice.id)[0]!.name;
+    services.groups.join(alice.id, -100, "a".repeat(128));
+    expect(name()).toBe("a".repeat(40));
+    // The next /moro, a member's own too, brings a new title along.
+    services.groups.join(alice.id, -100, `Perjantai ${"b".repeat(60)}`);
+    expect(name()).toBe(`Perjantai ${"b".repeat(30)}`);
+    services.groups.join(bob.id, -100, "Lauantai");
+    expect(name()).toBe("Lauantai");
+  });
 });
 
 describe("web groups", () => {
