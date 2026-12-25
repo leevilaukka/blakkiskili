@@ -55,7 +55,7 @@
     run(async () => {
       drinks = await activityUndo(token, drink.id);
       added = null;
-      message = `Peruttu: ${drink.description}`;
+      message = fill(T.parts.note.undone, { drink: drink.description });
     });
 
   function custom(e: SubmitEvent) {

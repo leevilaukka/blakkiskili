@@ -441,7 +441,7 @@
         height: Number(height),
         gender,
       });
-      message = "Tallennettu.";
+      message = T.settings.saved;
     } catch (err) {
       error = errorText(err);
     } finally {

@@ -53,8 +53,8 @@
     const percent = num(abv);
     const energy = kcal.trim() ? num(kcal) : null;
     if (!kind) return void (error = T.products.form.pick_kind);
-    if (!Number.isFinite(size) || !sizeCl.trim()) return void (error = "Kirjoita koko senttilitroina, esim. 33.");
-    if (!Number.isFinite(percent) || !abv.trim()) return void (error = "Kirjoita alkoholiprosentti, esim. 4,5.");
+    if (!Number.isFinite(size) || !sizeCl.trim()) return void (error = T.products.form.bad_size);
+    if (!Number.isFinite(percent) || !abv.trim()) return void (error = T.products.form.bad_abv);
     if (energy !== null && !Number.isFinite(energy)) return void (error = T.products.form.bad_energy);
     busy = true;
     try {
