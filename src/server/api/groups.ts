@@ -10,7 +10,7 @@ import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { codeRequest, groupEventRequest, groupNoteRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
-import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds } from "../../lib/groupyear.ts";
+import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds, sharedDrinks } from "../../lib/groupyear.ts";
 import { drinkNamer, kindOfProduct, yearOf } from "../../lib/yearreview.ts";
 import { eventRecap } from "../../lib/eventrecap.ts";
 import { calendarFile } from "../../lib/ics.ts";
@@ -226,8 +226,15 @@ export function groupRoutes(api: Api): Routes {
           .historiesOf(g.id, now - from + EBAC_WINDOW_MS)
           .filter((m) => drank.has(m.userId))
           .map((m) => ({ id: memberRef(services, g.id, m.userId), colorKey: m.userId, name: chartLabel(m), body: m.body, drinks: m.drinks.filter((d) => d.createdAt <= to) }));
+        const locale = currentLocale();
         return json({
-          night: { from, to, ...summarizeNight(drinks, drinkNamer(currentLocale())), chart: buildChartData(series, to, { from: first, to: Math.max(to - (to % HOUR_MS), first + HOUR_MS) }) } satisfies GroupNight,
+          night: {
+            from,
+            to,
+            ...summarizeNight(drinks),
+            top: sharedDrinks(drinks, drinkNamer(locale), locale),
+            chart: buildChartData(series, to, { from: first, to: Math.max(to - (to % HOUR_MS), first + HOUR_MS) }),
+          } satisfies GroupNight,
         });
       }),
     },

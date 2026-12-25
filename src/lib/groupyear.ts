@@ -19,6 +19,27 @@ import { TOP_SHOWN, dateOfDay, dayOfYear, daysIn, drinkNamer, isLateDrink, isoDa
 export const MIN_PEOPLE = 3;
 /** A drink or a night fewer members than this had isn't singled out. */
 export const SHARED_BY = 2;
+/** Drinks listed of a night, at most. */
+const NIGHT_DRINKS_SHOWN = 3;
+/**
+ * The drinks most of a night's drinkers had, for /yhteenveto and last night on the group's page: how many had each,
+ * never how many were drunk. With counts, or a drink only one had, a small group could tell from
+ * the list who drank what and how much. Empty with fewer than MIN_PEOPLE who drank.
+ */
+export function sharedDrinks(drinks: readonly { userId: string; description: string }[], nameOf: (description: string) => string, locale: string): { name: string; people: number }[] {
+  if (new Set(drinks.map((d) => d.userId)).size < MIN_PEOPLE) return [];
+  const names = new Map<string, Set<string>>();
+  for (const d of drinks) {
+    const name = nameOf(d.description);
+    names.set(name, (names.get(name) ?? new Set<string>()).add(d.userId));
+  }
+  return [...names]
+    .filter(([, people]) => people.size >= SHARED_BY)
+    .sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0], locale)) // equals by name: by count would tell of the counts
+    .slice(0, NIGHT_DRINKS_SHOWN)
+    .map(([name, people]) => ({ name, people: people.size }));
+}
+
 /** The first year a group is asked about: imported drinks may carry any date. */
 export const FIRST_YEAR = 2000;
 

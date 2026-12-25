@@ -777,7 +777,7 @@ export interface GroupEventAnswer {
   minPeople: number;
 }
 
-/** Last night in the group (src/lib/recap.ts, as /yhteenveto), noon to noon. */
+/** Last night in the group (src/lib/recap.ts, the numbers of /yhteenveto), noon to noon. */
 export interface GroupNight {
   from: number;
   to: number;
@@ -785,7 +785,8 @@ export interface GroupNight {
   standardDrinks: number;
   people: number;
   busiestHour: { start: number; drinks: number } | null;
-  popular: { name: string; count: number }[];
+  /** The drinks at least two had, by how many had them; empty with fewer than three who drank. */
+  top: { name: string; people: number }[];
   /** Those who drank that night. */
   chart: ChartData;
 }

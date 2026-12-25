@@ -13,7 +13,8 @@ import { currentLocale, type Locale } from "../i18n.ts";
 import { chartLabels, plainText } from "../chartimage.ts";
 import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
 import { dateTime, drinkList, escapeAttribute, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
-import { hourSpan, nightWindow, summarizeNight } from "../lib/recap.ts";
+import { sharedDrinks } from "../lib/groupyear.ts";
+import { drinkName, hourSpan, nightWindow, summarizeNight } from "../lib/recap.ts";
 import { parseObservation, parseReadingText, type BacUnit } from "../lib/calibration.ts";
 import { isSignupSource, type BacModelChoice, type PersonalModelView, type PersonalParamsView } from "../../shared/api.ts";
 import { paramsAt } from "../lib/bac.ts";
@@ -323,9 +324,8 @@ export async function nightRecap(ctx: MenuCtx, groupId: string, title: string): 
     }),
   ];
   if (s.busiestHour) lines.push(fmt(t.busiest, { hours: hourSpan(s.busiestHour.start), drinks: count(s.busiestHour.drinks, t.drink_one, t.drink_many) }));
-  if (s.popular.length) {
-    lines.push("", t.popular, ...s.popular.map((p, i) => fmt(t.popular_item, { rank: i + 1, name: p.name, count: p.count })));
-  }
+  const top = sharedDrinks(drinks, drinkName, "fi");
+  if (top.length) lines.push("", t.top, ...top.map((d) => fmt(t.top_item, { name: d.name, people: count(d.people, t.person_one, t.person_many) })));
 
   // The lines of those who drank that night, with the drinks before it that still count.
   const drank = new Set(drinks.map((d) => d.userId));

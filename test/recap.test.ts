@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { sharedDrinks } from "../src/lib/groupyear.ts";
 import { drinkName, hourSpan, nightWindow, summarizeNight, type RecapDrink } from "../src/lib/recap.ts";
 import { buildPermilleChart, type ChartSeries } from "../src/lib/chart.ts";
 import { HOUR_MS } from "../src/lib/units.ts";
@@ -32,7 +33,7 @@ describe("/yhteenveto's night", () => {
     createdAt: at(`2026-11-06T${time}:00+02:00`),
   });
 
-  test("totals, the busiest hour and the drinks had at least twice", () => {
+  test("totals and the busiest hour", () => {
     const s = summarizeNight([
       drink("a", "🍺 Karhu 4,6 (33 cl)", "21:10"),
       drink("b", "🍺 Karhu 4,6 (50 cl)", "21:40", 18_000),
@@ -41,18 +42,25 @@ describe("/yhteenveto's night", () => {
       drink("a", "Lonkero", "22:50"),
       drink("b", "🍸 Gin (4 cl)", "23:30"),
     ]);
-    expect(s).toMatchObject({ drinks: 6, people: 2, popular: [{ name: "🍺 Karhu 4,6", count: 3 }, { name: "Lonkero", count: 2 }] });
+    expect(s).toMatchObject({ drinks: 6, people: 2 });
     expect(s.standardDrinks).toBeCloseTo(78 / 12);
     expect(s.busiestHour).toEqual({ start: at("2026-11-06T22:00:00+02:00"), drinks: 3 });
     expect(hourSpan(s.busiestHour!.start)).toBe("22–23");
     expect(hourSpan(at("2026-11-06T23:00:00+02:00"))).toBe("23–24");
   });
 
-  test("equally busy hours: the earliest; equally popular drinks: alphabetical, at most three", () => {
+  test("equally busy hours: the earliest", () => {
     const s = summarizeNight(["D", "C", "B", "A"].flatMap((n, i) => [drink("a", n, `2${i}:00`), drink("b", n, `2${i}:30`)]));
     expect(s.busiestHour!.start).toBe(at("2026-11-06T20:00:00+02:00"));
-    expect(s.popular.map((p) => p.name)).toEqual(["A", "B", "C"]);
-    expect(summarizeNight([drink("a", "Yksi", "21:00")]).popular).toEqual([]);
+  });
+
+  test("drinks: those at least two had, most people first, equals by name, at most three; none with fewer than three who drank", () => {
+    const shared = (drinks: RecapDrink[]) => sharedDrinks(drinks, drinkName, "fi");
+    const two = ["D", "C", "B", "A"].flatMap((n) => [drink("a", n, "20:00"), drink("b", n, "20:30")]);
+    expect(shared(two)).toEqual([]);
+    const own = Array.from({ length: 5 }, () => drink("c", "Oma", "21:00")); // had the most, but by one
+    expect(shared([...two, ...own])).toEqual(["A", "B", "C"].map((name) => ({ name, people: 2 })));
+    expect(shared([...two, ...own, drink("c", "D", "22:00")])[0]).toEqual({ name: "D", people: 3 });
   });
 
   test("drink names drop the serving size and are kept short", () => {
@@ -72,8 +80,8 @@ describe("/yhteenveto's night", () => {
     for (const [shortcut, preset] of [[KALJA033, "b33a"], [KALJA05, "b50"]] as const) {
       expect(findPreset(preset)).toMatchObject({ mg: shortcut.mg, kcal: shortcut.kcal });
     }
-    const s = summarizeNight([drink("a", "/kalja033", "21:00"), drink("b", "🍺 33cl 4.7%", "21:30"), drink("a", "/kalja05", "22:00")]);
-    expect(s.popular).toEqual([{ name: "🍺 33cl 4.7%", count: 2 }]);
+    const drinks = [drink("a", "/kalja033", "21:00"), drink("b", "🍺 33cl 4.7%", "21:30"), drink("c", "/kalja05", "22:00")];
+    expect(sharedDrinks(drinks, drinkName, "fi")).toEqual([{ name: "🍺 33cl 4.7%", people: 2 }]);
   });
 });
 

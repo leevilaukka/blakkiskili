@@ -25,7 +25,7 @@ paths:
 - A night is noon to noon in Helsinki, last night's until 18:00 (`nightWindow` in `src/lib/recap.ts`, pure, with `summarizeNight`).
 - `nightRecap` in `src/bot/commands.ts` builds the text and the chart (`buildPermilleChart` with `range`: no forecast, legend shows peaks) for both bots.
 - The website shows the same night on the group's page in the morning (`groups.md`).
-- Popular drinks are listed by name without who drank them, only those had at least `POPULAR_MIN_COUNT` times, sizes merged and `/kalja033`/`/kalja05` and English preset names counted as their Finnish menu presets (`SHORTCUT_NAMES`). The privacy text says groups see them, so keep it in step if that changes.
+- Drinks are listed by `sharedDrinks` (`src/lib/groupyear.ts`) under the year review's rules: only with `MIN_PEOPLE` who drank, only those `SHARED_BY` of them had, and by how many had each, never how many were drunk (in a small group the counts told who drank what). Sizes are merged and `/kalja033`/`/kalja05` and English preset names counted as their Finnish menu presets (`SHORTCUT_NAMES`). The privacy text says groups see them, so keep it in step if that changes.
 
 ## Website chart and motion
 

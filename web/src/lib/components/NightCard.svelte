@@ -1,6 +1,6 @@
 <!--
-  Last night on a group's page, on the morning after (5-18): the numbers of the bots' /yhteenveto and
-  the night's chart, closed to one line. Asked for once when the page opens; nothing shows when nobody drank.
+  Last night on a group's page, on the morning after (5-18): the numbers of the bots' /yhteenveto,
+  the drinks at least two had and the night's chart, closed to one line. Asked for once when the page opens; nothing shows when nobody drank.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -30,12 +30,12 @@
         {fill(T.party.busiest, { from: clock(night.busiestHour.start), to: clock(night.busiestHour.start + 3_600_000), drinks: T.party.drinks(night.busiestHour.drinks) })}
       </p>
     {/if}
-    {#if night.popular.length}
-      <h3 class="mt-3 mb-1 text-base">{T.party.popular}</h3>
+    {#if night.top.length}
+      <h3 class="mt-3 mb-1 text-base">{T.party.recap_top}</h3>
       <ol>
-        {#each night.popular as p (p.name)}
+        {#each night.top as d (d.name)}
           <li class="flex justify-between gap-3 border-t border-line-soft py-1.5 first:border-t-0">
-            <span class="min-w-0 wrap-anywhere">{p.name}</span><span class="shrink-0 text-secondary tabular-nums">{p.count} ×</span>
+            <span class="min-w-0 wrap-anywhere">{d.name}</span><span class="shrink-0 text-secondary tabular-nums">{T.party.recap_top_people(d.people)}</span>
           </li>
         {/each}
       </ol>

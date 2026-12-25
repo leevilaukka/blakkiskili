@@ -14,7 +14,6 @@ export default messages(
     drinks: (n: number) => (n === 1 ? "1 juoma" : `${n} juomaa`),
     people: (n: number) => (n === 1 ? "1 juoja" : `${n} juojaa`),
     busiest: "Vilkkain tunti: {from}–{to} ({drinks})",
-    popular: "Suosituimmat",
     show_chart: "Näytä yön kuvaaja",
     hide_chart: "Piilota kuvaaja",
 
@@ -99,7 +98,6 @@ export default messages(
     drinks: (n: number) => (n === 1 ? "1 drink" : `${n} drinks`),
     people: (n: number) => (n === 1 ? "1 person drinking" : `${n} people drinking`),
     busiest: "Busiest hour: {from}–{to} ({drinks})",
-    popular: "Most popular",
     show_chart: "Show the night's chart",
     hide_chart: "Hide the chart",
 
@@ -181,7 +179,6 @@ export default messages(
     drinks: (n: number) => (n === 1 ? "1 dryck" : `${n} drycker`),
     people: (n: number) => (n === 1 ? "1 person drack" : `${n} personer drack`),
     busiest: "Livligaste timmen: {from}–{to} ({drinks})",
-    popular: "Populärast",
     show_chart: "Visa nattens diagram",
     hide_chart: "Dölj diagrammet",
 

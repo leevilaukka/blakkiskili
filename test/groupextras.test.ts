@@ -42,6 +42,21 @@ function world(start: string, events = true) {
 type Person = { id: string };
 
 describe("last night", () => {
+  test("the drinks are those at least two had, without counts, and none with fewer than three who drank", async () => {
+    const w = world("2026-11-06T20:00:00+02:00");
+    const path = `/api/groups/${w.id}/night`;
+    for (const t of ["19:00", "19:20", "19:40", "20:00"]) w.drink(w.alice, `2026-11-06T${t}:00+02:00`, "Karhu");
+    for (const t of ["19:05", "19:25", "19:45"]) w.drink(w.alice, `2026-11-06T${t}:00+02:00`, "Siideri");
+    w.drink(w.bob, "2026-11-06T19:10:00+02:00", "Siideri");
+    w.drink(w.bob, "2026-11-06T19:30:00+02:00");
+    w.clock.now = at("2026-11-07T10:20:00+02:00");
+    expect((await w.call("GET", path, w.alice)).body.night.top).toEqual([]);
+    w.drink(w.carol, "2026-11-06T19:15:00+02:00");
+    const { night } = (await w.call("GET", path, w.alice)).body;
+    // Karhu was had the most, but only by alice; of equals the order is by name, not by how many were drunk.
+    expect(night.top).toEqual([{ name: "Lonkero", people: 2 }, { name: "Siideri", people: 2 }]);
+  });
+
   test("only on the morning after, and only for members", async () => {
     expect(["04:59", "05:00", "12:00", "17:59", "18:00", "23:00"].map((t) => isMorningAfter(at(`2026-11-07T${t}:00+02:00`)))).toEqual([false, true, true, true, false, false]);
     const w = world("2026-11-06T20:00:00+02:00");
@@ -51,7 +66,7 @@ describe("last night", () => {
     expect((await w.call("GET", path, w.alice)).body).toEqual({ night: null });
     w.clock.now = at("2026-11-07T10:20:00+02:00");
     const { night } = (await w.call("GET", path, w.carol)).body;
-    expect(night).toMatchObject({ drinks: 2, people: 2, popular: [{ name: "Lonkero", count: 2 }], busiestHour: { drinks: 2 } });
+    expect(night).toMatchObject({ drinks: 2, people: 2, top: [], busiestHour: { drinks: 2 } });
     expect(night.chart).toMatchObject({ history: true, from: at("2026-11-06T19:00:00+02:00"), to: at("2026-11-07T10:00:00+02:00") });
     expect(night.chart.lines).toHaveLength(2);
     expect((await w.call("GET", path, w.eve)).status).toBe(404);

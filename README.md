@@ -16,7 +16,7 @@ Bläkkiskili is a Bun + TypeScript project based on the original [BläkkisVuohi]
   - **Help.**
 - Group commands: `/moro`, `/poistu`, `/promillet`, `/annokset`, `/stats [days]`, `/stats2 [days]`, `/web` (the group's page on the website).
 - `/kuvaaja`: a chart image of everyone's estimated ‰ over the last hours plus a 12 h forecast, in a group or for yourself.
-- `/yhteenveto`: the group's night for the morning after (noon to noon, Helsinki time): the night's chart, total drinks, the busiest hour and the most popular drinks.
+- `/yhteenveto`: the group's night for the morning after (noon to noon, Helsinki time): the night's chart, total drinks, the busiest hour and the drinks at least two had (when at least three drank).
 - `/mittaus 0,45`: a breathalyzer reading next to the estimate (see Calibration below).
 - **Inline mode** (`@blakkiskili_bot karhu`) searches the Alko catalogue as you type.
 - Shortcuts kept from the old bot: `/juoma`, `/kalja033`, `/kalja05`, `/jalkikellotus`, `/laatta`, `/tunnus`, `/whoami`.
@@ -137,7 +137,7 @@ Data minimisation was the reason the original bot was shut down, so:
 - Platform user IDs (Telegram, Discord, Google, Microsoft, passkeys), chat IDs and Discord server IDs are stored only as HMAC-SHA256 under a key derived from `APP_SECRET`. The old bot used unsalted sha256, which can be reversed by brute force.
 - Names are encrypted with AES-256-GCM, and so is each Telegram and Discord login's user ID, kept so the bots can message the person (inactivity warnings, notifications).
 - What is stored: name and the platform names (Telegram, Discord) used in groups and charts, weight, height, gender, drinks (amount, description, time, estimated energy, and for catalogue drinks the Alko product number), favourites, mixed drinks, morning ratings (encrypted), group memberships and roles, breathalyzer readings and the personal model's history if used, and products the person added. No message contents: the Telegram bot only receives commands in groups (privacy mode), and the Discord bot only interactions.
-- Groups see each member's estimate and drinks counts; the recap names popular drinks without saying who drank them. A Discord server never sees an account's Telegram name, nor a Telegram chat its Discord name.
+- Groups see each member's estimate and drinks counts; the recap names the drinks at least two had, by how many had them, without saying who. A Discord server never sees an account's Telegram name, nor a Telegram chat its Discord name.
 - Deleting the account (*Asetukset → Poista tunnus*, or on the website) removes everything immediately.
 - **Inactive accounts are deleted** after `INACTIVE_DELETE_DAYS` (default 730, about 24 months). The user is warned `INACTIVE_WARN_DAYS` (default 30) days before, by Telegram, Discord DM or Web Push, and any use cancels it. An account no channel can reach is treated as warned and deleted after the notice period. A job runs every 6 hours.
   - The notice period is always respected, even if warnings go out late.
