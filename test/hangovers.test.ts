@@ -72,6 +72,44 @@ describe("what the ratings say", () => {
     expect(hangoverLimit([...nights.slice(0, 5), night(0, 4), night(0, 4)], (n) => n.standardDrinks, 1)).toBeNull();
   });
 
+  test("no limit that hardly beats always guessing the commoner kind", () => {
+    const limit = (ns: RatedNight[]) => hangoverLimit(ns, (n) => n.standardDrinks, 1);
+    const good = (n: number) => Array.from({ length: n }, (_, i) => night(1 + (i % 8), 0));
+    // 16 of 20 good: the guess is right 16 times, a limit just under the biggest night 17 (85 %)
+    const rare = [...good(16), night(2, 3), night(4, 3), night(6, 3), night(12, 3)];
+    expect(limit(rare)).toBeNull();
+    // the same share of bad mornings, but after the big nights
+    expect(limit([...good(16), night(6, 3), night(10, 3), night(11, 3), night(12, 3)])).toEqual({ value: 9, right: 19, total: 20 });
+    // one night better isn't clear, two are
+    expect(limit([night(1, 0), night(2, 0), night(3, 0), night(6, 0), night(5, 3), night(8, 3)])).toBeNull();
+    expect(limit([night(1, 0), night(2, 0), night(3, 0), night(4, 0), night(6, 3), night(8, 3)])).toEqual({ value: 5, right: 6, total: 6 });
+    // two better, but of many bad mornings
+    const many = [...good(12), ...good(12), ...Array.from({ length: 6 }, (_, i) => night(1 + i, 3)), night(10, 3), night(11, 3)];
+    expect(limit(many)).toBeNull();
+  });
+
+  test("a limit is rare when the ratings have nothing to do with the drinking, and found when they do", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const shown = (count: number, bad: (drinks: number) => number) => {
+      const made = Array.from({ length: 400 }, () =>
+        Array.from({ length: count }, () => {
+          const drinks = 1 + random() * 12;
+          return night(drinks, random() < bad(drinks) ? 3 : 0);
+        }),
+      );
+      return made.filter((ns) => hangoverLimit(ns, (n) => n.standardDrinks, 1)).length / made.length;
+    };
+    for (const share of [0.2, 0.35, 0.5]) {
+      expect(shown(10, () => share)).toBeLessThan(0.2);
+      expect(shown(50, () => share)).toBeLessThan(0.02);
+      expect(shown(200, () => share)).toBe(0);
+    }
+    const from = (limit: number) => (drinks: number) => 1 / (1 + Math.exp(-(drinks - limit) * 1.2));
+    expect(shown(10, from(6))).toBeGreaterThan(0.85);
+    expect(shown(50, from(10))).toBeGreaterThan(0.95);
+  });
+
   test("averages per rating given", () => {
     expect(ratingAverages(nights).map((a) => [a.rating, a.nights, a.standardDrinks])).toEqual([
       [0, 2, 2.5],

@@ -132,6 +132,14 @@ export const INSIGHT_MIN_NIGHTS = 6;
 export const INSIGHT_MIN_EACH = 2;
 /** A limit is told only if it sorts at least this share of the nights right. */
 export const INSIGHT_MIN_ACCURACY = 0.75;
+/**
+ * And only if it clearly beats always guessing the commoner kind of morning, which is right most of
+ * the time when bad ones are rare: by this many nights, and this share of those the guess gets
+ * wrong. Tried on made-up nights: with ratings that had nothing to do with the drinking, a limit
+ * showed in up to 86 % of cases before this, now in 7–16 % at 6–10 nights and none from 50.
+ */
+export const INSIGHT_MIN_GAIN = 2;
+export const INSIGHT_MIN_GAIN_SHARE = 1 / 3;
 
 export interface HangoverLimit {
   /** Bad mornings have mostly come after nights above this. */
@@ -144,7 +152,8 @@ export interface HangoverLimit {
 /**
  * The limit on `value` that best tells bad mornings (rating ≥ BAD_FROM) from good ones: a night
  * above it counts as bad. Halfway between the good night below and the bad one above, rounded to
- * `step`. Null without enough of both, or when no limit sorts them well enough.
+ * `step`. Null without enough of both, or when no limit sorts them well enough
+ * and clearly better than no limit at all.
  */
 export function hangoverLimit(nights: readonly RatedNight[], value: (n: RatedNight) => number, step: number): HangoverLimit | null {
   const withDrinks = nights.filter((n) => n.standardDrinks > 0);
@@ -161,6 +170,8 @@ export function hangoverLimit(nights: readonly RatedNight[], value: (n: RatedNig
   }
   const total = withDrinks.length;
   if (!best || best.right / total < INSIGHT_MIN_ACCURACY) return null;
+  const gain = best.right - Math.max(bad.length, good.length);
+  if (gain < INSIGHT_MIN_GAIN || gain < INSIGHT_MIN_GAIN_SHARE * Math.min(bad.length, good.length)) return null;
   // Every bad night at the lowest value: the "limit" would only say "any drinking", which tells nothing.
   if (good.every((v) => v >= best!.limit)) return null;
   return { value: Math.round(best.limit / step) * step, right: best.right, total };
