@@ -18,6 +18,9 @@ paths:
   - "web/src/lib/components/QrCode.svelte"
   - "web/src/lib/components/JamCard.svelte"
   - "web/src/lib/components/GroupsHelp.svelte"
+  - "web/src/lib/components/GroupsEdit.svelte"
+  - "web/src/lib/groupsort.ts"
+  - "web/src/lib/groupfilter.ts"
   - "web/src/lib/qrimage.ts"
   - "web/src/lib/components/JamBig.svelte"
   - "web/src/lib/components/JamPoster.svelte"
@@ -45,6 +48,13 @@ paths:
 
 # Groups, roles, pikakutsu, screens
 
+## The groups list (`/groups`)
+
+- The list comes first (the user's choice, 2026-12-25): *Luo ryhmä*, *Liity* and *Lisää botti* are buttons in the page top, each opening a `Sheet`; the intro shows only without groups or an account. A sheet's errors show inside it (`CodeReader`'s `inSheet` too): toasts are under the dialog.
+- Search and the platform filter (`#lib/groupfilter.ts`) show from `FILTER_FROM` (6) groups, and live in the address (`?q=&kind=`), so coming back from a group keeps them and the tab opens the whole list.
+- Orders are in `#lib/groupsort.ts`; the server always lists newest joined first. One's own order is `group_members.position` (`PUT /api/groups/order`, `Groups.setOrder`), the same on every device, in the data export and the privacy texts, seen by nobody else. A group joined since has none and comes first. Which order is on is this browser's (`kili-groups-sort`), and without a choice one's own once there is one. "Last opened" is from `#lib/recentgroups.ts`, never sent. The Ryhmät tab's hold menu fills up in the same order.
+- *Muokkaa* (from two groups up, `GroupsEdit.svelte`): tick to leave several, drag the handle or use the arrow keys on it to order. Handles go while a search or filter hides groups, and only ticked groups on screen are left. Dragging draws the rows aside without moving them in the page; the drop changes the order. Leaving asks once, names every group and says what ends (invites and screen links, the creator's rights, a web group whose only member one is), then calls the ordinary leave route for each; one that fails stays in the list.
+
 ## The group's page
 
 - What is going on comes first, tools last (the user's choice, 2026-12-25): the note and a fresh recap link, the chart, the members, then the year review's link, *Näytä ruudulla*, last night, and one list of rows. On wide screens the note's part and everything after the members share the right column.
@@ -61,7 +71,7 @@ paths:
 - An inviter starts jams and makes screen links (`canMakeScreens`: in Telegram and Discord groups any member makes them).
 - `PATCH`/`DELETE /api/groups/:group/members/:member`. Every member sees everyone's role. Losing the right to invite ends the jams one started and revokes one's screen links (`setRole`).
 - Telegram and Discord groups have only members.
-- The info icon of `/groups`' create card opens `GroupsHelp.svelte`, which compares web groups with Telegram and Discord ones (`T.groups.how`): starting, joining, roles, names, who makes screen links, size. A change to any of those updates it too.
+- *Miten ryhmät toimivat?* in `/groups`' create sheet opens `GroupsHelp.svelte`, which compares web groups with Telegram and Discord ones (`T.groups.how`): starting, joining, roles, names, who makes screen links, size. A change to any of those updates it too.
 - The privacy text (website part) says who can do what; keep it in step.
 
 ## Web groups in the bots
@@ -128,7 +138,7 @@ paths:
 
 ## Reading an invite's QR code
 
-- The join card on `/groups` reads a pikakutsu's or a screen's QR code: `#lib/components/CodeReader.svelte` (camera or photo, decoded in the browser, shared with the barcode reader, `products-barcodes.md`), or Telegram's own reader in the Mini App.
+- The join sheet on `/groups` reads a pikakutsu's or a screen's QR code: `#lib/components/CodeReader.svelte` (camera or photo, decoded in the browser, shared with the barcode reader, `products-barcodes.md`), or Telegram's own reader in the Mini App.
 - A read code and a pasted link both go through `invitePathFromUrl` (`src/lib/sharetarget.ts`): only invites and group pages open, never another page of the site (a sign-in link, say). Another code keeps the camera open and says so.
 
 ## Membership follows Telegram

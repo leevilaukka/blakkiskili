@@ -77,6 +77,28 @@ describe("chart pictures to share", () => {
 });
 
 describe("groups API", () => {
+  test("one's own order of the list: only one's own groups, only for oneself, exported", async () => {
+    const { call, json, services, alice, bob } = world();
+    const make = async (as: typeof alice, name: string) => (await json(await call("POST", "/api/groups", { as, body: { name } }))).id as string;
+    const [a, b, c] = [await make(alice, "A"), await make(alice, "B"), await make(alice, "C")];
+    const foreign = await make(bob, "Bobin");
+    services.groups.join(bob.id, -5, "Yhteinen");
+    services.groups.join(alice.id, -5, "Yhteinen");
+    const places = async (as: typeof alice) => Object.fromEntries((await json(await call("GET", "/api/groups", { as }))).groups.map((g: { name: string; position: number | null }) => [g.name, g.position]));
+    expect(await places(alice)).toEqual({ A: null, B: null, C: null, Yhteinen: null });
+
+    const shared = services.groups.listFor(alice.id).find((g) => g.name === "Yhteinen")!.id;
+    expect((await call("PUT", "/api/groups/order", { as: alice, body: { ids: [c, shared, foreign, a] } })).status).toBe(200);
+    expect(await places(alice)).toEqual({ C: 0, Yhteinen: 1, A: 3, B: null });
+    expect(await places(bob)).toEqual({ Bobin: null, Yhteinen: null });
+    expect((services.accounts.exportGdpr(alice.id)!["groups.json"] as any).memberships.find((m: { groupId: string }) => m.groupId === c).ownOrder).toBe(0);
+
+    expect((await call("PUT", "/api/groups/order", { as: alice, body: { ids: [b, a] } })).status).toBe(200);
+    expect(await places(alice)).toEqual({ B: 0, A: 1, C: null, Yhteinen: null });
+    for (const body of [{}, { ids: "a" }, { ids: [1] }]) expect((await call("PUT", "/api/groups/order", { as: alice, body })).status).toBe(400);
+    expect((await call("PUT", "/api/groups/order", { body: { ids: [a] } })).status).toBe(401);
+  });
+
   test("create, invite, join, list", async () => {
     const { call, json, alice, bob, carol } = world();
     const created = await call("POST", "/api/groups", { as: alice, body: { name: "  Mökki  2026 " } });
@@ -92,7 +114,7 @@ describe("groups API", () => {
     expect((await call("POST", "/api/groups/join", { as: carol, body: { code: "nope" } })).status).toBe(404);
 
     const list = await json(await call("GET", "/api/groups", { as: bob }));
-    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, role: "member", screen: "name", photo: false }]);
+    expect(list.groups).toEqual([{ id: g.id, name: "Mökki 2026", kind: "web", memberCount: 2, isOwner: false, role: "member", screen: "name", photo: false, position: null }]);
     expect((await json(await call("GET", "/api/groups", { as: carol }))).groups).toEqual([]);
   });
 

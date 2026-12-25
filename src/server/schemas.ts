@@ -51,6 +51,8 @@ export const loginLinkRequest = z.object({ token: z.string().max(200) });
 /** `invite`: a pikakutsu's ref, or null for the group's page. */
 export const updateScreenRequest = z.object({ invite: z.string().max(64).nullable() });
 export const screenPresenceRequest = z.object({ screen: oneOf<ScreenPresence>(SCREEN_PRESENCES) });
+/** Ids that aren't the account's groups are passed over (Groups.setOrder). */
+export const groupOrderRequest = z.object({ ids: z.array(z.string().max(64)).max(2000) });
 export const memberRoleRequest = z.object({ role: oneOf<AssignableRole>(ASSIGNABLE_ROLES) });
 /** `hours` null: until someone ends it. */
 export const startJamRequest = z.object({ hours: z.number().positive().nullable(), name: z.string().max(200).optional() }) satisfies z.ZodType<StartJamRequest>;

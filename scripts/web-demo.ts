@@ -177,6 +177,21 @@ extra.forEach((p, i) => {
     }
   });
 }
+// DEMO_GROUPS=1: a long groups list of every kind, with the search and filters /groups then has
+if (process.env.DEMO_GROUPS) {
+  ["Kiltahuone", "Perjantaisauna", "Lautapelikerho", "Wapputoimikunta", "Entiset kämppikset", "Mökin saunavuorot"].forEach((name, i) => {
+    for (const p of [demo, ...extra.slice(i % 3)]) services.groups.join(p.id, -(1000 + i), name);
+  });
+  ["Pelipalvelin", "Koodauskerho", "Raidi-ilta", "Radiokerho"].forEach((name, i) => {
+    for (const p of [demo, friend, ...extra.slice(i % 3)]) services.groups.joinDiscord(p.id, String(2000 + i), name);
+  });
+  ["Mökkiviikonloppu 2026", "Uusivuosi", "Laivareissu"].forEach((name, i) => {
+    const g = services.groups.createWeb(i === 1 ? friend.id : demo.id, name);
+    if (g === "limit") throw new Error("unexpected");
+    const code = services.groups.createInvite(g.id, i === 1 ? friend.id : demo.id).code;
+    for (const p of [demo, friend, ...extra.slice(i)]) services.groups.redeemInvite(code, p.id);
+  });
+}
 services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
 services.groups.setNote(group.id, { text: "**Sauna** on lämmin *klo 20 alkaen*.\n- Osoite: [Kiliraitti 3 B](https://www.openstreetmap.org)\n- Oma pyyhe mukaan", onScreen: true });
 // DEMO_EVENT=1: the group's event ended ten minutes ago, so its recap is ready and the screens show it

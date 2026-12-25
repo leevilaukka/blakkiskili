@@ -50,6 +50,16 @@
     }
   });
 
+  // Content that grows in an open sheet (a camera's picture, search results) may start to scroll. The
+  // sheet itself grows until then, so watching its own size is enough.
+  $effect(() => {
+    if (!open || !dialog) return;
+    const el = dialog;
+    const watch = new ResizeObserver(() => (scrolls = el.scrollHeight > el.clientHeight));
+    watch.observe(el);
+    return () => watch.disconnect();
+  });
+
   function shut() {
     clearTimeout(shutTimer);
     if (open || !shutting) return;

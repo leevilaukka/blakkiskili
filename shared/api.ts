@@ -676,6 +676,8 @@ export interface GroupSummary {
   screen: ScreenPresence;
   /** A Telegram photo or Discord server icon can be asked for at /api/groups/<id>/photo (there may turn out to be none). */
   photo: boolean;
+  /** In the list only: its place in the viewer's own order, null until they give it one. */
+  position?: number | null;
 }
 
 export interface BoardRow {

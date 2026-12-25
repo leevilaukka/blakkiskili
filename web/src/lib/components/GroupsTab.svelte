@@ -9,10 +9,11 @@
   import NavMenu from "./NavMenu.svelte";
   import { api } from "#lib/api.ts";
   import { cached, cacheEpoch, keep } from "#lib/cache.ts";
-  import { recentGroups } from "#lib/recentgroups.ts";
+  import { groupSort, recentGroups } from "#lib/recentgroups.ts";
+  import { defaultSort, type GroupSort, sortGroups } from "#lib/groupsort.ts";
   import { menuGroups } from "#lib/recentgroups-core.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { T } from "#lib/i18n.svelte.ts";
+  import { intlLocale, T } from "#lib/i18n.svelte.ts";
 
   let {
     open,
@@ -37,10 +38,13 @@
   const FRESH_MS = 60_000; // asked again on a press only after this
   let groups = $state.raw<GroupSummary[]>([]);
   let recent = $state.raw<string[]>([]);
+  let chosenSort = $state<GroupSort | null>(null);
+  const sort = $derived(chosenSort ?? defaultSort(groups));
   let askedAt = -Infinity;
 
   async function refresh() {
     recent = recentGroups();
+    chosenSort = groupSort();
     const kept = cached<GroupSummary[]>("groups");
     groups = kept ?? [];
     if (!session.me || session.local || (kept && performance.now() - askedAt < FRESH_MS)) return;
@@ -63,7 +67,7 @@
   });
 
   // Drawn from the top down, so the latest is last: nearest the finger.
-  const shown = $derived(menuGroups(groups, recent).reverse());
+  const shown = $derived(menuGroups(sortGroups(groups, sort, recent, intlLocale()), recent).reverse());
   const items = $derived(shown.map((g) => ({ href: `/groups/${g.id}`, label: g.name, group: g })));
 
   function onpress() {

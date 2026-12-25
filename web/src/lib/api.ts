@@ -217,6 +217,8 @@ const server = {
   joinGroupHere: (id: string) => call("POST /api/groups/:id/join", { params: { id } }),
   renameGroup: (id: string, name: string) => call("PATCH /api/groups/:id", { params: { id }, body: { name } }),
   setScreenPresence: (id: string, screen: ScreenPresence) => call("PATCH /api/groups/:id/me", { params: { id }, body: { screen } }),
+  /** The account's own order of its groups list. */
+  orderGroups: (ids: string[]) => call("PUT /api/groups/order", { body: { ids } }),
   leaveGroup: (id: string) => call("POST /api/groups/:id/leave", { params: { id } }),
   deleteGroup: (id: string) => call("DELETE /api/groups/:id", { params: { id } }),
   removeMember: (id: string, ref: string) => call("DELETE /api/groups/:id/members/:ref", { params: { id, ref } }),

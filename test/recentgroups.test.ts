@@ -1,7 +1,7 @@
 // The groups the website's tab bar offers when Ryhmät is held (web/src/lib/recentgroups.ts).
 
 import { describe, expect, test } from "bun:test";
-import { MENU_GROUPS, menuGroups, parseRecent, withOpened } from "../web/src/lib/recentgroups-core.ts";
+import { KEPT_GROUPS, MENU_GROUPS, menuGroups, parseRecent, withOpened } from "../web/src/lib/recentgroups-core.ts";
 
 const groups = ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id }));
 const ids = (recent: string[]) => menuGroups(groups, recent).map((g) => g.id);
@@ -19,7 +19,9 @@ describe("the groups menu", () => {
 
   test("a group opened again moves first, and only so many are kept", () => {
     expect(withOpened(["a", "b", "c"], "c")).toEqual(["c", "a", "b"]);
-    expect(withOpened(["a", "b", "c", "d", "e"], "f")).toHaveLength(MENU_GROUPS);
+    const many = Array.from({ length: KEPT_GROUPS }, (_, i) => `g${i}`);
+    expect(withOpened(many, "f")).toHaveLength(KEPT_GROUPS);
+    expect(ids(["g", "f", "e", "d", "c", "b"])).toHaveLength(MENU_GROUPS);
   });
 
   test("ignores broken storage", () => {

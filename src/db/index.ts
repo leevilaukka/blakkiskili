@@ -774,6 +774,12 @@ export const MIGRATIONS: Migration[] = [
   ) STRICT, WITHOUT ROWID;
   CREATE INDEX deleted_drink_keys_time ON deleted_drink_keys (deleted_at);
   `,
+
+  /* 52: one's own order of the groups list */ `
+  -- Where the group is in the member's own list on the website, from 0; null until they have
+  -- arranged it (and for a group joined after that, which is listed first).
+  ALTER TABLE group_members ADD COLUMN position INTEGER CHECK (position >= 0);
+  `,
 ];
 
 /**

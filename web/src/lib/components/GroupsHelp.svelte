@@ -1,4 +1,4 @@
-<!-- How groups work: a web group beside a Telegram or Discord one. Opened by the info icon of the Create card on /groups. -->
+<!-- How groups work: a web group beside a Telegram or Discord one. Opened from the create sheet on /groups. -->
 <script lang="ts">
   import HelpSheet from "./HelpSheet.svelte";
   import { T } from "#lib/i18n.svelte.ts";

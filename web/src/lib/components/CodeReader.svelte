@@ -8,7 +8,7 @@
   import { T } from "#lib/i18n.svelte.ts";
   // Reads a barcode or a QR code from the camera (live) or a photo. Images are read in the browser
   // (#lib/barcode.ts); only what the code says is handed on. Used by BarcodeScanner (/log) and the
-  // groups page's join card.
+  // groups page's join sheet.
   import { onDestroy, tick } from "svelte";
   import { type CodeKind, readFrame, readPhoto, warmUpDecoder } from "#lib/barcode.ts";
   import { mainBackCamera, nextCamera } from "#lib/camera.ts";
@@ -32,8 +32,10 @@
     /** Takes what was read. A text back means it isn't the right code: it is shown, and the camera keeps looking. */
     onCode: (code: string) => string | void;
     disabled?: boolean;
+    /** In a sheet: errors show here, since toasts are under the dialog. */
+    inSheet?: boolean;
   }
-  let { kind, texts, onCode, disabled = false }: Props = $props();
+  let { kind, texts, onCode, disabled = false, inSheet = false }: Props = $props();
 
   const hasCamera = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
   const SCAN_GAP_MS = 120;
@@ -238,5 +240,5 @@
   <input class="sr-only" type="file" accept="image/*" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={photo} />
 </div>
 
-{#if error}<ErrorToast message={error} />{/if}
+{#if error && inSheet}<p class="mt-3 mb-0 text-danger" role="alert">{error}</p>{:else if error}<ErrorToast message={error} />{/if}
 

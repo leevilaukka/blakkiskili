@@ -7,7 +7,7 @@ import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
-import { codeRequest, groupEventRequest, groupNoteRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
+import { codeRequest, groupEventRequest, groupNoteRequest, groupOrderRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds, sharedDrinks } from "../../lib/groupyear.ts";
@@ -84,7 +84,7 @@ export function groupRoutes(api: Api): Routes {
 
   return {
     "/api/groups": {
-      GET: user((c) => json({ groups: groups.listFor(c.user.id).map((g) => views.summary(g, c.user, g.screen)) })),
+      GET: user((c) => json({ groups: groups.listFor(c.user.id).map((g) => ({ ...views.summary(g, c.user, g.screen), position: g.position })) })),
 
       POST: user(async (c) => {
         const name = cleanGroupName((await c.body())?.name);
@@ -92,6 +92,16 @@ export function groupRoutes(api: Api): Routes {
         const made = groups.createWeb(c.user.id, name);
         if (made === "limit") return fail(409, "too_many_groups");
         return json(views.summary(made, c.user, "name"), 201);
+      }),
+    },
+
+    // { ids }: the account's own order of its list, seen by nobody else.
+    "/api/groups/order": {
+      PUT: user(async (c) => {
+        const data = await c.parse(groupOrderRequest);
+        if (!data) return fail(400, "bad_request");
+        groups.setOrder(c.user.id, data.ids);
+        return json({ ok: true });
       }),
     },
 

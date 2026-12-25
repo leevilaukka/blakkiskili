@@ -267,17 +267,26 @@ export class Groups {
     return row ? this.info(row) : null;
   }
 
-  /** The account's groups, newest membership first, with whether they hide on shared screens. */
-  listFor(accountId: string): (GroupInfo & { screen: ScreenPresence })[] {
+  /** The account's groups, newest membership first, with whether they hide on shared screens and their place in the account's own order. */
+  listFor(accountId: string): (GroupInfo & { screen: ScreenPresence; position: number | null })[] {
     const rows = this.deps.db
       .query(
-        `SELECT g.id, g.name_enc, g.kind, g.created_at, m.on_screen,
+        `SELECT g.id, g.name_enc, g.kind, g.created_at, m.on_screen, m.position,
                 (SELECT count(*) FROM group_members WHERE group_id = g.id) AS members
          FROM group_members m JOIN groups g ON g.id = m.group_id
          WHERE m.user_id = ? ORDER BY m.joined_at DESC, g.id`,
       )
-      .all(accountId) as (Parameters<Groups["info"]>[0] & { on_screen: ScreenPresence })[];
-    return rows.map((r) => ({ ...this.info(r), screen: r.on_screen }));
+      .all(accountId) as (Parameters<Groups["info"]>[0] & { on_screen: ScreenPresence; position: number | null })[];
+    return rows.map((r) => ({ ...this.info(r), screen: r.on_screen, position: r.position }));
+  }
+
+  /** The account's own order of its groups. One it isn't in is passed over; one left out has no place, so it is listed first. */
+  setOrder(accountId: string, groupIds: readonly string[]) {
+    const place = this.deps.db.query("UPDATE group_members SET position = ? WHERE user_id = ? AND group_id = ?");
+    this.deps.db.transaction(() => {
+      this.deps.db.query("UPDATE group_members SET position = NULL WHERE user_id = ?").run(accountId);
+      groupIds.forEach((id, i) => place.run(i, accountId, id));
+    })();
   }
 
   groupIdsOf(accountId: string): string[] {
