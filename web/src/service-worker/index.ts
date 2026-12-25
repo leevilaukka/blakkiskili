@@ -10,7 +10,7 @@
 import { self } from "$app/service-worker";
 import { immutable, assets } from "$app/manifest";
 import { version } from "$app/env";
-import { ANSWER_MS, OUTBOX_LOCK } from "../lib/outbox-core.ts";
+import { ANSWER_MS, OUTBOX_LOCK, sendInBackground } from "../lib/outbox-core.ts";
 import { SHARE_CACHE, SHARED_PHOTO } from "../lib/sharedphoto.ts";
 import { dequeue, queued } from "../lib/outbox-store.ts";
 
@@ -243,23 +243,30 @@ async function sendOutbox() {
     for (const client of windows) client.postMessage({ type: SYNC_TAG });
     return;
   }
-  const waiting = await queued();
-  if (!waiting.length) return;
-  const me = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) }); // a failed fetch throws: tried again later
-  if (!me.ok) return; // signed out: they wait for their account
-  const { outboxTag } = (await me.json()) as { outboxTag?: string };
-  for (const drink of waiting.filter((d) => d.owner === outboxTag)) {
-    const init = { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) } as const;
-    const res = drink.undo
-      ? await fetch(`/api/drinks/key/${drink.undo}?owner=${encodeURIComponent(drink.owner)}`, { ...init, method: "DELETE", headers: { "x-kili": "1" } })
-      : await fetch("/api/drinks", {
-          ...init,
-          method: "POST",
-          headers: { "content-type": "application/json", "x-kili": "1" },
-          body: JSON.stringify({ ...drink.request, owner: drink.owner }),
-        });
-    if (res.ok) await dequeue(drink.key);
-    else if (res.status === 429 || res.status >= 500) throw new Error(`outbox: ${res.status}`);
-    else return; // refused or signed out: the page reports it
-  }
+  await sendInBackground({
+    load: queued,
+    remove: dequeue,
+    // A failed fetch throws, and so does the bot restarting (a 5xx): the browser tries again later.
+    signedIn: async () => {
+      const me = await fetch("/api/me", { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) });
+      if (me.status === 429 || me.status >= 500) throw new Error(`outbox: ${me.status}`);
+      return me.ok ? (((await me.json()) as { outboxTag?: string }).outboxTag ?? null) : null;
+    },
+    send: async (item) => {
+      const init = { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) } as const;
+      const res =
+        item.undo !== undefined
+          ? await fetch(`/api/drinks/key/${encodeURIComponent(item.undo)}?owner=${encodeURIComponent(item.owner)}`, { ...init, method: "DELETE", headers: { "x-kili": "1" } })
+          : await fetch("/api/drinks", {
+              ...init,
+              method: "POST",
+              headers: { "content-type": "application/json", "x-kili": "1" },
+              body: JSON.stringify({ ...item.request, owner: item.owner }),
+            });
+      if (res.ok) return { status: res.status };
+      const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+      return { status: res.status, code: error ?? (res.status >= 502 && res.status <= 504 ? "network" : undefined) };
+    },
+    now: () => Date.now(),
+  });
 }

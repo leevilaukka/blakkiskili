@@ -12,7 +12,7 @@ import { sealBody } from "./body.ts";
 type Migration = string | ((db: Database, crypto: Crypto) => void);
 
 // Append-only list of migrations. PRAGMA user_version tracks how many have run.
-const MIGRATIONS: Migration[] = [
+export const MIGRATIONS: Migration[] = [
   /* 1: initial schema */ `
   CREATE TABLE users (
     id                TEXT PRIMARY KEY,          -- HMAC of Telegram user id
@@ -760,6 +760,20 @@ const MIGRATIONS: Migration[] = [
     PRIMARY KEY (day, source, event, method)
   ) STRICT;
   `,
+
+  /* 51: the website's keys of drinks taken back */ `
+  -- drinks.client_key goes with its row, so a drink deleted while the website's offline outbox still
+  -- waited for its answer was logged again by the next try (as was one whose Kumoa got here before
+  -- the drink itself). Only the random key and the time, for as long as the outbox may send it again
+  -- (Drinks.pruneDeletedKeys); nothing about the drink.
+  CREATE TABLE deleted_drink_keys (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    client_key TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL,                 -- epoch ms
+    PRIMARY KEY (user_id, client_key)
+  ) STRICT, WITHOUT ROWID;
+  CREATE INDEX deleted_drink_keys_time ON deleted_drink_keys (deleted_at);
+  `,
 ];
 
 /**
@@ -806,6 +820,25 @@ function sealAll(db: Database, crypto: Crypto, table: string, key: string): void
   if (left.n > 0) throw new Error(`Migration 33: ${left.n} row(s) of ${table} without body data`);
 }
 
+/**
+ * Stops a start with another APP_SECRET than the data was stored with (a restore on a new server
+ * with the wrong .env): nobody would be found, everyone would register anew beside their old data,
+ * and an encrypting migration would mix two keys in one file.
+ */
+function checkSecret(db: Database, crypto: Crypto): void {
+  if (!db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) return;
+  const names = db.query("SELECT name_enc FROM users ORDER BY created_at DESC LIMIT 5").all() as { name_enc: string }[];
+  const opens = ({ name_enc }: { name_enc: string }) => {
+    try {
+      crypto.decrypt(name_enc);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (names.length && !names.some(opens)) throw new Error("APP_SECRET isn't the one this database was stored with: put the right one in .env (RUNBOOK §4)");
+}
+
 export function openDatabase(path: string, crypto: Crypto): Database {
   const db = new Database(path, { create: true, strict: true });
   db.run("PRAGMA journal_mode = WAL");
@@ -815,6 +848,7 @@ export function openDatabase(path: string, crypto: Crypto): Database {
   db.run("PRAGMA synchronous = NORMAL");
   db.run("PRAGMA foreign_keys = ON");
   db.run("PRAGMA busy_timeout = 5000");
+  checkSecret(db, crypto);
   migrate(db, { crypto });
   return db;
 }
@@ -834,6 +868,10 @@ export function migrate(db: Database, { to: target = MIGRATIONS.length, crypto }
   const violations = () => db.query("PRAGMA foreign_key_check").all().length;
   const { foreign_keys: enforced } = db.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
   db.run("PRAGMA foreign_keys = OFF");
+  // Zeroes what is replaced as it goes, in case we never get to the VACUUM below (stopped, or a later
+  // migration fails): the next start finds the encrypting one done and wouldn't vacuum again.
+  const { secure_delete: zeroing } = db.query("PRAGMA secure_delete").get() as { secure_delete: number };
+  if (keyed) db.run("PRAGMA secure_delete = ON");
   try {
     let before = violations();
     for (let v = current; v < target; v += 1) {
@@ -849,6 +887,7 @@ export function migrate(db: Database, { to: target = MIGRATIONS.length, crypto }
     }
   } finally {
     if (enforced) db.run("PRAGMA foreign_keys = ON");
+    if (keyed) db.run(`PRAGMA secure_delete = ${zeroing}`);
   }
   if (keyed) {
     // The replaced plaintext is still in the file's free pages (and the WAL) until overwritten:

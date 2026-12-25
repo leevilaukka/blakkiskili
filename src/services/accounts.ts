@@ -491,6 +491,11 @@ export class Accounts {
       kcal: d.kcal,
     }));
 
+    // The website's random keys of deleted drinks, kept a few days (Drinks.wasDeleted).
+    const deletedDrinkIdentifiers = (
+      this.deps.db.query("SELECT client_key, deleted_at FROM deleted_drink_keys WHERE user_id = ? ORDER BY deleted_at").all(userId) as { client_key: string; deleted_at: number }[]
+    ).map((k) => ({ identifier: k.client_key, deletedAt: iso(k.deleted_at) }));
+
     const favorites = (
       this.deps.db
         .query("SELECT id, description, alcohol_mg, product_id, kcal, created_at FROM favorites WHERE user_id = ? ORDER BY created_at, id")
@@ -797,7 +802,7 @@ export class Accounts {
         activeAccountLinkCodes: linkCodes,
         activitySignIns,
       },
-      "drinks.json": { drinks },
+      "drinks.json": { drinks, deletedDrinkIdentifiers },
       "favorites.json": { favorites },
       "mixed-drinks.json": { mixedDrinks },
       "mornings-after.json": { morningsAfter },

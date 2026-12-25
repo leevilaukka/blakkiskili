@@ -4,7 +4,7 @@
 // gets one request per backoff step.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { BACKOFF_MS, backoffDelay, createCourier, ONLINE_GAP_MS, undoOf, type CourierDeps, type QueuedDrink, type QueuedItem, type Trigger } from "../web/src/lib/outbox-core.ts";
+import { BACKOFF_MS, backoffDelay, createCourier, isQueued, LOCK_PATIENCE_MS, ONLINE_GAP_MS, outcomeOf, sendInBackground, undoOf, type CourierDeps, type QueuedDrink, type QueuedItem, type Trigger } from "../web/src/lib/outbox-core.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const HOUR = 3_600_000;
@@ -348,6 +348,158 @@ describe("outbox: what the backoff has to hold against", () => {
   });
 });
 
+describe("outbox: what must not get it stuck", () => {
+  /** A courier over `store` whose sends answer as `answer` says. */
+  function courierOf(store: Map<string, QueuedItem>, answer: (item: QueuedItem) => { status: number | null; code?: string } | void, deps: Partial<CourierDeps> = {}) {
+    const clock = fakeClock();
+    const sent: string[] = [];
+    const refused: string[] = [];
+    const courier = createCourier({
+      load: async () => [...store.values()].sort((a, b) => a.request.at - b.request.at),
+      send: async (item) => {
+        sent.push(item.key);
+        const failed = answer(item);
+        if (failed) throw failed;
+      },
+      remove: async (key) => void store.delete(key),
+      classify: (e, item) => outcomeOf((e as { status: number | null }).status, (e as { code?: string }).code, item, clock.now()),
+      refused: (item) => refused.push(item.key),
+      delivered: () => {},
+      sending: () => {},
+      now: clock.now,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      random: () => 0.5,
+      ...deps,
+    });
+    return { clock, courier, sent, refused };
+  }
+  const queueOf = (...items: QueuedItem[]) => new Map(items.map((i) => [i.key, i]));
+
+  test("what each answer means for the entry", () => {
+    const now = 10 * HOUR;
+    const d = drink("a", now - 5_000);
+    const of = (status: number | null, code?: string, item: QueuedItem = d) => outcomeOf(status, code, item, now);
+    expect([of(null), of(502, "network"), of(504, "network"), of(401, "unauthorized"), of(429, "rate_limited"), of(409, "other_account"), of(403, "suspended")]).toEqual(Array(7).fill("retry"));
+    expect([of(500, "server_error"), of(500, "error")]).toEqual(["later", "later"]);
+    expect(of(410, "taken_back")).toBe("gone");
+    expect([of(400, "bad_request"), of(404, "not_found"), of(422, "too_much"), of(403, "forbidden")]).toEqual(Array(4).fill("refused"));
+    // the phone's clock is ahead of the server's: the tap's time is fine in a moment; an old drink's never is
+    expect(of(422, "invalid_time")).toBe("later");
+    expect(of(422, "invalid_time", drink("a", now - 2 * HOUR))).toBe("refused");
+  });
+
+  test("a drink only the server can't handle waits aside: the rest go, and it is tried with the backoff", async () => {
+    const store = queueOf(drink("bad", 1), drink("b", 2), drink("c", 3));
+    const { clock, courier, sent } = courierOf(store, (i) => (i.key === "bad" ? { status: 500 } : undefined));
+    for (let i = 0; i < 50; i++) await courier.flush("visible");
+    expect([...store.keys()]).toEqual(["bad"]);
+    expect(sent).toEqual(["bad", "b", "c"]);
+    await clock.advance(7_000);
+    expect(sent.filter((k) => k === "bad")).toHaveLength(3); // 0, 2 and 7 s
+  });
+
+  test("a server that fails at everything isn't asked about the whole queue every time", async () => {
+    const store = queueOf(...Array.from({ length: 40 }, (_, i) => drink(`d${i}`, i)));
+    const { courier, sent } = courierOf(store, () => ({ status: 500 }));
+    await courier.flush("start");
+    expect(sent).toHaveLength(3);
+    expect(store.size).toBe(40);
+  });
+
+  test("a suspended account's drinks and undoings wait, they aren't dropped", async () => {
+    const store = queueOf(drink("a"), undoOf(drink("b", 2)));
+    const { courier, refused } = courierOf(store, () => ({ status: 403, code: "suspended" }));
+    await courier.flush("start");
+    expect([store.size, refused.length]).toEqual([2, 0]);
+  });
+
+  test("a drink deleted since is dropped without a word", async () => {
+    const store = queueOf(drink("a"));
+    const { courier, refused, clock } = courierOf(store, () => ({ status: 410, code: "taken_back" }));
+    await courier.flush("start");
+    expect([store.size, refused.length, clock.pending().length]).toEqual([0, 0, 0]);
+  });
+
+  test("a drink queued while a pass runs keeps its retry when the pass ends well", async () => {
+    const store = queueOf(drink("a"));
+    const w = courierOf(store, () => {
+      if (store.has("b")) return;
+      store.set("b", drink("b", 2)); // tapped now, its own try got no answer
+      w.courier.failed();
+    });
+    await w.courier.flush("start");
+    expect([...store.keys()]).toEqual(["b"]);
+    expect(w.clock.pending()).toEqual([2_000]);
+    await w.clock.advance(2_000);
+    expect(store.size).toBe(0);
+  });
+
+  test("a lock that is never let go (a tab the phone froze in the middle) is passed by after a while", async () => {
+    const store = queueOf(drink("a"));
+    const { clock, courier, sent } = courierOf(store, () => undefined, { lock: async () => false });
+    await courier.flush("start");
+    await clock.advance(LOCK_PATIENCE_MS - 1);
+    expect(sent).toEqual([]);
+    await clock.advance(5_000);
+    expect(sent).toEqual(["a"]);
+    expect(store.size).toBe(0);
+  });
+
+  test("what is an entry and what isn't", () => {
+    const ok = drink("a");
+    expect([ok, undoOf(ok)].every(isQueued)).toBe(true);
+    for (const v of [null, 1, "a", {}, { key: "a" }, { ...ok, owner: 1 }, { ...ok, request: null }, { ...ok, request: { ...ok.request, at: "1" } }, { ...ok, request: { kind: "repeat", at: 1, key: "b" } }, { ...ok, undo: 5 }]) expect(isQueued(v)).toBe(false);
+  });
+});
+
+describe("the service worker's pass", () => {
+  const run = async (items: QueuedItem[], opts: { owner?: string | null | Error; answers?: Record<string, { status: number; code?: string } | Error> } = {}) => {
+    const store = new Map(items.map((i) => [i.key, i]));
+    const sent: string[] = [];
+    const error = await sendInBackground({
+      load: async () => [...store.values()],
+      remove: async (key) => void store.delete(key),
+      signedIn: async () => {
+        if (opts.owner instanceof Error) throw opts.owner;
+        return opts.owner === undefined ? "tag" : opts.owner;
+      },
+      send: async (item) => {
+        sent.push(item.key);
+        const a = opts.answers?.[item.key] ?? { status: 201 };
+        if (a instanceof Error) throw a;
+        return a;
+      },
+      now: () => 1_000,
+    }).then(
+      () => null,
+      (e: Error) => e.message,
+    );
+    return { sent, left: [...store.keys()], error };
+  };
+  const [a, b, c] = [drink("a", 1), drink("b", 2), drink("c", 3)];
+
+  test("sends the signed-in account's only", async () => {
+    expect(await run([a, { ...b, owner: "other" }, c])).toEqual({ sent: ["a", "c"], left: ["b"], error: null });
+    expect(await run([a], { owner: null })).toEqual({ sent: [], left: ["a"], error: null });
+  });
+  test("one refused stays for the page to tell of, and the rest go", async () => {
+    expect(await run([a, b, c], { answers: { a: { status: 422, code: "too_much" } } })).toEqual({ sent: ["a", "b", "c"], left: ["a"], error: null });
+  });
+  test("one deleted since goes from the queue", async () => {
+    expect(await run([a], { answers: { a: { status: 410, code: "taken_back" } } })).toEqual({ sent: ["a"], left: [], error: null });
+  });
+  test("asks the browser to run it again: no telling who is signed in, no answer, 429, one that failed", async () => {
+    expect(await run([a], { owner: new Error("outbox: 502") })).toMatchObject({ sent: [], error: "outbox: 502" });
+    expect(await run([a, b], { answers: { a: new Error("Failed to fetch") } })).toMatchObject({ left: ["a", "b"], error: "Failed to fetch" });
+    expect(await run([a, b], { answers: { a: { status: 429 } } })).toMatchObject({ sent: ["a"], error: "outbox: 429" });
+    expect(await run([a, b], { answers: { a: { status: 500 } } })).toEqual({ sent: ["a", "b"], left: ["a"], error: "outbox: some left" });
+  });
+  test("signed out or in to another account meanwhile: stops, without asking for more", async () => {
+    for (const answer of [{ status: 401 }, { status: 409, code: "other_account" }]) expect(await run([a, b], { answers: { a: answer } })).toEqual({ sent: ["a"], left: ["a", "b"], error: null });
+  });
+});
+
 // The real API behind the outbox: what the request storm of 2026-12-17 did, and what a lost
 // answer, an undo and another account's session leave in the log.
 describe("outbox against the server", () => {
@@ -386,10 +538,7 @@ describe("outbox against the server", () => {
         load: async () => [...store.values()].sort((a, b) => a.request.at - b.request.at),
         send: async (d) => void (await (d.undo !== undefined ? call("DELETE", `/api/drinks/key/${d.undo}?owner=${d.owner}`) : call("POST", "/api/drinks", { ...d.request, owner: d.owner }))),
         remove: async (key) => void store.delete(key),
-        classify: (e) => {
-          const { status, code } = e as { status?: number; code?: string };
-          return e instanceof TypeError || status === 401 || code === "other_account" || status === 429 || (status ?? 0) >= 500 ? "retry" : "refused";
-        },
+        classify: (e, item) => outcomeOf((e as { status?: number }).status ?? null, (e as { code?: string }).code, item, w.clock.now),
         refused: (d) => refused.push(d.key),
         delivered: () => {},
         sending: () => {},
@@ -521,4 +670,209 @@ describe("outbox against the server", () => {
     await w.call("POST", "/api/drinks", d.request);
     expect(w.alice.logged()).toHaveLength(1);
   });
+
+  test("a drink deleted while its answer was lost isn't logged again by the next try", async () => {
+    const w = online();
+    const tag = await w.tagOf(w.alice.cookie);
+    const [byId, latest, elsewhere] = [w.beer(tag, 1), w.beer(tag, 2), w.beer(tag, 3)];
+    const post = (d: QueuedDrink) => w.call("POST", "/api/drinks", { ...d.request, owner: tag }) as Promise<{ id: number }>;
+    await w.call("DELETE", `/api/drinks/${(await post(byId)).id}`); // the logbook's bin
+    await post(latest);
+    await w.call("POST", "/api/drinks/undo"); // Lisää juoma's Kumoa
+    await post(elsewhere);
+    w.services.drinks.undoLast(w.alice.id); // the bots'
+    for (const d of [byId, latest, elsewhere]) await expect(post(d)).rejects.toMatchObject({ status: 410, code: "taken_back" });
+    expect(w.alice.logged()).toEqual([]);
+    // the same key of another account is another drink
+    w.net.cookie = w.bob.cookie;
+    await w.call("POST", "/api/drinks", byId.request);
+    expect(w.bob.logged()).toHaveLength(1);
+  });
+
+  test("an undoing that gets there before its drink: the drink isn't logged when it comes", async () => {
+    const w = online();
+    const d = w.beer(await w.tagOf(w.alice.cookie));
+    expect(await w.call("DELETE", `/api/drinks/key/${d.key}?owner=${d.owner}`)).toMatchObject({ deleted: false });
+    await expect(w.call("POST", "/api/drinks", d.request)).rejects.toMatchObject({ status: 410 });
+    expect(w.alice.logged()).toEqual([]);
+  });
+
+  test("a drink logged over a week ago whose answer only comes now is still the same drink", async () => {
+    const w = online();
+    const d = w.beer(await w.tagOf(w.alice.cookie));
+    const first = await w.call("POST", "/api/drinks", d.request);
+    w.clock.now += 9 * 24 * HOUR;
+    expect(await w.call("POST", "/api/drinks", d.request)).toEqual(first);
+  });
+
+  test("deleted drinks' keys are forgotten after eight days, at most 200 are kept, and they go with the account", async () => {
+    const w = online();
+    const { drinks, accounts } = w.services;
+    const kept = () => (w.db.query("SELECT count(*) AS n FROM deleted_drink_keys").get() as { n: number }).n;
+    for (let i = 0; i < 230; i++) {
+      w.clock.now += 1;
+      drinks.deleteByKey(w.alice.id, `made-up-key-number-${i}`);
+    }
+    expect(kept()).toBe(200);
+    expect([drinks.wasDeleted(w.alice.id, "made-up-key-number-229"), drinks.wasDeleted(w.alice.id, "made-up-key-number-0")]).toEqual([true, false]);
+    w.clock.now += 7 * 24 * HOUR;
+    expect(drinks.pruneDeletedKeys()).toBe(0); // a drink may still come, dated a week back
+    drinks.deleteByKey(w.bob.id, "bobs-key-number-0001");
+    w.clock.now += 25 * HOUR;
+    expect(drinks.pruneDeletedKeys()).toBe(200);
+    accounts.delete(w.bob.id);
+    expect(kept()).toBe(0);
+  });
+
+  test("the app closed at any step: after a restart each drink is logged once, and the one taken back isn't", async () => {
+    let steps = 0;
+    for (let dieAt = 1; ; dieAt++) {
+      const w = online();
+      const tag = await w.tagOf(w.alice.cookie);
+      const [a, b, gone] = [w.beer(tag, 3), w.beer(tag, 2), w.beer(tag, 1)];
+      const store = new Map<string, QueuedItem>([a, b, undoOf(gone)].map((i) => [i.key, i]));
+      await w.call("POST", "/api/drinks", gone.request); // it had got through, its answer lost
+      let step = 0;
+      /** The step's effect is done or not, and the app never hears more. */
+      const alive = () => (++step >= dieAt ? new Promise<never>(() => {}) : undefined);
+      const send = async (i: QueuedItem) => (i.undo !== undefined ? w.call("DELETE", `/api/drinks/key/${i.undo}?owner=${i.owner}`) : w.call("POST", "/api/drinks", { ...i.request, owner: i.owner }));
+      let died = true;
+      const pass = createCourier({
+        load: async () => (await alive(), [...store.values()]),
+        send: async (i) => {
+          await alive(); // before it leaves
+          await send(i);
+          await alive(); // the server has it, the answer not yet here
+        },
+        remove: async (key) => {
+          await alive();
+          store.delete(key);
+          await alive();
+        },
+        classify: () => "retry",
+        refused: () => {},
+        delivered: () => (died = false),
+        sending: () => {},
+        now: () => 0,
+        setTimer: () => 0,
+        clearTimer: () => {},
+      }).flush("start");
+      while (died && step < dieAt) await Bun.sleep(0); // until it has run into the step
+      if (!died) await pass;
+      steps = step;
+      await w.tab(store).courier.flush("start"); // the app opened again
+      expect([dieAt, w.alice.logged().map((d) => d.createdAt).sort()]).toEqual([dieAt, [a.request.at, b.request.at].sort()]);
+      expect(store.size).toBe(0);
+      if (!died) break;
+    }
+    expect(steps).toBeGreaterThanOrEqual(13); // load, and four for each of three
+  });
+
+  // Everything at once, from a seed: two tabs and the service worker over one queue without a lock,
+  // answers lost, requests that get there long after their sender gave up, server errors, drinks
+  // taken back here and deleted elsewhere, and another account in the browser's session now and then.
+  test("chaos: every drink exactly once, none that was taken back, nothing in another account's log", async () => {
+    const random = (seed: number) => () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = online();
+      const rnd = random(seed);
+      const tag = await w.tagOf(w.alice.cookie);
+      const store = new Map<string, QueuedItem>();
+      /** Requests their sender gave up on, not at the server yet. */
+      const late: (() => Promise<unknown>)[] = [];
+      let calm = false;
+      const deliver = (i: QueuedItem) => (i.undo !== undefined ? w.call("DELETE", `/api/drinks/key/${i.undo}?owner=${i.owner}`) : w.call("POST", "/api/drinks", { ...i.request, owner: i.owner }));
+      const send = async (i: QueuedItem) => {
+        const luck = calm ? 1 : rnd();
+        if (luck < 0.15) throw new TypeError("no connection");
+        if (luck < 0.3) {
+          const cookie = w.net.cookie;
+          late.push(async () => {
+            const now = w.net.cookie;
+            w.net.cookie = cookie; // sent with the session of its time
+            await deliver(i).catch(() => {});
+            w.net.cookie = now;
+          });
+          throw new TypeError("no answer in time");
+        }
+        if (luck < 0.35) throw { status: 500 };
+        await deliver(i);
+        if (luck < 0.5) throw new TypeError("the answer was lost");
+      };
+      const load = async () => [...store.values()].sort((a, b) => a.request.at - b.request.at);
+      const remove = async (key: string) => void store.delete(key);
+      const refused: string[] = [];
+      const tab = () =>
+        createCourier({
+          load,
+          send,
+          remove,
+          classify: (e, i) => outcomeOf((e as { status?: number }).status ?? null, (e as { code?: string }).code, i, w.clock.now),
+          refused: (i) => refused.push(i.key),
+          delivered: () => {},
+          sending: () => {},
+          now: () => w.clock.now,
+          setTimer: () => 0, // the test triggers the passes
+          clearTimer: () => {},
+        });
+      const tabs = [tab(), tab()];
+      const worker = () =>
+        sendInBackground({
+          load,
+          remove,
+          signedIn: async () => (w.net.cookie === w.alice.cookie ? tag : "bobs"),
+          send: async (i) => {
+            try {
+              await send(i);
+              return { status: 200 };
+            } catch (e) {
+              if ((e as { status?: number }).status) return e as { status: number };
+              throw e;
+            }
+          },
+          now: () => w.clock.now,
+        }).catch(() => {});
+
+      const wanted = new Map<string, QueuedDrink>();
+      for (let n = 1; n <= 40; n++) {
+        w.clock.now += 5_000;
+        const what = rnd();
+        if (what < 0.35) {
+          const d = w.beer(tag, n);
+          wanted.set(d.key, d);
+          store.set(d.key, d);
+        } else if (what < 0.45 && wanted.size) {
+          const d = [...wanted.values()][Math.floor(rnd() * wanted.size)]!; // Kumoa, whether it has gone or not
+          wanted.delete(d.key);
+          store.delete(d.key);
+          store.set(undoOf(d).key, undoOf(d));
+        } else if (what < 0.52) {
+          const gone = w.services.drinks.undoLast(w.alice.id); // in the bot
+          for (const d of [...wanted.values()]) if (d.request.at === gone?.createdAt) wanted.delete(d.key);
+        } else if (what < 0.6) w.net.cookie = w.net.cookie === w.alice.cookie ? w.bob.cookie : w.alice.cookie;
+        else if (what < 0.7 && late.length) await late.splice(Math.floor(rnd() * late.length), 1)[0]!();
+        else await Promise.all([tabs[0]!.flush("manual"), rnd() < 0.5 ? tabs[1]!.flush("manual") : null, rnd() < 0.5 ? worker() : null]);
+      }
+      calm = true;
+      w.net.cookie = w.alice.cookie;
+      for (const l of late) await l();
+      for (let i = 0; i < 5 && store.size; i++) {
+        w.clock.now += 60_000; // past the rate limit
+        await tab().flush("manual");
+      }
+      const at = (ds: Iterable<{ createdAt: number }>) => [...ds].map((d) => d.createdAt).sort();
+      expect({ seed, logged: at(w.alice.logged()), left: store.size, refused, bob: w.bob.logged().length }).toEqual({
+        seed,
+        logged: [...wanted.values()].map((d) => d.request.at).sort(),
+        left: 0,
+        refused: [],
+        bob: 0,
+      });
+    }
+  }, 20_000);
 });

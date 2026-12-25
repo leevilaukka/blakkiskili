@@ -87,6 +87,11 @@ function filterSql(userId: string, f: DrinkFilter): { where: string; params: (st
   return { where: clauses.join(" AND "), params };
 }
 
+/** The site dates a waiting drink at most a week back (api/drinks.ts): after this, its key can't come again. */
+const DELETED_KEY_MS = 8 * DAY_MS;
+/** Of one account at most; far more than an outbox holds, and a flood of made-up keys stays small. */
+const DELETED_KEYS_MAX = 200;
+
 export class Drinks {
   constructor(
     private readonly deps: Deps,
@@ -125,6 +130,37 @@ export class Drinks {
   /** Notes the website's key on a drink just logged (see byKey). */
   setKey(userId: string, drinkId: number, key: string): void {
     this.deps.db.query("UPDATE drinks SET client_key = ? WHERE user_id = ? AND id = ?").run(key, userId, drinkId);
+  }
+
+  /**
+   * Takes back what the website logged under `key`, now or later: the drink may still be on its way
+   * here, and must then not be logged. False if there was none.
+   */
+  deleteByKey(userId: string, key: string): boolean {
+    return this.deps.db.transaction(() => {
+      this.keepDeletedKey(userId, key);
+      const drink = this.byKey(userId, key);
+      return !!drink && this.delete(userId, drink.id);
+    })();
+  }
+
+  /** Whether the drink of this key was deleted (byKey no longer knows it): it isn't logged again. */
+  wasDeleted(userId: string, key: string): boolean {
+    return this.deps.db.query("SELECT 1 FROM deleted_drink_keys WHERE user_id = ? AND client_key = ?").get(userId, key) !== null;
+  }
+
+  private keepDeletedKey(userId: string, key: string): void {
+    const { db } = this.deps;
+    db.query("INSERT INTO deleted_drink_keys (user_id, client_key, deleted_at) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET deleted_at = excluded.deleted_at").run(userId, key, this.deps.now());
+    db.query(
+      `DELETE FROM deleted_drink_keys WHERE user_id = ?1 AND client_key IN
+       (SELECT client_key FROM deleted_drink_keys WHERE user_id = ?1 ORDER BY deleted_at DESC LIMIT -1 OFFSET ${DELETED_KEYS_MAX})`,
+    ).run(userId);
+  }
+
+  /** Forgets deleted drinks' keys the outbox can't send any more. Returns how many. */
+  pruneDeletedKeys(): number {
+    return this.deps.db.query("DELETE FROM deleted_drink_keys WHERE deleted_at < ?").run(this.deps.now() - DELETED_KEY_MS).changes;
   }
 
   /**
@@ -170,16 +206,17 @@ export class Drinks {
   /** Deletes the most recent drink. Returns it, or null if there was none. */
   undoLast(userId: string): Drink | null {
     const last = this.last(userId);
-    if (last) {
-      this.deps.db.query("DELETE FROM drinks WHERE id = ?").run(last.id);
-      this.bus.emit({ accountId: userId });
-    }
+    if (last) this.delete(userId, last.id);
     return last;
   }
 
   /** Deletes one of the user's drinks by id. False if it doesn't exist or belongs to someone else. */
   delete(userId: string, drinkId: number): boolean {
-    const deleted = this.deps.db.query("DELETE FROM drinks WHERE user_id = ? AND id = ?").run(userId, drinkId).changes > 0;
+    const deleted = this.deps.db.transaction(() => {
+      const row = this.deps.db.query("DELETE FROM drinks WHERE user_id = ? AND id = ? RETURNING client_key").get(userId, drinkId) as { client_key: string | null } | null;
+      if (row?.client_key) this.keepDeletedKey(userId, row.client_key);
+      return row !== null;
+    })();
     if (deleted) this.bus.emit({ accountId: userId });
     return deleted;
   }

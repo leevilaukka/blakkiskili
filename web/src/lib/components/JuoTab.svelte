@@ -79,6 +79,8 @@
   }
 
   // "Toista" goes straight up, where a finger slides without aiming; the first favourites nearest it.
+  // It logs the drink it names ("again"): "repeat" is the server's latest when it gets there, which may
+  // be another by then (one waiting in the outbox, one logged in the bot meanwhile).
   const choices = $derived.by<Choice[]>(() => {
     const favs: Choice[] = favorites.slice(0, last ? SLOTS.length - 1 : SLOTS.length).map((f) => ({
       key: `f${f.id}`,
@@ -89,7 +91,7 @@
       photo: photoUrl(f.productId),
     }));
     if (!last) return favs;
-    return [{ key: "repeat", description: `Toista: ${last.description}`, standardDrinks: last.standardDrinks, badge: null, short: "Toista", drink: { kind: "repeat" }, photo: photoUrl(last.productId) }, ...favs];
+    return [{ key: "repeat", description: `Toista: ${last.description}`, standardDrinks: last.standardDrinks, badge: null, short: "Toista", drink: { kind: "again", drinkId: last.id }, photo: photoUrl(last.productId) }, ...favs];
   });
 
   // Circle centres on an arc above the button (at most 128° wide). `turn` is the same place as a
@@ -232,7 +234,7 @@
         settleNote(note, fill(T.parts.note.queued, { drink: result.queued.label }), { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
         return;
       }
-      settleNote(note, fill(T.parts.note.added, { drink: result.drink.description }), { undo: true });
+      settleNote(note, fill(T.parts.note.added, { drink: result.drink.description }), { undo: true, drink: result.drink });
       last = result.drink;
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "tab" }));
     } catch (e) {

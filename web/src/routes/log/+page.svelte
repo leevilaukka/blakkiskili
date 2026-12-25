@@ -231,8 +231,11 @@
     replaceState("/log", page.state);
     await loadLast();
     if (last === null) return void showNote(T.log.nothing_to_repeat, { error: true });
-    await log({ kind: "repeat" }, last?.description ?? "Toista");
+    await log(repeatLast(), last?.description ?? "Toista");
   }
+
+  /** The drink "Toista" names; "repeat" (the server's latest when it gets there) only while none is known. */
+  const repeatLast = (): LogDrinkRequest => (last ? { kind: "again", drinkId: last.id } : { kind: "repeat" });
 
   async function loadLast() {
     try {
@@ -306,7 +309,7 @@
         return;
       }
       const added = result.drink;
-      settleNote(note, fill(T.parts.note.added, { drink: added.description + when }), { undo: true });
+      settleNote(note, fill(T.parts.note.added, { drink: added.description + when }), { undo: true, drink: added });
       last = keep("lastDrink", added);
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "log" })); // the tab bar's quick drinks
       if (config?.catalogue && drink.kind === "product") await search(); // recents move to the top
@@ -417,7 +420,7 @@
       </div>
     {/if}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy || last === null} onclick={() => log({ kind: "repeat" }, last?.description ?? T.log.repeat)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy || last === null} onclick={() => log(repeatLast(), last?.description ?? T.log.repeat)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? fill(T.log.repeat_drink, { drink: last.description }) : T.log.repeat_last}</span>
     </button>
     <!-- The latest drink to the favourites, or off them when it is there already. -->

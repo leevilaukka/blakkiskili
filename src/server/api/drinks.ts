@@ -130,8 +130,7 @@ export function drinkRoutes(api: Api): Routes {
         if (!key) return fail(404, "not_found");
         const owner = c.url.searchParams.get("owner");
         if (owner && owner !== outboxTag(c.user.id)) return fail(409, "other_account");
-        const drink = drinks.byKey(c.user.id, key);
-        return json({ ok: true, deleted: !!drink && drinks.delete(c.user.id, drink.id) });
+        return json({ ok: true, deleted: drinks.deleteByKey(c.user.id, key) });
       }),
     },
 
@@ -158,6 +157,15 @@ export function drinkRoutes(api: Api): Routes {
     if (!r) return fail(400, "bad_request");
     const id = c.user.id;
     if (r.owner !== undefined && r.owner !== outboxTag(id)) return fail(409, "other_account");
+    // The website's key (its offline outbox): the same drink sent again answers with the one logged,
+    // also when it was logged more than a week ago and only the answer comes this late.
+    const key = r.key;
+    if (key) {
+      const logged = drinks.byKey(id, key);
+      if (logged) return json(toItem(logged), 200);
+      // Logged once and deleted since, or taken back before it got here: not again.
+      if (drinks.wasDeleted(id, key)) return fail(410, "taken_back");
+    }
     // A forgotten drink: dated now by default, at most a week back, never ahead of the clock.
     let at: number | undefined;
     if (r.at !== undefined) {
@@ -167,13 +175,7 @@ export function drinkRoutes(api: Api): Routes {
       }
       at = Math.min(r.at, t);
     }
-    // The website's key (its offline outbox): the same drink sent again answers with the one logged.
-    const key = r.key;
-    if (key) {
-      const logged = drinks.byKey(id, key);
-      if (logged) return json(toItem(logged), 200);
-    }
-    // Nothing awaited since the lookup: no other request in between. In one transaction: a drink left
+    // Nothing awaited since the lookup above: no other request in between. In one transaction: a drink left
     // without its key (a crash, a full disk) would be logged again when the outbox tries again.
     const added = services.deps.db.transaction(() => {
       const drink = addDrink(services, id, r, at);

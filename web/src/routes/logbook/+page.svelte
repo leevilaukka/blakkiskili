@@ -295,7 +295,7 @@
         settleNote(note, fill(T.parts.note.queued, { drink: d.description }), { undo: true, queued: { key: result.queued.key, label: d.description } });
         return;
       }
-      settleNote(note, fill(T.parts.note.added, { drink: result.drink.description }), { undo: true });
+      settleNote(note, fill(T.parts.note.added, { drink: result.drink.description }), { undo: true, drink: result.drink });
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "logbook" }));
       await load(filter);
     } catch (e) {

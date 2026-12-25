@@ -22,7 +22,7 @@
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
   import { chooseTheme, type ThemeChoice, themeChoice } from "#lib/theme.ts";
-  import { flush, forgetOutbox, outbox } from "#lib/outbox.svelte.ts";
+  import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/outbox.svelte.ts";
   import { badgeNeedsPermission, badgeOn, badgeSupported, chooseBadge, clearBadge } from "#lib/badge.ts";
 
   const me = session.me!;
@@ -282,7 +282,7 @@
   });
 
   async function logoutEverywhere() {
-    if (outbox.waiting.length) await flush("manual"); // drinks waiting for a connection: sent first if they can be
+    await sendBeforeLeaving(); // drinks waiting for a connection: sent first if they can be
     const waiting = outbox.waiting.length ? T.settings.logout_all_waiting : "";
     if (!(await ask({ text: T.settings.logout_all_ask + waiting, ok: T.settings.sign_out, danger: true }))) return;
     outBusy = true;

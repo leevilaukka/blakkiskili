@@ -1759,6 +1759,7 @@ describe("API: the account's data", () => {
       gender: "mies",
     }).profile;
     services.drinks.add(account.id, 10000, "Yksi juoma", { kcal: 42 });
+    services.drinks.deleteByKey(account.id, "taken-back-1234567");
     services.favorites.add(account.id, { description: "Yksi juoma", alcoholMg: 10000, productId: null, kcal: 42 });
     const cookie = cookieOf(account.id);
 
@@ -1776,6 +1777,7 @@ describe("API: the account's data", () => {
     expect(index.format).toBe("blakkiskili-gdpr-export");
     expect([...index.files].sort()).toEqual(names);
     expect(index.account).toMatchObject({ name: "Paikallinen nimi", weight: 71, height: 172, gender: "mies" });
+    expect((await file("drinks.json")).deletedDrinkIdentifiers).toEqual([{ identifier: "taken-back-1234567", deletedAt: expect.any(String) }]);
     expect((await file("drinks.json")).drinks).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma", kcal: 42 })]);
     expect((await file("favorites.json")).favorites).toEqual([expect.objectContaining({ alcoholMg: 10000, description: "Yksi juoma" })]);
     expect((await file("logins.json")).identities).toEqual([]);

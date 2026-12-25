@@ -3,18 +3,21 @@
  * fixed above the phones' tab bar (#lib/components/DrinkNote.svelte, in the layout), so it shows however far
  * down the page the drink was tapped. The tab bar's quick drinks and Lisää juoma share it.
  */
-import { api, errorText } from "./api.ts";
+import { fill, T } from "./i18n.svelte.ts";
+import { api, ApiError, errorText } from "./api.ts";
 import { haptic } from "./miniapp.ts";
 import { cancel } from "./outbox.svelte.ts";
 
 export const NOTE_MS = 6000;
 
 /**
+ * `drink`: the one the note is about, which its Kumoa takes back: not the latest in the log, which is
+ * another when this one was dated earlier or something was logged elsewhere meanwhile.
  * `queued`: the drink waits in the offline outbox (#lib/outbox.svelte.ts), so Kumoa takes it out of there.
  * `pending`: tapped and on its way (`pendingNote`): Kumoa waits for the answer, as it would take back the drink before.
  */
-type Note = { id: number; text: string; undo: boolean; error: boolean; queued?: { key: string; label: string }; pending?: boolean };
-type NoteOptions = { undo?: boolean; error?: boolean; queued?: Note["queued"] };
+type Note = { id: number; text: string; undo: boolean; error: boolean; drink?: { id: number; description: string }; queued?: { key: string; label: string }; pending?: boolean };
+type NoteOptions = { undo?: boolean; error?: boolean; drink?: Note["drink"]; queued?: Note["queued"] };
 
 export const drinkNote = $state<{ current: Note | null; busy: boolean }>({ current: null, busy: false });
 
@@ -22,8 +25,8 @@ let nextId = 1;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** A new note, even with the same text: it pops up again, so a second drink is seen as one. */
-export function showNote(text: string, { undo = false, error = false, queued }: NoteOptions = {}): number {
-  drinkNote.current = { id: nextId++, text, undo, error, queued };
+export function showNote(text: string, { undo = false, error = false, drink, queued }: NoteOptions = {}): number {
+  drinkNote.current = { id: nextId++, text, undo, error, drink, queued };
   restartTimer();
   return drinkNote.current.id;
 }
@@ -56,7 +59,7 @@ export function settleNote(id: number, text: string | null, options: NoteOptions
     return;
   }
   if (text === null) return hideNote();
-  drinkNote.current = { id, text, undo: options.undo ?? false, error: options.error ?? false, queued: options.queued };
+  drinkNote.current = { id, text, undo: options.undo ?? false, error: options.error ?? false, drink: options.drink, queued: options.queued };
   restartTimer();
 }
 
@@ -66,23 +69,33 @@ export function hideNote() {
   drinkNote.current = null;
 }
 
-/** Takes back the latest drink and says which; tells the rest with `kili:drinks` (detail "note"). */
+/**
+ * Takes back the drink the note on show is about, or with none (Lisää juoma's own Kumoa) the latest
+ * one, and says which; tells the rest with `kili:drinks` (detail "note").
+ */
 export async function undoLast() {
   if (drinkNote.busy) return; // a second tap before the answer would take back the drink before it too
   drinkNote.busy = true;
   haptic("light");
-  const queued = drinkNote.current?.queued;
+  const note = drinkNote.current?.undo ? drinkNote.current : null;
   try {
-    // still waiting to be sent: it only has to leave the outbox (if it went meanwhile, the server takes it back)
-    if (queued && (await cancel(queued.key))) {
-      showNote(`Peruttu: ${queued.label}`);
-      return;
+    let undone: string;
+    if (note?.queued) {
+      await cancel(note.queued);
+      undone = note.queued.label;
+    } else if (note?.drink) {
+      const { id, description } = note.drink;
+      await api.remove(id).catch((e) => {
+        if (!(e instanceof ApiError && e.status === 404)) throw e; // gone already: taken back elsewhere, or by a try whose answer was lost
+      });
+      undone = description;
+    } else {
+      undone = (await api.undo()).description;
     }
-    const undone = await api.undo();
-    showNote(`Peruttu: ${undone.description}`);
+    showNote(fill(T.parts.note.undone, { drink: undone }));
     window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "note" }));
   } catch (e) {
-    showNote(errorText(e), { error: true });
+    showNote(errorText(e), { error: true, undo: !!note, drink: note?.drink });
   } finally {
     drinkNote.busy = false;
   }

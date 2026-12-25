@@ -11,7 +11,13 @@
 //   and a pass that gets through resets it;
 // - a pass that breaks off for any other reason (IndexedDB failing after a send) counts as one that
 //   couldn't get through, or the drink still in the queue would be sent again at every trigger;
-// - across tabs and the service worker, one pass holds a lock (Web Locks, where there are).
+// - across tabs and the service worker, one pass holds a lock (Web Locks, where there are); a lock
+//   held for LOCK_PATIENCE_MS (a tab the phone froze in the middle) is passed by, as the server's
+//   key logs a drink once anyway.
+//
+// And the rules that keep it from getting stuck: every send and every storage call has a time limit,
+// an entry that isn't one is dropped (`isQueued`), and an entry only the server can't handle waits
+// aside while the rest go (`later`).
 
 import type { LogDrinkRequest } from "#shared/api.ts";
 
@@ -46,7 +52,7 @@ export interface QueuedUndo extends Queued {
 export type QueuedItem = QueuedDrink | QueuedUndo;
 
 /** What takes the place of a waiting drink that was taken back. */
-export function undoOf(drink: QueuedDrink): QueuedUndo {
+export function undoOf(drink: Pick<QueuedDrink, "key" | "owner" | "label"> & { request: { at: number } }): QueuedUndo {
   const key = `undo_${drink.key}`;
   return { key, owner: drink.owner, label: drink.label, undo: drink.key, request: { kind: "undo", at: drink.request.at, key } };
 }
@@ -69,8 +75,41 @@ export function backoffDelay(failures: number, random: () => number = Math.rando
   return Math.round(base * (0.8 + 0.4 * random()));
 }
 
-/** `retry`: try again later (no connection, timeout, 401/429/5xx). `refused`: the server won't take it, drop it. */
-export type Outcome = "retry" | "refused";
+/** How long another tab may hold the lock before this one sends without it. */
+export const LOCK_PATIENCE_MS = 120_000;
+/** This many in a row the server can't handle: it isn't the drinks, the pass stops. */
+const LATER_MAX = 3;
+/** A drink refused for its time this soon after the tap: this device's clock is ahead, and the time will do in a while. */
+const CLOCK_AHEAD_MS = 60 * 60_000;
+
+/**
+ * What an answer means for the entry:
+ * - `retry`: nothing gets through now (no connection, no answer in time, signed out, another
+ *   account's session, suspended, 429, the bot restarting): the pass stops, all of it waits;
+ * - `later`: this one can't be taken now (a 500 of its own): it waits, the rest go;
+ * - `gone`: the server had it and it was deleted since: drop it, nothing to tell;
+ * - `refused`: the server won't take it: drop it and say so.
+ */
+export type Outcome = "retry" | "later" | "gone" | "refused";
+
+/** `status` null: no answer (no network, aborted). `code`: the answer's own error code, if it had one. */
+export function outcomeOf(status: number | null, code: string | undefined, item: QueuedItem, now: number): Outcome {
+  if (status === null || code === "network") return "retry"; // "network": Cloudflare's own 502-504
+  if (status === 401 || status === 429 || code === "other_account" || code === "suspended") return "retry";
+  if (status === 410) return "gone";
+  if (status === 422 && code === "invalid_time" && item.undo === undefined && item.request.at > now - CLOCK_AHEAD_MS) return "later";
+  if (status >= 500) return "later";
+  return "refused";
+}
+
+/** Whether what the browser's storage gave is an entry this can send: one that isn't would break every pass. */
+export function isQueued(v: unknown): v is QueuedItem {
+  const item = v as Partial<QueuedItem> | null;
+  if (!item || typeof item !== "object" || typeof item.key !== "string" || typeof item.owner !== "string") return false;
+  const request = item.request as Partial<QueuedItem["request"]> | undefined;
+  if (!request || typeof request !== "object" || typeof request.kind !== "string" || !Number.isFinite(request.at)) return false;
+  return item.undo === undefined ? request.key === item.key : typeof item.undo === "string";
+}
 
 export interface CourierDeps {
   /** What waits for the signed-in account, oldest first. */
@@ -78,8 +117,8 @@ export interface CourierDeps {
   /** Sends one; throws when it didn't get logged (or, taken back, deleted). */
   send(item: QueuedItem, signal: AbortSignal): Promise<void>;
   remove(key: string): Promise<void>;
-  classify(e: unknown): Outcome;
-  /** A drink the server refused (removed from the queue next). */
+  classify(e: unknown, item: QueuedItem): Outcome;
+  /** One the server refused (removed from the queue next). */
   refused(item: QueuedItem, e: unknown): void;
   /** `sent` drinks got through in a pass (0 when only ones taken back did). */
   delivered(sent: number): void;
@@ -110,6 +149,10 @@ export function createCourier(deps: CourierDeps): Courier {
   let failures = 0;
   let notBefore = 0;
   let onlineAt = -Infinity;
+  /** Since when another tab has held the lock at every try; null when it was free. */
+  let lockedSince: number | null = null;
+  /** failed() was called while a pass ran: that drink may not have been in it. */
+  let failedMeanwhile = false;
   let timer: unknown = null;
 
   function cancelTimer() {
@@ -136,19 +179,28 @@ export function createCourier(deps: CourierDeps): Courier {
   }
 
   function failed() {
+    failedMeanwhile = true;
     failures++;
     scheduleRetry("send");
   }
 
+  /** Nothing left of what the pass had. A drink queued while it ran still needs its retry. */
+  function allGone() {
+    const more = failedMeanwhile;
+    reset();
+    if (more) failed();
+  }
+
   async function pass(trigger: Trigger): Promise<void> {
+    failedMeanwhile = false;
     const waiting = await deps.load();
-    if (!waiting.length) {
-      reset();
-      return;
-    }
+    if (!waiting.length) return allGone();
     log("outbox.flush.start", { trigger, queued: waiting.length, attempt: failures + 1 });
     let sent = 0;
     let undone = 0;
+    let dropped = 0;
+    let later = 0;
+    let laterInARow = 0;
     let stopped = false;
     for (const drink of waiting) {
       const abort = new AbortController();
@@ -160,34 +212,46 @@ export function createCourier(deps: CourierDeps): Courier {
         log("outbox.request.success", { key: drink.key, ms: deps.now() - started });
         if (drink.undo) undone++;
         else sent++;
+        laterInARow = 0;
       } catch (e) {
-        const outcome = abort.signal.aborted ? "retry" : deps.classify(e);
+        const outcome = abort.signal.aborted ? "retry" : deps.classify(e, drink);
         log("outbox.request.failure", { key: drink.key, ms: deps.now() - started, error: abort.signal.aborted ? "timeout" : errorClass(e), outcome });
         if (outcome === "retry") {
           stopped = true;
           break;
         }
-        deps.refused(drink, e);
+        if (outcome === "later") {
+          later++;
+          if (++laterInARow < LATER_MAX) continue;
+          stopped = true;
+          break;
+        }
+        laterInARow = 0;
+        dropped++;
+        if (outcome === "refused") deps.refused(drink, e);
       } finally {
         deps.clearTimer(timeout);
       }
       await deps.remove(drink.key);
     }
-    if (stopped) {
+    if (stopped || later) {
       failures++;
       cancelTimer();
       scheduleRetry("flush");
-    } else reset();
-    log("outbox.flush.end", { trigger, sent, left: waiting.length - sent - undone, stopped });
+    } else allGone();
+    log("outbox.flush.end", { trigger, sent, left: waiting.length - sent - undone - dropped, stopped });
     if (sent + undone > 0) deps.delivered(sent);
   }
 
   async function guarded(trigger: Trigger): Promise<void> {
     deps.sending(true);
     try {
-      const ran = deps.lock ? await deps.lock(() => pass(trigger)) : (await pass(trigger), true);
-      if (!ran) {
+      const giveUpOnLock = lockedSince !== null && deps.now() - lockedSince >= LOCK_PATIENCE_MS;
+      const ran = deps.lock && !giveUpOnLock ? await deps.lock(() => pass(trigger)) : (await pass(trigger), true);
+      if (ran) lockedSince = null;
+      else {
         // another tab (or the service worker) is sending: look again once it should be done
+        lockedSince ??= deps.now();
         log("outbox.flush.skip", { trigger, reason: "locked" });
         scheduleRetry("locked");
       }
@@ -225,6 +289,46 @@ export function createCourier(deps: CourierDeps): Courier {
   }
 
   return { flush, failed, reset };
+}
+
+export interface BackgroundDeps {
+  /** Everything waiting on this device, oldest first. */
+  load(): Promise<QueuedItem[]>;
+  remove(key: string): Promise<void>;
+  /** GET /api/me: the signed-in account's outboxTag, null when signed out; throws when there is no telling (no network, 5xx). */
+  signedIn(): Promise<string | null>;
+  /** Sends one; the answer's status and error code. Throws when no answer came. */
+  send(item: QueuedItem): Promise<{ status: number; code?: string }>;
+  now(): number;
+}
+
+/**
+ * The service worker's pass (Background Sync, no page open): the signed-in account's entries, once
+ * each. Throws when the browser should run it again later. What the server refuses stays for the
+ * page, which tells of it, and doesn't hold up the rest.
+ */
+export async function sendInBackground(deps: BackgroundDeps): Promise<void> {
+  const waiting = await deps.load();
+  if (!waiting.length) return;
+  const owner = await deps.signedIn();
+  if (!owner) return; // signed out: they wait for their account
+  let again = false;
+  for (const item of waiting) {
+    if (item.owner !== owner) continue;
+    const { status, code } = await deps.send(item);
+    if (status < 300) {
+      await deps.remove(item.key);
+      continue;
+    }
+    const outcome = outcomeOf(status, code, item, deps.now());
+    if (outcome === "gone") await deps.remove(item.key);
+    else if (outcome === "later") again = true;
+    else if (outcome === "retry") {
+      if (status === 401 || status === 403 || status === 409) return; // not this account's session any more: trying again won't help
+      throw new Error(`outbox: ${status}`);
+    }
+  }
+  if (again) throw new Error("outbox: some left");
 }
 
 /** An error's kind for the diagnostics, without its message (which could carry a URL). */

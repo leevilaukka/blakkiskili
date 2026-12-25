@@ -4,7 +4,7 @@ import { api } from "#lib/api.ts";
 import { session, takeReturn } from "#lib/session.svelte.ts";
 import { clearBadge } from "#lib/badge.ts";
 import { ask } from "#lib/confirm.svelte.ts";
-import { flush, forgetOutbox, outbox } from "#lib/outbox.svelte.ts";
+import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/outbox.svelte.ts";
 
 /**
  * Signs this browser out (the header on wide screens, Settings on phones). A local account has
@@ -13,7 +13,7 @@ import { flush, forgetOutbox, outbox } from "#lib/outbox.svelte.ts";
  */
 export async function logout() {
   if (session.local) return;
-  if (outbox.waiting.length) await flush("manual");
+  await sendBeforeLeaving();
   const left = outbox.waiting.length;
   if (left) {
     if (!(await ask({ text: T.parts.logout.waiting(left), ok: T.parts.logout.ok, danger: true }))) return;

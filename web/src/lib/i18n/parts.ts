@@ -31,6 +31,7 @@ export default messages(
       undo_title: "Kumoa (Ctrl+Z)",
       added: "Lisätty: {drink}",
       queued: "Tallennettu, lähtee kun yhteys palaa: {drink}",
+      undone: "Peruttu: {drink}",
     },
     juo: {
       tab: "Juo",
@@ -115,6 +116,7 @@ export default messages(
       undo_title: "Undo (Ctrl+Z)",
       added: "Added: {drink}",
       queued: "Saved, goes once you're back online: {drink}",
+      undone: "Taken back: {drink}",
     },
     juo: {
       tab: "Drink",
@@ -199,6 +201,7 @@ export default messages(
       undo_title: "Ångra (Ctrl+Z)",
       added: "Tillagd: {drink}",
       queued: "Sparad, skickas när anslutningen kommer tillbaka: {drink}",
+      undone: "Borttagen: {drink}",
     },
     juo: {
       tab: "Drick",

@@ -34,16 +34,20 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # Before the tests: test/outboxpage.test.ts runs the site's own modules with its Svelte.
+      - name: "Website: install"
+        working-directory: web
+        run: bun install --frozen-lockfile
+
       - name: Type check
         run: bun check
 
       - name: Test
         run: bun test --parallel
 
-      - name: "Website: install, check and build"
+      - name: "Website: check and build"
         working-directory: web
         run: |
-          bun install --frozen-lockfile
           bun run check
           bun run build
 
