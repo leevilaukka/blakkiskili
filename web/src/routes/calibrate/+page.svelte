@@ -143,6 +143,13 @@
     }
   }
 
+  // The list of readings: one row each, opened for the rest, and only the latest until the button
+  // brings more, so the page stays short as readings add up.
+  const MORE = 30;
+  let listed = $state(10);
+  let open = $state<number[]>([]);
+  const toggle = (id: number) => (open = open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
+
   // Which model the estimates use.
   let modelBusy = $state(false);
   let modelError = $state("");
@@ -428,54 +435,71 @@
         </details>
       </section>
 
-      <section class="mb-4" aria-labelledby="history">
-        <h2 id="history" class="mb-2.5">{T.calibrate.history}</h2>
-        <div class="grid gap-3">
-          {#each view.observations as o (o.id)}
-            {@const c = main(o)}
-            <article class="card px-4 pt-3 pb-2" aria-labelledby="o{o.id}">
-              <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 class="text-base first-letter:uppercase" id="o{o.id}">{when(o.measuredAt)}</h3>
-                <span class="flex gap-1">
-                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => edit(o)} aria-label={fill(T.calibrate.edit_label, { when: when(o.measuredAt) })} title={T.calibrate.edit}><Icon name="edit" /></button>
-                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(o)} aria-label={fill(T.calibrate.delete_label, { when: when(o.measuredAt) })} title={T.calibrate.delete}><Icon name="trash" /></button>
-                </span>
-              </header>
-              <dl class="my-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 tabular-nums">
-                <dt class="text-secondary">{T.calibrate.dt_reading}</dt>
-                <dd class="m-0 font-semibold">{reading(o)}{#if o.unit !== "permille"}{" "}<span class="font-normal text-secondary">≈ {permille(o.permille)} ‰</span>{/if}</dd>
-                {#if c?.status === "ok"}
-                  <dt class="text-secondary">{T.calibrate.dt_estimate}</dt>
-                  <dd class="m-0">{permille(c.estimate!)} ‰ <span class="text-secondary">· {c.algorithm.name} v{c.algorithm.version}</span></dd>
-                  <dt class="text-secondary">{T.calibrate.dt_difference}</dt>
-                  <dd class="m-0">{signed(c.difference!)} ‰{#if c.relative !== null} <span class="text-secondary">({pct.format(c.relative * 100)} %)</span>{/if}</dd>
-                  {#if c.phase}
-                    <dt class="text-secondary">{T.calibrate.dt_phase}</dt>
-                    <dd class="m-0">{T.calibrate.phase[c.phase]}</dd>
-                  {/if}
-                {:else}
-                  <dt class="text-secondary">{T.calibrate.dt_estimate}</dt>
-                  <dd class="m-0 text-secondary">{T.calibrate.no_comparison}</dd>
+      <section class="card card-panel mb-4" aria-labelledby="history">
+        <h2 id="history" class="mb-1">{T.calibrate.history}</h2>
+        {#if view.observations.length}
+          <ul>
+            {#each view.observations.slice(0, listed) as o (o.id)}
+              {@const c = main(o)}
+              {@const isOpen = open.includes(o.id)}
+              <li class="border-t border-line-soft first:border-t-0">
+                <h3 class="m-0 text-base font-medium">
+                  <button class="press flex w-full items-center gap-3 rounded-sm py-2.5 text-left" aria-expanded={isOpen} aria-controls={isOpen ? `o${o.id}` : undefined} onclick={() => toggle(o.id)}>
+                    <span class="grid min-w-0 flex-1 gap-0.5">
+                      <span class="first-letter:uppercase">{when(o.measuredAt)}</span>
+                      <span class="text-sm font-normal text-secondary tabular-nums">{c?.status === "ok" ? fill(T.calibrate.row_compared, { estimate: permille(c.estimate!), difference: signed(c.difference!) }) : T.calibrate.row_none}</span>
+                    </span>
+                    <span class="shrink-0 tabular-nums">{reading(o)}</span>
+                    <span class={["flex text-secondary transition-transform", isOpen ? "rotate-90" : "rotate-0"]}><Icon name="chevron-right" /></span>
+                  </button>
+                </h3>
+                {#if isOpen}
+                  <div id="o{o.id}" class="animate-fade-in pb-3">
+                    <dl class="my-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 tabular-nums">
+                      <dt class="text-secondary">{T.calibrate.dt_reading}</dt>
+                      <dd class="m-0 font-semibold">{reading(o)}{#if o.unit !== "permille"}{" "}<span class="font-normal text-secondary">≈ {permille(o.permille)} ‰</span>{/if}</dd>
+                      {#if c?.status === "ok"}
+                        <dt class="text-secondary">{T.calibrate.dt_estimate}</dt>
+                        <dd class="m-0">{permille(c.estimate!)} ‰ <span class="text-secondary">· {c.algorithm.name} v{c.algorithm.version}</span></dd>
+                        <dt class="text-secondary">{T.calibrate.dt_difference}</dt>
+                        <dd class="m-0">{signed(c.difference!)} ‰{#if c.relative !== null} <span class="text-secondary">({pct.format(c.relative * 100)} %)</span>{/if}</dd>
+                        {#if c.phase}
+                          <dt class="text-secondary">{T.calibrate.dt_phase}</dt>
+                          <dd class="m-0">{T.calibrate.phase[c.phase]}</dd>
+                        {/if}
+                      {:else}
+                        <dt class="text-secondary">{T.calibrate.dt_estimate}</dt>
+                        <dd class="m-0 text-secondary">{T.calibrate.no_comparison}</dd>
+                      {/if}
+                      <dt class="text-secondary">{T.calibrate.dt_session}</dt>
+                      <dd class="m-0">
+                        {#if o.session}
+                          <a href={sessionLink(o)}>{fill(T.calibrate.session, { start: clock(o.session.start), end: clock(o.session.end), drinks: T.calibrate.drinks_n(o.session.drinks) })}</a>
+                        {:else}
+                          <span class="text-secondary">{T.calibrate.no_session}</span>
+                        {/if}
+                      </dd>
+                      {#if o.deviceMaker || o.deviceModel}
+                        <dt class="text-secondary">{T.calibrate.device}</dt>
+                        <dd class="m-0">{[o.deviceMaker, o.deviceModel].filter(Boolean).join(" ")}</dd>
+                      {/if}
+                    </dl>
+                    {#if o.notes}<p class="my-1.5 whitespace-pre-line text-secondary">{o.notes}</p>{/if}
+                    <div class="mt-2 flex flex-wrap gap-2">
+                      <button class="btn btn-sm" disabled={busy} onclick={() => edit(o)} aria-label={fill(T.calibrate.edit_label, { when: when(o.measuredAt) })}><Icon name="edit" /> {T.calibrate.edit}</button>
+                      <button class="btn btn-sm" disabled={busy} onclick={() => remove(o)} aria-label={fill(T.calibrate.delete_label, { when: when(o.measuredAt) })}><Icon name="trash" /> {T.calibrate.delete}</button>
+                    </div>
+                  </div>
                 {/if}
-                <dt class="text-secondary">{T.calibrate.dt_session}</dt>
-                <dd class="m-0">
-                  {#if o.session}
-                    <a href={sessionLink(o)}>{fill(T.calibrate.session, { start: clock(o.session.start), end: clock(o.session.end), drinks: T.calibrate.drinks_n(o.session.drinks) })}</a>
-                  {:else}
-                    <span class="text-secondary">{T.calibrate.no_session}</span>
-                  {/if}
-                </dd>
-                {#if o.deviceMaker || o.deviceModel}
-                  <dt class="text-secondary">{T.calibrate.device}</dt>
-                  <dd class="m-0">{[o.deviceMaker, o.deviceModel].filter(Boolean).join(" ")}</dd>
-                {/if}
-              </dl>
-              {#if o.notes}<p class="my-1.5 whitespace-pre-line text-secondary">{o.notes}</p>{/if}
-            </article>
-          {:else}
-            <p class="text-secondary">{T.calibrate.empty}</p>
-          {/each}
-        </div>
+              </li>
+            {/each}
+          </ul>
+          {#if view.observations.length > listed}
+            <div class="mt-3 flex justify-center"><button class="btn" onclick={() => (listed += MORE)}>{T.logbook.older}</button></div>
+          {/if}
+        {:else}
+          <p class="mb-0 text-secondary">{T.calibrate.empty}</p>
+        {/if}
       </section>
 
       <section class="card card-panel mb-4" aria-labelledby="research">
