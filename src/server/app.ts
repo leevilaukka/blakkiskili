@@ -125,16 +125,24 @@ export function createWebApp(opts: WebAppOptions) {
   const toBun =
     (h: Handler, where: string): BunHandler =>
     async (req, server) => {
+      const c = new Ctx(api, req, server);
+      const began = performance.now();
+      const answer = (res: Response) => {
+        opts.traffic?.answered(where, res.status, performance.now() - began);
+        return withSecurityHeaders(res);
+      };
       try {
-        const res = withSecurityHeaders(await sameOrigin(h)(new Ctx(api, req, server)));
+        const res = answer(await sameOrigin(h)(c));
         // The API's answers are never search results (crawlers may still fetch them to draw a page);
         // the link preview cards may show up in image search.
         if (/^\w+ \/api\/(?!og\/)/.test(where)) res.headers.set("x-robots-tag", "noindex");
         return res;
       } catch (e) {
+        // Deleted while its own request was still arriving: there is nothing left to write to, and no fault to report.
+        if (c.hasUser && !services.accounts.get(c.user.id)) return answer(fail(401, "unauthorized"));
         if (opts.errors) opts.errors.report("web", e, where);
         else console.error(`Web request failed (${where}):`, describeError(e));
-        return withSecurityHeaders(fail(500, "server_error"));
+        return answer(fail(500, "server_error"));
       }
     };
 
@@ -152,7 +160,7 @@ export function createWebApp(opts: WebAppOptions) {
   // Unknown paths and methods (Bun falls through to here when a route lacks the method).
   routes["/api/*"] = async () => withSecurityHeaders(fail(404, "not_found"));
 
-  return { routes, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers() };
+  return { routes, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled() };
 }
 
 export type WebApp = ReturnType<typeof createWebApp>;

@@ -99,9 +99,11 @@ sqlite3 restore/backups/kili-snapshot.sqlite "PRAGMA integrity_check; SELECT cou
 **Real restore** (e.g. a new server):
 1. Set up §1–3 with the **same** `APP_SECRET` and `backup.env`.
 2. `docker compose stop kili`
-3. `rm -f data/kili.sqlite*`
+3. `rm -f data/kili.sqlite*` (the `-wal` and `-shm` files too: SQLite would write an old `-wal` into the restored file and break it, "database disk image is malformed")
 4. `cp restore/backups/kili-snapshot.sqlite data/kili.sqlite && sudo chown 1000:1000 data/kili.sqlite`
-5. `docker compose start kili`
+5. `docker compose start kili`. With another `APP_SECRET` than the data was stored with, it stops at the start and says so. An older backup is fine: the missing migrations run by themselves.
+
+`test/recovery.test.ts` does this with a made-up database on every CI run: a snapshot taken while the bot is writing, restored, with everything still there and working. Accounts deleted after the backup was taken come back with it: delete them again if you know of any.
 
 Delete `restore/` when done. It contains the whole database.
 
@@ -139,6 +141,21 @@ Delete `restore/` when done. It contains the whole database.
 5. Rebuild on a fresh server from §1 and restore from a backup taken before the compromise.
 
 **🐞 "error in the …" (admin DM)**: an error nothing handled, in the Telegram bot, the Discord bot, the website's API or a browser (`src/ops/errors.ts`). The message says where (a command, a menu node, an API route's pattern or a page's route), the error and its stack. The same bug is one message; if it keeps happening, the next one comes after 6 h with the count. At most 10 messages an hour, plus 3 for browsers, so during a flood read `docker compose logs kili | grep '\[error:'`, where every occurrence is. Browser reports are unverified (anyone can send one). Their places are mapped back to source lines with the build's source maps, which the image holds but the site never serves; a page opened before a deploy names scripts the new build no longer has, and those places stay minified. Losing the connection, a person blocking the bot and pages left open over a deploy aren't reported.
+
+**What the site's API has been doing** is one line in the log every ten minutes, in counts only (`src/ops/traffic.ts`: a route's pattern, the answers' statuses, times; never who): `docker compose logs --no-log-prefix kili | grep -F '[traffic]' | tail -6 | sed 's/.*\[traffic\] //' | jq`. `routes` has the drinks' and streams' routes always, others when something was refused, failed or slow (over 500 ms, in `slow`; a slow phone's upload counts too). What to look for:
+
+| Signal | Means |
+| --- | --- |
+| `POST /api/drinks` 200 | a drink sent again with the same key (its answer was lost): a few are normal, many mean answers are getting lost |
+| `POST /api/drinks` 410, 409 | sent after it was taken back; waiting for another account than the one signed in |
+| `POST /api/drinks` 429, or ⚠️ "refused requests" to the admins (300 of one route in ten minutes) | a page stuck repeating (the outbox incident of 2026-12-17) |
+| `DELETE /api/drinks/key/:key` not 200 | a drink's Kumoa that didn't go through; the page tries again |
+| `GET …/events` 200 far above `streams.open` | pages reconnecting over and over; 429 there: the places for streams are full |
+| `streams.stalled` | connections given up on after two minutes of nothing getting through |
+| `…/auth/…` 401, 403, 429 | sign-ins that failed or were refused |
+| `slow` with `/api/calibration` or `/api/hangovers` | a history that takes long to work out: `bun run scripts/bench.ts` has them |
+
+A page that can't reach the server at all (no network, DevTools' Offline) shows nowhere here. Jobs that fail, or are still running after five more of their turns, are admin messages (`[alert:` in the log); a Telegram update that came twice is logged as "came again".
 
 **💥 "restarted after a crash" / "without a clean shutdown" (admin DM)**: the process died and Docker restarted it. A crash is written to `data/crashes.json` on the way out and told on the next start, with the error; a stop without a clean shutdown (out of memory, `docker kill`, a hung shutdown, the server going down) is noticed the same way. A crash loop gives one message an hour with the count. Look at `docker compose logs kili --since 2h` and `docker inspect $(docker compose ps -q kili) --format '{{.State.OOMKilled}}'`. Nothing in the process can report that it is down and stays down: `deploy.sh` checks `/healthz` after a deploy, and the backup check (§2), when set up, notices when snapshots stop.
 

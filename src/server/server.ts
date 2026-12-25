@@ -27,6 +27,8 @@ export interface WebServerOptions {
   notifyAdmins?: (html: string) => Promise<void>;
   /** See WebAppOptions.errors. */
   errors?: WebAppOptions["errors"];
+  /** See WebAppOptions.traffic. */
+  traffic?: WebAppOptions["traffic"];
   /** Telegram messages to one account (see WebAppOptions.messageAccount). */
   messageAccount?: WebAppOptions["messageAccount"];
   /** Discord server icons (see WebAppOptions.guildIcons). */
@@ -81,7 +83,7 @@ function readOgBackground(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, uploadPhoto, telegramMenu, notifyAdmins, errors, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, uploadPhoto, telegramMenu, notifyAdmins, errors, traffic, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -100,6 +102,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     discordMember,
     notifyAdmins,
     errors,
+    traffic,
     sourceMaps: new SourceMaps(config.web.distDir),
     messageAccount,
     docs: docsByLocale(config),
@@ -116,6 +119,8 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
   const server = serveWebApp(app, { port: config.web.port, idleTimeout, site });
   console.log(`Web: listening on :${server.port} (${config.web.origin})`);
   return Object.assign(server, {
+    /** Live streams now, and those given up on since last asked: for the log. */
+    streams: () => ({ open: app.viewers(), stalled: app.takeStalled() }),
     async shutdown() {
       app.close();
       await server.stop(true); // true: also closes the open event streams

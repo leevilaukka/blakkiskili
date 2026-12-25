@@ -123,6 +123,8 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
     /** Tells the open pages of one browser's session to stop (signed out). */
     endSession: (sessionToken: string) => hub.endSession(services.webSessions.tokenHash(sessionToken)),
     viewers: () => hub.viewers,
+    /** Streams closed since last asked, as nothing got through to them. */
+    takeStalled: () => hub.takeStalled(),
     close: () => hub.close(),
   };
 }

@@ -86,6 +86,7 @@ export class Hub {
   private readonly keepAliveMs: number;
   private readonly minGapMs: number;
   private readonly stallMs: number;
+  private stalled = 0;
   private readonly maxTotal: number;
   private readonly maxPerOwner: number;
 
@@ -104,6 +105,13 @@ export class Hub {
 
   get viewers() {
     return this.total;
+  }
+
+  /** Streams closed since the last time this was asked because nothing got through to them (stallMs). */
+  takeStalled(): number {
+    const n = this.stalled;
+    this.stalled = 0;
+    return n;
   }
 
   hasRoom(owner: string): boolean {
@@ -148,17 +156,22 @@ export class Hub {
     for (const [channel, ch] of [...this.channels]) {
       for (const v of [...ch.viewers]) {
         if (!match(v)) continue;
-        this.remove(channel, v);
+        this.end(channel, v);
         ended += 1;
-        try {
-          v.send("event: end\ndata: {}\n\n", true);
-          v.close?.();
-        } catch {
-          // already closed
-        }
       }
     }
     return ended;
+  }
+
+  /** Tells a viewer there is nothing to come back to, and closes its stream: its place is free even if it never leaves. */
+  private end(channel: string, viewer: Viewer) {
+    this.remove(channel, viewer);
+    try {
+      viewer.send("event: end\ndata: {}\n\n", true);
+      viewer.close?.();
+    } catch {
+      // already closed
+    }
   }
 
   /** Stops everything (timers and the bus listener). */
@@ -193,8 +206,8 @@ export class Hub {
     }
   }
 
-  /** What to send for the channel now, by format; each is written out when first asked for. */
-  private message(channel: string): (packed: boolean) => string {
+  /** What to send for the channel now, by format, each written out when first asked for; null when the channel is gone. */
+  private message(channel: string): ((packed: boolean) => string) | null {
     const failed = (e: unknown) => {
       console.error("SSE render failed:", e);
       return ": render failed\n\n"; // keeps the connection alive; the next push tries again
@@ -206,8 +219,7 @@ export class Hub {
       const text = failed(e);
       return () => text;
     }
-    // The channel is gone (account deleted, screen link revoked). Tell the page to stop.
-    if (data === null) return () => "event: end\ndata: {}\n\n";
+    if (data === null) return null; // account deleted, left the group, screen link revoked
     const encode = this.opts.encode ?? ((d: unknown) => JSON.stringify(d));
     const texts = new Map<boolean, string>();
     return (packed) => {
@@ -228,6 +240,10 @@ export class Hub {
     const ch = this.channels.get(channel);
     if (!ch) return;
     const textFor = this.message(channel);
+    if (!textFor) {
+      for (const v of only ? [only] : [...ch.viewers]) this.end(channel, v);
+      return;
+    }
     ch.lastPush = Date.now();
     ch.size = 0;
     for (const v of only ? [only] : [...ch.viewers]) {
@@ -277,6 +293,7 @@ export class Hub {
       for (const v of [...ch.viewers]) {
         if (!v.behindSince || v.behindSince > before) continue;
         this.remove(channel, v);
+        this.stalled += 1;
         try {
           v.close?.();
         } catch {

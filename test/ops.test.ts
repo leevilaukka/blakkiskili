@@ -91,9 +91,11 @@ describe("scheduler", () => {
       ],
       (job, err) => errors.push(`${job}: ${(err as Error).message}`),
     );
+    for (let i = 0; i < 200 && errors.length < 2; i += 1) await Bun.sleep(5);
     await Bun.sleep(40);
     expect(runs).toBe(1);
-    expect(errors).toEqual(["broken: boom"]);
+    // and a run that never seems to end is told, once
+    expect(errors).toEqual(["broken: boom", "slow: Still running after 5 more of its turns: is it stuck?"]);
     release();
     await Bun.sleep(20);
     expect(runs).toBeGreaterThan(1);

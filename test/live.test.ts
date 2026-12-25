@@ -406,6 +406,28 @@ describe("GET /api/events", () => {
     await events.cancel();
   });
 
+  test("a member taken out of a group gets nothing more of it, and a screen link revoked likewise: their places are freed", async () => {
+    const { app, services, alice, cookie } = world();
+    const bob = services.accounts.register(tg(2), { name: "bob", weight: 90, height: 185, gender: "mies" }).profile;
+    for (const id of [alice.id, bob.id]) services.groups.join(id, -100, "Ryhmä");
+    const [groupId] = services.groups.groupIdsOf(alice.id);
+    const { token } = services.screens.create({ groupId: groupId! }, bob.id) as { token: string };
+    const page = reader(await app(new Request(`${ORIGIN}/api/groups/${groupId}/events`, { headers: { cookie } })));
+    const tv = reader(await app(new Request(`${ORIGIN}/api/screen/events`, { headers: { authorization: `Bearer ${token}` } })));
+    expect((await page.next())?.data.members).toHaveLength(2);
+    await tv.next();
+    services.groups.leaveGroup(alice.id, groupId!);
+    services.drinks.add(bob.id, 12_000, "after alice left");
+    expect((await page.next())?.event).toBe("end");
+    expect(await page.next(100)).toBeNull();
+    expect((await tv.next())?.event).toBe("update");
+    services.screens.revoke({ groupId: groupId! }, services.screens.list({ groupId: groupId! })[0]!.ref);
+    let last = await tv.next();
+    while (last?.event === "update") last = await tv.next();
+    expect(last?.event).toBe("end");
+    expect(app.viewers()).toBe(0); // though neither closed its end
+  });
+
   test("logging out everywhere ends the account's open streams", async () => {
     const { open, app, cookie } = world();
     const a = reader(await open());

@@ -22,6 +22,7 @@ import { personalLocale } from "./language.ts";
 import { splitAmount } from "../lib/servings.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
 import { describeError } from "../lib/redact.ts";
+import { MINUTE_MS } from "../lib/units.ts";
 import type { PersonalMenus } from "./personalmenus.ts";
 import type { ErrorReporter } from "../ops/errors.ts";
 import { miniAppLink } from "../../shared/startapp.ts";
@@ -53,6 +54,24 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
   const limiter = opts.limiter ?? new RateLimiter(30, 60_000, undefined, BOT_ESCALATION);
   const bot = new Bot<BotContext>(config.botToken);
   const notifyAdmins = opts.notifyAdmins ?? ((html: string) => telegramNotifyAdmins(bot.api, config.adminIds, html));
+
+  // Telegram sends an update again when it didn't hear that the first one got here (a webhook's
+  // answer lost, a getUpdates answer too): handled once, or a drink would be logged twice. As the
+  // Discord bot does with interactions.
+  const seen = new Map<number, number>();
+  bot.use(async (ctx, next) => {
+    const now = services.deps.now();
+    for (const [id, at] of seen) {
+      if (now - at <= 15 * MINUTE_MS) break; // oldest first
+      seen.delete(id);
+    }
+    if (seen.has(ctx.update.update_id)) {
+      console.warn(`Update ${ctx.update.update_id} came again: already handled`);
+      return;
+    }
+    seen.set(ctx.update.update_id, now);
+    await next();
+  });
 
   // Updates are handled concurrently (see polling.ts), but one user's updates in order: a typed
   // answer must not be processed before the step that asked for it has finished.

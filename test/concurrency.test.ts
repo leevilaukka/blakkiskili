@@ -118,3 +118,73 @@ describe("concurrent updates", () => {
     expect(methods[methods.length - 1]).toBe("sendMessage"); // /help, after the documents
   });
 });
+
+/** A Telegram that gives the same updates until it is asked for later ones, as the real one does. */
+function telegram(updates: Update[]) {
+  return {
+    left: updates,
+    /** `heard`: whether a long poll after the first reaches Telegram; `answers`: when the bot's messages are through. */
+    bot(env: ReturnType<typeof setup>, { heard = true, answers = Promise.resolve() }: { heard?: boolean; answers?: Promise<void> } = {}) {
+      const bot = createBot(config, env.services, { limiter: new RateLimiter(10_000, 60_000) });
+      bot.botInfo = { id: 42, is_bot: true, first_name: "Kili", username: "kili_test_bot" } as typeof bot.botInfo;
+      bot.api.config.use(async (_prev, method, payload, signal) => {
+        if (method !== "getUpdates") {
+          await answers;
+          return { ok: true, result: { message_id: 1, date: 0, chat: { id: 1, type: "private" }, text: "" } } as any;
+        }
+        const { offset = 0, timeout = 0 } = payload as { offset?: number; timeout?: number };
+        const gone = new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+        if (offset > 0 && timeout > 0 && !heard) return gone;
+        this.left = this.left.filter((u) => u.update_id >= offset);
+        return this.left.length || timeout === 0 ? ({ ok: true, result: [...this.left] } as any) : gone;
+      });
+      return bot;
+    },
+  };
+}
+
+describe("updates sent again", () => {
+  function drinker() {
+    const env = setup();
+    const { id } = env.services.accounts.register(tg(1), { name: "u1", weight: 80, height: 180, gender: "mies" }).profile;
+    return { env, drinks: () => env.services.drinks.since(id, 0).length };
+  }
+
+  test("the same update twice is one drink", async () => {
+    const { env, drinks } = drinker();
+    const bot = telegram([]).bot(env);
+    await bot.handleUpdate(command(7, 1, "/kalja033"));
+    env.clock.now += 5_000;
+    await bot.handleUpdate(command(7, 1, "/kalja033"));
+    expect(drinks()).toBe(1);
+    await bot.handleUpdate(command(8, 1, "/kalja033"));
+    expect(drinks()).toBe(2);
+  });
+
+  test("stopped before Telegram heard that an update was taken: the next process doesn't get it again", async () => {
+    const { env, drinks } = drinker();
+    const server = telegram([command(7, 1, "/kalja033")]);
+    const old = startPolling(server.bot(env, { heard: false }), ALLOWED_UPDATES);
+    expect(await until(() => drinks() === 1)).toBe(true);
+    server.left.push(command(8, 1, "/kalja033")); // sent while it is stopping: the next one's to handle
+    await old.stop();
+    const fresh = startPolling(server.bot(env), ALLOWED_UPDATES);
+    expect(await until(() => drinks() > 1 && server.left.length === 0)).toBe(true);
+    await fresh.stop();
+    expect(drinks()).toBe(2);
+  });
+
+  test("stopping waits for the updates being handled: the database closes next", async () => {
+    const { env, drinks } = drinker();
+    const answers = Promise.withResolvers<void>();
+    const runner = startPolling(telegram([command(7, 1, "/kalja033")]).bot(env, { answers: answers.promise }), ALLOWED_UPDATES);
+    expect(await until(() => drinks() === 1)).toBe(true);
+    let stopped = false;
+    const stopping = runner.stop().then(() => (stopped = true));
+    await Bun.sleep(60);
+    expect(stopped).toBe(false);
+    answers.resolve();
+    await stopping;
+    expect(runner.size()).toBe(0);
+  });
+});
