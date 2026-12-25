@@ -29,7 +29,11 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
   const hub = new Hub({
     bus: services.bus,
     ...timing,
-    sessionAlive: (hash) => services.webSessions.isActive(hash),
+    // Suspended by an admin (services/restrictions.ts): the pages' routes answer 403 then, so no stream either.
+    sessionAlive: (hash) => {
+      const session = services.webSessions.byHash(hash);
+      return !!session && !services.restrictions.blocking(session.accountId, "all");
+    },
     encode: (view, packed) => viewJson(view as { chart: ChartData }, packed),
     channelsFor(change, watched) {
       const groupIds = new Set<string>(change.groupId ? [change.groupId] : []);

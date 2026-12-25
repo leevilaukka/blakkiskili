@@ -1869,6 +1869,25 @@ describe("API: restrictions", () => {
     expect((await call("GET", "/api/dashboard", { cookie: bobCookie })).status).toBe(200);
   });
 
+  test("suspending an account from the admin page ends its open streams at once", async () => {
+    const { call, admin, bobCookie } = restrictionsWorld();
+    const { ref } = (await (await call("POST", "/api/admin/accounts/find", { cookie: admin, body: { login: "2" } })).json()) as any;
+    const open = async (cookie: string) => (await call("GET", "/api/events", { cookie })).body!.getReader();
+    const next = async (r: Awaited<ReturnType<typeof open>>) => new TextDecoder().decode((await r.read()).value as Uint8Array);
+    const [bobs, admins] = [await open(bobCookie), await open(admin)];
+    expect(await next(bobs)).toContain("event: update");
+    expect(await next(admins)).toContain("event: update");
+
+    const restrict = (scope: string) => call("PUT", `/api/admin/accounts/${ref}/restrictions`, { cookie: admin, body: { scope, hours: 1 } });
+    const waiting = next(bobs);
+    expect((await restrict("products")).status).toBe(200); // a lesser one leaves them open
+    expect(await Promise.race([waiting, Bun.sleep(50).then(() => "open")])).toBe("open");
+    expect((await restrict("all")).status).toBe(200);
+    expect(await Promise.race([waiting, Bun.sleep(500).then(() => "open")])).toContain("event: end");
+    expect(await Promise.race([next(admins), Bun.sleep(50).then(() => "open")])).toBe("open"); // only that account's
+    await Promise.all([bobs.cancel(), admins.cancel()]);
+  });
+
   test("admins find accounts by login, restrict them (who are told) and lift it", async () => {
     const { call, bob, admin, bobCookie, services, toUsers, clock } = restrictionsWorld();
     services.identities.link(bob.id, { platform: "discord", platformUserId: "123456789012345678" });

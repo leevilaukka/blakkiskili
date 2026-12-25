@@ -457,6 +457,25 @@ describe("GET /api/events", () => {
     expect((await open(cookie)).status).toBe(401);
   });
 
+  test("a suspended account's streams end at the next tick, and it gets no new one", async () => {
+    const { services, alice, open } = world({ tickMs: 30, minGapMs: 10 });
+    const events = reader(await open());
+    expect((await events.next())?.event).toBe("update");
+    services.restrictions.set(alice.id, "all", null);
+    let last = await events.next();
+    for (let i = 0; last?.event === "update" && i < 5; i++) last = await events.next();
+    expect(last?.event).toBe("end");
+    services.drinks.add(alice.id, 12_000, "Olut");
+    expect(await events.next(100)).toBeNull();
+    expect((await open()).status).toBe(403);
+    // a lesser restriction doesn't
+    services.restrictions.lift(alice.id, "all");
+    services.restrictions.set(alice.id, "products", null);
+    const again = reader(await open());
+    for (let i = 0; i < 4; i++) expect((await again.next())?.event).toBe("update");
+    await again.cancel();
+  });
+
   test("limits the streams per account and frees them when the page goes away", async () => {
     const { open, app } = world({ tickMs: 1_000_000, minGapMs: 10, maxPerOwner: 2 } as any);
     const a = reader(await open());

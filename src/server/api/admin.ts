@@ -132,6 +132,7 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         if (isAdminAccount(id)) return fail(409, "admin");
         const until = hours === null ? null : now() + hours * 3600_000;
         restrictions.set(id, scope, until);
+        if (scope === "all") live.endOwner(id); // its open pages find out at once
         console.log(`Admin restricted an account: ${scope}, ${hours === null ? "until lifted" : `${hours} h`}`);
         const message = withLocale(services.accounts.localeOf(id), () => restrictionText({ scope, until, createdAt: now() }));
         const notified = (await opts.messageAccount?.(id, message)) ?? false;

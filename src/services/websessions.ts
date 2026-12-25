@@ -108,11 +108,6 @@ export class WebSessions {
     return row ? { accountId: row.account_id, identityId: row.identity_id } : null;
   }
 
-  /** Whether the session with this hash exists and hasn't expired. Doesn't slide the expiry. */
-  isActive(tokenHash: string): boolean {
-    return !!this.deps.db.query("SELECT 1 FROM web_sessions WHERE token_hash = ? AND expires_at > ?").get(tokenHash, this.deps.now());
-  }
-
   /** Signs the account out everywhere. Returns how many sessions ended. */
   revokeAll(accountId: string): number {
     return this.deps.db.query("DELETE FROM web_sessions WHERE account_id = ?").run(accountId).changes;

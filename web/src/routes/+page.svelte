@@ -77,11 +77,13 @@
         void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
         error = "";
       },
-      // The account signed out everywhere (or was deleted): find out which and leave.
+      // The account signed out everywhere, was deleted or was suspended: find out which and leave.
       async end() {
-        await api.me().catch((e) => {
+        try {
+          session.me = await api.me();
+        } catch (e) {
           if (e instanceof ApiError && e.status === 401) session.me = null;
-        });
+        }
       },
       gone(e) {
         if (e instanceof ApiError && e.status === 401) session.me = null;
