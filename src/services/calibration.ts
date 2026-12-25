@@ -297,9 +297,8 @@ export class Calibration {
   private fitOf(userId: string, samples: readonly FitSample[]): PersonalFit {
     const of = new Bun.CryptoHasher("sha256").update(JSON.stringify(samples)).digest("hex");
     const kept = this.fits.get(userId);
-    if (kept?.of === of) return kept.fit;
-    const fit = fitPersonalModel(samples);
-    this.fits.delete(userId);
+    const fit = kept?.of === of ? kept.fit : fitPersonalModel(samples);
+    this.fits.delete(userId); // set again as the latest used: the first ones go when there are too many
     this.fits.set(userId, { of, fit });
     if (this.fits.size > MAX_KEPT_FITS) this.fits.delete(this.fits.keys().next().value!);
     return fit;

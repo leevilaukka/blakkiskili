@@ -1,6 +1,6 @@
 // Text formatting helpers. All bot messages use Telegram HTML parse mode.
 
-import { roundTo } from "./units.ts";
+import { HOUR_MS, roundTo } from "./units.ts";
 
 // The website's local accounts run chart.ts (and so this file) in the browser, which has no `process`.
 export const TIME_ZONE = (typeof process !== "undefined" && process.env.TZ) || "Europe/Helsinki";
@@ -67,6 +67,9 @@ export function lastClockTime(now: number, hour: number, minute: number): number
     let t = wall - zoneOffset(wall);
     t = wall - zoneOffset(t);
     if (t <= now + 60_000) return t;
+    // The hour the clocks went back over came twice: the first of them may be behind though the second isn't.
+    const first = t - HOUR_MS;
+    if (first <= now + 60_000 && first + zoneOffset(first) === wall) return first;
   }
   throw new Error("unreachable: yesterday at any time is in the past");
 }

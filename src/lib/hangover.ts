@@ -50,7 +50,8 @@ export interface Night {
 
 /** The night a moment belongs to. */
 export function nightOf(t: number): Night {
-  const from = lastClockTime(t, NIGHT_STARTS_AT, 0);
+  // A minute back: lastClockTime allows a minute's slack, and 11:59 is still the night before's.
+  const from = lastClockTime(t - MINUTE_MS, NIGHT_STARTS_AT, 0);
   return { key: zoneDate(from), from, to: nightStartAfter(from) };
 }
 
@@ -134,12 +135,21 @@ export const INSIGHT_MIN_EACH = 2;
 export const INSIGHT_MIN_ACCURACY = 0.75;
 /**
  * And only if it clearly beats always guessing the commoner kind of morning, which is right most of
- * the time when bad ones are rare: by this many nights, and this share of those the guess gets
- * wrong. Tried on made-up nights: with ratings that had nothing to do with the drinking, a limit
- * showed in up to 86 % of cases before this, now in 7–16 % at 6–10 nights and none from 50.
+ * the time when bad ones are rare: by this many nights, and this share of those the guess gets wrong.
  */
 export const INSIGHT_MIN_GAIN = 2;
 export const INSIGHT_MIN_GAIN_SHARE = 1 / 3;
+/**
+ * And only if mornings dealt out to the same nights at random would seldom have a limit as good
+ * (chanceOfLimit): the limit is the best of many, picked on the very nights it is then judged by,
+ * so with few nights some limit nearly always fits. Tried on made-up nights (test/hangovers.test.ts):
+ * with ratings that had nothing to do with the drinking, a limit showed in up to 17 % of cases
+ * before this, and at some point during 40 nights to up to 38 % of people; now in about 1 % and 6 %.
+ * It takes at least 8 nights, and usually 10 to 20.
+ */
+export const INSIGHT_MAX_CHANCE = 0.02;
+/** The limit is of this many newest rated nights, so it follows a person who changes. */
+export const INSIGHT_NEWEST = 40;
 
 export interface HangoverLimit {
   /** Bad mornings have mostly come after nights above this. */
@@ -149,32 +159,79 @@ export interface HangoverLimit {
   total: number;
 }
 
+/** n over k. */
+function choose(n: number, k: number): number {
+  let ways = 1;
+  for (let i = 1; i <= k; i += 1) ways = (ways * (n - k + i)) / i;
+  return ways;
+}
+
 /**
- * The limit on `value` that best tells bad mornings (rating ≥ BAD_FROM) from good ones: a night
- * above it counts as bad. Halfway between the good night below and the bad one above, rounded to
- * `step`. Null without enough of both, or when no limit sorts them well enough
- * and clearly better than no limit at all.
+ * How often a limit would sort at least `right` nights right if the same good and bad mornings
+ * were dealt out to the nights at random. `groups`: [good, bad] of the nights no limit can tell
+ * apart, the lowest first. Exact: counts the deals in which no limit does as well, group by group,
+ * by how many good mornings have been dealt so far.
+ */
+export function chanceOfLimit(groups: readonly (readonly [good: number, bad: number])[], right: number): number {
+  const good = groups.reduce((n, g) => n + g[0], 0);
+  const bad = groups.reduce((n, g) => n + g[1], 0);
+  if (bad >= right) return 1; // everything above the limit
+  let nights = 0;
+  let deals = new Map([[0, 1]]);
+  for (const [g, b] of groups) {
+    nights += g + b;
+    const next = new Map<number, number>();
+    for (const [before, ways] of deals) {
+      for (let here = 0; here <= g + b; here += 1) {
+        const goodBelow = before + here;
+        const badBelow = nights - goodBelow;
+        if (goodBelow > good || badBelow > bad || goodBelow + bad - badBelow >= right) continue;
+        next.set(goodBelow, (next.get(goodBelow) ?? 0) + ways * choose(g + b, here));
+      }
+    }
+    deals = next;
+  }
+  return 1 - (deals.get(good) ?? 0) / choose(good + bad, bad);
+}
+
+/**
+ * The limit on `value`, a multiple of `step`, that best tells bad mornings (rating ≥ BAD_FROM) from
+ * good ones among the INSIGHT_NEWEST first of `nights` (newest first): a night above it counts as
+ * bad. Halfway between the nights on its two sides. Null without enough of both, or when no limit
+ * sorts them well enough, clearly better than no limit at all, and better than chance would.
  */
 export function hangoverLimit(nights: readonly RatedNight[], value: (n: RatedNight) => number, step: number): HangoverLimit | null {
-  const withDrinks = nights.filter((n) => n.standardDrinks > 0);
-  const bad = withDrinks.filter((n) => n.rating >= BAD_FROM).map(value);
-  const good = withDrinks.filter((n) => n.rating < BAD_FROM).map(value);
-  if (withDrinks.length < INSIGHT_MIN_NIGHTS || bad.length < INSIGHT_MIN_EACH || good.length < INSIGHT_MIN_EACH) return null;
-  let best: { limit: number; right: number } | null = null;
-  for (const c of [...new Set(bad)].sort((a, b) => a - b)) {
-    // bad from c up; the limit goes halfway down to the good night just below c
-    const right = bad.filter((v) => v >= c).length + good.filter((v) => v < c).length;
-    const below = good.filter((v) => v < c);
-    const limit = below.length ? (Math.max(...below) + c) / 2 : c;
-    if (!best || right > best.right) best = { limit, right };
+  const newest = nights.filter((n) => n.standardDrinks > 0).slice(0, INSIGHT_NEWEST);
+  // Nights between the same two multiples of `step` can't be told apart by the limit that is told.
+  const groups = new Map<number, { low: number; high: number; good: number; bad: number }>();
+  for (const n of newest) {
+    const v = value(n);
+    const upTo = Math.ceil(Math.round((v / step) * 1000) / 1000);
+    const g = groups.get(upTo) ?? { low: v, high: v, good: 0, bad: 0 };
+    groups.set(upTo, { low: Math.min(g.low, v), high: Math.max(g.high, v), good: g.good + (n.rating < BAD_FROM ? 1 : 0), bad: g.bad + (n.rating >= BAD_FROM ? 1 : 0) });
   }
-  const total = withDrinks.length;
+  const ascending = [...groups].sort(([a], [b]) => a - b);
+  const total = newest.length;
+  const good = ascending.reduce((n, [, g]) => n + g.good, 0);
+  const bad = total - good;
+  if (total < INSIGHT_MIN_NIGHTS || bad < INSIGHT_MIN_EACH || good < INSIGHT_MIN_EACH) return null;
+
+  let best: { value: number; right: number } | null = null;
+  let right = bad;
+  for (const [i, [upTo, below]] of ascending.slice(0, -1).entries()) {
+    right += below.good - below.bad;
+    const [aboveUpTo, above] = ascending[i + 1]!;
+    // A limit of 0 would only say "any drinking", which tells nothing.
+    const least = Math.max(upTo, 1);
+    const most = aboveUpTo - 1;
+    if (least > most || (best && right <= best.right)) continue;
+    best = { value: Math.min(most, Math.max(least, Math.round((below.high + above.low) / 2 / step))) * step, right };
+  }
   if (!best || best.right / total < INSIGHT_MIN_ACCURACY) return null;
-  const gain = best.right - Math.max(bad.length, good.length);
-  if (gain < INSIGHT_MIN_GAIN || gain < INSIGHT_MIN_GAIN_SHARE * Math.min(bad.length, good.length)) return null;
-  // Every bad night at the lowest value: the "limit" would only say "any drinking", which tells nothing.
-  if (good.every((v) => v >= best!.limit)) return null;
-  return { value: Math.round(best.limit / step) * step, right: best.right, total };
+  const gain = best.right - Math.max(bad, good);
+  if (gain < INSIGHT_MIN_GAIN || gain < INSIGHT_MIN_GAIN_SHARE * Math.min(bad, good)) return null;
+  if (chanceOfLimit(ascending.map(([, g]) => [g.good, g.bad] as const), best.right) > INSIGHT_MAX_CHANCE) return null;
+  return { ...best, total };
 }
 
 export interface RatingAverage {
