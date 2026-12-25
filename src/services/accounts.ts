@@ -582,8 +582,12 @@ export class Accounts {
         )
         .all(userId, userId) as { user_id: string; state: string; updated_at: number }[]
     ).map((p) => {
-      let state: unknown = p.state;
-      try { state = JSON.parse(p.state); } catch {}
+      let state: unknown = null;
+      try {
+        state = JSON.parse(this.deps.crypto.decrypt(p.state));
+      } catch {
+        // Undecryptable: that it exists still shows.
+      }
       return { identityId: p.user_id, state, updatedAt: iso(p.updated_at) };
     });
 

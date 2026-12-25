@@ -35,6 +35,14 @@ describe("body data is stored encrypted", () => {
     expect(state).not.toContain("register");
     expect(services.pending.get("k")).toEqual({ kind: "register", step: "height", weight: 77 });
   });
+
+  test("the personal-data export has pending typed input as it was typed", () => {
+    const { services } = setup();
+    const { profile } = services.accounts.register(tg(1), { name: "a", weight: 81, height: 179, gender: "nainen" });
+    services.pending.set(services.identities.key(tg(1)), { kind: "late", hours: 3, drinks: [{ cl: 33, vol: 4.7 }] });
+    const { pendingTypedInput } = services.accounts.exportGdpr(profile.id)!["account.json"] as { pendingTypedInput: { state: unknown }[] };
+    expect(pendingTypedInput.map((p) => p.state)).toEqual([{ kind: "late", hours: 3, drinks: [{ cl: 33, vol: 4.7 }] }]);
+  });
 });
 
 describe("migration 33: body data encrypted", () => {
