@@ -20,6 +20,7 @@
   import DrinkNote from "#lib/components/DrinkNote.svelte";
   import JuoTab from "#lib/components/JuoTab.svelte";
   import { FRAME_KEY, rememberReturn, session } from "#lib/session.svelte.ts";
+  import { takeVisit } from "#lib/signupsource.ts";
   import { logout } from "#lib/logout.ts";
   import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
@@ -485,6 +486,14 @@
       rememberReturn(page.url.pathname + page.url.search); // with what was shared to /share
       goto("/login", { replaceState: true });
     }
+  });
+
+  // Came through a known link on another site: a visit is counted for people signed out only, as a
+  // person with an account isn't about to make one.
+  $effect(() => {
+    if (!session.ready || session.offline || onScreen) return;
+    const source = takeVisit();
+    if (source && !session.me) api.countSource({ source, event: "visit" }).catch(() => {});
   });
 
   // Installing as an app (#lib/install.svelte.ts): use is noted once signed in, and the popup opens

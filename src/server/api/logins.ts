@@ -6,9 +6,9 @@
 //     GET  /api/auth/<p>/callback   ← the provider sends the browser back here; we redirect to
 //                                     /login#signedin, /signup (a new person), /settings#linked=<p>,
 //                                     or #error=<code> on the page it came from
-//   Sign-up (a login that worked but has no account yet, a Mini App launch without one, or a new passkey):
+//   Sign-up (a login that worked but has no account yet, Telegram's too, a Mini App launch without one, or a new passkey):
 //     GET  /api/auth/signup         → { method, name } while a sign-up is waiting (name: the
-//                                     platform's, which the account takes; the Telegram Mini App)
+//                                     platform's, which the account takes; Telegram)
 //     POST /api/auth/signup         ← SignupRequest
 //   The account's logins (Settings):
 //     GET    /api/auth/logins       → LoginsView
@@ -24,8 +24,9 @@
 import { DEFAULT_LOCALE, isLocale } from "../../i18n.ts";
 import { isGender, isValidHeight, isValidWeight, webName, type NewProfile } from "../../services/accounts.ts";
 import { isPlatform, type Platform } from "../../lib/ids.ts";
-import type { LoginPlatform, LoginsView } from "../../../shared/api.ts";
+import { isSignupSource, type LoginPlatform, type LoginsView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
+import { signupSourceRequest } from "../schemas.ts";
 import type { OAuthPlatform } from "./context.ts";
 import { verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
@@ -46,7 +47,7 @@ export function readSignup(
 ): { profile: NewProfile } | { error: string } {
   if (!data) return { error: "bad_request" };
   if (data.acceptTerms !== true) return { error: "terms_not_accepted" };
-  // A login whose platform names the person (the Telegram Mini App) needs no typed name.
+  // A login whose platform names the person (Telegram) needs no typed name.
   const name = names ? names.name : webName(data.name);
   if (!name) return { error: "invalid_user_name" };
   const { weight, height, gender } = data;
@@ -74,8 +75,9 @@ export function loginRoutes(api: Api): Routes {
 
   const start =
     (platform: OAuthPlatform, link: boolean): Handler =>
-    (c) => {
+    async (c) => {
       const client = auth.oauth[platform]!;
+      const source = link ? undefined : (await c.body())?.source;
       const s = client.start();
       const key = flows.oauth.put({
         platform,
@@ -83,6 +85,7 @@ export function loginRoutes(api: Api): Routes {
         nonce: s.nonce,
         verifier: s.verifier,
         link: link ? { accountId: c.session.accountId, sessionHash: services.webSessions.tokenHash(c.sessionToken!) } : null,
+        source: isSignupSource(source) ? source : null,
       });
       return json({ url: s.url }, 200, { "set-cookie": flowCookie(cookies.oauth, key, flows.oauth.ttlMs) });
     };
@@ -92,7 +95,9 @@ export function loginRoutes(api: Api): Routes {
     async (c) => {
       const flow = flows.oauth.take(c.req.cookies.get(cookies.oauth));
       const clear = [cookies.clear(cookies.oauth)];
-      const back = flow?.link ? "/settings" : "/login";
+      // The page forgets where the person came from when it goes to the provider: give it back.
+      const from = flow?.source ? `?from=${flow.source}` : "";
+      const back = flow?.link ? "/settings" : `/login${from}`;
       const failed = (code: string) => redirect(`${back}#error=${code}`, clear);
       const q = c.url.searchParams;
       const code = q.get("code");
@@ -116,7 +121,7 @@ export function loginRoutes(api: Api): Routes {
       if (accountId) return redirect("/login#signedin", [...clear, sessionCookie(accountId, identityId)]);
       // Signed in fine, but nobody has this login yet: the sign-up form may create an account for it.
       const ticket = flows.signup.put({ ref });
-      return redirect("/signup", [...clear, flowCookie(cookies.signup, ticket, flows.signup.ttlMs)]);
+      return redirect(`/signup${from}`, [...clear, flowCookie(cookies.signup, ticket, flows.signup.ttlMs)]);
     };
 
   const oauthRoutes: Routes = {};
@@ -133,11 +138,13 @@ export function loginRoutes(api: Api): Routes {
     const waiting = data?.passkey === undefined ? flows.signup.peek(c.req.cookies.get(cookies.signup)) : null;
     const checked = readSignup(data, waiting?.names);
     if ("error" in checked) return fail(checked.error === "bad_request" ? 400 : 422, checked.error);
+    const source = isSignupSource(data!.source) ? data!.source : null;
 
     if (data!.passkey !== undefined) {
       if (!auth.providers.includes("passkey")) return fail(404, "not_found");
       const r = await finishPasskeySignup(api, c, data!.passkey, checked.profile);
       if (!r.ok) return fail(r.status, r.error);
+      if (source) services.stats.recordSourcedAccount(source, "passkey");
       return json({ ok: true }, 200, { "set-cookie": sessionCookie(r.accountId, r.identityId) });
     }
 
@@ -147,6 +154,7 @@ export function loginRoutes(api: Api): Routes {
     // Two tabs: the other one made the account already. Sign in to it as it is.
     const existing = services.identities.accountOf(identityId);
     const accountId = existing ?? services.accounts.register(ticket.ref, checked.profile).profile.id;
+    if (!existing && source) services.stats.recordSourcedAccount(source, ticket.ref.platform);
     const headers = new Headers();
     headers.append("set-cookie", sessionCookie(accountId, identityId));
     headers.append("set-cookie", cookies.clear(cookies.signup));
@@ -167,6 +175,17 @@ export function loginRoutes(api: Api): Routes {
 
   return {
     ...oauthRoutes,
+
+    // Known links to the site (SIGNUP_SOURCES): a signed-out visit, or a local account begun after
+    // one. A daily count, never who. Accounts are counted where they are made.
+    "/api/signup-source": {
+      POST: limitByIp("api", "source:")(async (c) => {
+        const e = await c.parse(signupSourceRequest);
+        if (!e || (e.event === "local" && !auth.local)) return fail(400, "bad_request");
+        services.stats.recordSignupSource(e.source, e.event);
+        return json({ ok: true });
+      }),
+    },
 
     "/api/auth/signup": {
       GET: signInLimit((c) => {

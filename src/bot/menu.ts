@@ -43,7 +43,7 @@ import type { Energy } from "../services/drinks.ts";
 import { MAX_FAVORITES } from "../services/favorites.ts";
 import { alkoKnows, PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../services/customproducts.ts";
 import { limitNotice } from "./admin.ts";
-import { SCREEN_PRESENCES } from "../../shared/api.ts";
+import { SCREEN_PRESENCES, type SignupSource } from "../../shared/api.ts";
 import { restrictionText } from "./restricted.ts";
 import { groupListingText } from "./grouplisting.ts";
 
@@ -681,6 +681,12 @@ export function registerView(body: string, keyboard: View["keyboard"] = [back("s
   return { text: header(S.register.title) + body, keyboard };
 }
 
+/** Starts registering: the next message is a weight. `source`: the known link the person came through. */
+export function beginRegistration(ctx: MenuCtx, source?: SignupSource) {
+  const { identityId, services } = ctx.kili;
+  if (identityId) services.pending.set(identityId, { kind: "register", step: "weight", ...(source && { source }) });
+}
+
 /**
  * Registration's first screen. Someone without an account picks the account's language here (node
  * r:l, Finnish unless picked). Telegram asks for the weight in the same message; Discord's form
@@ -718,7 +724,7 @@ const textNode = (title: string, text: string, parent: string, more?: string): V
 // ---------- node table ----------
 
 /** Nodes that continue the current pending flow instead of cancelling it. */
-const KEEPS_PENDING = new Set(["jks", "r:g", "r:t", "i:y", "bs"]);
+const KEEPS_PENDING = new Set(["r:l", "jks", "r:g", "r:t", "i:y", "bs"]);
 
 const withProfile =
   (h: (ctx: MenuCtx, p: Profile, arg: string | undefined) => View | Promise<View>): Handler =>
@@ -1060,16 +1066,18 @@ const NODES: Record<string, Handler> = {
   // Registration (also used to update body data)
   r: (ctx) => {
     if (!ctx.kili.identityId) return startView(ctx);
-    ctx.kili.services.pending.set(ctx.kili.identityId, { kind: "register", step: "weight" });
+    beginRegistration(ctx);
     return registerStartView(ctx);
   },
   "r:l": (ctx, arg) => {
     const { profile, identityId, services } = ctx.kili;
+    const before = identityId ? services.pending.get(identityId) : null;
+    if (identityId) services.pending.clear(identityId);
     if (!identityId || profile || !isLocale(arg)) return startView(ctx);
     rememberLanguage(identityId, arg, services.deps.now());
     switchLocale(arg);
     ctx.kili.locale = arg;
-    services.pending.set(identityId, { kind: "register", step: "weight" });
+    beginRegistration(ctx, before?.kind === "register" ? before.source : undefined);
     return registerStartView(ctx);
   },
   "r:g": (ctx, arg) => {
@@ -1100,6 +1108,7 @@ const NODES: Record<string, Handler> = {
       // The language the registration was done in (the platform's, or the one picked).
       locale: currentLocale(),
     });
+    if (created && state.source) services.stats.recordSourcedAccount(state.source, "bot");
     ctx.kili.profile = profile;
     const done = created ? fmt(S.register.created, { name }) : S.register.updated;
     const joined = await ctx.kili.platform.joinWaitingGroups(profile.id);

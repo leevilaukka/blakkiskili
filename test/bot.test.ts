@@ -616,6 +616,31 @@ describe("bot end-to-end", () => {
     expect(h.services.groups.listFor(h.account(3001)).map((g) => g.name)).toEqual(["Kilta <3"]);
   });
 
+  test("an account made through the site's link to the bot is counted for where the person came from", async () => {
+    const h = harness();
+    const finish = async (id: number) => {
+      await h.send(id, "80");
+      await h.send(id, "180");
+      await h.press(id, "m:r:g:m");
+      await h.press(id, "m:r:t:y");
+    };
+    expect(textOf(await h.send(3101, "/start tunnus_alkometriikka"))).toContain("Aloita syöttämällä painosi");
+    await h.press(3101, "m:r:l:sv"); // picking the language starts over, and keeps it
+    await finish(3101);
+    const counted = { source: "alkometriikka", visits: { last30: 0, total: 0 }, accounts: { last30: 1, total: 1 }, local: { last30: 0, total: 0 }, methods: [{ method: "bot", last30: 1, total: 1 }] };
+    expect(h.services.stats.signupSources()).toEqual([counted]);
+
+    // With an account already it is only the menu; an unknown source and a plain link count nothing.
+    expect(textOf(await h.send(3101, "/start tunnus_alkometriikka"))).not.toContain("Aloita syöttämällä painosi");
+    await h.press(3101, "m:r");
+    await finish(3101);
+    await h.send(3102, "/start tunnus_muualta");
+    await h.send(3102, "/start tunnus");
+    await finish(3102);
+    expect(h.services.accounts.byIdentity(h.services.identities.key({ platform: "telegram", platformUserId: 3102 }))).not.toBeNull();
+    expect(h.services.stats.signupSources()).toEqual([counted]);
+  });
+
   test("flooding is rate limited per user", async () => {
     const h = harness(new RateLimiter(5, 60_000));
     for (let i = 0; i < 5; i++) expect(textOf(await h.send(7, "/help"))).toContain("Bläkkiskili");

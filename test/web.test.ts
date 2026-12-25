@@ -94,7 +94,7 @@ describe("Telegram login widget", () => {
   const fields = (over: Record<string, string | number> = {}) => ({ id: 1, first_name: "Alice", username: "alice", auth_date: now / 1000 - 10, ...over });
 
   test("accepts a correctly signed login", () => {
-    expect(verifyTelegramLogin(signed(fields()), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 1 });
+    expect(verifyTelegramLogin(signed(fields()), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 1, names: { name: "alice", fullName: "Alice" } });
   });
 
   test("rejects a changed field, a wrong bot token and a missing hash", () => {
@@ -115,7 +115,7 @@ describe("Telegram login widget", () => {
 
   test("extra fields the client adds do not take part in the signature or let it through", () => {
     const good = signed(fields());
-    expect(verifyTelegramLogin({ ...good, admin: true }, BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 1 });
+    expect(verifyTelegramLogin({ ...good, admin: true }, BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 1 });
   });
 
   test("non-scalar values are malformed", () => {
@@ -311,12 +311,14 @@ describe("API: sign-in", () => {
     expect(cookie).not.toContain("Domain");
   });
 
-  test("an unregistered Telegram user is told to start the bot", async () => {
+  test("an unregistered Telegram user gets a sign-up, not a session", async () => {
     const { call, clock } = world();
     const res = await call("POST", "/api/auth/telegram", { body: signed({ id: 999, auth_date: Math.floor(clock.now / 1000) }) });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "not_registered" });
-    expect(res.headers.get("set-cookie")).toBeNull();
+    const cookies = res.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toStartWith("__Host-kili-signup=");
   });
 
   test("a forged or expired Telegram login is refused", async () => {

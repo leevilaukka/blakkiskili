@@ -12,6 +12,7 @@ import {
 import { T } from "./i18n.svelte.ts";
 import type { LoginPlatform } from "#shared/api.ts";
 import { api, ApiError } from "./api.ts";
+import { signupSource } from "./signupsource.ts";
 import type { IconName } from "./components/Icon.svelte";
 
 const LOGIN_NAMES: Record<Exclude<LoginPlatform, "passkey">, string> = {
@@ -40,11 +41,12 @@ export const LOGIN_ICONS: Record<LoginPlatform, IconName> = {
  * `<returnPath>#tgAuthResult=<base64url JSON>`, the same signed fields the widget would give.
  */
 export function goToTelegram(botId: number, returnPath: string) {
+  const source = signupSource();
   const q = new URLSearchParams({
     bot_id: String(botId),
     origin: location.origin,
     request_access: "write",
-    return_to: `${location.origin}${returnPath}`,
+    return_to: `${location.origin}${returnPath}${source && returnPath === "/login" ? `?from=${source}` : ""}`,
   });
   location.href = `https://oauth.telegram.org/auth?${q}`;
 }
@@ -63,7 +65,7 @@ export const isOAuthProvider = (p: string | null | undefined): p is OAuthProvide
 
 /** Discord, Google, Microsoft or GitHub: the server gives the provider's address, and the browser goes there. */
 export async function goToProvider(platform: OAuthProvider, link: boolean) {
-  const { url } = await api.oauthStart(platform, link);
+  const { url } = await api.oauthStart(platform, link, signupSource());
   location.href = url;
 }
 

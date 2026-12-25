@@ -61,6 +61,8 @@ import type {
   UpdateJamRequest,
   SessionsInfo,
   SignupRequest,
+  SignupSource,
+  SignupSourceRequest,
   GroupYearAnswer,
   YearReview,
   YearReviewEvent,
@@ -123,9 +125,10 @@ export interface Endpoints {
   "POST /api/auth/logout": { res: Ok };
   "POST /api/auth/logout-all": { res: Ok & { sessions: number } };
   "GET /api/auth/sessions": { res: SessionsInfo };
-  "POST /api/auth/:platform/:action": { res: { url: string } };
+  "POST /api/auth/:platform/:action": { body: { source?: SignupSource }; res: { url: string } };
   "GET /api/auth/signup": { res: { method: LoginPlatform; name: string | null } };
   "POST /api/auth/signup": { body: SignupRequest; res: Ok };
+  "POST /api/signup-source": { body: SignupSourceRequest; res: Ok };
   "GET /api/auth/logins": { res: LoginsView };
   "DELETE /api/auth/logins/:platform": { res: LoginsView };
   "POST /api/auth/passkey/login/options": { res: Record<string, unknown> };

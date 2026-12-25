@@ -178,6 +178,37 @@ export interface SignupRequest {
   invite?: string;
   /** Signing up with a passkey: the browser's answer to /api/auth/passkey/signup/options. */
   passkey?: unknown;
+  /** Where the person came from, when a known link brought them (SIGNUP_SOURCES): only counted. */
+  source?: SignupSource;
+}
+
+/**
+ * Where new people come from: links to the site with ?from=<source>, e.g. a banner on another site
+ * (web/src/lib/signupsource.ts). Only these are counted, per day and without who (services/stats.ts);
+ * nothing is stored in the account or the browser. The login page's link to the bot carries it as
+ * ?start=tunnus_<source>. Lower case letters only.
+ */
+export const SIGNUP_SOURCES = ["alkometriikka"] as const;
+export type SignupSource = (typeof SIGNUP_SOURCES)[number];
+export const isSignupSource = (v: unknown): v is SignupSource => (SIGNUP_SOURCES as readonly unknown[]).includes(v);
+
+/** POST /api/signup-source: someone signed out opened the site through the link, or began a local account after it. */
+export interface SignupSourceRequest {
+  source: SignupSource;
+  event: "visit" | "local";
+}
+
+/** How an account was made: the site's sign-in method, or `bot` (registered in the Telegram bot). */
+export type SignupMethod = LoginPlatform | "bot";
+
+/** A source's numbers in the admin page: visits by signed-out people, accounts made after one, and local accounts begun. */
+export interface AdminSignupSource {
+  source: string;
+  visits: { last30: number; total: number };
+  accounts: { last30: number; total: number };
+  local: { last30: number; total: number };
+  /** The accounts by how they were made, most first. */
+  methods: { method: string; last30: number; total: number }[];
 }
 
 /** GET /api/auth/sessions: how many browsers are signed in to the account. */
@@ -1305,6 +1336,8 @@ export interface AdminView {
   catalogue: { ready: boolean; drinks: number };
   alkometriikka: AdminFeatureUsage;
   app: AdminAppUsage;
+  /** Where new people came from; only sources with any count. */
+  signupSources: AdminSignupSource[];
   /** The year review, per year reviewed (newest first): browsers that opened it, reached its last card and shared it. Totals without who. */
   yearReview: { year: number; opened: number; finished: number; shared: number }[];
   /**

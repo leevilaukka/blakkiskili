@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -70,6 +70,11 @@ export const installEventRequest = z.object({
   source: oneOf(APP_INSTALL_SOURCES),
   method: oneOf(APP_INSTALL_METHODS),
 }) satisfies z.ZodType<AppInstallEventRequest>;
+
+export const signupSourceRequest = z.object({
+  source: oneOf(SIGNUP_SOURCES),
+  event: z.enum(["visit", "local"]),
+}) satisfies z.ZodType<SignupSourceRequest>;
 
 /** Discord's Activity sign-in: the OAuth code and the voice channel's instance. */
 export const activitySignInRequest = z.object({ code: z.string().min(1).max(200), instanceId: z.string().regex(/^[\w.:-]{1,100}$/) });

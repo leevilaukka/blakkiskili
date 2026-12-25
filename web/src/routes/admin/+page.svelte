@@ -42,6 +42,10 @@
   const appTotal = (event: string, key: "last7" | "last30" | "total", source?: string) =>
     view?.app.rows.filter((r) => r.event === event && (!source || r.source === source)).reduce((sum, r) => sum + r[key], 0) ?? 0;
 
+  /** "4 % käynneistä", or nothing when there were no visits to compare with. */
+  const conversion = (made: number, visits: number) =>
+    visits ? fill(T.admin.sources.conversion, { pct: (made / visits).toLocaleString(intlLocale(), { style: "percent", maximumFractionDigits: 1 }) }) : "";
+
   /** A count with its word: `word` is one of the texts' plurals, `(n) => "tuote" | "tuotetta"`. */
   const plural = (x: number, word: (n: number) => string) => `${n.format(x)} ${word(x)}`;
   const adderDetails = (a: AdminAdder) =>
@@ -490,6 +494,27 @@
             </div>
           {:else}
             <p class="text-secondary">{T.admin.app.none}</p>
+          {/each}
+        </section>
+
+        <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.sources.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.sources.text}</p>
+          {#each view.signupSources as s (s.source)}
+            <h3 class="mt-3 mb-1.5 text-base font-bold">{T.admin.sources.names[s.source] ?? s.source}</h3>
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+              <Stat label={T.admin.sources.visits30} value={n.format(s.visits.last30)} sub={fill(T.admin.sources.in_all, { n: n.format(s.visits.total) })} />
+              <Stat label={T.admin.sources.accounts30} value={n.format(s.accounts.last30)} sub={[conversion(s.accounts.last30, s.visits.last30), fill(T.admin.sources.in_all, { n: n.format(s.accounts.total) })].filter(Boolean).join(" · ")} />
+              <Stat label={T.admin.sources.local30} value={n.format(s.local.last30)} sub={[conversion(s.local.last30, s.visits.last30), fill(T.admin.sources.in_all, { n: n.format(s.local.total) })].filter(Boolean).join(" · ")} />
+            </div>
+            {#each s.methods as m (m.method)}
+              <div class={[productRow, "items-center"]}>
+                <span>{m.method === "bot" ? T.admin.sources.in_bot : (PLATFORMS[m.method] ?? m.method)}</span>
+                <span class="tabular-nums"><strong>{n.format(m.last30)}</strong> <span class="text-secondary">{fill(T.admin.per30_total, { n: n.format(m.total) })}</span></span>
+              </div>
+            {/each}
+          {:else}
+            <p class="text-secondary">{T.admin.sources.none}</p>
           {/each}
         </section>
 

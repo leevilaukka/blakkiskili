@@ -5,10 +5,11 @@
 import type { Gender } from "../lib/alcomath.ts";
 import type { CustomKind } from "../lib/servings.ts";
 import { DAY_MS } from "../lib/units.ts";
+import type { SignupSource } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 export type PendingState =
-  | { kind: "register"; step: "weight" | "height" | "gender" | "terms"; weight?: number; height?: number; gender?: Gender }
+  | { kind: "register"; step: "weight" | "height" | "gender" | "terms"; weight?: number; height?: number; gender?: Gender; /** Where they came from, when the site's link to the bot said (only counted, once the account is made). */ source?: SignupSource }
   | { kind: "customDrink" }
   | { kind: "late"; hours?: number; drinks: { cl: number; vol: number }[] }
   | { kind: "editWeight" }

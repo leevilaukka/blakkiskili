@@ -10,12 +10,16 @@
   import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
+  import { signupSource } from "#lib/signupsource.ts";
   import { lastLogin, noteLoginStart, rememberLogin } from "#lib/lastlogin.ts";
 
   let error = $state("");
   let working = $state(false);
   let botUsername = $state("");
   let botId = $state(0);
+  // Someone a known link brought here takes it along to the bot, whose /start then begins registering.
+  const source = signupSource();
+  const botStart = source ? `?start=tunnus_${source}` : "";
   let providers = $state<LoginProvider[]>([]);
   let localAccounts = $state(false);
   let discordBot = $state(false);
@@ -75,6 +79,8 @@
       await api.signInWithTelegram(user);
       await done("telegram");
     } catch (e) {
+      // No account yet: the server holds a sign-up for this Telegram login, as for the others.
+      if (e instanceof ApiError && e.code === "not_registered") return goto("/signup", { replaceState: true });
       error = errorText(e);
       working = false;
     }
@@ -261,7 +267,7 @@
             <h3 class="mb-2 text-base">{T.auth.new_user}</h3>
             <p class="text-sm text-secondary">
               {T.auth.new_user_text}
-              {#if botUsername}<a href="https://t.me/{botUsername}" target="_blank" rel="noopener">{T.auth.in_bot}</a>{:else}{T.auth.in_bot}{/if}{#if passkeys}{T.auth.or_passkey_before}<a href="/signup?passkey">{T.auth.or_passkey}</a>{/if}.
+              {#if botUsername}<a href="https://t.me/{botUsername}{botStart}" target="_blank" rel="noopener">{T.auth.in_bot}</a>{:else}{T.auth.in_bot}{/if}{#if passkeys}{T.auth.or_passkey_before}<a href="/signup?passkey">{T.auth.or_passkey}</a>{/if}.
             </p>
             {#if localAccounts && !session.local && !moving}
               <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> {T.auth.local}</a>

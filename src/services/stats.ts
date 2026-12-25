@@ -3,7 +3,7 @@ import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminAppUsage, AdminLocaleCounts, AdminFeatureUsage, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, YearReviewEvent } from "../../shared/api.ts";
+import type { AdminAppUsage, AdminLocaleCounts, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -166,6 +166,50 @@ export class Stats {
         return { day, shown: byDay.get(`${day}:shown`) ?? 0, installed: byDay.get(`${day}:installed`) ?? 0 };
       }),
     };
+  }
+
+  /** Count one visit through a known link, or one local account begun after it, today (Helsinki date): never who. */
+  recordSignupSource(source: SignupSource, event: "visit" | "local"): void {
+    this.countSignupSource(source, event, "");
+  }
+
+  /** Count one new account made after coming through a known link, and how it was made: never which account. */
+  recordSourcedAccount(source: SignupSource, method: SignupMethod): void {
+    this.countSignupSource(source, "account", method);
+  }
+
+  private countSignupSource(source: SignupSource, event: string, method: string): void {
+    this.deps.db
+      .query(
+        `INSERT INTO signup_source_usage (day, source, event, method, uses) VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT(day, source, event, method) DO UPDATE SET uses = uses + 1`,
+      )
+      .run(dayKey(this.deps.now()), source, event, method);
+  }
+
+  /** Visits and new accounts per source, over the last 30 days and all time; the most visited first. */
+  signupSources(days = 30): AdminSignupSource[] {
+    const today = Date.parse(`${dayKey(this.deps.now())}T00:00:00Z`);
+    const first = new Date(today - (days - 1) * DAY_MS).toISOString().slice(0, 10);
+    const rows = this.deps.db
+      .query(
+        `SELECT source, event, method,
+                SUM(uses) AS total,
+                SUM(CASE WHEN day >= ? THEN uses ELSE 0 END) AS last30
+         FROM signup_source_usage GROUP BY source, event, method ORDER BY total DESC, method`,
+      )
+      .all(first) as { source: string; event: string; method: string; total: number; last30: number }[];
+    const sum = (source: string, event: string) =>
+      rows.filter((r) => r.source === source && r.event === event).reduce((s, r) => ({ last30: s.last30 + r.last30, total: s.total + r.total }), { last30: 0, total: 0 });
+    return [...new Set(rows.map((r) => r.source))]
+      .map((source) => ({
+        source,
+        visits: sum(source, "visit"),
+        accounts: sum(source, "account"),
+        local: sum(source, "local"),
+        methods: rows.filter((r) => r.source === source && r.event === "account").map(({ method, last30, total }) => ({ method, last30, total })),
+      }))
+      .sort((a, b) => b.visits.total - a.visits.total);
   }
 
   /** Count one year review event today (Helsinki date): the year and what happened, never who. */

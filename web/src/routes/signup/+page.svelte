@@ -9,6 +9,7 @@
   import Icon from "#lib/components/Icon.svelte";
   import { fill, LANGUAGE_NAMES, lang, LOCALES, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
   import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/logins.ts";
+  import { forgetSource, signupSource } from "#lib/signupsource.ts";
   import { rememberLogin } from "#lib/lastlogin.ts";
   import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
@@ -17,8 +18,8 @@
   import { askToPersist, localStorageWorks, saveLocal } from "#lib/local/store.ts";
 
   // Ways here: back from Google or Microsoft with a login that has no account yet (the server
-  // holds it for the form, see GET /api/auth/signup), the Telegram Mini App opened by someone
-  // without an account (the same, named by Telegram), or "Luo tunnus pääsyavaimella" (?passkey),
+  // holds it for the form, see GET /api/auth/signup), Telegram's sign-in or its Mini App used by
+  // someone without an account (the same, named by Telegram), or "Luo tunnus pääsyavaimella" (?passkey),
   // where the passkey is made when the form is sent, or "Käytä vain tällä laitteella" (?local): no
   // account on the server, everything in this browser (#lib/local/).
   const withPasskey = page.url.searchParams.has("passkey");
@@ -29,7 +30,7 @@
   let botId = $state(0);
 
   let name = $state("");
-  /** The name the login's platform gives, which the account takes (the Telegram Mini App); no field then. */
+  /** The name the login's platform gives, which the account takes (Telegram); no field then. */
   let givenName = $state<string | null>(null);
   let weight = $state("");
   let height = $state("");
@@ -82,6 +83,7 @@
     busy = true;
     error = "";
     const invite = keptJam() ?? undefined; // on the way to a group: the server allows more sign-ups from one address
+    const source = signupSource();
     const profile = { name: name.trim(), weight: Number(weight), height: Number(height), gender, acceptTerms: true as const, locale: lang.current };
     try {
       if (method === "local") {
@@ -95,6 +97,8 @@
         const data = newLocalData(checked, Date.now());
         await saveLocal(data);
         void askToPersist();
+        if (source) api.countSource({ source, event: "local" }).catch(() => {});
+        forgetSource();
         session.local = true;
         session.me = localMe(data);
         goto("/", { replaceState: true });
@@ -106,10 +110,11 @@
           busy = false; // closed the browser's dialog
           return;
         }
-        await api.signup({ ...profile, invite, passkey });
+        await api.signup({ ...profile, invite, source, passkey });
       } else {
-        await api.signup({ ...profile, invite });
+        await api.signup({ ...profile, invite, source });
       }
+      forgetSource();
       rememberLogin(method);
       session.local = false;
       session.me = await api.me();

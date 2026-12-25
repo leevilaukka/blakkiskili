@@ -19,7 +19,7 @@ Update the privacy texts in `src/strings.ts` when you change data retention, the
 
 - what is sent to Alkometriikka's Worker (`products-barcodes.md`), what Google gets for Cast (`S.privacy_cast`), what Telegram passes to the Mini App;
 - who can do what in web groups, joining from the website, the popular drinks groups see in `/yhteenveto`, a web group's note and event recap (`groups.md`);
-- the website's sign-in providers (`webPrivacyText` follows `Api.auth.providers`), browser error reports, app-usage counting, the year review's counts;
+- the website's sign-in providers (`webPrivacyText` follows `Api.auth.providers`), browser error reports, app-usage counting, the year review's counts, where new people come from (`SIGNUP_SOURCES`);
 - mixed drinks and the mornings-after ratings (stored encrypted, shown only to the person, asked only on the home page, never by notification; the summary says ratings are shown only to the person);
 - restrictions (no reason stored, ended rows pruned), Calibrate and the personal model's history (`S.privacy_calibration`), research consent.
 

@@ -1,7 +1,7 @@
 import type { Bot } from "grammy";
 import type { BotContext, MenuCtx } from "./context.ts";
 import { contactExtras, isPrivate, termsHtml } from "./context.ts";
-import { anonymityView, importIntro, juoView, lateView, registerStartView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
+import { anonymityView, beginRegistration, importIntro, juoView, lateView, registerStartView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
 import { sendExport, sendGdprExport, sendHtml, sendView } from "./ui.ts";
 import { InputFile } from "grammy";
 import { buildPermilleChart, type ChartSeries } from "../lib/chart.ts";
@@ -15,7 +15,7 @@ import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
 import { dateTime, drinkList, escapeAttribute, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
 import { hourSpan, nightWindow, summarizeNight } from "../lib/recap.ts";
 import { parseObservation, parseReadingText, type BacUnit } from "../lib/calibration.ts";
-import type { BacModelChoice, PersonalModelView, PersonalParamsView } from "../../shared/api.ts";
+import { isSignupSource, type BacModelChoice, type PersonalModelView, type PersonalParamsView } from "../../shared/api.ts";
 import { paramsAt } from "../lib/bac.ts";
 import { DAY_MS, MINUTE_MS, parseIntStrict, roundTo, STANDARD_DRINK_GRAMS } from "../lib/units.ts";
 import { LOGIN_LINK_TTL_MS } from "../services/websessions.ts";
@@ -378,11 +378,13 @@ export const COMMANDS: CommandDef[] = [
     // Adding the bot to a group with a ?startgroup link (the website's button) sends /start there.
     inGroup: S.start_in_group,
     needsUser: false,
-    // Deep links from inline-mode buttons: /start juo, /start tunnus
+    // Deep links from inline-mode buttons: /start juo, /start tunnus; and from the site's login
+    // page for someone a known link brought there: /start tunnus_<source>.
     run: async (ctx, p, args) => {
       if (args === "juo" && p) return sendView(ctx, juoView(ctx, p));
-      if (args === "tunnus" && ctx.kili.identityId) {
-        ctx.kili.services.pending.set(ctx.kili.identityId, { kind: "register", step: "weight" });
+      const source = args.startsWith("tunnus_") ? args.slice("tunnus_".length) : null;
+      if ((args === "tunnus" || (isSignupSource(source) && !p)) && ctx.kili.identityId) {
+        beginRegistration(ctx, isSignupSource(source) ? source : undefined);
         return sendView(ctx, registerStartView(ctx));
       }
       return sendView(ctx, startView(ctx));
@@ -426,7 +428,7 @@ export const COMMANDS: CommandDef[] = [
     } },
   { name: "laatta", description: "poista viimeisin juoma", en: "remove your latest drink", sv: "ta bort din senaste dryck", scope: "private", needsUser: true, run: async (ctx) => sendView(ctx, await renderNode(ctx, "ju")) },
   { name: "tunnus", description: "luo tai päivitä tunnus", en: "create or update your account", sv: "skapa eller uppdatera ditt konto", scope: "private", needsUser: false, run: async (ctx) => {
-      ctx.kili.services.pending.set(ctx.kili.identityId!, { kind: "register", step: "weight" });
+      beginRegistration(ctx);
       await sendView(ctx, registerStartView(ctx));
     } },
   { name: "tuo", description: "tuo tiedot vanhasta Bläkkisvuohesta", en: "import data from the old Bläkkisvuohi", sv: "importera data från den gamla Bläkkisvuohi", scope: "private", needsUser: false, run: (ctx) => sendView(ctx, importIntro(ctx)) },

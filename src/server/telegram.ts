@@ -11,7 +11,8 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 export const LOGIN_MAX_AGE_S = 5 * 60;
 const FIELDS = ["id", "first_name", "last_name", "username", "photo_url", "auth_date"] as const;
 
-export type LoginCheck = { ok: true; telegramId: number } | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
+/** `names` as telegramNames; left out when Telegram gave none. */
+export type LoginCheck = { ok: true; telegramId: number; names?: { name: string; fullName: string } } | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
 
 export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: number): LoginCheck {
   if (typeof data !== "object" || data === null) return { ok: false, reason: "malformed" };
@@ -37,7 +38,8 @@ export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: numb
   if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(authDate)) return { ok: false, reason: "malformed" };
   const age = nowMs / 1000 - authDate;
   if (age > LOGIN_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
-  return { ok: true, telegramId: id };
+  const names = telegramNames(d); // signed too: FIELDS
+  return { ok: true, telegramId: id, ...(names && { names }) };
 }
 
 // The bot's Mini App: Telegram opens the site with signed launch data (`initData`, the

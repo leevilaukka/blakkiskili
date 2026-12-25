@@ -747,6 +747,19 @@ const MIGRATIONS: Migration[] = [
   -- Whether the group's join links (and what is printed of them) tell when its event is.
   ALTER TABLE groups ADD COLUMN event_on_invites INTEGER NOT NULL DEFAULT 0 CHECK (event_on_invites IN (0, 1));
   `,
+
+  /* 50: where new people come from */ `
+  -- Daily counters of known links to the site (?from=<source>): visits by signed-out people and
+  -- the accounts made after one. No user, session or event timestamp is stored.
+  CREATE TABLE signup_source_usage (
+    day    TEXT NOT NULL,                        -- Helsinki date, YYYY-MM-DD
+    source TEXT NOT NULL,                        -- SignupSource in shared/api.ts
+    event  TEXT NOT NULL,                        -- 'visit' | 'account' | 'local'
+    method TEXT NOT NULL,                        -- SignupMethod for 'account', otherwise ''
+    uses   INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (day, source, event, method)
+  ) STRICT;
+  `,
 ];
 
 /**

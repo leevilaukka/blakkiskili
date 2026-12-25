@@ -8,7 +8,7 @@ import type { BunRequest, Server } from "bun";
 import type { Config } from "../../config.ts";
 import type { Locale } from "../../i18n.ts";
 import type { IdentityRef } from "../../services/identities.ts";
-import type { LoginProvider } from "../../../shared/api.ts";
+import type { LoginProvider, SignupSource } from "../../../shared/api.ts";
 import type { FlowStore } from "../authflows.ts";
 import type { OidcClient, OidcPlatform } from "../oidc.ts";
 import type { DiscordClient } from "../discord.ts";
@@ -123,6 +123,8 @@ export interface OAuthFlow {
   nonce: string;
   verifier: string;
   link: { accountId: string; sessionHash: string } | null;
+  /** Where the person came from (SIGNUP_SOURCES), given back to the page after the redirects. */
+  source: SignupSource | null;
 }
 
 /** A passkey challenge waiting for the browser's answer (see api/passkeys.ts). */
@@ -134,7 +136,7 @@ export type PasskeyFlow =
 /** May create an account for this login: it signed in fine but has no account yet. */
 export interface SignupTicket {
   ref: IdentityRef;
-  /** The names the login's platform gave (the Telegram Mini App): the account takes these, as the bot does, rather than a typed one. */
+  /** The names the login's platform gave (Telegram, on the site and in the Mini App): the account takes these, as the bot does, rather than a typed one. */
   names?: { name: string; fullName: string };
 }
 
