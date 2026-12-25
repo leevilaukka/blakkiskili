@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { loadConfig, type Config } from "../src/config.ts";
 import { openDatabase } from "../src/db/index.ts";
 import { createCrypto } from "../src/lib/ids.ts";
@@ -17,6 +18,36 @@ export function setup(start = Date.parse("2026-11-06T20:00:00Z"), announcements:
   const db = openDatabase(":memory:", crypto);
   const services = createServices({ db, crypto, now: () => clock.now }, { announcements, products, barcodes, groupEvents });
   return { db, crypto, services, clock };
+}
+
+/**
+ * Counts the statements run on `db` from here on, through `db.query` as the services use it.
+ * `during(work)` gives how many `work` ran. Their number is what must not grow with the data.
+ */
+export function countQueries(db: Database) {
+  let n = 0;
+  const query = db.query.bind(db);
+  db.query = ((sql: string) => {
+    const statement = query(sql);
+    return new Proxy(statement, {
+      get(target, name) {
+        const value = Reflect.get(target, name, target) as unknown;
+        if (typeof value !== "function") return value;
+        const runs = name === "get" || name === "all" || name === "run" || name === "values";
+        return (...args: unknown[]) => {
+          if (runs) n += 1;
+          return (value as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+  }) as typeof db.query;
+  return {
+    during(work: () => unknown): number {
+      const before = n;
+      work();
+      return n - before;
+    },
+  };
 }
 
 /** A Telegram login, as passed to accounts.register and identities. */
@@ -40,6 +71,7 @@ export function serveTestApp(opts: WebAppOptions) {
   };
   return Object.assign(call, {
     viewers: app.viewers,
+    port: server.port,
     close() {
       app.close();
       void server.stop(true);

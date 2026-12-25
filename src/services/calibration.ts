@@ -44,6 +44,7 @@ import {
 import type { BacModelChoice, CalibrationSummary, ObservationItem, PersonalModelView } from "../../shared/api.ts";
 import { modelHistory, startSegment } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
+import { readWindows, type DrinkWindow } from "./drinkwindows.ts";
 import { SESSION_GAP_MS } from "./drinks.ts";
 import { openBody, sealBody } from "../db/body.ts";
 import type { Deps } from "./index.ts";
@@ -84,6 +85,20 @@ interface Row {
 
 const WINDOW_MS = Math.max(...ALGORITHMS.map((a) => a.windowMs));
 
+/** The drinks any algorithm may use for a measurement at `at`: those before it, within WINDOW_MS. */
+const windowBefore = (at: number): DrinkWindow => ({ from: at - WINDOW_MS + 1, to: at });
+
+/** How many readings the fit evaluates at a time, newest first: usually the first ones hold all it uses (MAX_FIT_SAMPLES). */
+const FIT_BATCH = 2 * MAX_FIT_SAMPLES;
+/** Accounts whose latest fit is remembered (see fitOf). */
+const MAX_KEPT_FITS = 500;
+
+/** A measurement's comparisons and session, with the drinks they were worked out from. */
+interface Evaluated {
+  item: ObservationItem;
+  drinks: DrinkSample[];
+}
+
 /** The personal model's fit over an account's readings; `fit` null below the minimums. */
 interface ModelFit {
   samples: number;
@@ -95,6 +110,9 @@ interface ModelFit {
 }
 
 export class Calibration {
+  /** Each account's latest fit, by a hash of the readings and drinks it was made from (fitOf). */
+  private readonly fits = new Map<string, { of: string; fit: PersonalFit }>();
+
   constructor(
     private readonly deps: Deps,
     private readonly bus = new ChangeBus(),
@@ -216,45 +234,75 @@ export class Calibration {
     return n;
   }
 
-  /** The drinks any algorithm may use for a measurement at `at`: those before it, ascending. */
-  private drinksBefore(userId: string, at: number): DrinkSample[] {
-    return (
-      this.deps.db
-        .query("SELECT alcohol_mg, created_at FROM drinks WHERE user_id = ? AND created_at > ? AND created_at < ? ORDER BY created_at, id")
-        .all(userId, at - WINDOW_MS, at) as { alcohol_mg: number; created_at: number }[]
-    ).map((d) => ({ alcoholMg: d.alcohol_mg, createdAt: d.created_at }));
+  /** Measurements with their comparisons (every algorithm, the default first) and sessions; their drinks are read in one query. */
+  private evaluateAll(userId: string, observations: readonly Observation[]): Evaluated[] {
+    const drinksIn = readWindows(this.deps.db, userId, observations.map((o) => windowBefore(o.measuredAt)));
+    return observations.map((o) => {
+      const drinks = drinksIn(windowBefore(o.measuredAt));
+      const comparisons = ALGORITHMS.map((a) => compare(a, o.body, drinks, o.measuredAt, o.permille));
+      const estimate = comparisonBy(comparisons, DEFAULT_ALGORITHM)?.estimate ?? null;
+      return { item: { ...o, session: sessionAt(drinks, o.measuredAt, SESSION_GAP_MS, estimate), comparisons }, drinks };
+    });
   }
 
   /** A measurement with its comparisons (every algorithm, the default first) and its session. */
   evaluate(userId: string, o: Observation): ObservationItem {
-    const drinks = this.drinksBefore(userId, o.measuredAt);
-    const comparisons = ALGORITHMS.map((a) => compare(a, o.body, drinks, o.measuredAt, o.permille));
-    const estimate = comparisonBy(comparisons, DEFAULT_ALGORITHM)?.estimate ?? null;
-    return { ...o, session: sessionAt(drinks, o.measuredAt, SESSION_GAP_MS, estimate), comparisons };
+    return this.evaluateAll(userId, [o])[0]!.item;
   }
 
   /** The account's measurements, evaluated, newest first. */
   items(userId: string): ObservationItem[] {
-    return this.list(userId).map((o) => this.evaluate(userId, o));
+    return this.evaluateAll(userId, this.list(userId)).map((e) => e.item);
+  }
+
+  /** `items` and `model` together, with the measurements evaluated once for both. */
+  overview(userId: string): { items: ObservationItem[]; model: PersonalModelView } {
+    const evaluated = this.evaluateAll(userId, this.list(userId));
+    return { items: evaluated.map((e) => e.item), model: this.modelView(userId, this.fit(userId, evaluated)) };
   }
 
   // ---------- the personal model ----------
 
+  /** The account's measurements, evaluated, newest first, FIT_BATCH at a time as they are asked for. */
+  private *newestFirst(userId: string): Generator<Evaluated> {
+    for (let offset = 0; ; offset += FIT_BATCH) {
+      const rows = this.deps.db
+        .query("SELECT * FROM calibration_observations WHERE user_id = ? ORDER BY measured_at DESC, id DESC LIMIT ? OFFSET ?")
+        .all(userId, FIT_BATCH, offset) as Row[];
+      yield* this.evaluateAll(userId, rows.map(this.toObservation));
+      if (rows.length < FIT_BATCH) return;
+    }
+  }
+
   /** The usable readings (newest MAX_FIT_SAMPLES) and the model fitted to them, if there are enough. */
-  private fit(userId: string): ModelFit {
+  private fit(userId: string, evaluated: Iterable<Evaluated> = this.newestFirst(userId)): ModelFit {
     const samples: FitSample[] = [];
-    for (const o of this.list(userId)) {
+    for (const { item, drinks } of evaluated) {
+      const c = comparisonBy(item.comparisons, DEFAULT_ALGORITHM)!;
+      if (!item.session || !isFittable(c, drinks, item.measuredAt)) continue;
+      samples.push({ body: item.body, drinks, at: item.measuredAt, measured: item.permille, session: item.session.start });
       if (samples.length >= MAX_FIT_SAMPLES) break;
-      const drinks = this.drinksBefore(userId, o.measuredAt);
-      const c = compare(DEFAULT_ALGORITHM, o.body, drinks, o.measuredAt, o.permille);
-      if (!isFittable(c, drinks, o.measuredAt)) continue;
-      const session = sessionAt(drinks, o.measuredAt, SESSION_GAP_MS, c.estimate);
-      if (session) samples.push({ body: o.body, drinks, at: o.measuredAt, measured: o.permille, session: session.start });
     }
     const sessions = new Set(samples.map((s) => s.session)).size;
-    const fit = samples.length >= MIN_TRIAL_SAMPLES ? fitPersonalModel(samples) : null;
+    const fit = samples.length >= MIN_TRIAL_SAMPLES ? this.fitOf(userId, samples) : null;
     const ready = fit !== null && fit.better && samples.length >= MIN_FIT_SAMPLES && sessions >= MIN_FIT_SESSIONS;
     return { samples: samples.length, sessions, fit, ready };
+  }
+
+  /**
+   * fitPersonalModel, or the account's latest one when nothing it was made from has changed: the
+   * fit is asked for after every drink of someone using their own model, and a drink logged now is
+   * after every reading, so it is nearly always the same one. Searching for it is what costs.
+   */
+  private fitOf(userId: string, samples: readonly FitSample[]): PersonalFit {
+    const of = new Bun.CryptoHasher("sha256").update(JSON.stringify(samples)).digest("hex");
+    const kept = this.fits.get(userId);
+    if (kept?.of === of) return kept.fit;
+    const fit = fitPersonalModel(samples);
+    this.fits.delete(userId);
+    this.fits.set(userId, { of, fit });
+    if (this.fits.size > MAX_KEPT_FITS) this.fits.delete(this.fits.keys().next().value!);
+    return fit;
   }
 
   private choice(userId: string): { choice: BacModelChoice; trial: boolean } | null {
@@ -277,7 +325,10 @@ export class Calibration {
    */
   refresh(userId: string): boolean {
     const chosen = this.choice(userId);
-    if (chosen === null) return false;
+    if (chosen === null) {
+      this.fits.delete(userId); // the account was deleted
+      return false;
+    }
     const current = this.current(userId);
     if (chosen.choice === "default" && (current === null || current.params === null)) return false;
     let params: PersonalParams | null = null;
@@ -298,7 +349,10 @@ export class Calibration {
 
   /** What the account's own model would be, and whether it is in use. */
   model(userId: string): PersonalModelView {
-    const { samples, sessions, fit, ready } = this.fit(userId);
+    return this.modelView(userId, this.fit(userId));
+  }
+
+  private modelView(userId: string, { samples, sessions, fit, ready }: ModelFit): PersonalModelView {
     const { choice, trial } = this.choice(userId) ?? { choice: "default" as const, trial: false };
     const current = this.current(userId);
     const base = DEFAULT_ALGORITHM;

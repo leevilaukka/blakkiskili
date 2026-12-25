@@ -31,7 +31,7 @@ export function calibrationRoutes({ services }: Api): Routes {
   };
 
   const view = (userId: string): CalibrationView => {
-    const observations = calibration.items(userId);
+    const { items: observations, model } = calibration.overview(userId);
     return {
       now: now(),
       observations,
@@ -40,7 +40,7 @@ export function calibrationRoutes({ services }: Api): Routes {
       breathRatio: BREATH_RATIO,
       max: MAX_OBSERVATIONS,
       research: researchView(userId),
-      model: calibration.model(userId),
+      model,
     };
   };
 

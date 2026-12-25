@@ -164,8 +164,8 @@ function modelText(m: PersonalModelView): string {
 function measurementSummary(ctx: MenuCtx, p: Profile): string {
   const t = S.commands.mittaus;
   const { calibration } = ctx.kili.services;
-  const items = calibration.items(p.id);
-  if (items.length === 0) return `${t.summary_title}\n${t.none}\n\n${modelText(calibration.model(p.id))}`;
+  const { items, model } = calibration.overview(p.id);
+  if (items.length === 0) return `${t.summary_title}\n${t.none}\n\n${modelText(model)}`;
   const s = calibration.summary(items);
   const out = [t.summary_title, fmt(t.counts, { count: s.observations, comparable: s.comparable })];
   out.push(
@@ -180,7 +180,7 @@ function measurementSummary(ctx: MenuCtx, p: Profile): string {
           median: num(s.all.medianAbsoluteError!),
         }),
   );
-  out.push("", modelText(calibration.model(p.id)));
+  out.push("", modelText(model));
   out.push("", t.latest);
   for (const o of items.slice(0, 5)) {
     const c = o.comparisons[0]!;

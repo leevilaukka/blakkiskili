@@ -12,6 +12,7 @@ import {
 } from "../lib/hangover.ts";
 import { DAY_MS } from "../lib/units.ts";
 import type { Drinks } from "./drinks.ts";
+import { readWindows, type DrinkWindow } from "./drinkwindows.ts";
 import type { Deps } from "./index.ts";
 
 export interface RatedNightRow {
@@ -25,6 +26,9 @@ export interface NightView extends NightNumbers {
   night: Night;
   rating: HangoverRating | null;
 }
+
+/** The drinks a night's numbers need: its own and those of the 3 days before it (the estimate's window). */
+const windowOf = (night: Night): DrinkWindow => ({ from: night.from - 3 * DAY_MS, to: night.to });
 
 /**
  * The morning after (lib/hangover.ts): ratings of how a night felt, stored encrypted, and the
@@ -72,7 +76,7 @@ export class Hangovers {
     const now = this.deps.now();
     const recent = this.drinks.since(body.id, now - 2 * DAY_MS);
     const night = nightToAsk(recent, now, (key) => this.rated(body.id, key));
-    return night ? this.view(body, night, null, now) : null;
+    return night ? this.views(body, [{ night, rating: null }], now)[0]! : null;
   }
 
   /**
@@ -84,14 +88,13 @@ export class Hangovers {
     const ratings = new Map(this.ratings(body.id).map((r) => [r.night, r.rating]));
     const keys = new Set(ratings.keys());
     for (const d of this.drinks.since(body.id, now - RECENT_DAYS * DAY_MS)) keys.add(nightOf(d.createdAt).key);
-    return [...keys]
-      .sort()
-      .reverse()
-      .map((key) => this.view(body, nightByKey(key), ratings.get(key) ?? null, now));
+    const nights = [...keys].sort().reverse().map((key) => ({ night: nightByKey(key), rating: ratings.get(key) ?? null }));
+    return this.views(body, nights, now);
   }
 
-  private view(body: PersonBody & { id: string }, night: Night, rating: HangoverRating | null, now: number): NightView {
-    const drinks = this.drinks.between(body.id, night.from - 3 * DAY_MS, night.to);
-    return { night, rating, ...nightNumbers(body, drinks, night, now) };
+  /** The nights with their numbers; the drinks of all of them are read in one query. */
+  private views(body: PersonBody & { id: string }, nights: readonly Pick<NightView, "night" | "rating">[], now: number): NightView[] {
+    const drinksIn = readWindows(this.deps.db, body.id, nights.map((n) => windowOf(n.night)));
+    return nights.map((n) => ({ ...n, ...nightNumbers(body, drinksIn(windowOf(n.night)), n.night, now) }));
   }
 }

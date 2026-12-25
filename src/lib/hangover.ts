@@ -102,8 +102,15 @@ export function nightNumbers(body: PersonBody, drinks: readonly DrinkSample[], n
   if (inNight.length) {
     const end = Math.min(night.to, now);
     // From its first drink: the estimate can only rise while drinking, and the peak is under a few hours after the last.
+    // The drinks before each moment, `drinks[first..next)`: both ends only move forward with the clock.
+    let first = 0;
+    let next = 0;
+    let before: readonly DrinkSample[] = [];
     for (let t = inNight[0]!.createdAt; t <= end; t += PEAK_STEP_MS) {
-      const before = drinks.filter((d) => d.createdAt < t && d.createdAt > t - 3 * DAY_MS);
+      const [wasFirst, wasNext] = [first, next];
+      while (next < drinks.length && drinks[next]!.createdAt < t) next += 1;
+      while (first < next && drinks[first]!.createdAt <= t - 3 * DAY_MS) first += 1;
+      if (first !== wasFirst || next !== wasNext) before = drinks.slice(first, next);
       peak = Math.max(peak, estimateFor(body, before, t).permilles);
       if (t > inNight.at(-1)!.createdAt + 4 * HOUR_MS) break;
     }
