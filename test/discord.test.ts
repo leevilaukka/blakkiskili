@@ -320,6 +320,12 @@ describe("Discord: requests", () => {
     expect((await h.bot.handle(tampered)).status).toBe(401);
     const stale = await h.signed(ping, Math.floor(h.clock.now / 1000) - 3600);
     expect((await h.bot.handle(stale)).status).toBe(401);
+    const big = new Request("https://kili.test/x", {
+      method: "POST",
+      headers: { "x-signature-ed25519": "a".repeat(128), "x-signature-timestamp": "1" },
+      body: new Blob(["x".repeat(256 * 1024 + 1)]).stream(), // no length to go by
+    });
+    expect((await h.bot.handle(big)).status).toBe(413);
   });
 
   test("the same interaction twice is a replay and is refused", async () => {

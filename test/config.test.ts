@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { contactExtras, controllerText } from "../src/bot/context.ts";
-import { buildVersion, loadConfig, type Config } from "../src/config.ts";
+import { buildVersion, configSecrets, loadConfig, type Config } from "../src/config.ts";
 import { fmt } from "../src/lib/format.ts";
 import { S } from "../src/strings.ts";
 
@@ -9,6 +10,26 @@ const render = (c: Partial<Config>) => {
   const extras = contactExtras({ ...base, ...c });
   return { about: fmt(S.about, extras), faq: fmt(S.help.faq.koodi.text, extras) };
 };
+
+test("every secret in .env.example is masked in the log", () => {
+  const names = [...readFileSync(new URL("../.env.example", import.meta.url), "utf8").matchAll(/^#? ?([A-Z_]*(?:TOKEN|SECRET|PRIVATE_KEY))=/gm)].map((m) => m[1]!);
+  expect(names).toContain("APP_SECRET");
+  const before = { ...process.env };
+  try {
+    for (const n of names) process.env[n] = `value-of-${n}`.padEnd(40, "x");
+    // what the secrets can't be set without
+    for (const p of ["DISCORD", "GOOGLE", "MICROSOFT", "GITHUB"]) process.env[`${p}_CLIENT_ID`] = "123";
+    process.env.DISCORD_PUBLIC_KEY = "a".repeat(64);
+    process.env.VAPID_PUBLIC_KEY = "public";
+    process.env.WEB_ENABLED = "1";
+    process.env.WEB_ORIGIN = "https://kili.test";
+    const secrets = configSecrets(loadConfig());
+    expect(names.filter((n) => !secrets.includes(process.env[n]!))).toEqual([]);
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];
+    Object.assign(process.env, before);
+  }
+});
 
 describe("build version", () => {
   const sha = "1aa37a2e15b2e7c2c412dd75e776feab5b8c6c72";

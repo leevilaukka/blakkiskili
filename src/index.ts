@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { InputFile, webhookCallback } from "grammy";
 import { startPolling } from "./bot/polling.ts";
 import type { RunnerHandle } from "@grammyjs/runner";
-import { loadConfig } from "./config.ts";
+import { configSecrets, loadConfig } from "./config.ts";
 import { openDatabase } from "./db/index.ts";
 import { createCrypto } from "./lib/ids.ts";
 import { createServices } from "./services/index.ts";
@@ -36,16 +36,9 @@ process.umask(0o077);
 
 const config = loadConfig();
 // Bot API URLs contain the token, and network errors carry their URL: never let it reach the logs.
-// The same for the Discord bot's token and the OAuth client secrets (redact.ts also masks
+// The same for every other secret in the configuration (redact.ts also masks
 // Discord interaction tokens, which change with every interaction).
-const secrets = [
-  config.botToken,
-  config.discord?.botToken ?? "",
-  config.auth.discord?.clientSecret ?? "",
-  config.auth.google?.clientSecret ?? "",
-  config.auth.microsoft?.clientSecret ?? "",
-  config.auth.github?.clientSecret ?? "",
-];
+const secrets = configSecrets(config);
 installLogRedaction(secrets);
 if (config.dbPath !== ":memory:") mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
 // Crashes are written next to the database and told to the admins on the next start (ops/crashes.ts).
@@ -186,6 +179,17 @@ jobs.push({
     if (n > 0) console.log(`Removed ${n} ended account restriction(s)`);
   },
 });
+// Hourly, so that what someone typed before giving up on registering is gone about a day later, as
+// the privacy text says.
+jobs.push({
+  name: "unfinished input cleanup",
+  everyMs: 3600_000,
+  firstDelayMs: 45_000,
+  run: () => {
+    const n = services.pending.prune() + services.identities.pruneLinkCodes();
+    if (n > 0) console.log(`Removed ${n} unfinished input(s) and expired link code(s)`);
+  },
+});
 const appLink = (path: string) => (bot.isInited() && bot.botInfo.has_main_web_app ? miniAppLink(bot.botInfo.username ?? "", path) : null);
 jobs.push({
   name: "announcements",
@@ -268,8 +272,8 @@ if (config.web.enabled) {
       pushPublicKey: config.web.push?.publicKey,
     });
   } catch (e) {
-    console.error("Web: could not start, continuing without the website:", e);
-    await alert("website", `Could not start: ${e instanceof Error ? e.message : String(e)}`);
+    console.error("Web: could not start, continuing without the website:", describeError(e));
+    await alert("website", `Could not start: ${describeError(e)}`);
   }
 }
 

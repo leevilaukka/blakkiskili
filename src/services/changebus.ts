@@ -2,6 +2,8 @@
 // website's server-sent events). It carries only ids, never data: listeners read what they need.
 // In-process and synchronous; a listener that throws can't break the write that triggered it.
 
+import { errorText } from "../lib/errortext.ts";
+
 export interface Change {
   /** An account's drinks, body data or name changed (or it left or joined a group). */
   accountId?: string;
@@ -24,7 +26,7 @@ export class ChangeBus {
       try {
         l(change);
       } catch (e) {
-        console.error("Change listener failed:", e);
+        console.error("Change listener failed:", errorText(e));
       }
     }
   }

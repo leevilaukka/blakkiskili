@@ -20,6 +20,7 @@ import { SUSPENSION_EXEMPT_COMMANDS, SUSPENSION_EXEMPT_NODES, suspendedView } fr
 import { CB_MENU } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { fmt, longDate, raw } from "../lib/format.ts";
+import { readText } from "../lib/readbody.ts";
 import { describeError } from "../lib/redact.ts";
 import type { ErrorReporter } from "../ops/errors.ts";
 import { customServing, emojiFor, splitAmount } from "../lib/servings.ts";
@@ -54,6 +55,9 @@ const MEMBER_COMMAND_NAME = DISCORD_STRINGS.fi.member.command;
 
 /** Interactions older (or newer) than this are refused: a captured request can't be replayed later. */
 const MAX_CLOCK_SKEW_S = 5 * 60;
+// Discord's payloads are small: a bigger body is not from Discord.
+const MAX_INTERACTION_BYTES = 256 * 1024;
+const MAX_EVENT_BYTES = 64 * 1024;
 const EPHEMERAL = MessageFlags.Ephemeral;
 /**
  * An answer only for the person: ephemeral on a server and in a group DM. The bot's DM is theirs
@@ -424,12 +428,13 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 
   // ---------- the endpoint ----------
 
-  /** The body of a request Discord signed lately, or the refusal. */
-  async function verified(req: Request): Promise<{ body: string; signature: string } | Response> {
+  /** The body (at most `max` bytes) of a request Discord signed lately, or the refusal. */
+  async function verified(req: Request, max: number): Promise<{ body: string; signature: string } | Response> {
     const signature = req.headers.get("x-signature-ed25519") ?? "";
     const timestamp = req.headers.get("x-signature-timestamp") ?? "";
-    const body = await req.text();
     if (!/^[0-9a-f]{128}$/i.test(signature) || !/^\d{1,12}$/.test(timestamp)) return new Response("invalid request signature", { status: 401 });
+    const body = await readText(req, max);
+    if (body === null) return new Response("too big", { status: 413 });
     const valid = await verifyKey(body, signature, timestamp, publicKey).catch(() => false);
     if (!valid) return new Response("invalid request signature", { status: 401 });
     if (Math.abs(services.deps.now() / 1000 - Number(timestamp)) > MAX_CLOCK_SKEW_S) return new Response("stale request", { status: 401 });
@@ -437,7 +442,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   }
 
   async function handle(req: Request): Promise<Response> {
-    const checked = await verified(req);
+    const checked = await verified(req, MAX_INTERACTION_BYTES);
     if (checked instanceof Response) return checked;
     const { body } = checked;
     const now = services.deps.now();
@@ -503,7 +508,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 
   /** POST /api/discord/events: Discord's webhook events, answered 204 at once. */
   async function handleEvent(req: Request): Promise<Response> {
-    const checked = await verified(req);
+    const checked = await verified(req, MAX_EVENT_BYTES);
     if (checked instanceof Response) return checked;
     let e: WebhookEvent;
     try {

@@ -42,4 +42,6 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
 ## Logging
 
 - Never log a raw Bot API error or URL: they contain the token. Log `describeError(e)` (`src/lib/redact.ts`); `installLogRedaction` in `src/index.ts` masks the token in all console output as a safety net, and admin alerts are redacted too.
+- A new secret in the configuration goes in `configSecrets` (`src/config.ts`), which is what gets masked.
+- An error's message can quote what someone typed (a JSON error does): `errorText` (`src/lib/errortext.ts`, used by `describeError`) leaves a `SyntaxError`'s out, and `scrubMessage` does for browser reports. Services, which must not import grammY, log `errorText(e)`.
 - Discord interaction tokens are masked by `redact()` too (`discord.md`).

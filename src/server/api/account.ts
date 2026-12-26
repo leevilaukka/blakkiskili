@@ -4,6 +4,7 @@ import { importResultText } from "../../bot/context.ts";
 import { checkMix, MAX_MIXES } from "../../lib/mix.ts";
 import type { ImportOutcome, ImportZipOutcome, LocalDrink, LocalImportResult } from "../../../shared/api.ts";
 import { isAlkoProductId } from "../../lib/servings.ts";
+import { readBytes, readText } from "../../lib/readbody.ts";
 import { S } from "../../strings.ts";
 import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
@@ -94,10 +95,8 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     // One CSV file per request (user.csv, drinks.csv or groups.csv), as the raw text.
     "/api/account/import": {
       POST: user(async (c) => {
-        const length = Number(c.req.headers.get("content-length") ?? 0);
-        if (length > MAX_IMPORT_BYTES) return fail(413, "too_big");
-        const text = await c.req.text();
-        if (text.length > MAX_IMPORT_BYTES) return fail(413, "too_big");
+        const text = await readText(c.req, MAX_IMPORT_BYTES);
+        if (text === null) return fail(413, "too_big");
         const id = telegramId(c.user.id);
         if (id === null) return fail(409, "no_telegram");
         const result = services.importer.import(text, id, c.user.name);
@@ -110,10 +109,8 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     // checked before it is unpacked (importer.ts, IMPORT_ZIP_LIMITS).
     "/api/account/import-zip": {
       POST: user(async (c) => {
-        const length = Number(c.req.headers.get("content-length") ?? 0);
-        if (length > MAX_IMPORT_BYTES) return fail(413, "too_big");
-        const bytes = await c.req.bytes();
-        if (bytes.length > MAX_IMPORT_BYTES) return fail(413, "too_big");
+        const bytes = await readBytes(c.req, MAX_IMPORT_BYTES);
+        if (!bytes) return fail(413, "too_big");
         const id = telegramId(c.user.id);
         if (id === null) return fail(409, "no_telegram");
         const result = await services.importer.importZip(bytes, id, c.user.name);

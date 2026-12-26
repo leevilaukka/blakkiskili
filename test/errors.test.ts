@@ -186,6 +186,10 @@ describe("browser reports", () => {
       "bad https://blakkiskili.party/login… and /liity/… and /api/x…",
     );
     expect(scrubMessage(`token ${"a".repeat(40)} end`)).toBe("token … end");
+    // what browsers quote from a JSON text: Chrome, Safari
+    expect(scrubMessage(`Unexpected token 's', "secretnote" is not valid JSON`)).toBe("Unexpected token … is not valid JSON");
+    expect(scrubMessage(`JSON Parse error: Unexpected identifier "secretnote"`)).toBe("JSON Parse error: Unexpected identifier …");
+    expect(scrubMessage(`can't read "x"`)).toBe(`can't read "x"`);
     expect(scrubMessage("x y ".repeat(250))).toHaveLength(300);
   });
 });

@@ -250,6 +250,11 @@ export class Identities {
     })();
   }
 
+  /** Deletes the link codes that have expired. Returns how many. */
+  pruneLinkCodes(): number {
+    return this.deps.db.query("DELETE FROM link_codes WHERE expires_at <= ?").run(this.deps.now()).changes;
+  }
+
   /** Only chat platforms get a contact: a website login (Google, passkey…) can't be messaged. */
   private encryptContact(ref: IdentityRef): string | null {
     return CHAT_PLATFORMS.includes(ref.platform) ? this.deps.crypto.encrypt(String(ref.platformUserId)) : null;

@@ -18,8 +18,12 @@ const FRAME = /^\/_app\/(?!.*\.\.)[\w\-./]{1,150}\.js:\d{1,7}:\d{1,7}$/;
 const ROUTE = /^\/[\w\-/[\]().=]{0,99}$/;
 const MAX_FRAMES = 8;
 
-/** What may identify someone, out of an error message: addresses' queries and fragments, invite codes, tokens. */
+/**
+ * What may identify someone, out of an error message: addresses' queries and fragments, invite
+ * codes, tokens, and the piece of the text a JSON error quotes.
+ */
 export function scrubMessage(text: string): string {
+  if (/\bJSON\b/.test(text)) text = text.replace(/["'][^]*["']/, "…");
   return text
     .replace(/[?#][^\s"'`)]*/g, "…")
     .replace(/\/(liity|jam|join|screen)\/[^\s"'`/)]+/g, "/$1/…")

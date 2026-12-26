@@ -1,5 +1,6 @@
 // Small HTTP helpers for the JSON API: responses, cookies and request bodies.
 
+import { readText } from "../lib/readbody.ts";
 import type { PhotoResult } from "./photos.ts";
 
 const MAX_BODY = 4 * 1024;
@@ -22,11 +23,9 @@ export function photoResponse(photo: PhotoResult, maxAgeS: number): Response {
 
 /** A JSON object body of at most 4 KiB (or `max` bytes); null for anything else. */
 export async function readJsonBody(req: Request, max = MAX_BODY): Promise<Record<string, unknown> | null> {
-  const length = Number(req.headers.get("content-length") ?? 0);
-  if (length > max) return null;
   try {
-    const text = await req.text();
-    if (text.length > max) return null;
+    const text = await readText(req, max);
+    if (text === null) return null;
     const parsed = JSON.parse(text);
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
   } catch {

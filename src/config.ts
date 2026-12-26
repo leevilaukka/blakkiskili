@@ -220,6 +220,22 @@ function maintainer(): string | undefined {
   return name || undefined;
 }
 
+/** Every secret in the configuration, for masking them in the log and in admin messages (redact.ts). A new one goes here too. */
+export function configSecrets(config: Config): string[] {
+  const { auth } = config;
+  return [
+    config.botToken,
+    config.appSecret,
+    config.webhookSecret,
+    config.discord?.botToken,
+    auth.discord?.clientSecret,
+    auth.google?.clientSecret,
+    auth.microsoft?.clientSecret,
+    auth.github?.clientSecret,
+    config.web.push?.privateKey,
+  ].filter((s): s is string => !!s);
+}
+
 export function loadConfig(): Config {
   const mode = (process.env.BOT_MODE ?? "polling") as Config["mode"];
   if (mode !== "polling" && mode !== "webhook") throw new Error("BOT_MODE must be polling or webhook");

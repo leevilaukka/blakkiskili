@@ -52,7 +52,8 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
     port,
     ...(idleTimeout === undefined ? {} : { idleTimeout }),
     // Bodies are tiny JSON, which readJsonBody holds to 4 KiB; only a data import (the old bot's
-    // CSV files, as large as Telegram's import limit) is bigger, and it checks its own size.
+    // CSV files, as large as Telegram's import limit) is bigger, and it has its own limit. Both
+    // stop reading at their limit (src/lib/readbody.ts).
     maxRequestBodySize: 10 * 1024 * 1024,
     routes: {
       "/healthz": new Response("ok"),

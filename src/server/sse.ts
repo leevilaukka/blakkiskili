@@ -8,6 +8,8 @@
 // `minGapMs` (less often when the pushes are big, see notify), and (b) every `tickMs` while anyone is watching, because the estimate falls with
 // the clock even when nothing is logged. The tick also keeps idle connections alive.
 
+import { describeError } from "../lib/redact.ts";
+import { stackFrames } from "../ops/errors.ts";
 import type { Change, ChangeBus } from "../services/changebus.ts";
 
 export interface HubOptions {
@@ -209,7 +211,7 @@ export class Hub {
   /** What to send for the channel now, by format, each written out when first asked for; null when the channel is gone. */
   private message(channel: string): ((packed: boolean) => string) | null {
     const failed = (e: unknown) => {
-      console.error("SSE render failed:", e);
+      console.error("SSE render failed:", describeError(e), ...stackFrames(e));
       return ": render failed\n\n"; // keeps the connection alive; the next push tries again
     };
     let data: unknown;

@@ -7,6 +7,7 @@
 
 import { DiscordAPIError, HTTPError as DiscordHTTPError } from "@discordjs/rest";
 import { GrammyError, HttpError } from "grammy";
+import { errorText } from "./errortext.ts";
 
 const MASK = "<redacted>";
 
@@ -29,7 +30,8 @@ export function redact(text: string, secrets: readonly string[]): string {
 
 /**
  * A short, URL-free description of an error: the Bot API method and Telegram's answer, or the
- * kind of network failure. Other errors give their message.
+ * kind of network failure. Other errors give their message, unless it can quote what someone
+ * typed (errortext.ts).
  */
 export function describeError(e: unknown): string {
   if (e instanceof GrammyError) return `${e.method}: ${e.error_code} ${e.description}`;
@@ -41,8 +43,7 @@ export function describeError(e: unknown): string {
   // @discordjs/rest keeps the request's URL (an interaction's token in it) in `url`: leave it out.
   if (e instanceof DiscordAPIError) return `Discord ${e.method.toUpperCase()}: ${e.status} (${e.code}) ${e.message}`.replace(INTERACTION_TOKEN, MASK);
   if (e instanceof DiscordHTTPError) return `Discord ${e.method.toUpperCase()}: HTTP ${e.status}`;
-  if (e instanceof Error) return `${e.name}: ${e.message}`.replace(INTERACTION_TOKEN, MASK);
-  return String(e);
+  return errorText(e).replace(INTERACTION_TOKEN, MASK);
 }
 
 // grammY's HttpError has no method field; its message is "Network request for 'x' failed!".

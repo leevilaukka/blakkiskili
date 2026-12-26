@@ -29,17 +29,10 @@ export function discordRoutes(api: Api): Routes {
   if (!bot) return {};
   const routes: Routes = {
     "/api/discord/interactions": {
-      POST: external(async (c) => {
-        // Discord's payloads are small; a big body is not from Discord.
-        if (Number(c.req.headers.get("content-length") ?? 0) > 256 * 1024) return fail(413, "too_big");
-        return bot.handle(c.req);
-      }),
+      POST: external((c) => bot.handle(c.req)),
     },
     "/api/discord/events": {
-      POST: external(async (c) => {
-        if (Number(c.req.headers.get("content-length") ?? 0) > 64 * 1024) return fail(413, "too_big");
-        return bot.handleEvent(c.req);
-      }),
+      POST: external((c) => bot.handleEvent(c.req)),
     },
   };
 

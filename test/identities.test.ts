@@ -37,6 +37,20 @@ describe("identities", () => {
     expect(services.identities.list(first.profile.id).map((i) => i.platform)).toEqual(["telegram"]);
   });
 
+  test("expired link codes are pruned, working ones are not", () => {
+    const { db, services, clock } = setup();
+    const a = services.accounts.register(tg(1), profile).profile.id;
+    const b = services.accounts.register(tg(2), profile).profile.id;
+    services.identities.createLinkCode(a);
+    clock.now += LINK_CODE_TTL_MS - 1;
+    const { code } = services.identities.createLinkCode(b);
+    expect(services.identities.pruneLinkCodes()).toBe(0);
+    clock.now += 1;
+    expect(services.identities.pruneLinkCodes()).toBe(1);
+    expect(db.query("SELECT account_id FROM link_codes").all()).toEqual([{ account_id: b }]);
+    expect(services.identities.redeemLinkCode(code, discord("7"))).toMatchObject({ ok: true });
+  });
+
   test("a link code adds another platform to the account, once", () => {
     const { crypto, services } = setup();
     const acc = services.accounts.register(tg(1), profile).profile.id;

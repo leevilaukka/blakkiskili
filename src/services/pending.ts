@@ -61,4 +61,12 @@ export class Pending {
   clear(userId: string) {
     this.deps.db.query("DELETE FROM pending WHERE user_id = ?").run(userId);
   }
+
+  /**
+   * Deletes what was left unfinished a day ago (get() does it only when the same person returns):
+   * a registration holds the body data of someone who never accepted the terms. Returns how many.
+   */
+  prune(): number {
+    return this.deps.db.query("DELETE FROM pending WHERE updated_at < ?").run(this.deps.now() - TTL_MS).changes;
+  }
 }

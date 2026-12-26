@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { openBody } from "../src/db/body.ts";
 import { migrate, openDatabase } from "../src/db/index.ts";
 import { createCrypto } from "../src/lib/ids.ts";
+import { DAY_MS } from "../src/lib/units.ts";
 import { createServices } from "../src/services/index.ts";
 import { setup, TEST_SECRET, tg } from "./helpers.ts";
 
@@ -34,6 +35,18 @@ describe("body data is stored encrypted", () => {
     const { state } = db.query("SELECT state FROM pending").get() as { state: string };
     expect(state).not.toContain("register");
     expect(services.pending.get("k")).toEqual({ kind: "register", step: "height", weight: 77 });
+  });
+
+  test("a registration left unfinished is deleted after a day, without the person coming back", () => {
+    const { db, services, clock } = setup();
+    services.pending.set("gone", { kind: "register", step: "height", weight: 77 });
+    clock.now += DAY_MS - 1;
+    services.pending.set("here", { kind: "register", step: "height", weight: 88 });
+    expect(services.pending.prune()).toBe(0);
+    clock.now += 2;
+    expect(services.pending.prune()).toBe(1);
+    expect(db.query("SELECT user_id FROM pending").all()).toEqual([{ user_id: "here" }]);
+    expect(services.pending.get("here")).toMatchObject({ weight: 88 });
   });
 
   test("the personal-data export has pending typed input as it was typed", () => {
