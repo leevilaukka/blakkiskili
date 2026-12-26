@@ -1,6 +1,6 @@
 import { messages } from "./messages.ts";
 
-/** Mixed drinks: the Lisää juoma page's section and the builder (#lib/components/MixBuilder.svelte). */
+/** Mixed drinks: the Lisää juoma page's section and the builder (#lib/components/drinks/MixBuilder.svelte). */
 export default messages(
   {
     section: "Omat drinkit",

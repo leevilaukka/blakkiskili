@@ -1,6 +1,6 @@
 import { messages } from "./messages.ts";
 
-/** What a page is fetching, on its loading card (#lib/components/Loading.svelte). */
+/** What a page is fetching, on its loading card (#lib/components/ui/Loading.svelte). */
 export default messages(
   {
     sign_in: "Tarkistetaan kirjautumista…",

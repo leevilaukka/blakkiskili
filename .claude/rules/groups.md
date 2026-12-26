@@ -15,29 +15,29 @@ paths:
   - "web/src/routes/join/**"
   - "web/src/routes/screen/**"
   - "web/src/lib/qr.ts"
-  - "web/src/lib/components/QrCode.svelte"
-  - "web/src/lib/components/JamCard.svelte"
-  - "web/src/lib/components/GroupsHelp.svelte"
-  - "web/src/lib/components/GroupsEdit.svelte"
+  - "web/src/lib/components/ui/QrCode.svelte"
+  - "web/src/lib/components/groups/JamCard.svelte"
+  - "web/src/lib/components/groups/GroupsHelp.svelte"
+  - "web/src/lib/components/groups/GroupsEdit.svelte"
   - "web/src/lib/groupsort.ts"
   - "web/src/lib/groupfilter.ts"
   - "web/src/lib/qrimage.ts"
-  - "web/src/lib/components/JamBig.svelte"
-  - "web/src/lib/components/JamPoster.svelte"
-  - "web/src/lib/components/JamPrint.svelte"
+  - "web/src/lib/components/groups/JamBig.svelte"
+  - "web/src/lib/components/groups/JamPoster.svelte"
+  - "web/src/lib/components/groups/JamPrint.svelte"
   - "test/qr.test.ts"
   - "src/lib/groupyear.ts"
-  - "web/src/lib/components/YearStory.svelte"
+  - "web/src/lib/components/pages/YearStory.svelte"
   - "test/groupyear.test.ts"
   - "src/lib/eventrecap.ts"
   - "web/src/lib/newyear*.ts"
-  - "web/src/lib/components/NewYear.svelte"
-  - "web/src/lib/components/EventCard.svelte"
-  - "web/src/lib/components/EventClosing.svelte"
-  - "web/src/lib/components/NightCard.svelte"
-  - "web/src/lib/components/FoldRow.svelte"
-  - "web/src/lib/components/NoteCard.svelte"
-  - "web/src/lib/components/NoteText.svelte"
+  - "web/src/lib/components/screen/NewYear.svelte"
+  - "web/src/lib/components/groups/EventCard.svelte"
+  - "web/src/lib/components/screen/EventClosing.svelte"
+  - "web/src/lib/components/groups/NightCard.svelte"
+  - "web/src/lib/components/ui/FoldRow.svelte"
+  - "web/src/lib/components/groups/NoteCard.svelte"
+  - "web/src/lib/components/groups/NoteText.svelte"
   - "web/src/lib/notemark.ts"
   - "test/notemark.test.ts"
   - "test/groupextras.test.ts"
@@ -59,7 +59,7 @@ paths:
 
 - What is going on comes first, tools last (the user's choice, 2026-12-25): the note and a fresh recap link, the chart, the members, then the year review's link, *Näytä ruudulla*, last night, and one list of rows. On wide screens the note's part and everything after the members share the right column.
 - *Näytä ruudulla* is used more than the event and pikakutsut, so it keeps a card with its buttons in view; how long and which QR code are behind one line. A regular member of a web group with no screens on gets a row instead (`screenCard`).
-- The rest are rows that open in place (`#lib/components/FoldRow.svelte`), each saying how it stands now while closed: `EventCard`, `JamCard` (also that the group is nearly full), one's visibility on screens, the group's settings (name, leaving, deleting). Without a note, the owner and admins write one from a row there too (`NoteCard`); once written it is the card at the top. A new tool goes there as a row, not a new card.
+- The rest are rows that open in place (`#lib/components/ui/FoldRow.svelte`), each saying how it stands now while closed: `EventCard`, `JamCard` (also that the group is nearly full), one's visibility on screens, the group's settings (name, leaving, deleting). Without a note, the owner and admins write one from a row there too (`NoteCard`); once written it is the card at the top. A new tool goes there as a row, not a new card.
 - A finished event's recap is linked under the note for a week (`RECAP_SHOWN_MS`), after that only from the event's row.
 
 ## Web group roles
@@ -91,7 +91,7 @@ paths:
 - `joins` counts who joined with it. Never store which member came with which.
 - A full group (`JamPreview.full`) is said on `/liity` before anyone signs up, and the card tells those who may invite when a tenth or less of the room is left (`GroupView.memberLimit`).
 - Someone signing up on the way to a jam sends its code (`invite`, from `keptJam()` in `#lib/session.svelte.ts`): past the usual sign-ups per address, `limitSignUp` (`api/guards.ts`) lets them on with a larger limit, since an event's Wi-Fi is one address.
-- The row on the group's page is `#lib/components/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
+- The row on the group's page is `#lib/components/groups/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
 - Those who may invite can show it again (code kept encrypted besides the hash; other members are never sent it, as they could pass it on).
 - The starter, owner or an admin ends it, and members who joined stay.
 - Anyone with the link sees a preview (`POST /api/jam/preview`; a starter hidden on screens isn't named).
@@ -133,12 +133,12 @@ paths:
 
 ## QR codes
 
-- `#lib/components/QrCode.svelte` draws every code (`#lib/qr.ts`): dark red, joined round modules (the user's choice, 2026-12-24). `goat` puts the goat (`#lib/qrgoat.ts`, built into the page: as a file it could fail to load alone and leave a broken image on the code) in the middle, with error correction Q: the pikakutsu's card, big view and poster. The event screen's and the receiver's go without it: they are small and read from afar. `plain` (black squares) only on a transparent overlay. `test/qr.test.ts` decodes the drawn code: run it after changing the shapes, colours or the goat's size.
+- `#lib/components/ui/QrCode.svelte` draws every code (`#lib/qr.ts`): dark red, joined round modules (the user's choice, 2026-12-24). `goat` puts the goat (`#lib/qrgoat.ts`, built into the page: as a file it could fail to load alone and leave a broken image on the code) in the middle, with error correction Q: the pikakutsu's card, big view and poster. The event screen's and the receiver's go without it: they are small and read from afar. `plain` (black squares) only on a transparent overlay. `test/qr.test.ts` decodes the drawn code: run it after changing the shapes, colours or the goat's size.
 - *Näytä isona* is `JamBig.svelte` (a dialog over the window, the display kept awake), *Tulosta* `JamPrint.svelte`, which asks for the layout (poster, or eight A7 table cards to cut out) and the languages and mounts `JamPoster.svelte`: an A4 page put into `<body>` only for printing, whose `landscape:` classes follow the print dialog's orientation (so `@page poster` must have no `size`; Firefox ignores that named page on the first pages, so the component also adopts a plain `@page { margin: 0 }` while it is mounted: check changes through Firefox's own printing, not only a WebDriver print), optionally with an introduction (`poster_intro`: on the poster itself, on the cards' backs as a second page for two-sided printing) and in black and white (`data-mono` and the `mono:` variant; Firefox's dialog switches it on by itself through `(monochrome)`, Chrome and Safari don't tell the page) (the print rules at the end of `app.css`), with the invite's end as a date. Not in the Mini App, whose webviews can't print.
 
 ## Reading an invite's QR code
 
-- The join sheet on `/groups` reads a pikakutsu's or a screen's QR code: `#lib/components/CodeReader.svelte` (camera or photo, decoded in the browser, shared with the barcode reader, `products-barcodes.md`), or Telegram's own reader in the Mini App.
+- The join sheet on `/groups` reads a pikakutsu's or a screen's QR code: `#lib/components/ui/CodeReader.svelte` (camera or photo, decoded in the browser, shared with the barcode reader, `products-barcodes.md`), or Telegram's own reader in the Mini App.
 - A read code and a pasted link both go through `invitePathFromUrl` (`src/lib/sharetarget.ts`): only invites and group pages open, never another page of the site (a sign-in link, say). Another code keeps the camera open and says so.
 
 ## Membership follows Telegram

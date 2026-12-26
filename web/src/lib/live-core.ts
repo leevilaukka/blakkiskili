@@ -51,7 +51,7 @@ export interface StreamEvents {
 export interface LiveEnv {
   connect: (url: string, on: StreamEvents) => { close: () => void };
   hidden: () => boolean;
-  /** The floating chart (components/FloatChart.svelte) shows this page's data while the page itself is in the background. */
+  /** The floating chart (components/charts/FloatChart.svelte) shows this page's data while the page itself is in the background. */
   floating: () => boolean;
   /** Calls back when the page is hidden or shown, and when the network is back; returns how to stop. */
   watch: (visibility: () => void, online: () => void) => () => void;

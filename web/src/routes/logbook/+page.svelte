@@ -1,10 +1,10 @@
 <script lang="ts">
-  import Loading from "#lib/components/Loading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { drinksKey } from "#lib/prefetch.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -19,19 +19,19 @@
   import { cached, keep } from "#lib/cache.ts";
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { dayAndTime } from "#lib/fidate.ts";
-  import Chart from "#lib/components/Chart.svelte";
-  import ContextMenu, { type MenuItem, type MenuPoint } from "#lib/components/ContextMenu.svelte";
+  import Chart from "#lib/components/charts/Chart.svelte";
+  import ContextMenu, { type MenuItem, type MenuPoint } from "#lib/components/ui/ContextMenu.svelte";
   import { favoriteOf } from "#lib/favorites.ts";
   import { haptic } from "#lib/miniapp.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { replay, sparkle } from "#lib/sparkle.ts";
-  import Icon from "#lib/components/Icon.svelte";
-  import CountTo from "#lib/components/CountTo.svelte";
-  import Sheet from "#lib/components/Sheet.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import CountTo from "#lib/components/ui/CountTo.svelte";
+  import Sheet from "#lib/components/ui/Sheet.svelte";
   import { pendingNote, settleNote, showNote } from "#lib/drinknote.svelte.ts";
   import { logDrink } from "#lib/outbox.svelte.ts";
-  import SwipeRow from "#lib/components/SwipeRow.svelte";
-  import TextField from "#lib/components/TextField.svelte";
+  import SwipeRow from "#lib/components/ui/SwipeRow.svelte";
+  import TextField from "#lib/components/ui/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { blurOnEnter } from "#lib/keyboard.ts";
 
@@ -199,7 +199,7 @@
     }
   }
 
-  // pulled down in the app (#lib/components/PullToRefresh.svelte): the same filter again
+  // pulled down in the app (#lib/components/layout/PullToRefresh.svelte): the same filter again
   $effect(() => onRefresh(() => load(filter)));
   // a drink logged or taken back elsewhere (the tab bar's quick drinks, the note's Kumoa)
   onMount(() => {

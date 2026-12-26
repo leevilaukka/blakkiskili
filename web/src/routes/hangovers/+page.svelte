@@ -7,15 +7,15 @@
   mornings add up. Only the person sees any of it.
 -->
 <script lang="ts">
-  import Loading from "#lib/components/Loading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { onMount } from "svelte";
   import type { HangoverNight, HangoverRating, HangoverView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
-  import Icon from "#lib/components/Icon.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
   import { haptic } from "#lib/miniapp.ts";
   import { FACES, nightName, RATINGS } from "#lib/mornings.ts";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";

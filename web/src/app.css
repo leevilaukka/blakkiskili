@@ -548,7 +548,7 @@ html {
     }
   }
 
-  /* #lib/components/PullToRefresh.svelte is on: the page doesn't bounce or glow at its top edge as well. */
+  /* #lib/components/layout/PullToRefresh.svelte is on: the page doesn't bounce or glow at its top edge as well. */
   :root[data-pull] {
     overscroll-behavior-y: none;
   }
@@ -878,7 +878,7 @@ html {
     }
   }
 
-  /* #lib/components/Sheet.svelte: a modal <dialog> that pops in the middle, and on phones rises from the bottom
+  /* #lib/components/ui/Sheet.svelte: a modal <dialog> that pops in the middle, and on phones rises from the bottom
      and can be pulled down (data-pulling, the finger's offset as `translate`). data-closing plays
      the way out before the dialog closes. Opening animates from @starting-style; a browser without
      it just shows the sheet. */

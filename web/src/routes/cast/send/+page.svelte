@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   // Sends a screen link to a TV with Google Cast: /cast/send#t=<token>. A page of its own, reached
   // with a full page load, so Google's SDK (and the policy allowing it) is nowhere else on the site.
   // Opened again while the TV is on (with or without a token), it joins the cast and shows its controls:
@@ -9,8 +9,8 @@
   import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/cast.ts";
   import { screenWith } from "#lib/activity.ts";
   import { type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen } from "#lib/cast-core.ts";
-  import Icon from "#lib/components/Icon.svelte";
-  import ScreenQr from "#lib/components/ScreenQr.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import ScreenQr from "#lib/components/screen/ScreenQr.svelte";
   import { fill, isLocale, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";
 
   const SDK = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";

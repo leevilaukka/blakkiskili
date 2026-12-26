@@ -1,18 +1,18 @@
 <script lang="ts">
-  import Loading from "#lib/components/Loading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { AdminAccount, AdminAdder, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock, date } from "#lib/format.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
-  import Icon from "#lib/components/Icon.svelte";
-  import AdminTrend from "#lib/components/AdminTrend.svelte";
-  import CustomProductForm from "#lib/components/CustomProductForm.svelte";
-  import Sheet from "#lib/components/Sheet.svelte";
-  import Stat from "#lib/components/Stat.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import AdminTrend from "#lib/components/charts/AdminTrend.svelte";
+  import CustomProductForm from "#lib/components/drinks/CustomProductForm.svelte";
+  import Sheet from "#lib/components/ui/Sheet.svelte";
+  import Stat from "#lib/components/ui/Stat.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 

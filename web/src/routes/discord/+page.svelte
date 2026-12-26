@@ -12,17 +12,17 @@
   import { DiscordSDK } from "@discord/embedded-app-sdk";
   import { onMount } from "svelte";
   import type { PresetItem, ScreenView } from "#shared/api.ts";
-  import ActivityDrinks from "#lib/components/ActivityDrinks.svelte";
+  import ActivityDrinks from "#lib/components/drinks/ActivityDrinks.svelte";
   import { activitySession, screenWith, watchScreen, type WatchStatus } from "#lib/activity.ts";
   import { api, ApiError } from "#lib/api.ts";
-  import Chart from "#lib/components/Chart.svelte";
+  import Chart from "#lib/components/charts/Chart.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { flip } from "svelte/animate";
   import { fade } from "svelte/transition";
-  import CountTo from "#lib/components/CountTo.svelte";
-  import SeriesKey, { slotsByName } from "#lib/components/SeriesKey.svelte";
-  import Icon from "#lib/components/Icon.svelte";
+  import CountTo from "#lib/components/ui/CountTo.svelte";
+  import SeriesKey, { slotsByName } from "#lib/components/charts/SeriesKey.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
   import { rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
 
   let view = $state<ScreenView | null>(null);

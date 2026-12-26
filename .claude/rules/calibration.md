@@ -10,7 +10,7 @@ paths:
   - "src/server/api/calibration.ts"
   - "scripts/calibration-sim.ts"
   - "web/src/routes/calibrate/**"
-  - "web/src/lib/components/CalibrationPlot.svelte"
+  - "web/src/lib/components/charts/CalibrationPlot.svelte"
   - "test/calibration.test.ts"
   - "test/modellifecycle.test.ts"
   - "test/querycounts.test.ts"

@@ -9,10 +9,10 @@
   import { page } from "$app/state";
   import type { GroupEventAnswer } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import CountUp from "#lib/components/CountUp.svelte";
-  import HourBars from "#lib/components/HourBars.svelte";
-  import Icon from "#lib/components/Icon.svelte";
-  import LoadingGlass from "#lib/components/LoadingGlass.svelte";
+  import CountUp from "#lib/components/ui/CountUp.svelte";
+  import HourBars from "#lib/components/charts/HourBars.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import LoadingGlass from "#lib/components/ui/LoadingGlass.svelte";
   import { saveBlob } from "#lib/download.ts";
   import { clock } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";

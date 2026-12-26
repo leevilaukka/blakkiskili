@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DocPage from "#lib/components/DocPage.svelte";
+  import DocPage from "#lib/components/pages/DocPage.svelte";
 </script>
 
 <DocPage page="privacy" />

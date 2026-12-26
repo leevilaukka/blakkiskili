@@ -2,7 +2,7 @@
 // press, or a right click) calls `open`, as a phone's own lists open a menu. The tap that ends the
 // hold presses nothing. A move (a scroll) cancels it. Give the element `select-none` and
 // `[-webkit-touch-callout:none]` so iOS shows no text selection or callout meanwhile.
-// #lib/components/SwipeRow.svelte has the same built in, as its swipes share the pointer.
+// #lib/components/ui/SwipeRow.svelte has the same built in, as its swipes share the pointer.
 
 import { haptic } from "./miniapp.ts";
 

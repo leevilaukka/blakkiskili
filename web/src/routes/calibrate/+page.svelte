@@ -1,18 +1,18 @@
 <script lang="ts">
   import { refreshEstimate } from "#lib/headerestimate.svelte.ts";
-  import Loading from "#lib/components/Loading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { onMount } from "svelte";
   import type { BacModelChoice, BacUnit, CalibrationComparison, CalibrationView, ErrorStats, ObservationItem, ObservationRequest } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import CalibrationPlot, { type PlotPoint } from "#lib/components/CalibrationPlot.svelte";
+  import CalibrationPlot, { type PlotPoint } from "#lib/components/charts/CalibrationPlot.svelte";
   import { clock, permille } from "#lib/format.ts";
   import { dayAndTime } from "#lib/fidate.ts";
-  import Icon from "#lib/components/Icon.svelte";
-  import Stat from "#lib/components/Stat.svelte";
-  import TextField from "#lib/components/TextField.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import Stat from "#lib/components/ui/Stat.svelte";
+  import TextField from "#lib/components/ui/TextField.svelte";
   import { around, fill, intlLocale, T } from "#lib/i18n.svelte.ts";
 
   // Calibrate: breathalyzer readings next to the estimate at the same moment. The server checks

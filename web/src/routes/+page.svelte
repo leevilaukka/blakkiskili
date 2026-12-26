@@ -1,10 +1,10 @@
 <script lang="ts">
-  import EstimateHelp from "#lib/components/EstimateHelp.svelte";
-  import Loading from "#lib/components/Loading.svelte";
-  import FloatChart from "#lib/components/FloatChart.svelte";
+  import EstimateHelp from "#lib/components/pages/EstimateHelp.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
+  import FloatChart from "#lib/components/charts/FloatChart.svelte";
   import { canSendPrepared, haptic } from "#lib/miniapp.ts";
   import { prefetchTabs } from "#lib/prefetch.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { onRefresh } from "#lib/refresh.svelte.ts";
   import { updateBadge } from "#lib/badge.ts";
   import { onMount } from "svelte";
@@ -16,12 +16,12 @@
   import { follow } from "#lib/live.ts";
   import { homeEstimate, noteEstimate } from "#lib/headerestimate.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
-  import ShareChart from "#lib/components/ShareChart.svelte";
-  import Chart from "#lib/components/Chart.svelte";
-  import CountTo from "#lib/components/CountTo.svelte";
-  import Icon from "#lib/components/Icon.svelte";
-  import MorningCard from "#lib/components/MorningCard.svelte";
-  import Stat from "#lib/components/Stat.svelte";
+  import ShareChart from "#lib/components/charts/ShareChart.svelte";
+  import Chart from "#lib/components/charts/Chart.svelte";
+  import CountTo from "#lib/components/ui/CountTo.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import MorningCard from "#lib/components/pages/MorningCard.svelte";
+  import Stat from "#lib/components/ui/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -51,7 +51,7 @@
       error = errorText(e);
     }
   }
-  // pulled down in the app (#lib/components/PullToRefresh.svelte)
+  // pulled down in the app (#lib/components/layout/PullToRefresh.svelte)
   $effect(() => onRefresh(load));
 
   onMount(() => {

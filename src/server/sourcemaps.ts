@@ -2,7 +2,7 @@
 // "/_app/immutable/nodes/3.CluKQqFd.js:1:4567". The build writes source maps next to the scripts
 // without linking them ("hidden", web/vite.config.ts), and static.ts never serves them, so only
 // the server reads them: here, to turn those places back into source lines
-// ("web/src/lib/components/JuoTab.svelte:84:12") before the admins see the report.
+// ("web/src/lib/components/layout/JuoTab.svelte:84:12") before the admins see the report.
 //
 // A report from a page opened before a deploy names chunks the new build no longer has: those
 // places stay as they were.

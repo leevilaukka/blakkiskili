@@ -1,12 +1,12 @@
 <script lang="ts">
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { fill, LANGUAGE_LINKS, lang, LOCALES, setLocale, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { LoginProvider } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/announcements.ts";
-  import Icon from "#lib/components/Icon.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
   import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";

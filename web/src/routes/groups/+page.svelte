@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Loading from "#lib/components/Loading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { intlLocale, T } from "#lib/i18n.svelte.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onRefresh } from "#lib/refresh.svelte.ts";
   import { onDestroy, onMount } from "svelte";
@@ -11,12 +11,12 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import CodeReader from "#lib/components/CodeReader.svelte";
-  import GroupsEdit from "#lib/components/GroupsEdit.svelte";
-  import GroupsHelp from "#lib/components/GroupsHelp.svelte";
-  import GroupAvatar from "#lib/components/GroupAvatar.svelte";
-  import Icon from "#lib/components/Icon.svelte";
-  import Sheet from "#lib/components/Sheet.svelte";
+  import CodeReader from "#lib/components/ui/CodeReader.svelte";
+  import GroupsEdit from "#lib/components/groups/GroupsEdit.svelte";
+  import GroupsHelp from "#lib/components/groups/GroupsHelp.svelte";
+  import GroupAvatar from "#lib/components/groups/GroupAvatar.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import Sheet from "#lib/components/ui/Sheet.svelte";
   import { FILTER_FROM, filterGroups, isKind, kindCounts } from "#lib/groupfilter.ts";
   import { defaultSort, GROUP_SORTS, type GroupSort, sortGroups } from "#lib/groupsort.ts";
   import { blurOnEnter } from "#lib/keyboard.ts";

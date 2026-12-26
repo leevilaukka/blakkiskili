@@ -1,14 +1,14 @@
 <script lang="ts">
-  import Loading from "#lib/components/Loading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import type { JamPreview } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { dayClock } from "#lib/format.ts";
-  import Icon from "#lib/components/Icon.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
   import { setMoving } from "#lib/local/migrate.ts";
   import { keepJam, keptJam, rememberReturn, session } from "#lib/session.svelte.ts";
 

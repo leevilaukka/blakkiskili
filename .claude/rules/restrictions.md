@@ -5,7 +5,7 @@ paths:
   - "src/bot/ratelimit.ts"
   - "src/server/api/admin.ts"
   - "src/server/api/guards.ts"
-  - "web/src/lib/components/Suspended.svelte"
+  - "web/src/lib/components/layout/Suspended.svelte"
   - "web/src/routes/admin/**"
   - "test/restrictions.test.ts"
 ---

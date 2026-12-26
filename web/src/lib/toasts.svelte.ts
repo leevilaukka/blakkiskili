@@ -1,5 +1,5 @@
 /**
- * Error toasts: shown in a fixed overlay (#lib/components/Toasts.svelte), so an error never moves the page.
+ * Error toasts: shown in a fixed overlay (#lib/components/ui/Toasts.svelte), so an error never moves the page.
  * The same message shown again only restarts its timer.
  */
 export const toasts = $state<{ id: number; text: string }[]>([]);

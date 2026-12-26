@@ -4,7 +4,7 @@ paths:
   - "src/strings.en.ts"
   - "src/bot/context.ts"
   - "src/server/api/docs.ts"
-  - "web/src/lib/components/DocPage.svelte"
+  - "web/src/lib/components/pages/DocPage.svelte"
   - "web/src/routes/privacy/**"
   - "web/src/routes/help/**"
   - "web/src/routes/terms/**"
@@ -36,4 +36,4 @@ The same texts exist in English (`src/strings.en.ts`) and Swedish (`src/strings.
 
 ## On the website
 
-Help, terms and privacy pages (`/help`, `/terms`, `/privacy`, public) are the bot's own texts from `src/strings.ts`, built by `docsHtml` in `src/bot/context.ts` (so bot and site can't drift apart), turned into blocks by `src/server/api/docs.ts` (`GET /api/docs/:page`) and drawn by `web/src/lib/components/DocPage.svelte`; no HTML reaches the browser.
+Help, terms and privacy pages (`/help`, `/terms`, `/privacy`, public) are the bot's own texts from `src/strings.ts`, built by `docsHtml` in `src/bot/context.ts` (so bot and site can't drift apart), turned into blocks by `src/server/api/docs.ts` (`GET /api/docs/:page`) and drawn by `web/src/lib/components/pages/DocPage.svelte`; no HTML reaches the browser.

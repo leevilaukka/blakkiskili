@@ -1,5 +1,5 @@
 /**
- * Pull to refresh (#lib/components/PullToRefresh.svelte, in the layout): a page that can fetch its data again
+ * Pull to refresh (#lib/components/layout/PullToRefresh.svelte, in the layout): a page that can fetch its data again
  * says how, from an effect, and the gesture is offered only on such a page:
  *
  *   $effect(() => onRefresh(load));

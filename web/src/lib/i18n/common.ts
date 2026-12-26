@@ -1,6 +1,6 @@
 import { messages } from "./messages.ts";
 
-/** Words many pages share, and the date and time fields (#lib/components/TextField.svelte). */
+/** Words many pages share, and the date and time fields (#lib/components/ui/TextField.svelte). */
 export default messages(
   {
     today: "tänään",

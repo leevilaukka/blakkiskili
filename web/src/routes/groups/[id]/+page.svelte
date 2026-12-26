@@ -1,11 +1,11 @@
 <script lang="ts">
   import { noteEstimate } from "#lib/headerestimate.svelte.ts";
-  import Loading from "#lib/components/Loading.svelte";
-  import FloatChart from "#lib/components/FloatChart.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
+  import FloatChart from "#lib/components/charts/FloatChart.svelte";
   import { largeTitle } from "#lib/pagetitle.svelte.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { ask } from "#lib/confirm.svelte.ts";
-  import ErrorToast from "#lib/components/ErrorToast.svelte";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onRefresh } from "#lib/refresh.svelte.ts";
@@ -17,19 +17,19 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/cast.ts";
-  import Chart from "#lib/components/Chart.svelte";
-  import CountTo from "#lib/components/CountTo.svelte";
-  import ShareChart from "#lib/components/ShareChart.svelte";
-  import GroupAvatar from "#lib/components/GroupAvatar.svelte";
-  import Icon from "#lib/components/Icon.svelte";
+  import Chart from "#lib/components/charts/Chart.svelte";
+  import CountTo from "#lib/components/ui/CountTo.svelte";
+  import ShareChart from "#lib/components/charts/ShareChart.svelte";
+  import GroupAvatar from "#lib/components/groups/GroupAvatar.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
   import { hold } from "#lib/hold.ts";
   import { follow, type Live } from "#lib/live.ts";
-  import ScreenQrSelect from "#lib/components/ScreenQrSelect.svelte";
-  import JamCard from "#lib/components/JamCard.svelte";
-  import FoldRow from "#lib/components/FoldRow.svelte";
-  import EventCard from "#lib/components/EventCard.svelte";
-  import NightCard from "#lib/components/NightCard.svelte";
-  import NoteCard from "#lib/components/NoteCard.svelte";
+  import ScreenQrSelect from "#lib/components/screen/ScreenQrSelect.svelte";
+  import JamCard from "#lib/components/groups/JamCard.svelte";
+  import FoldRow from "#lib/components/ui/FoldRow.svelte";
+  import EventCard from "#lib/components/groups/EventCard.svelte";
+  import NightCard from "#lib/components/groups/NightCard.svelte";
+  import NoteCard from "#lib/components/groups/NoteCard.svelte";
   import { dayClock, decimal1, permille } from "#lib/format.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
   import { session } from "#lib/session.svelte.ts";
@@ -130,7 +130,7 @@
     });
   }
 
-  // Pulled down in the app (#lib/components/PullToRefresh.svelte): the group as it is now, and the live
+  // Pulled down in the app (#lib/components/layout/PullToRefresh.svelte): the group as it is now, and the live
   // stream again if it had stopped.
   $effect(() =>
     onRefresh(async () => {

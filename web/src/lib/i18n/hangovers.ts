@@ -1,6 +1,6 @@
 import { messages } from "./messages.ts";
 
-/** The morning after: the home page's question (#lib/components/MorningCard.svelte) and routes/hangovers. */
+/** The morning after: the home page's question (#lib/components/pages/MorningCard.svelte) and routes/hangovers. */
 export default messages(
   {
     title: "Aamut",

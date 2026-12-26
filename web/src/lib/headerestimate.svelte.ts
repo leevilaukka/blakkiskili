@@ -1,5 +1,5 @@
 /**
- * The estimate in the header (components/HeaderEstimate.svelte): on every page while it is above
+ * The estimate in the header (components/layout/HeaderEstimate.svelte): on every page while it is above
  * zero, and on the home page once its big number has scrolled under the header. Home and a group's
  * page give it theirs as they come (`noteEstimate`); on the others the layout asks for it
  * (`refreshEstimate`): every 30 s, on a page change, and when a drink or the account changes.

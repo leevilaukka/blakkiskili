@@ -73,7 +73,7 @@ export const MINI_APP_FRAME_ANCESTORS = "https://web.telegram.org";
  * self-hosted. The receiver's SDK talks to the Cast device it runs on over a local WebSocket. The
  * sender's loader takes its script from Chrome's built-in Cast component (the two extension ids in
  * cast_sender.js) or from gstatic. The site's own pages may frame the sender, and with casting on
- * nothing else: it is the header's popup (web/src/lib/components/CastButton.svelte), and no other
+ * nothing else: it is the header's popup (web/src/lib/components/layout/CastButton.svelte), and no other
  * page of ours lets itself be framed by us.
  */
 export const CAST_POLICIES: Record<string, { script: string; connect?: string; ancestors?: string }> = {

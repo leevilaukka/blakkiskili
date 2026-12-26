@@ -5,9 +5,9 @@ paths:
   - "src/chartimage.ts"
   - "src/lib/recap.ts"
   - "shared/colors.ts"
-  - "web/src/lib/components/Chart.svelte"
-  - "web/src/lib/components/SeriesKey.svelte"
-  - "web/src/lib/components/CountTo.svelte"
+  - "web/src/lib/components/charts/Chart.svelte"
+  - "web/src/lib/components/charts/SeriesKey.svelte"
+  - "web/src/lib/components/ui/CountTo.svelte"
   - "web/src/lib/motion.ts"
   - "test/chart.test.ts"
   - "test/recap.test.ts"
@@ -32,6 +32,6 @@ paths:
 - Motion lives in `#lib/motion.ts`: the durations (`GLIDE_MS` for the chart and numbers, `REORDER_MS` for rows changing places, `BOARD_MS`), `reducedMotion()` (check it wherever motion is added; it turns all of it off) and `rankWatcher()` (the rows that moved up, which pass over the others).
 - `Chart`'s `animate` (screen, discord, cast) glides new data in on `requestAnimationFrame` with plain numbers, so the Chromecast keeps up. Lines reshape in place, and each frame gets a point at its own "now", so the dot stays on its line.
 - Its legend list follows `data`, not the frame: a list rebuilt every frame would restart, and so cancel, the entries' flip, so only the values come from the frame.
-- `#lib/components/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/components/SeriesKey.svelte` is a line's colour key.
+- `#lib/components/ui/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/components/charts/SeriesKey.svelte` is a line's colour key.
 - While the board has rows it is the legend: each row shows its SeriesKey (matched by name, so a name two people share gets none and the chart keeps its legend), and the chart's `legend` is off.
 - A finger scrubbing the web chart ticks (`haptic("selection")`) at each full hour and at "now", not at every 15-minute point; never for a mouse.

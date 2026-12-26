@@ -1,6 +1,6 @@
 /**
  * The note that says a drink was logged (or taken back, or a favourite changed), with Kumoa:
- * fixed above the phones' tab bar (#lib/components/DrinkNote.svelte, in the layout), so it shows however far
+ * fixed above the phones' tab bar (#lib/components/layout/DrinkNote.svelte, in the layout), so it shows however far
  * down the page the drink was tapped. The tab bar's quick drinks and Lisää juoma share it.
  */
 import { fill, T } from "./i18n.svelte.ts";
