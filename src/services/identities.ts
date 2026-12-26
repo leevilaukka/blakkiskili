@@ -124,14 +124,13 @@ export class Identities {
       | { account_id: string; platform: Platform; name_enc: string | null; full_name_enc: string | null }
       | null;
     if (!row) return false;
-    const plain = (v: string | null) => (v === null ? null : this.deps.crypto.decrypt(v));
-    if (plain(row.name_enc) === name && plain(row.full_name_enc) === fullName) return false;
-    const enc = (v: string | null) => (v === null ? null : this.deps.crypto.encrypt(v));
+    const { crypto } = this.deps;
+    if (crypto.open("identities.name_enc", identityId, row.name_enc) === name && crypto.open("identities.full_name_enc", identityId, row.full_name_enc) === fullName) return false;
     this.deps.db.transaction(() => {
-      this.deps.db.query("UPDATE identities SET name_enc = ?, full_name_enc = ? WHERE id = ?").run(enc(name), enc(fullName), identityId);
+      this.deps.db.query("UPDATE identities SET name_enc = ?, full_name_enc = ? WHERE id = ?").run(crypto.seal("identities.name_enc", identityId, name), crypto.seal("identities.full_name_enc", identityId, fullName), identityId);
       this.deps.db
         .query("UPDATE users SET name_enc = ?, full_name_enc = ? WHERE id = ? AND name_follows = ?")
-        .run(enc(name), enc(fullName), row.account_id, row.platform);
+        .run(crypto.seal("users.name_enc", row.account_id, name), crypto.seal("users.full_name_enc", row.account_id, fullName), row.account_id, row.platform);
     })();
     this.bus.emit({ accountId: row.account_id });
     return true;
@@ -148,23 +147,23 @@ export class Identities {
 
   /** The account takes the names of its login on `platform` and follows them from now on. False when they aren't known. */
   followNames(accountId: string, platform: Platform): boolean {
-    const changed = this.deps.db
-      .query(
-        `UPDATE users SET name_enc = i.name_enc, full_name_enc = i.full_name_enc, name_follows = i.platform
-         FROM identities i WHERE users.id = ? AND i.account_id = users.id AND i.platform = ? AND i.name_enc IS NOT NULL`,
-      )
-      .run(accountId, platform).changes;
-    if (changed > 0) this.bus.emit({ accountId });
-    return changed > 0;
+    const names = this.names(accountId, platform);
+    if (!names) return false;
+    const { db, crypto } = this.deps;
+    // Sealed anew: a value opens only in the row it was sealed for.
+    db.query("UPDATE users SET name_enc = ?, full_name_enc = ?, name_follows = ? WHERE id = ?")
+      .run(crypto.seal("users.name_enc", accountId, names.name), crypto.seal("users.full_name_enc", accountId, names.fullName), platform, accountId);
+    this.bus.emit({ accountId });
+    return true;
   }
 
   /** The login's own names, when known (see setNames). */
   names(accountId: string, platform: Platform): { name: string; fullName: string | null } | null {
-    const row = this.deps.db.query("SELECT name_enc, full_name_enc FROM identities WHERE account_id = ? AND platform = ?").get(accountId, platform) as
-      | { name_enc: string | null; full_name_enc: string | null }
+    const row = this.deps.db.query("SELECT id, name_enc, full_name_enc FROM identities WHERE account_id = ? AND platform = ?").get(accountId, platform) as
+      | { id: string; name_enc: string | null; full_name_enc: string | null }
       | null;
     if (!row?.name_enc) return null;
-    return { name: this.deps.crypto.decrypt(row.name_enc), fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc) };
+    return { name: this.deps.crypto.open("identities.name_enc", row.id, row.name_enc), fullName: this.deps.crypto.open("identities.full_name_enc", row.id, row.full_name_enc) };
   }
 
   /** Stores the encrypted contact if it's missing (identities migrated without one). */
@@ -177,9 +176,9 @@ export class Identities {
   /** Every place the account's owner can be messaged. */
   contacts(accountId: string): Contact[] {
     const rows = this.deps.db
-      .query("SELECT platform, contact_enc FROM identities WHERE account_id = ? AND contact_enc IS NOT NULL ORDER BY created_at, rowid")
-      .all(accountId) as { platform: Platform; contact_enc: string }[];
-    return rows.map((r) => ({ platform: r.platform, address: this.deps.crypto.decrypt(r.contact_enc) }));
+      .query("SELECT id, platform, contact_enc FROM identities WHERE account_id = ? AND contact_enc IS NOT NULL ORDER BY created_at, rowid")
+      .all(accountId) as { id: string; platform: Platform; contact_enc: string }[];
+    return rows.map((r) => ({ platform: r.platform, address: this.deps.crypto.open("identities.contact_enc", r.id, r.contact_enc) }));
   }
 
   /**
@@ -282,6 +281,6 @@ export class Identities {
 
   /** Only chat platforms get a contact: a website login (Google, passkey…) can't be messaged. */
   private encryptContact(ref: IdentityRef): string | null {
-    return CHAT_PLATFORMS.includes(ref.platform) ? this.deps.crypto.encrypt(String(ref.platformUserId)) : null;
+    return CHAT_PLATFORMS.includes(ref.platform) ? this.deps.crypto.seal("identities.contact_enc", this.key(ref), String(ref.platformUserId)) : null;
   }
 }

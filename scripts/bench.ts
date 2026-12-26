@@ -52,7 +52,7 @@ function calibrate() {
       for (const [e, start] of w.starts.entries()) {
         for (const h of [4.5, 5.5]) {
           const value = 0.67 + (e % 5) * 0.12 - h * 0.12 + 0.42;
-          insert.run(w.id, start + h * HOUR_MS, sealReading(w.crypto, { value: value, unit: "permille", breathRatio: null, permille: value, deviceMaker: null, deviceModel: null }), sealBody(w.crypto, { weight: 80, height: 180, gender: "mies" }));
+          insert.run(w.id, start + h * HOUR_MS, sealReading(w.crypto, w.id, { value: value, unit: "permille", breathRatio: null, permille: value, deviceMaker: null, deviceModel: null }), sealBody(w.crypto, "calibration_observations.body_enc", w.id, { weight: 80, height: 180, gender: "mies" }));
         }
       }
     })();
@@ -66,7 +66,7 @@ function calibrate() {
     let nudge = 0;
     const refit = () => {
       nudge = (nudge + 1) % 50;
-      w.db.query("UPDATE calibration_observations SET reading_enc = ? WHERE id = ?").run(sealReading(w.crypto, { ...latest, permille: 0.5 + nudge / 1000 }), latest.id);
+      w.db.query("UPDATE calibration_observations SET reading_enc = ? WHERE id = ?").run(sealReading(w.crypto, w.id, { ...latest, permille: 0.5 + nudge / 1000 }), latest.id);
       page();
     };
     calibration.setModel(w.id, "calibrated", true);

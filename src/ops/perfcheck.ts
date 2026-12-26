@@ -260,10 +260,10 @@ async function cpuWork() {
 
   // Names and body data are decrypted for every member shown; a throwaway key, nobody's data.
   const crypto = createCrypto(Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString("hex"));
-  const sealed = crypto.encrypt(JSON.stringify({ weight: 80, height: 180, gender: "mies" }));
+  const sealed = crypto.seal("users.body_enc", "x", JSON.stringify({ weight: 80, height: 180, gender: "mies" }));
   const n = 5000;
   const t = await timed(() => {
-    for (let i = 0; i < n; i++) crypto.decrypt(sealed);
+    for (let i = 0; i < n; i++) crypto.open("users.body_enc", "x", sealed);
   });
   report("decrypt_us", "Decrypting one value (AES-GCM)", (1000 * t) / n, " µs", (v) => v > 100);
 }

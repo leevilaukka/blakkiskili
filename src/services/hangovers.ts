@@ -45,7 +45,7 @@ export class Hangovers {
       .query("SELECT night, rating_enc, created_at, updated_at FROM hangovers WHERE user_id = ? ORDER BY night DESC")
       .all(userId) as { night: string; rating_enc: string; created_at: number; updated_at: number }[];
     return rows.flatMap((r) => {
-      const rating = Number(this.deps.crypto.decrypt(r.rating_enc));
+      const rating = Number(this.deps.crypto.open("hangovers.rating_enc", `${userId}:${r.night}`, r.rating_enc));
       return isHangoverRating(rating) ? [{ night: r.night, rating, createdAt: r.created_at, updatedAt: r.updated_at }] : [];
     });
   }
@@ -63,7 +63,7 @@ export class Hangovers {
         `INSERT INTO hangovers (user_id, night, rating_enc, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (user_id, night) DO UPDATE SET rating_enc = excluded.rating_enc, updated_at = excluded.updated_at`,
       )
-      .run(userId, night, this.deps.crypto.encrypt(String(rating)), now, now);
+      .run(userId, night, this.deps.crypto.seal("hangovers.rating_enc", `${userId}:${night}`, String(rating)), now, now);
     return true;
   }
 

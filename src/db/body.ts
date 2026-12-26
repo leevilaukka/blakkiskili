@@ -6,14 +6,16 @@
 import type { BodyProfile } from "../lib/alcomath.ts";
 import type { Crypto } from "../lib/ids.ts";
 
-type Cipher = Pick<Crypto, "encrypt" | "decrypt">;
+type Cipher = Pick<Crypto, "seal" | "open">;
+type BodyColumn = "users.body_enc" | "calibration_observations.body_enc";
 
-export function sealBody(crypto: Cipher, body: BodyProfile): string {
-  return crypto.encrypt(JSON.stringify({ weight: body.weight, height: body.height, gender: body.gender }));
+/** `accountId`: whose body data it is; both columns' rows are known by it (SEALED in lib/sealed.ts). */
+export function sealBody(crypto: Cipher, column: BodyColumn, accountId: string, body: BodyProfile): string {
+  return crypto.seal(column, accountId, JSON.stringify({ weight: body.weight, height: body.height, gender: body.gender }));
 }
 
-export function openBody(crypto: Cipher, sealed: string): BodyProfile {
-  const b = JSON.parse(crypto.decrypt(sealed)) as Partial<BodyProfile> | null;
+export function openBody(crypto: Cipher, column: BodyColumn, accountId: string, sealed: string): BodyProfile {
+  const b = JSON.parse(crypto.open(column, accountId, sealed)) as Partial<BodyProfile> | null;
   if (
     !b ||
     typeof b.weight !== "number" ||

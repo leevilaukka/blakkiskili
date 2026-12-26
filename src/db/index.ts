@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import type { Crypto } from "../lib/ids.ts";
+import type { Crypto, MigrationCrypto } from "../lib/ids.ts";
 import { MIGRATIONS } from "./migrations.ts";
 
 /**
@@ -9,10 +9,10 @@ import { MIGRATIONS } from "./migrations.ts";
  */
 function checkSecret(db: Database, crypto: Crypto): void {
   if (!db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) return;
-  const names = db.query("SELECT name_enc FROM users ORDER BY created_at DESC LIMIT 5").all() as { name_enc: string }[];
-  const opens = ({ name_enc }: { name_enc: string }) => {
+  const names = db.query("SELECT id, name_enc FROM users ORDER BY created_at DESC LIMIT 5").all() as { id: string; name_enc: string }[];
+  const opens = ({ id, name_enc }: { id: string; name_enc: string }) => {
     try {
-      crypto.decrypt(name_enc);
+      crypto.open("users.name_enc", id, name_enc);
       return true;
     } catch {
       return false;
@@ -21,7 +21,7 @@ function checkSecret(db: Database, crypto: Crypto): void {
   if (names.length && !names.some(opens)) throw new Error("APP_SECRET isn't the one this database was stored with: put the right one in .env (RUNBOOK §4)");
 }
 
-export function openDatabase(path: string, crypto: Crypto): Database {
+export function openDatabase(path: string, crypto: MigrationCrypto): Database {
   const db = new Database(path, { create: true, strict: true });
   db.run("PRAGMA journal_mode = WAL");
   // With WAL, NORMAL syncs the disk at checkpoints instead of on every commit: bun:sqlite is
@@ -42,7 +42,7 @@ export function openDatabase(path: string, crypto: Crypto): Database {
  * Runs the pending migrations, up to `to` (tests use it to build an old schema). `crypto` is
  * needed only when a function migration is among them.
  */
-export function migrate(db: Database, { to: target = MIGRATIONS.length, crypto }: { to?: number; crypto?: Crypto } = {}): void {
+export function migrate(db: Database, { to: target = MIGRATIONS.length, crypto }: { to?: number; crypto?: MigrationCrypto } = {}): void {
   const { user_version: current } = db.query("PRAGMA user_version").get() as { user_version: number };
   if (current >= target) return;
   const keyed = MIGRATIONS.slice(current, target).some((m) => typeof m === "function");

@@ -64,8 +64,8 @@ test("migration 54: breathalyzer readings keep every value, and aren't readable 
       `INSERT INTO calibration_observations (id, user_id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, body_enc, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 11, 12)`,
     );
-    insert.run(3, id, 100, 0.12, "mg_l", 2100, 0.252, "Salamerkki", "Salamalli", crypto.encrypt("huomio"), sealBody(crypto, body));
-    insert.run(7, id, 200, 0.4, "permille", null, 0.4, null, null, null, sealBody(crypto, body));
+    insert.run(3, id, 100, 0.12, "mg_l", 2100, 0.252, "Salamerkki", "Salamalli", crypto.encrypt("huomio"), crypto.encrypt(JSON.stringify(body)));
+    insert.run(7, id, 200, 0.4, "permille", null, 0.4, null, null, null, crypto.encrypt(JSON.stringify(body)));
     old.close();
 
     const db = openDatabase(path, crypto);

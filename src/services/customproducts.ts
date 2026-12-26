@@ -245,8 +245,8 @@ export class CustomProducts {
       .all() as { id: string; name_enc: string; full_name_enc: string | null; granted_at: number | null; products: number; last_added_at: number | null; reports: number }[];
     return rows.map((r) => ({
       accountId: r.id,
-      name: this.deps.crypto.decrypt(r.name_enc),
-      fullName: r.full_name_enc === null ? null : this.deps.crypto.decrypt(r.full_name_enc),
+      name: this.deps.crypto.open("users.name_enc", r.id, r.name_enc),
+      fullName: this.deps.crypto.open("users.full_name_enc", r.id, r.full_name_enc),
       products: r.products,
       openReports: r.reports,
       lastAddedAt: r.last_added_at,
@@ -296,15 +296,15 @@ export class CustomProducts {
     db.query(
       `INSERT INTO custom_product_reports (ean, reported_by, message_enc, created_at) VALUES (?, ?, ?, ?)
        ON CONFLICT (ean, reported_by) DO UPDATE SET message_enc = excluded.message_enc, created_at = excluded.created_at`,
-    ).run(product.ean, accountId, this.deps.crypto.encrypt(message), this.deps.now());
+    ).run(product.ean, accountId, this.deps.crypto.seal("custom_product_reports.message_enc", `${product.ean}:${accountId}`, message), this.deps.now());
     return { ok: true, created: !existing, product, message };
   }
 
   /** Products with open reports, the most recently reported first (for the admin page). */
   reported(): ReportedProduct[] {
     const rows = this.deps.db
-      .query("SELECT ean, message_enc, created_at FROM custom_product_reports ORDER BY created_at DESC")
-      .all() as { ean: string; message_enc: string; created_at: number }[];
+      .query("SELECT ean, reported_by, message_enc, created_at FROM custom_product_reports ORDER BY created_at DESC")
+      .all() as { ean: string; reported_by: string; message_enc: string; created_at: number }[];
     const byEan = new Map<string, ReportedProduct>();
     for (const r of rows) {
       let entry = byEan.get(r.ean);
@@ -314,7 +314,7 @@ export class CustomProducts {
         entry = { product, reports: [] };
         byEan.set(r.ean, entry);
       }
-      entry.reports.push({ message: this.deps.crypto.decrypt(r.message_enc), createdAt: r.created_at });
+      entry.reports.push({ message: this.deps.crypto.open("custom_product_reports.message_enc", `${r.ean}:${r.reported_by}`, r.message_enc), createdAt: r.created_at });
     }
     return [...byEan.values()];
   }

@@ -46,7 +46,7 @@ function history(evenings: number, readings: number, seed = 1) {
     for (let r = 0; r < readings; r += 1) {
       const at = Math.round(starts[r % starts.length]! + rnd() * 14 * HOUR_MS);
       const value = Math.round(rnd() * 1500) / 1000;
-      read.run(id, at, sealReading(w.crypto, { value: value, unit: "permille", breathRatio: null, permille: value, deviceMaker: null, deviceModel: null }), sealBody(w.crypto, { weight: 65 + (r % 10), height: 172, gender: "nainen" }));
+      read.run(id, at, sealReading(w.crypto, id, { value: value, unit: "permille", breathRatio: null, permille: value, deviceMaker: null, deviceModel: null }), sealBody(w.crypto, "calibration_observations.body_enc", id, { weight: 65 + (r % 10), height: 172, gender: "nainen" }));
     }
   })();
   return { ...w, id, starts, rnd };
@@ -145,8 +145,8 @@ describe("Calibrate", () => {
     // 450 newer readings with no drinks before them
     const insert = w.db.query("INSERT INTO calibration_observations (user_id, measured_at, reading_enc, body_enc, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)");
     const before = w.services.calibration.model(w.id);
-    const body = sealBody(w.crypto, { weight: 70, height: 172, gender: "nainen" });
-    const zero = sealReading(w.crypto, { value: 0, unit: "permille", breathRatio: null, permille: 0, deviceMaker: null, deviceModel: null });
+    const body = sealBody(w.crypto, "calibration_observations.body_enc", w.id, { weight: 70, height: 172, gender: "nainen" });
+    const zero = sealReading(w.crypto, w.id, { value: 0, unit: "permille", breathRatio: null, permille: 0, deviceMaker: null, deviceModel: null });
     for (let i = 0; i < 450; i += 1) insert.run(w.id, NOW + 30 * DAY_MS + i, zero, body);
     expect(before.samples).toBeGreaterThan(5);
     expect(w.services.calibration.model(w.id)).toEqual(before);

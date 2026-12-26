@@ -1,6 +1,7 @@
 // Calibrate: the algorithm registry, units, input checks, comparisons, statistics, the service,
 // the research opt-in and the API.
 
+import { modelHistory } from "../src/services/bacmodel.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { calculateEbac, type BodyProfile, type DrinkSample } from "../src/lib/alcomath.ts";
 import { ALGORITHMS, algorithmKey, BLAKKISVUOHI_V1, DEFAULT_ALGORITHM, drinksBefore, findAlgorithm } from "../src/lib/bac.ts";
@@ -289,8 +290,8 @@ describe("the service", () => {
     const insert = db.query(
       "INSERT INTO calibration_observations (user_id, measured_at, reading_enc, body_enc, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)",
     );
-    const body = sealBody(crypto, { weight: 80, height: 180, gender: "mies" });
-    const zero = sealReading(crypto, { value: 0, unit: "permille", breathRatio: null, permille: 0, deviceMaker: null, deviceModel: null });
+    const body = sealBody(crypto, "calibration_observations.body_enc", alice.id, { weight: 80, height: 180, gender: "mies" });
+    const zero = sealReading(crypto, alice.id, { value: 0, unit: "permille", breathRatio: null, permille: 0, deviceMaker: null, deviceModel: null });
     db.transaction(() => {
       for (let i = 0; i < MAX_OBSERVATIONS; i++) insert.run(alice.id, T0 - i, zero, body);
     })();
@@ -633,7 +634,7 @@ describe("the personal model, in the service", () => {
         w.services.calibration.add(accountId, BODY, { measuredAt: at, value: readingFor(truth, at), unit: "permille", deviceMaker: null, deviceModel: null, notes: null });
       }
     };
-    const history = (id: string) => w.db.query("SELECT from_at, dose_factor, elimination_rate, model_version FROM bac_model_history WHERE user_id = ? ORDER BY from_at").all(id);
+    const history = (id: string) => modelHistory(w.services.deps, id).map((m) => ({ from_at: m.from, dose_factor: m.params?.doseFactor ?? null, elimination_rate: m.params?.eliminationRate ?? null, model_version: m.version }));
     return { ...w, alice, bob, read, history, profile: (id: string) => w.services.accounts.get(id)! };
   }
 

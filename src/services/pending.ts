@@ -46,7 +46,7 @@ export class Pending {
       this.clear(userId);
       return null;
     }
-    return JSON.parse(this.deps.crypto.decrypt(row.state)) as PendingState;
+    return JSON.parse(this.deps.crypto.open("pending.state", userId, row.state)) as PendingState;
   }
 
   set(userId: string, state: PendingState) {
@@ -55,7 +55,7 @@ export class Pending {
         `INSERT INTO pending (user_id, state, updated_at) VALUES (?, ?, ?)
          ON CONFLICT (user_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
       )
-      .run(userId, this.deps.crypto.encrypt(JSON.stringify(state)), this.deps.now());
+      .run(userId, this.deps.crypto.seal("pending.state", userId, JSON.stringify(state)), this.deps.now());
   }
 
   clear(userId: string) {

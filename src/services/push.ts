@@ -41,9 +41,9 @@ export class PushSubscriptions {
         .run(
           hash,
           accountId,
-          this.deps.crypto.encrypt(sub.endpoint),
-          this.deps.crypto.encrypt(sub.p256dh),
-          this.deps.crypto.encrypt(sub.auth),
+          this.deps.crypto.seal("push_subscriptions.endpoint_enc", hash, sub.endpoint),
+          this.deps.crypto.seal("push_subscriptions.p256dh_enc", hash, sub.p256dh),
+          this.deps.crypto.seal("push_subscriptions.auth_enc", hash, sub.auth),
           now,
           now,
         );
@@ -65,9 +65,9 @@ export class PushSubscriptions {
       try {
         out.push({
           endpointHash: row.endpoint_hash,
-          endpoint: this.deps.crypto.decrypt(row.endpoint_enc),
-          p256dh: this.deps.crypto.decrypt(row.p256dh_enc),
-          auth: this.deps.crypto.decrypt(row.auth_enc),
+          endpoint: this.deps.crypto.open("push_subscriptions.endpoint_enc", row.endpoint_hash, row.endpoint_enc),
+          p256dh: this.deps.crypto.open("push_subscriptions.p256dh_enc", row.endpoint_hash, row.p256dh_enc),
+          auth: this.deps.crypto.open("push_subscriptions.auth_enc", row.endpoint_hash, row.auth_enc),
         });
       } catch {
         // Written under a different APP_SECRET; it can never be used or fixed, so ignore it.

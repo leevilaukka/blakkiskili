@@ -5,7 +5,8 @@
 import { isBacUnit, type BacUnit } from "../lib/calibration.ts";
 import type { Crypto } from "../lib/ids.ts";
 
-type Cipher = Pick<Crypto, "encrypt" | "decrypt">;
+type Cipher = Pick<Crypto, "seal" | "open">;
+const COLUMN = "calibration_observations.reading_enc";
 
 export interface Reading {
   /** As the device showed it, in `unit`. */
@@ -18,14 +19,16 @@ export interface Reading {
   deviceModel: string | null;
 }
 
-export function sealReading(crypto: Cipher, r: Reading): string {
-  return crypto.encrypt(
+export function sealReading(crypto: Cipher, accountId: string, r: Reading): string {
+  return crypto.seal(
+    COLUMN,
+    accountId,
     JSON.stringify({ value: r.value, unit: r.unit, breathRatio: r.breathRatio, permille: r.permille, deviceMaker: r.deviceMaker, deviceModel: r.deviceModel } satisfies Reading),
   );
 }
 
-export function openReading(crypto: Cipher, sealed: string): Reading {
-  const r = JSON.parse(crypto.decrypt(sealed)) as Partial<Reading> | null;
+export function openReading(crypto: Cipher, accountId: string, sealed: string): Reading {
+  const r = JSON.parse(crypto.open(COLUMN, accountId, sealed)) as Partial<Reading> | null;
   if (!r || typeof r.value !== "number" || typeof r.permille !== "number" || !isBacUnit(r.unit)) throw new Error("Malformed breathalyzer reading");
   return { value: r.value, unit: r.unit, breathRatio: r.breathRatio ?? null, permille: r.permille, deviceMaker: r.deviceMaker ?? null, deviceModel: r.deviceModel ?? null };
 }

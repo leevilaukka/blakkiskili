@@ -186,7 +186,9 @@ describe("push API", () => {
     const res = await call("POST", "/api/push/subscribe", { endpoint: ua.target.endpoint, keys: { p256dh: ua.target.p256dh, auth: ua.target.auth } });
     expect(res.status).toBe(200);
     expect(services.push.list(accountId)[0]!.endpoint).toBe(ua.target.endpoint);
-    expect(crypto.decrypt((services.deps.db.query("SELECT endpoint_enc FROM push_subscriptions").get() as { endpoint_enc: string }).endpoint_enc)).toBe(ua.target.endpoint);
+    const stored = services.deps.db.query("SELECT endpoint_hash, endpoint_enc FROM push_subscriptions").get() as { endpoint_hash: string; endpoint_enc: string };
+    expect(stored.endpoint_enc).not.toContain(ua.target.endpoint);
+    expect(crypto.open("push_subscriptions.endpoint_enc", stored.endpoint_hash, stored.endpoint_enc)).toBe(ua.target.endpoint);
 
     expect((await call("POST", "/api/push/unsubscribe", { endpoint: ua.target.endpoint })).status).toBe(200);
     expect(services.push.has(accountId)).toBe(false);

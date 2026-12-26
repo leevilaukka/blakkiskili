@@ -447,7 +447,7 @@ describe("Discord", () => {
     expect(row.id).toBe(w.services.identities.key({ platform: "discord", platformUserId: DISCORD_ID }));
     expect(row.platform).toBe("discord");
     expect(row.contact_enc).not.toBeNull();
-    expect(w.crypto.decrypt(row.contact_enc!)).toBe(DISCORD_ID);
+    expect(w.crypto.open("identities.contact_enc", row.id, row.contact_enc!)).toBe(DISCORD_ID);
     expect(row.id).not.toContain(DISCORD_ID);
 
     const again = w.browser();

@@ -154,15 +154,21 @@ export const cleanJamName = (raw: string): string | null => [...raw.replace(/[\p
 export const GROUP_LOGINS = `JOIN groups gk ON gk.id = m.group_id
          LEFT JOIN identities il ON il.account_id = u.id AND il.platform = gk.kind AND il.name_enc IS NOT NULL`;
 const groupName = (column: string) => `CASE WHEN il.id IS NOT NULL THEN il.${column} WHEN gk.kind = 'discord' OR (gk.kind = 'telegram' AND u.name_follows = 'discord') THEN NULL ELSE u.${column} END AS ${column}`;
-export const GROUP_NAMES = `${groupName("name_enc")}, ${groupName("full_name_enc")}, gk.kind AS group_kind`;
+export const GROUP_NAMES = `${groupName("name_enc")}, ${groupName("full_name_enc")}, gk.kind AS group_kind, il.id AS login_id, u.id AS account_id`;
 /** The name columns of a GROUP_NAMES row. */
 export interface GroupNameRow {
   name_enc: string | null;
+  full_name_enc: string | null;
   group_kind: GroupKind;
+  /** The login the names are of; null: they are the account's. */
+  login_id: string | null;
+  account_id: string;
 }
 /** The name of a GROUP_NAMES row: a neutral label when the login's own isn't known. */
 export const groupMemberName = (crypto: Crypto, r: GroupNameRow) =>
-  r.name_enc === null ? (r.group_kind === "telegram" ? S.site.telegram_user : S.site.discord_user) : crypto.decrypt(r.name_enc);
+  r.name_enc === null ? (r.group_kind === "telegram" ? S.site.telegram_user : S.site.discord_user) : r.login_id !== null ? crypto.open("identities.name_enc", r.login_id, r.name_enc) : crypto.open("users.name_enc", r.account_id, r.name_enc);
+const groupMemberFullName = (crypto: Crypto, r: GroupNameRow) =>
+  r.login_id !== null ? crypto.open("identities.full_name_enc", r.login_id, r.full_name_enc) : crypto.open("users.full_name_enc", r.account_id, r.full_name_enc);
 
 export class Groups {
   constructor(
@@ -178,8 +184,8 @@ export class Groups {
       .run(groupId, this.deps.now());
   }
 
-  private encryptName(name: string) {
-    return this.deps.crypto.encrypt(name);
+  private sealName(groupId: string, name: string) {
+    return this.deps.crypto.seal("groups.name_enc", groupId, name);
   }
 
   // ---------- Telegram chats (the bot) ----------
@@ -205,8 +211,8 @@ export class Groups {
     const { db, crypto } = this.deps;
     const groupId = crypto.groupKey(chatId);
     const row = db.query("SELECT name_enc FROM groups WHERE id = ? AND kind = 'telegram'").get(groupId) as { name_enc: string | null } | null;
-    if (!row || (row.name_enc !== null && crypto.decrypt(row.name_enc) === name)) return;
-    db.query("UPDATE groups SET name_enc = ? WHERE id = ?").run(this.encryptName(name), groupId);
+    if (!row || (crypto.open("groups.name_enc", groupId, row.name_enc) === name)) return;
+    db.query("UPDATE groups SET name_enc = ? WHERE id = ?").run(this.sealName(groupId, name), groupId);
     this.bus.emit({ groupId });
   }
 
@@ -215,16 +221,17 @@ export class Groups {
    * group's photo for event screens. Does nothing for chats no Kili user has joined.
    */
   rememberChat(chatId: number) {
+    const groupId = this.deps.crypto.groupKey(chatId);
     this.deps.db
       .query("UPDATE groups SET chat_enc = ? WHERE id = ? AND kind = 'telegram' AND chat_enc IS NULL")
-      .run(this.deps.crypto.encrypt(String(chatId)), this.deps.crypto.groupKey(chatId));
+      .run(this.deps.crypto.seal("groups.chat_enc", groupId, String(chatId)), groupId);
   }
 
   /** The Telegram chat id of a group, when recorded (see rememberChat): for its photo and admins, and the yearly post. */
   telegramChatId(groupId: string): number | null {
     const row = this.deps.db.query("SELECT chat_enc FROM groups WHERE id = ? AND kind = 'telegram'").get(groupId) as { chat_enc: string | null } | null;
     if (!row?.chat_enc) return null;
-    const id = Number(this.deps.crypto.decrypt(row.chat_enc));
+    const id = Number(this.deps.crypto.open("groups.chat_enc", groupId, row.chat_enc));
     return Number.isSafeInteger(id) ? id : null;
   }
 
@@ -264,7 +271,7 @@ export class Groups {
   private info(row: { id: string; name_enc: string | null; kind: GroupKind; created_at: number; members: number }): GroupInfo {
     return {
       id: row.id,
-      name: row.name_enc === null ? null : this.deps.crypto.decrypt(row.name_enc),
+      name: this.deps.crypto.open("groups.name_enc", row.id, row.name_enc),
       kind: row.kind,
       createdAt: row.created_at,
       memberCount: row.members,
@@ -372,7 +379,7 @@ export class Groups {
     this.deps.db.transaction(() => {
       this.deps.db
         .query("INSERT INTO groups (id, created_at, name_enc, kind, owner_id) VALUES (?, ?, ?, 'web', ?)")
-        .run(id, now, this.encryptName(clean), ownerId);
+        .run(id, now, this.sealName(id, clean), ownerId);
       this.deps.db.query("INSERT INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)").run(ownerId, id, now);
     })();
     this.bus.emit({ accountId: ownerId, groupId: id });
@@ -382,7 +389,7 @@ export class Groups {
   rename(groupId: string, name: string): boolean {
     const clean = cleanGroupName(name);
     if (!clean) return false;
-    const changed = this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'web'").run(this.encryptName(clean), groupId).changes > 0;
+    const changed = this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'web'").run(this.sealName(groupId, clean), groupId).changes > 0;
     if (changed) this.bus.emit({ groupId });
     return changed;
   }
@@ -393,7 +400,7 @@ export class Groups {
       | { note_enc: string | null; note_on_screen: number; event_from: number | null; event_to: number | null; event_on_invites: number }
       | null;
     return {
-      note: r?.note_enc ? { text: this.deps.crypto.decrypt(r.note_enc), onScreen: r.note_on_screen === 1 } : null,
+      note: r?.note_enc ? { text: this.deps.crypto.open("groups.note_enc", groupId, r.note_enc), onScreen: r.note_on_screen === 1 } : null,
       event: this.eventsOn && r && r.event_from !== null && r.event_to !== null ? { from: r.event_from, to: r.event_to, onInvites: r.event_on_invites === 1 } : null,
     };
   }
@@ -404,7 +411,7 @@ export class Groups {
     if (clean === null) return false;
     this.deps.db
       .query("UPDATE groups SET note_enc = ?, note_on_screen = ? WHERE id = ? AND kind = 'web'")
-      .run(clean ? this.deps.crypto.encrypt(clean) : null, clean && onScreen ? 1 : 0, groupId);
+      .run(this.deps.crypto.seal("groups.note_enc", groupId, clean || null), clean && onScreen ? 1 : 0, groupId);
     this.bus.emit({ groupId });
     return true;
   }
@@ -466,18 +473,15 @@ export class Groups {
          WHERE m.group_id = ?
          ORDER BY u.id, d.created_at, d.id`,
       )
-      .all(now - windowMs, groupId) as {
+      .all(now - windowMs, groupId) as (GroupNameRow & {
       id: string;
-      name_enc: string | null;
-      group_kind: GroupKind;
-      full_name_enc: string | null;
       chart_name: ChartName;
       body_enc: string;
       joined_at: number;
       on_screen: ScreenPresence;
       alcohol_mg: number | null;
       created_at: number | null;
-    }[];
+    })[];
 
     const byUser = new Map<string, Member>();
     for (const r of rows) {
@@ -486,9 +490,9 @@ export class Groups {
         entry = {
           userId: r.id,
           name: groupMemberName(this.deps.crypto, r),
-          fullName: r.full_name_enc === null ? null : this.deps.crypto.decrypt(r.full_name_enc),
+          fullName: groupMemberFullName(this.deps.crypto, r),
           chartName: r.chart_name,
-          body: openBody(this.deps.crypto, r.body_enc),
+          body: openBody(this.deps.crypto, "users.body_enc", r.id, r.body_enc),
           drinks: [],
           joinedAt: r.joined_at,
           screen: r.on_screen,
@@ -498,7 +502,7 @@ export class Groups {
       if (r.alcohol_mg !== null && r.created_at !== null) entry.drinks.push({ alcoholMg: r.alcohol_mg, createdAt: r.created_at });
     }
     // Own models, for those who have one (each moment of the history uses what was in force then).
-    for (const [userId, history] of modelHistories(this.deps.db, [...byUser.keys()])) {
+    for (const [userId, history] of modelHistories(this.deps, [...byUser.keys()])) {
       byUser.get(userId)!.body.model = history.map(({ from, params }) => ({ from, params }));
     }
     return [...byUser.values()];
@@ -573,9 +577,9 @@ export class Groups {
     const joined = this.deps.db.transaction(() => {
       this.deps.db
         .query("INSERT OR IGNORE INTO groups (id, created_at, kind, guild_enc) VALUES (?, ?, 'discord', ?)")
-        .run(groupId, now, this.deps.crypto.encrypt(guildId));
+        .run(groupId, now, this.deps.crypto.seal("groups.guild_enc", groupId, guildId));
       const clean = cleanGroupName(name, true);
-      if (clean) this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'discord'").run(this.encryptName(clean), groupId);
+      if (clean) this.deps.db.query("UPDATE groups SET name_enc = ? WHERE id = ? AND kind = 'discord'").run(this.sealName(groupId, clean), groupId);
       return this.deps.db.query("INSERT OR IGNORE INTO group_members (user_id, group_id, joined_at) VALUES (?, ?, ?)").run(accountId, groupId, now).changes > 0;
     })();
     this.bus.emit({ accountId, groupId });
@@ -585,7 +589,7 @@ export class Groups {
   /** The Discord server id of a server's group; only for fetching its icon. */
   discordGuildId(groupId: string): string | null {
     const row = this.deps.db.query("SELECT guild_enc FROM groups WHERE id = ? AND kind = 'discord'").get(groupId) as { guild_enc: string | null } | null;
-    return row?.guild_enc ? this.deps.crypto.decrypt(row.guild_enc) : null;
+    return row ? this.deps.crypto.open("groups.guild_enc", groupId, row.guild_enc) : null;
   }
 
   /** The group's members' accounts. */
@@ -608,7 +612,7 @@ export class Groups {
       const expiresAt = jamEnd(now, durationMs);
       this.deps.db
         .query("INSERT INTO group_jams (code_hash, group_id, code_enc, name_enc, started_by, started_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(hash, groupId, this.deps.crypto.encrypt(code), name === null ? null : this.deps.crypto.encrypt(name), startedBy, now, expiresAt);
+        .run(hash, groupId, this.deps.crypto.seal("group_jams.code_enc", hash, code), this.deps.crypto.seal("group_jams.name_enc", hash, name), startedBy, now, expiresAt);
       return { ref: hash.slice(0, JAM_REF_LENGTH), groupId, code, name, startedBy, startedAt: now, expiresAt, joins: 0 };
     })();
   }
@@ -624,8 +628,8 @@ export class Groups {
     return rows.map((r) => ({
       ref: r.code_hash.slice(0, JAM_REF_LENGTH),
       groupId,
-      code: this.deps.crypto.decrypt(r.code_enc),
-      name: r.name_enc === null ? null : this.deps.crypto.decrypt(r.name_enc),
+      code: this.deps.crypto.open("group_jams.code_enc", r.code_hash, r.code_enc),
+      name: this.deps.crypto.open("group_jams.name_enc", r.code_hash, r.name_enc),
       startedBy: r.started_by,
       startedAt: r.started_at,
       expiresAt: r.expires_at,
@@ -648,7 +652,7 @@ export class Groups {
     this.deps.db.transaction(() => {
       const { db, crypto } = this.deps;
       if (durationMs !== undefined) db.query("UPDATE group_jams SET expires_at = ? WHERE code_hash = ?").run(jamEnd(this.deps.now(), durationMs), hash);
-      if (name !== undefined) db.query("UPDATE group_jams SET name_enc = ? WHERE code_hash = ?").run(name === null ? null : crypto.encrypt(name), hash);
+      if (name !== undefined) db.query("UPDATE group_jams SET name_enc = ? WHERE code_hash = ?").run(crypto.seal("group_jams.name_enc", hash, name), hash);
       if (startedBy !== undefined) db.query("UPDATE group_jams SET started_by = ? WHERE code_hash = ?").run(startedBy, hash);
     })();
     return true;
@@ -667,7 +671,7 @@ export class Groups {
     const row = this.deps.db
       .query("SELECT code_enc FROM group_jams WHERE code_hash = ? AND (expires_at IS NULL OR expires_at > ?)")
       .get(hash, this.deps.now()) as { code_enc: string } | null;
-    return row ? this.deps.crypto.decrypt(row.code_enc) : null;
+    return row ? this.deps.crypto.open("group_jams.code_enc", hash, row.code_enc) : null;
   }
 
   /** Ends one jam of the group by its ref. */

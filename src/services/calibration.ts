@@ -64,6 +64,7 @@ export interface Observation extends Reading {
 
 interface Row {
   id: number;
+  user_id: string;
   measured_at: number;
   /** What the breathalyzer showed, encrypted (src/db/reading.ts). */
   reading_enc: string;
@@ -117,18 +118,18 @@ export class Calibration {
   private toObservation = (r: Row): Observation => ({
     id: r.id,
     measuredAt: r.measured_at,
-    ...openReading(this.deps.crypto, r.reading_enc),
-    notes: r.notes_enc === null ? null : this.deps.crypto.decrypt(r.notes_enc),
-    body: openBody(this.deps.crypto, r.body_enc),
+    ...openReading(this.deps.crypto, r.user_id, r.reading_enc),
+    notes: this.deps.crypto.open("calibration_observations.notes_enc", r.user_id, r.notes_enc),
+    body: openBody(this.deps.crypto, "calibration_observations.body_enc", r.user_id, r.body_enc),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   });
 
   /** The reading as stored, with it in ‰ and the ratio it was converted with (mg/l only). */
-  private sealed(input: ObservationInput): string {
+  private sealed(userId: string, input: ObservationInput): string {
     const breathRatio = input.unit === "mg_l" ? BREATH_RATIO : null;
     const permille = Math.round(toPermille(input.value, input.unit, breathRatio ?? undefined) * 1000) / 1000;
-    return sealReading(this.deps.crypto, { ...input, breathRatio, permille });
+    return sealReading(this.deps.crypto, userId, { ...input, breathRatio, permille });
   }
 
   count(userId: string): number {
@@ -163,9 +164,9 @@ export class Calibration {
         .get(
           userId,
           input.measuredAt,
-          this.sealed(input),
-          input.notes === null ? null : this.deps.crypto.encrypt(input.notes),
-          sealBody(this.deps.crypto, body),
+          this.sealed(userId, input),
+          this.deps.crypto.seal("calibration_observations.notes_enc", userId, input.notes),
+          sealBody(this.deps.crypto, "calibration_observations.body_enc", userId, body),
           now,
           now,
         ) as Row;
@@ -185,8 +186,8 @@ export class Calibration {
       )
       .get(
         input.measuredAt,
-        this.sealed(input),
-        input.notes === null ? null : this.deps.crypto.encrypt(input.notes),
+        this.sealed(userId, input),
+        this.deps.crypto.seal("calibration_observations.notes_enc", userId, input.notes),
         this.deps.now(),
         userId,
         id,
@@ -289,7 +290,7 @@ export class Calibration {
 
   /** The segment in force now (the last one), if the account has any. */
   private current(userId: string) {
-    return modelHistory(this.deps.db, userId).at(-1) ?? null;
+    return modelHistory(this.deps, userId).at(-1) ?? null;
   }
 
   /**
@@ -312,7 +313,7 @@ export class Calibration {
     }
     const now = current?.params ?? null;
     if (params === null ? now === null : now !== null && now.doseFactor === params.doseFactor && now.eliminationRate === params.eliminationRate) return false;
-    startSegment(this.deps.db, userId, this.deps.now(), params, PERSONAL_MODEL.version);
+    startSegment(this.deps, userId, this.deps.now(), params, PERSONAL_MODEL.version);
     return true;
   }
 

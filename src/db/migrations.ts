@@ -1,8 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { BodyProfile } from "../lib/alcomath.ts";
-import type { Crypto } from "../lib/ids.ts";
-import { sealBody } from "./body.ts";
-import { sealReading, type Reading } from "./reading.ts";
+import type { MigrationCrypto } from "../lib/ids.ts";
+import type { Reading } from "./reading.ts";
 
 /**
  * A migration is SQL, or a function for the rare one that needs the app's keys (it encrypts
@@ -10,7 +9,7 @@ import { sealReading, type Reading } from "./reading.ts";
  * the same foreign key check as SQL ones, and the file is vacuumed afterwards, so the plaintext
  * it replaced doesn't linger in free pages.
  */
-type Migration = string | ((db: Database, crypto: Crypto) => void);
+type Migration = string | ((db: Database, crypto: MigrationCrypto) => void);
 
 // Append-only list of migrations. PRAGMA user_version tracks how many have run.
 export const MIGRATIONS: Migration[] = [
@@ -799,6 +798,11 @@ export const MIGRATIONS: Migration[] = [
   -- No session outlives 90 days from its sign-in (SESSION_MAX_MS) from now on.
   UPDATE web_sessions SET expires_at = min(expires_at, created_at + 7776000000);
   `,
+  /* 56: a place for the personal model's parameters encrypted */ `
+  -- Sealed (src/lib/sealed.ts) dose factor, elimination rate and model version as JSON. When it is
+  -- set, the three columns are NULL and this counts. Read already; written with format 1.
+  ALTER TABLE bac_model_history ADD COLUMN params_enc TEXT;
+  `,
 ];
 
 /**
@@ -806,7 +810,7 @@ export const MIGRATIONS: Migration[] = [
  * now keeps its own names (Telegram's too), and users.name_follows says which login the account's
  * name is kept in step with; NULL is a name typed on the website, which no login changes.
  */
-function splitNames(db: Database, crypto: Crypto): void {
+function splitNames(db: Database, crypto: MigrationCrypto): void {
   db.run("ALTER TABLE users ADD COLUMN name_follows TEXT CHECK (name_follows IN ('telegram', 'discord'))");
   type Login = { id: string; account_id: string; platform: string; name_enc: string | null; full_name_enc: string | null };
   const logins = new Map<string, Login[]>();
@@ -842,7 +846,7 @@ function splitNames(db: Database, crypto: Crypto): void {
  * keyed. As a function migration it also has the file rewritten, which clears what rows deleted
  * before openDatabase() turned secure_delete on had left in it.
  */
-function sealTexts(db: Database, crypto: Crypto): void {
+function sealTexts(db: Database, crypto: MigrationCrypto): void {
   db.run("ALTER TABLE mixes RENAME COLUMN name TO name_enc");
   db.run("ALTER TABLE mixes RENAME COLUMN parts TO parts_enc");
   const setMix = db.query("UPDATE mixes SET name_enc = ?, parts_enc = ? WHERE id = ?");
@@ -866,7 +870,7 @@ function sealTexts(db: Database, crypto: Crypto): void {
  * Migration 54: what the breathalyzer showed and the device become one AES-GCM value
  * (src/db/reading.ts). The columns' NOT NULLs can't be altered, so the table is rebuilt.
  */
-function sealReadings(db: Database, crypto: Crypto): void {
+function sealReadings(db: Database, crypto: MigrationCrypto): void {
   db.run(`
     CREATE TABLE calibration_observations_new (
       id          INTEGER PRIMARY KEY,
@@ -884,17 +888,17 @@ function sealReadings(db: Database, crypto: Crypto): void {
   const rows = db
     .query("SELECT id, value, unit, breath_ratio AS breathRatio, permille, device_maker AS deviceMaker, device_model AS deviceModel FROM calibration_observations ORDER BY id")
     .all() as (Reading & { id: number })[];
-  for (const r of rows) insert.run(sealReading(crypto, r), r.id);
+  for (const r of rows) insert.run(crypto.encrypt(JSON.stringify({ value: r.value, unit: r.unit, breathRatio: r.breathRatio, permille: r.permille, deviceMaker: r.deviceMaker, deviceModel: r.deviceModel })), r.id);
   db.run("DROP TABLE calibration_observations");
   db.run("ALTER TABLE calibration_observations_new RENAME TO calibration_observations");
   db.run("CREATE INDEX calibration_observations_user ON calibration_observations (user_id, measured_at)");
 }
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */
-function sealAll(db: Database, crypto: Crypto, table: string, key: string): void {
+function sealAll(db: Database, crypto: MigrationCrypto, table: string, key: string): void {
   const set = db.query(`UPDATE ${table}_new SET body_enc = ? WHERE ${key} = ?`);
   const rows = db.query(`SELECT ${key} AS k, weight, height, gender FROM ${table}`).all() as (BodyProfile & { k: string | number })[];
-  for (const r of rows) set.run(sealBody(crypto, r), r.k);
+  for (const r of rows) set.run(crypto.encrypt(JSON.stringify({ weight: r.weight, height: r.height, gender: r.gender })), r.k);
   const left = db.query(`SELECT count(*) AS n FROM ${table}_new WHERE body_enc = ''`).get() as { n: number };
   if (left.n > 0) throw new Error(`Migration 33: ${left.n} row(s) of ${table} without body data`);
 }

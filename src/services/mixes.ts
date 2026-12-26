@@ -18,10 +18,10 @@ interface MixRow {
   kcal: number | null;
 }
 
-function toMix(crypto: Crypto, r: MixRow): Mix | null {
-  const parts = parseParts(crypto.decrypt(r.parts_enc));
+function toMix(crypto: Crypto, userId: string, r: MixRow): Mix | null {
+  const parts = parseParts(crypto.open("mixes.parts_enc", userId, r.parts_enc));
   if (!parts) return null;
-  return { id: r.id, name: crypto.decrypt(r.name_enc), parts, alcoholMg: r.alcohol_mg, kcal: r.kcal, cl: mixTotals(parts).cl };
+  return { id: r.id, name: crypto.open("mixes.name_enc", userId, r.name_enc), parts, alcoholMg: r.alcohol_mg, kcal: r.kcal, cl: mixTotals(parts).cl };
 }
 
 export type SaveMixResult = { result: "saved"; mix: Mix } | { result: "full" } | { result: "not_found" };
@@ -33,19 +33,19 @@ export class Mixes {
 
   list(userId: string): Mix[] {
     const rows = this.deps.db.query("SELECT id, name_enc, parts_enc, alcohol_mg, kcal FROM mixes WHERE user_id = ? ORDER BY created_at, id").all(userId) as MixRow[];
-    return rows.map((r) => toMix(this.deps.crypto, r)).filter((m): m is Mix => m !== null);
+    return rows.map((r) => toMix(this.deps.crypto, userId, r)).filter((m): m is Mix => m !== null);
   }
 
   get(userId: string, id: number): Mix | null {
     const row = this.deps.db.query("SELECT id, name_enc, parts_enc, alcohol_mg, kcal FROM mixes WHERE user_id = ? AND id = ?").get(userId, id) as MixRow | null;
-    return row ? toMix(this.deps.crypto, row) : null;
+    return row ? toMix(this.deps.crypto, userId, row) : null;
   }
 
   /** A new mix (`id` undefined) or a change to one; the recipe must have passed checkMix. */
   save(userId: string, recipe: MixRecipe, id?: number): SaveMixResult {
     const t = mixTotals(recipe.parts);
-    const name = this.deps.crypto.encrypt(recipe.name);
-    const parts = this.deps.crypto.encrypt(JSON.stringify(recipe.parts satisfies MixPart[]));
+    const name = this.deps.crypto.seal("mixes.name_enc", userId, recipe.name);
+    const parts = this.deps.crypto.seal("mixes.parts_enc", userId, JSON.stringify(recipe.parts satisfies MixPart[]));
     const now = this.deps.now();
     return this.deps.db.transaction((): SaveMixResult => {
       let mixId = id;

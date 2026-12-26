@@ -8,6 +8,7 @@ import { calculateEbac, type BodyProfile } from "../src/lib/alcomath.ts";
 import { DEFAULT_PARAMS, drinksBefore, estimateFor, estimateWith, PERSONAL_MODEL, type PersonalParams } from "../src/lib/bac.ts";
 import { BURN_RANGE, DOSE_RANGE, fitPersonalModel, type FitSample } from "../src/lib/calibration.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
+import { modelHistory } from "../src/services/bacmodel.ts";
 import { setup, tg } from "./helpers.ts";
 
 const T0 = Date.parse("2026-11-06T18:00:00Z");
@@ -33,7 +34,7 @@ function world() {
       return calibration.add(id, accounts.get(id)!, { measuredAt, value: readingOf(truth, measuredAt), unit: "permille", deviceMaker: null, deviceModel: null, notes: null }) as { id: number; measuredAt: number };
     });
   const profile = () => accounts.get(id)!;
-  const segments = () => w.db.query("SELECT from_at, dose_factor, elimination_rate, model_version FROM bac_model_history WHERE user_id = ? ORDER BY from_at").all(id) as { from_at: number; dose_factor: number | null; model_version: string | null }[];
+  const segments = () => modelHistory(w.services.deps, id).map((m) => ({ from_at: m.from, dose_factor: m.params?.doseFactor ?? null, elimination_rate: m.params?.eliminationRate ?? null, model_version: m.version }));
   /** The account's estimates every half hour up to `until`, as the charts and past nights work them out. */
   const past = (until: number) => {
     const body = profile();

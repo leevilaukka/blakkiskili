@@ -31,9 +31,9 @@ describe("inactivity", () => {
   test("stores the Telegram id encrypted, and touch() keeps the account alive", () => {
     const { crypto, services, db, clock } = setup();
     const uid = services.accounts.register(tg(555), profile).profile.id;
-    const row = db.query("SELECT contact_enc FROM identities").get() as { contact_enc: string };
+    const row = db.query("SELECT id, contact_enc FROM identities").get() as { id: string; contact_enc: string };
     expect(row.contact_enc).not.toContain("555");
-    expect(crypto.decrypt(row.contact_enc)).toBe("555");
+    expect(crypto.open("identities.contact_enc", row.id, row.contact_enc)).toBe("555");
 
     clock.now += 701 * DAY_MS;
     expect(services.inactivity.dueForWarning(policy)).toEqual([

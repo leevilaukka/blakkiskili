@@ -108,17 +108,17 @@ export class Accounts {
   private toProfile(row: UserRow): Profile {
     return {
       id: row.id,
-      name: this.deps.crypto.decrypt(row.name_enc),
-      fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
+      name: this.deps.crypto.open("users.name_enc", row.id, row.name_enc),
+      fullName: this.deps.crypto.open("users.full_name_enc", row.id, row.full_name_enc),
       nameFollows: row.name_follows,
       chartName: row.chart_name,
-      ...openBody(this.deps.crypto, row.body_enc),
+      ...openBody(this.deps.crypto, "users.body_enc", row.id, row.body_enc),
       acceptedTerms: row.accepted_terms_at !== null,
       createdAt: row.created_at,
       announcementsSeenAt: row.announcements_seen_at,
       announcementMessages: row.announcement_messages === 1,
       bacModel: row.bac_model,
-      model: modelHistory(this.deps.db, row.id).map(({ from, params }) => ({ from, params })),
+      model: modelHistory(this.deps, row.id).map(({ from, params }) => ({ from, params })),
       locale: row.locale,
     };
   }
@@ -165,9 +165,9 @@ export class Accounts {
   upsert(userId: string, p: NewProfile): { created: boolean; profile: Profile } {
     const now = this.deps.now();
     const existing = this.get(userId);
-    const nameEnc = this.deps.crypto.encrypt(p.name);
-    const fullNameEnc = p.fullName ? this.deps.crypto.encrypt(p.fullName) : null;
-    const bodyEnc = sealBody(this.deps.crypto, p);
+    const nameEnc = this.deps.crypto.seal("users.name_enc", userId, p.name);
+    const fullNameEnc = this.deps.crypto.seal("users.full_name_enc", userId, p.fullName || null);
+    const bodyEnc = sealBody(this.deps.crypto, "users.body_enc", userId, p);
     if (existing) {
       this.deps.db
         .query(
@@ -221,8 +221,8 @@ export class Accounts {
   private updateBody(userId: string, change: Partial<BodyProfile>) {
     const row = this.deps.db.query("SELECT body_enc FROM users WHERE id = ?").get(userId) as { body_enc: string } | null;
     if (!row) return;
-    const body = { ...openBody(this.deps.crypto, row.body_enc), ...change };
-    this.deps.db.query("UPDATE users SET body_enc = ? WHERE id = ?").run(sealBody(this.deps.crypto, body), userId);
+    const body = { ...openBody(this.deps.crypto, "users.body_enc", userId, row.body_enc), ...change };
+    this.deps.db.query("UPDATE users SET body_enc = ? WHERE id = ?").run(sealBody(this.deps.crypto, "users.body_enc", userId, body), userId);
     this.bus.emit({ accountId: userId });
   }
 
@@ -249,10 +249,10 @@ export class Accounts {
 
   /** A name of the account's own: it follows no login any more. `fullName`: undefined keeps the stored one, null removes it (a name typed on the site is the only one). */
   updateName(userId: string, name: string, fullName?: string | null) {
-    const enc = (s: string) => this.deps.crypto.encrypt(s);
+    const { crypto } = this.deps;
     this.deps.db
       .query("UPDATE users SET name_enc = ?1, name_follows = NULL, full_name_enc = CASE WHEN ?2 THEN NULL ELSE coalesce(?3, full_name_enc) END WHERE id = ?4")
-      .run(enc(name), fullName === null ? 1 : 0, fullName ? enc(fullName) : null, userId);
+      .run(crypto.seal("users.name_enc", userId, name), fullName === null ? 1 : 0, crypto.seal("users.full_name_enc", userId, fullName || null), userId);
     this.bus.emit({ accountId: userId });
   }
 
@@ -382,9 +382,9 @@ export class Accounts {
               csv: toCsv(
                 ["measured", "value", "unit", "breath_ratio", "permille", "device_maker", "device_model", "notes", "weight", "height", "gender"],
                 measurements.map((m) => {
-                  const r = openReading(this.deps.crypto, m.reading_enc);
+                  const r = openReading(this.deps.crypto, userId, m.reading_enc);
                   return {
-                    ...openBody(this.deps.crypto, m.body_enc),
+                    ...openBody(this.deps.crypto, "calibration_observations.body_enc", userId, m.body_enc),
                     measured: new Date(m.measured_at),
                     value: r.value,
                     unit: r.unit,
@@ -392,7 +392,7 @@ export class Accounts {
                     permille: r.permille,
                     device_maker: r.deviceMaker,
                     device_model: r.deviceModel,
-                    notes: m.notes_enc === null ? null : this.deps.crypto.decrypt(m.notes_enc),
+                    notes: this.deps.crypto.open("calibration_observations.notes_enc", userId, m.notes_enc),
                   };
                 }),
               ),
@@ -406,7 +406,7 @@ export class Accounts {
               filename: "product_reports.csv",
               csv: toCsv(
                 ["ean", "message", "created"],
-                reports.map((r) => ({ ean: r.ean, message: this.deps.crypto.decrypt(r.message_enc), created: new Date(r.created_at) })),
+                reports.map((r) => ({ ean: r.ean, message: this.deps.crypto.open("custom_product_reports.message_enc", `${r.ean}:${userId}`, r.message_enc), created: new Date(r.created_at) })),
               ),
             },
           ]
@@ -514,8 +514,8 @@ export class Accounts {
         .all(userId) as { id: number; name_enc: string; parts_enc: string; alcohol_mg: number; kcal: number | null; created_at: number; updated_at: number }[]
     ).map((m) => ({
       id: m.id,
-      name: this.deps.crypto.decrypt(m.name_enc),
-      parts: JSON.parse(this.deps.crypto.decrypt(m.parts_enc)) as unknown,
+      name: this.deps.crypto.open("mixes.name_enc", userId, m.name_enc),
+      parts: JSON.parse(this.deps.crypto.open("mixes.parts_enc", userId, m.parts_enc)) as unknown,
       alcoholMg: m.alcohol_mg,
       kcal: m.kcal,
       createdAt: iso(m.created_at),
@@ -527,7 +527,7 @@ export class Accounts {
       this.deps.db
         .query("SELECT night, rating_enc, created_at, updated_at FROM hangovers WHERE user_id = ? ORDER BY night")
         .all(userId) as { night: string; rating_enc: string; created_at: number; updated_at: number }[]
-    ).map((h) => ({ night: h.night, rating: Number(this.deps.crypto.decrypt(h.rating_enc)), createdAt: iso(h.created_at), updatedAt: iso(h.updated_at) }));
+    ).map((h) => ({ night: h.night, rating: Number(this.deps.crypto.open("hangovers.rating_enc", `${userId}:${h.night}`, h.rating_enc)), createdAt: iso(h.created_at), updatedAt: iso(h.updated_at) }));
 
     const memberships = (
       this.deps.db
@@ -554,14 +554,14 @@ export class Accounts {
       let telegramChatId: number | null = null;
       if (g.chat_enc) {
         try {
-          const value = Number(this.deps.crypto.decrypt(g.chat_enc));
+          const value = Number(this.deps.crypto.open("groups.chat_enc", g.id, g.chat_enc));
           if (Number.isSafeInteger(value)) telegramChatId = value;
         } catch {}
       }
       return {
         groupId: g.id,
         kind: g.kind,
-        name: g.name_enc === null ? null : this.deps.crypto.decrypt(g.name_enc),
+        name: this.deps.crypto.open("groups.name_enc", g.id, g.name_enc),
         groupCreatedAt: iso(g.created_at),
         joinedAt: iso(g.joined_at),
         onScreen: g.on_screen,
@@ -569,7 +569,7 @@ export class Accounts {
         owned: g.owner_id === userId,
         ...(g.kind === "web" ? { role: g.role } : {}),
         telegramChatId,
-        discordServerId: g.guild_enc ? this.deps.crypto.decrypt(g.guild_enc) : null,
+        discordServerId: this.deps.crypto.open("groups.guild_enc", g.id, g.guild_enc),
       };
     });
 
@@ -590,7 +590,7 @@ export class Accounts {
     ).map((p) => {
       let state: unknown = null;
       try {
-        state = JSON.parse(this.deps.crypto.decrypt(p.state));
+        state = JSON.parse(this.deps.crypto.open("pending.state", p.user_id, p.state));
       } catch {
         // Undecryptable: that it exists still shows.
       }
@@ -636,12 +636,12 @@ export class Accounts {
     // capabilities: anyone holding them could send this browser notifications).
     const pushSubscriptions = (
       this.deps.db
-        .query("SELECT endpoint_enc, created_at, last_seen_at FROM push_subscriptions WHERE account_id = ? ORDER BY created_at")
-        .all(userId) as { endpoint_enc: string; created_at: number; last_seen_at: number }[]
+        .query("SELECT endpoint_hash, endpoint_enc, created_at, last_seen_at FROM push_subscriptions WHERE account_id = ? ORDER BY created_at")
+        .all(userId) as { endpoint_hash: string; endpoint_enc: string; created_at: number; last_seen_at: number }[]
     ).map((p) => {
       let pushService: string | null = null;
       try {
-        pushService = new URL(this.deps.crypto.decrypt(p.endpoint_enc)).host;
+        pushService = new URL(this.deps.crypto.open("push_subscriptions.endpoint_enc", p.endpoint_hash, p.endpoint_enc)).host;
       } catch {
         // An undecryptable or malformed row still shows that it exists.
       }
@@ -696,7 +696,7 @@ export class Accounts {
       this.deps.db
         .query("SELECT ean, message_enc, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
         .all(userId) as { ean: string; message_enc: string; created_at: number }[]
-    ).map((r) => ({ ean: r.ean, message: this.deps.crypto.decrypt(r.message_enc), createdAt: iso(r.created_at) }));
+    ).map((r) => ({ ean: r.ean, message: this.deps.crypto.open("custom_product_reports.message_enc", `${r.ean}:${userId}`, r.message_enc), createdAt: iso(r.created_at) }));
 
     const screens = (
       this.deps.db
@@ -716,11 +716,11 @@ export class Accounts {
 
     const jams = (
       this.deps.db
-        .query("SELECT group_id, name_enc, started_at, expires_at, joins FROM group_jams WHERE started_by = ? ORDER BY started_at")
-        .all(userId) as { group_id: string; name_enc: string | null; started_at: number; expires_at: number | null; joins: number }[]
+        .query("SELECT code_hash, group_id, name_enc, started_at, expires_at, joins FROM group_jams WHERE started_by = ? ORDER BY started_at")
+        .all(userId) as { code_hash: string; group_id: string; name_enc: string | null; started_at: number; expires_at: number | null; joins: number }[]
     ).map((j) => ({
       groupId: j.group_id,
-      name: j.name_enc === null ? null : this.deps.crypto.decrypt(j.name_enc),
+      name: this.deps.crypto.open("group_jams.name_enc", j.code_hash, j.name_enc),
       startedAt: iso(j.started_at),
       expiresAt: j.expires_at === null ? null : iso(j.expires_at),
       joinedCount: j.joins,
@@ -744,9 +744,9 @@ export class Accounts {
     ).map((o) => ({
       id: o.id,
       measuredAt: iso(o.measured_at),
-      ...openReading(this.deps.crypto, o.reading_enc),
-      notes: o.notes_enc === null ? null : this.deps.crypto.decrypt(o.notes_enc),
-      bodyWhenAdded: openBody(this.deps.crypto, o.body_enc),
+      ...openReading(this.deps.crypto, userId, o.reading_enc),
+      notes: this.deps.crypto.open("calibration_observations.notes_enc", userId, o.notes_enc),
+      bodyWhenAdded: openBody(this.deps.crypto, "calibration_observations.body_enc", userId, o.body_enc),
       createdAt: iso(o.created_at),
       updatedAt: iso(o.updated_at),
     }));
@@ -761,11 +761,11 @@ export class Accounts {
         files: [] as string[],
         account: {
           opaqueId: row.id,
-          name: this.deps.crypto.decrypt(row.name_enc),
-          fullName: row.full_name_enc === null ? null : this.deps.crypto.decrypt(row.full_name_enc),
+          name: this.deps.crypto.open("users.name_enc", row.id, row.name_enc),
+          fullName: this.deps.crypto.open("users.full_name_enc", row.id, row.full_name_enc),
           nameFollows: row.name_follows,
           chartName: row.chart_name,
-          ...openBody(this.deps.crypto, row.body_enc),
+          ...openBody(this.deps.crypto, "users.body_enc", row.id, row.body_enc),
           acceptedTermsAt: iso(row.accepted_terms_at),
           createdAt: iso(row.created_at),
           announcementsSeenAt: iso(row.announcements_seen_at),
@@ -776,7 +776,7 @@ export class Accounts {
           botLanguage: row.locale,
           estimateModel: row.bac_model,
           estimateModelTriedBeforeReady: row.bac_model_trial === 1,
-          estimateModelHistory: modelHistory(this.deps.db, userId).map((m) => ({
+          estimateModelHistory: modelHistory(this.deps, userId).map((m) => ({
             from: iso(m.from),
             doseFactor: m.params?.doseFactor ?? null,
             eliminationRatePermillePerHour: m.params?.eliminationRate ?? null,
