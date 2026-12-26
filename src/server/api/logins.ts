@@ -13,7 +13,7 @@
 //   The account's logins (Settings):
 //     GET    /api/auth/logins       → LoginsView
 //     DELETE /api/auth/logins/:platform
-//     POST   /api/auth/telegram/link  ← Telegram's sign-in data, to add Telegram to the account
+//     POST   /api/auth/telegram/link/start, /api/auth/telegram/link: adding Telegram to the account (telegramlogin.ts)
 //
 // The OAuth state, nonce and PKCE verifier stay on the server (authflows.ts) under a random key in
 // an HttpOnly cookie, so the callback only works in the browser that started it. Linking keeps the
@@ -28,10 +28,10 @@ import { isSignupSource, type LoginPlatform, type LoginsView } from "../../../sh
 import { fail, json } from "../http.ts";
 import { signupSourceRequest } from "../schemas.ts";
 import type { OAuthPlatform } from "./context.ts";
-import { verifyTelegramLogin } from "../telegram.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import { limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
 import { finishPasskeySignup } from "./passkeys.ts";
+import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
 /** A 303 to a page of the site, setting and clearing cookies on the way. */
 function redirect(path: string, cookies: string[] = []): Response {
@@ -69,6 +69,8 @@ export function loginRoutes(api: Api): Routes {
     const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
     return cookies.set(cookies.session, sessionToken, expiresAt);
   };
+  /** The account and session that ask to add a login. */
+  const linkOf = (c: Ctx) => ({ accountId: c.session.accountId, sessionHash: services.webSessions.tokenHash(c.sessionToken!) });
   const flowCookie = (name: string, key: string, ttlMs: number) => cookies.set(name, key, now() + ttlMs);
 
   // ---------- OAuth providers ----------
@@ -84,7 +86,7 @@ export function loginRoutes(api: Api): Routes {
         state: s.state,
         nonce: s.nonce,
         verifier: s.verifier,
-        link: link ? { accountId: c.session.accountId, sessionHash: services.webSessions.tokenHash(c.sessionToken!) } : null,
+        link: link ? linkOf(c) : null,
         source: isSignupSource(source) ? source : null,
       });
       return json({ url: s.url }, 200, { "set-cookie": flowCookie(cookies.oauth, key, flows.oauth.ttlMs) });
@@ -218,13 +220,15 @@ export function loginRoutes(api: Api): Routes {
     },
 
     // Adds Telegram to an account made on the website. The browser went to Telegram's login page
-    // and came back to /settings#tgAuthResult=…, like signing in (see auth.ts).
+    // and came back to /settings?state=…#tgAuthResult=…, like signing in (see telegramlogin.ts).
+    "/api/auth/telegram/link/start": {
+      POST: user((c) => startTelegram(api, linkOf(c))),
+    },
+
     "/api/auth/telegram/link": {
       POST: user(async (c) => {
-        const data = await c.body();
-        if (!data) return fail(400, "bad_request");
-        const check = verifyTelegramLogin(data, opts.botToken, now());
-        if (!check.ok) return fail(check.reason === "expired" ? 401 : 400, check.reason);
+        const check = await finishTelegram(api, c, linkOf(c));
+        if (check instanceof Response) return check;
         const r = services.identities.link(c.user.id, { platform: "telegram", platformUserId: check.telegramId });
         return r === "ok" ? json(loginsView(c)) : fail(409, r);
       }),

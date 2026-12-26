@@ -26,6 +26,7 @@ import type {
   SignupRequest,
   SignupSource,
   SignupSourceRequest,
+  TelegramReturn,
   LocalImportRequest,
   ObservationRequest,
   YearReviewEvent,
@@ -152,9 +153,13 @@ const server = {
   /** Another time for a logged drink. */
   moveDrink: (id: number, at: number) => call("PATCH /api/drinks/:id", { params: { id }, body: { at } }),
   remove: (id: number) => call("DELETE /api/drinks/:id", { params: { id } }),
-  signInWithTelegram: (body: unknown) => call("POST /api/auth/telegram", { body }),
+  /** A visit to Telegram's login page: the state it must come back with (#lib/auth/logins.ts goToTelegram). */
+  telegramStart: (link: boolean) => (link ? call("POST /api/auth/telegram/link/start") : call("POST /api/auth/telegram/start")),
+  signInWithTelegram: (body: TelegramReturn) => call("POST /api/auth/telegram", { body }),
   /** The Mini App's launch data (#lib/app/miniapp.ts). */
   signInWithMiniApp: (initData: string) => call("POST /api/auth/telegram/miniapp", { body: { initData } }),
+  /** Whose account a /web link signs in to; the link stays unused. */
+  linkInfo: (token: string) => call("POST /api/auth/link/info", { body: { token } }),
   signInWithLink: (token: string) => call("POST /api/auth/link", { body: { token } }),
   logout: () => call("POST /api/auth/logout"),
   logoutEverywhere: () => call("POST /api/auth/logout-all"),
@@ -169,7 +174,7 @@ const server = {
   countSource: (body: SignupSourceRequest) => call("POST /api/signup-source", { body }),
   logins: () => call("GET /api/auth/logins"),
   removeLogin: (platform: LoginPlatform) => call("DELETE /api/auth/logins/:platform", { params: { platform } }),
-  linkTelegram: (body: unknown) => call("POST /api/auth/telegram/link", { body }),
+  linkTelegram: (body: TelegramReturn) => call("POST /api/auth/telegram/link", { body }),
   passkeyLoginOptions: () => call("POST /api/auth/passkey/login/options"),
   passkeyLogin: (response: unknown) => call("POST /api/auth/passkey/login", { body: { response } }),
   passkeySignupOptions: (name: string, invite?: string) => call("POST /api/auth/passkey/signup/options", { body: { name, invite } }),

@@ -181,6 +181,14 @@ afterEach(() => {
 
 const PROFILE = { name: "Kalle", weight: 80, height: 180, gender: "mies", acceptTerms: true };
 
+/** What Telegram's login page gives back for `user`, signed with the bot's token as Telegram does. */
+function telegramUser(w: { clock: { now: number } }, user: { id: number; first_name: string }) {
+  const fields: Record<string, string | number> = { ...user, auth_date: Math.floor(w.clock.now / 1000) };
+  const check = Object.keys(fields).sort().map((k) => `${k}=${fields[k]}`).join("\n");
+  const secret = createHash("sha256").update(BOT_TOKEN).digest();
+  return { ...fields, hash: new Bun.CryptoHasher("sha256", secret).update(check).digest("hex") };
+}
+
 function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, passkeys: true, local: false }) {
   const w = setup();
   const provider = fakeProvider();
@@ -677,24 +685,49 @@ describe("linking and removing logins", () => {
     expect((await g.call("DELETE", "/api/auth/logins/telegram")).status).toBe(409);
   });
 
+  test("a link with someone else's Telegram sign-in in it adds nothing to the account that opens it", async () => {
+    const w = world();
+    w.provider.claims = w.googleClaims("g-victim");
+    const victim = w.browser();
+    await victim.viaProvider("google");
+    await victim.call("POST", "/api/auth/signup", PROFILE);
+    // The attacker's own, really signed by Telegram: /settings#tgAuthResult=… makes the victim's page post it.
+    const user = telegramUser(w, { id: 666, first_name: "Mallory" });
+    const attacker = w.browser();
+    const { state } = (await (await attacker.call("POST", "/api/auth/telegram/start")).json()) as { state: string };
+    for (const body of [user, { user }, { user, state }, { user, state: null }]) {
+      const res = await victim.call("POST", "/api/auth/telegram/link", body);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "invalid_state" });
+    }
+    // Not even while the victim is adding a Telegram of their own: the state isn't theirs.
+    await victim.call("POST", "/api/auth/telegram/link/start");
+    expect((await victim.call("POST", "/api/auth/telegram/link", { user, state })).status).toBe(401);
+    expect(w.services.identities.accountOf(w.services.identities.key(tg(666)))).toBeNull();
+  });
+
   test("Telegram can be added to a website account", async () => {
     const w = world();
     w.provider.claims = w.googleClaims("g-kalle");
     const b = w.browser();
     await b.viaProvider("google");
     await b.call("POST", "/api/auth/signup", PROFILE);
-    const fields = { id: 77, first_name: "Kalle", auth_date: Math.floor(w.clock.now / 1000) };
-    const check = Object.keys(fields).sort().map((k) => `${k}=${fields[k as keyof typeof fields]}`).join("\n");
-    const secret = createHash("sha256").update(BOT_TOKEN).digest();
-    const hash = new Bun.CryptoHasher("sha256", secret).update(check).digest("hex");
-    expect((await b.call("POST", "/api/auth/telegram/link", { ...fields, hash: "0".repeat(64) })).status).toBe(400);
-    expect((await b.call("POST", "/api/auth/telegram/link", { ...fields, hash })).status).toBe(200);
+    const add = async (user: unknown) => {
+      const { state } = (await (await b.call("POST", "/api/auth/telegram/link/start")).json()) as { state: string };
+      return b.call("POST", "/api/auth/telegram/link", { state, user });
+    };
+    const kalle = telegramUser(w, { id: 77, first_name: "Kalle" });
+    expect((await add({ ...kalle, hash: "0".repeat(64) })).status).toBe(400);
+    // A visit started for signing in isn't one for adding a login, nor the other way round.
+    const { state } = (await (await b.call("POST", "/api/auth/telegram/start")).json()) as { state: string };
+    expect((await b.call("POST", "/api/auth/telegram/link", { state, user: kalle })).status).toBe(401);
+    const link = (await (await b.call("POST", "/api/auth/telegram/link/start")).json()) as { state: string };
+    expect((await b.call("POST", "/api/auth/telegram", { state: link.state, user: kalle })).status).toBe(401);
+    expect((await w.browser().call("POST", "/api/auth/telegram/link/start")).status).toBe(401); // signed out
+    expect((await add(kalle)).status).toBe(200);
     expect(((await (await b.call("GET", "/api/me")).json()) as { telegram: boolean }).telegram).toBe(true);
     // Alice's Telegram has its own account.
-    const alice = { ...fields, id: 1 };
-    const check2 = Object.keys(alice).sort().map((k) => `${k}=${alice[k as keyof typeof alice]}`).join("\n");
-    const hash2 = new Bun.CryptoHasher("sha256", secret).update(check2).digest("hex");
-    const res = await b.call("POST", "/api/auth/telegram/link", { ...alice, hash: hash2 });
+    const res = await add(telegramUser(w, { id: 1, first_name: "Kalle" }));
     expect(res.status).toBe(409);
   });
 });

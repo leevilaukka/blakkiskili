@@ -192,6 +192,12 @@ export const SIGNUP_SOURCES = ["alkometriikka"] as const;
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
 export const isSignupSource = (v: unknown): v is SignupSource => (SIGNUP_SOURCES as readonly unknown[]).includes(v);
 
+/** What the browser brings back from Telegram's login page: the visit's state and Telegram's signed fields. */
+export interface TelegramReturn {
+  state: string | null;
+  user: unknown;
+}
+
 /** POST /api/signup-source: someone signed out opened the site through the link, or began a local account after it. */
 export interface SignupSourceRequest {
   source: SignupSource;

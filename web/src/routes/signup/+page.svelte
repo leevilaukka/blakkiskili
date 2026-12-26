@@ -77,6 +77,17 @@
     loading = false;
   });
 
+  async function withTelegram() {
+    busy = true;
+    error = "";
+    try {
+      await goToTelegram(botId, false); // the browser leaves for Telegram's page
+    } catch (e) {
+      error = errorText(e);
+      busy = false;
+    }
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (!gender) return;
@@ -185,7 +196,7 @@
         <div>
         <p class="mt-0"><strong>{T.auth.signup.has_bot}</strong>
           {fill(T.auth.signup.has_bot_text, { name: method === "passkey" || !method ? T.auth.signup.passkey_lower : loginName(method) })}</p>
-        <button class="btn" type="button" disabled={!botId || busy} onclick={() => goToTelegram(botId, "/login")}>{T.auth.signup.telegram_button}</button>
+        <button class="btn" type="button" disabled={!botId || busy} onclick={withTelegram}>{T.auth.signup.telegram_button}</button>
         </div>
       </div>
       {/if}

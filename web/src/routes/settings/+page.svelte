@@ -5,7 +5,7 @@
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "#shared/api.ts";
+  import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView, TelegramReturn } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { saveBlob, saveFile } from "#lib/app/download.ts";
   import { cached, keep } from "#lib/cache.ts";
@@ -14,7 +14,7 @@
   import { logout } from "#lib/auth/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/app/miniapp.ts";
   import { installMethod, openPopup, separateStorage } from "#lib/app/install.svelte.ts";
-  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported } from "#lib/auth/logins.ts";
+  import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, telegramReturn } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
   import { movedText, moveToAccount, setMoving } from "#lib/local/migrate.ts";
@@ -180,10 +180,9 @@
   }
 
   function addLogin(p: LoginProvider) {
-    if (p === "telegram") return goToTelegram(botId, "/settings");
     if (p === "passkey") return loginAction(addPasskey, T.settings.passkey_added);
     loginBusy = true;
-    goToProvider(p, true).catch((err) => {
+    (p === "telegram" ? goToTelegram(botId, true) : goToProvider(p, true)).catch((err) => {
       loginError = errorText(err);
       loginBusy = false;
     });
@@ -206,10 +205,11 @@
   }
 
   // Back from adding a login: OAuth providers through the server (#linked=… or #error=…),
-  // Telegram's page straight here (#tgAuthResult=…). Off the address bar right away.
+  // Telegram's page straight here (?state=…#tgAuthResult=…). Off the address bar right away.
   async function handleFragment() {
     const params = new URLSearchParams(location.hash.slice(1));
     if (![...params.keys()].length) return;
+    const { search } = location;
     history.replaceState(null, "", location.pathname);
     const linked = params.get("linked");
     const failed = params.get("error");
@@ -217,9 +217,9 @@
     if (isOAuthProvider(linked)) loginMessage = fill(T.settings.login_added, { name: loginName(linked) });
     if (failed) loginError = errorText(new ApiError(0, failed));
     if (telegram !== null) {
-      let data: unknown;
+      let data: TelegramReturn;
       try {
-        data = decodeTelegramResult(telegram);
+        data = telegramReturn(telegram, search);
       } catch {
         loginError = errorText(new ApiError(0, "cancelled"));
         return;

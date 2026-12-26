@@ -10,7 +10,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 import { T } from "../i18n.svelte.ts";
-import type { LoginPlatform } from "#shared/api.ts";
+import type { LoginPlatform, TelegramReturn } from "#shared/api.ts";
 import { api, ApiError } from "../api.ts";
 import { signupSource } from "./signupsource.ts";
 import type { IconName } from "../components/ui/Icon.svelte";
@@ -38,20 +38,31 @@ export const LOGIN_ICONS: Record<LoginPlatform, IconName> = {
 /**
  * Telegram sign-in is a redirect, not Telegram's widget script (it needs eval(), which our CSP
  * forbids): oauth.telegram.org asks the person to confirm, then sends them back to
- * `<returnPath>#tgAuthResult=<base64url JSON>`, the same signed fields the widget would give.
+ * `<page>?state=…#tgAuthResult=<base64url JSON>`, the same signed fields the widget would give.
+ * The server gives the state and takes the fields only with it (src/server/api/telegramlogin.ts).
+ * `link`: to add Telegram to the signed-in account.
  */
-export function goToTelegram(botId: number, returnPath: string) {
+export async function goToTelegram(botId: number, link: boolean) {
+  const { state } = await api.telegramStart(link);
+  const back = new URL(link ? "/settings" : "/login", location.origin);
+  back.searchParams.set("state", state);
   const source = signupSource();
+  if (source && !link) back.searchParams.set("from", source);
   const q = new URLSearchParams({
     bot_id: String(botId),
     origin: location.origin,
     request_access: "write",
-    return_to: `${location.origin}${returnPath}${source && returnPath === "/login" ? `?from=${source}` : ""}`,
+    return_to: back.href,
   });
   location.href = `https://oauth.telegram.org/auth?${q}`;
 }
 
-export function decodeTelegramResult(data: string): unknown {
+/** What Telegram's page came back with (`data`: tgAuthResult) and the visit's state, off the address. Throws when it was cancelled. */
+export function telegramReturn(data: string, search: string): TelegramReturn {
+  return { state: new URLSearchParams(search).get("state"), user: decodeTelegramResult(data) };
+}
+
+function decodeTelegramResult(data: string): unknown {
   const b64 = data.replace(/-/g, "+").replace(/_/g, "/");
   const json = new TextDecoder().decode(Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), (c) => c.charCodeAt(0)));
   const user = JSON.parse(json);

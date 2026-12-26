@@ -89,7 +89,10 @@ describe("the counts", () => {
 describe("signing up", () => {
   test("with Telegram on the site: an account under the bot's name, counted once", async () => {
     const w = world();
-    const login = () => w.call("POST", "/api/auth/telegram", w.telegram({ id: 999, first_name: "Kalle", last_name: "K", username: "kalle" }));
+    const login = async () => {
+      const { state } = (await (await w.call("POST", "/api/auth/telegram/start")).json()) as { state: string };
+      return w.call("POST", "/api/auth/telegram", { state, user: w.telegram({ id: 999, first_name: "Kalle", last_name: "K", username: "kalle" }) });
+    };
     expect((await login()).status).toBe(404);
     expect(await (await w.call("GET", "/api/auth/signup")).json()).toEqual({ method: "telegram", name: "kalle" });
     expect((await w.call("POST", "/api/auth/signup", { ...PROFILE, name: "", source: "alkometriikka" })).status).toBe(200);

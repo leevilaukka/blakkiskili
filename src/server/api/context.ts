@@ -130,6 +130,12 @@ export interface OAuthFlow {
   source: SignupSource | null;
 }
 
+/** A visit to Telegram's login page on its way (see api/telegramlogin.ts). `link` as in OAuthFlow. */
+export interface TelegramFlow {
+  state: string;
+  link: { accountId: string; sessionHash: string } | null;
+}
+
 /** A passkey challenge waiting for the browser's answer (see api/passkeys.ts). */
 export type PasskeyFlow =
   | { kind: "login"; challenge: string }
@@ -166,7 +172,7 @@ export interface Api {
     local: boolean;
     /** Passkeys' relying party id: the site's host name. */
     rpId: string;
-    flows: { oauth: FlowStore<OAuthFlow>; passkey: FlowStore<PasskeyFlow>; signup: FlowStore<SignupTicket> };
+    flows: { oauth: FlowStore<OAuthFlow>; telegram: FlowStore<TelegramFlow>; passkey: FlowStore<PasskeyFlow>; signup: FlowStore<SignupTicket> };
   };
   /** Signed in to an account that still has a linked Telegram login in ADMIN_IDS. */
   isAdmin: (s: WebSession) => boolean;

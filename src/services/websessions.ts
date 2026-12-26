@@ -37,6 +37,14 @@ export class WebSessions {
     return { token, expiresAt };
   }
 
+  /** Whose login link this is, without using it up; null when it is unknown, used or expired. */
+  loginLinkAccount(token: string): string | null {
+    const row = this.deps.db
+      .query("SELECT account_id FROM web_login_links WHERE token_hash = ? AND expires_at > ?")
+      .get(this.deps.crypto.webTokenKey(token), this.deps.now()) as { account_id: string } | null;
+    return row?.account_id ?? null;
+  }
+
   /** Exchanges a login link for a session. The link works once. */
   redeemLoginLink(token: string): { sessionToken: string; expiresAt: number } | null {
     const now = this.deps.now();

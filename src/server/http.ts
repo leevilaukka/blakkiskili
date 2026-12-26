@@ -40,8 +40,9 @@ export function cookieJar(secure: boolean, now: () => number) {
   return {
     session: secure ? "__Host-kili" : "kili",
     screen: secure ? "__Host-kili-screen" : "kili-screen",
-    /** Sign-in in progress (api/logins.ts, api/passkeys.ts): keys of authflows.ts entries. */
+    /** Sign-in in progress (api/logins.ts, api/telegramlogin.ts, api/passkeys.ts): keys of authflows.ts entries. */
     oauth: secure ? "__Host-kili-oauth" : "kili-oauth",
+    telegram: secure ? "__Host-kili-telegram" : "kili-telegram",
     passkey: secure ? "__Host-kili-passkey" : "kili-passkey",
     signup: secure ? "__Host-kili-signup" : "kili-signup",
     /** A Set-Cookie value that lasts until `expiresAt`. */

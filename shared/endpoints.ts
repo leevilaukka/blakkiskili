@@ -63,6 +63,7 @@ import type {
   SignupRequest,
   SignupSource,
   SignupSourceRequest,
+  TelegramReturn,
   GroupYearAnswer,
   YearReview,
   YearReviewEvent,
@@ -118,9 +119,12 @@ export interface Endpoints {
   "POST /api/account/local-import": { body: LocalImportRequest; res: LocalImportResult };
 
   // Sign-in
-  "POST /api/auth/telegram": { body: unknown; res: Ok };
+  "POST /api/auth/telegram/start": { res: { state: string } };
+  "POST /api/auth/telegram": { body: TelegramReturn; res: Ok };
   "POST /api/auth/telegram/miniapp": { body: { initData: string }; res: Ok };
-  "POST /api/auth/telegram/link": { body: unknown; res: LoginsView };
+  "POST /api/auth/telegram/link/start": { res: { state: string } };
+  "POST /api/auth/telegram/link": { body: TelegramReturn; res: LoginsView };
+  "POST /api/auth/link/info": { body: { token: string }; res: { name: string } };
   "POST /api/auth/link": { body: { token: string }; res: Ok };
   "POST /api/auth/logout": { res: Ok };
   "POST /api/auth/logout-all": { res: Ok & { sessions: number } };

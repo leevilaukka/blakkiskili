@@ -4,13 +4,15 @@ import { CATALOG } from "../../lib/catalog.ts";
 import { toStandardDrinks } from "../../lib/units.ts";
 import type { Config } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import { verifyMiniAppInitData, verifyTelegramLogin } from "../telegram.ts";
+import { verifyMiniAppInitData } from "../telegram.ts";
 import type { Api, Routes, SignupTicket } from "./context.ts";
 import { loginLinkRequest } from "../schemas.ts";
 import { limitByIp, user, whileSuspended } from "./guards.ts";
 import { withHeaders } from "./logins.ts";
+import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
-export function authRoutes({ services, opts, cookies, live, now, auth }: Api): Routes {
+export function authRoutes(api: Api): Routes {
+  const { services, opts, cookies, live, now, auth } = api;
   const signInLimit = limitByIp("signIn");
   const signedIn = (sessionToken: string, expiresAt: number) =>
     json({ ok: true }, 200, { "set-cookie": cookies.set(cookies.session, sessionToken, expiresAt) });
@@ -60,12 +62,15 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
         } satisfies Config),
     },
 
+    "/api/auth/telegram/start": {
+      // its own budget: a venue's visitors share an address, and each sign-in comes back to the next route
+      POST: limitByIp("signIn", "telegram:")(() => startTelegram(api, null)),
+    },
+
     "/api/auth/telegram": {
       POST: signInLimit(async (c) => {
-        const data = await c.body();
-        if (!data) return fail(400, "bad_request");
-        const check = verifyTelegramLogin(data, opts.botToken, now());
-        if (!check.ok) return fail(check.reason === "expired" ? 401 : 400, check.reason);
+        const check = await finishTelegram(api, c, null);
+        if (check instanceof Response) return check;
         const identityId = services.identities.key({ platform: "telegram", platformUserId: check.telegramId });
         const accountId = services.identities.accountOf(identityId);
         if (!accountId) return notRegistered(check.telegramId, check.names);
@@ -103,6 +108,18 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
         }
         const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
         return signedIn(sessionToken, expiresAt);
+      }),
+    },
+
+    // Whose account a /web link signs in to. The page asks before using it: a link can come from
+    // anyone, and theirs would sign this browser in to their account.
+    "/api/auth/link/info": {
+      POST: limitByIp("signIn", "info:")(async (c) => {
+        const data = await c.parse(loginLinkRequest);
+        if (!data) return fail(400, "bad_request");
+        const accountId = services.webSessions.loginLinkAccount(data.token);
+        const account = accountId === null ? null : services.accounts.get(accountId);
+        return account ? json({ name: account.name }) : fail(401, "invalid_link");
       }),
     },
 

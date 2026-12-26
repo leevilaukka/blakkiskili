@@ -86,7 +86,13 @@ function world(
       opts.ip ?? "1.2.3.4",
     );
   };
-  return { ...w, alice, bob, app, call, cookieOf, telegramCookie };
+  /** Signs in on the site with what Telegram's login page gave (`user`), on a visit started here. */
+  const telegramLogin = async (user: unknown) => {
+    const start = await call("POST", "/api/auth/telegram/start");
+    const { state } = (await start.json()) as { state: string };
+    return call("POST", "/api/auth/telegram", { cookie: start.headers.get("set-cookie")!.split(";")[0], body: { state, user } });
+  };
+  return { ...w, alice, bob, app, call, cookieOf, telegramCookie, telegramLogin };
 }
 
 describe("Telegram login widget", () => {
@@ -302,8 +308,8 @@ describe("API: sharing a chart from the Mini App", () => {
 
 describe("API: sign-in", () => {
   test("Telegram login creates a session cookie with safe flags", async () => {
-    const { call, clock } = world();
-    const res = await call("POST", "/api/auth/telegram", { body: signed({ id: 1, first_name: "Alice", auth_date: Math.floor(clock.now / 1000) }) });
+    const { telegramLogin, clock } = world();
+    const res = await telegramLogin(signed({ id: 1, first_name: "Alice", auth_date: Math.floor(clock.now / 1000) }));
     expect(res.status).toBe(200);
     const cookie = res.headers.get("set-cookie")!;
     expect(cookie).toMatch(/^__Host-kili=[\w-]{40,};/);
@@ -312,8 +318,8 @@ describe("API: sign-in", () => {
   });
 
   test("an unregistered Telegram user gets a sign-up, not a session", async () => {
-    const { call, clock } = world();
-    const res = await call("POST", "/api/auth/telegram", { body: signed({ id: 999, auth_date: Math.floor(clock.now / 1000) }) });
+    const { telegramLogin, clock } = world();
+    const res = await telegramLogin(signed({ id: 999, auth_date: Math.floor(clock.now / 1000) }));
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "not_registered" });
     const cookies = res.headers.getSetCookie();
@@ -322,11 +328,37 @@ describe("API: sign-in", () => {
   });
 
   test("a forged or expired Telegram login is refused", async () => {
-    const { call, clock } = world();
-    const forged = await call("POST", "/api/auth/telegram", { body: { ...signed({ id: 1, auth_date: Math.floor(clock.now / 1000) }), id: 2 } });
+    const { telegramLogin, clock } = world();
+    const forged = await telegramLogin({ ...signed({ id: 1, auth_date: Math.floor(clock.now / 1000) }), id: 2 });
     expect(forged.status).toBe(400);
-    const old = await call("POST", "/api/auth/telegram", { body: signed({ id: 1, auth_date: Math.floor(clock.now / 1000) - 3600 }) });
+    const old = await telegramLogin(signed({ id: 1, auth_date: Math.floor(clock.now / 1000) - 3600 }));
     expect(old.status).toBe(401);
+  });
+
+  test("a Telegram login works only in the browser that started it, and once", async () => {
+    const { call, clock } = world();
+    const user = signed({ id: 1, first_name: "Alice", auth_date: Math.floor(clock.now / 1000) });
+    const start = async () => {
+      const res = await call("POST", "/api/auth/telegram/start");
+      expect(res.headers.get("set-cookie")).toMatch(/^__Host-kili-telegram=[\w-]{40,};.*HttpOnly; SameSite=Lax/);
+      return { cookie: res.headers.get("set-cookie")!.split(";")[0]!, state: ((await res.json()) as { state: string }).state };
+    };
+    const login = (cookie: string | undefined, body: unknown) => call("POST", "/api/auth/telegram", { cookie, body });
+    const refused = async (res: Response) => {
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "invalid_state" });
+      expect(res.headers.get("set-cookie")).toBeNull();
+    };
+    const [a, b] = [await start(), await start()];
+    await refused(await login(undefined, user)); // the signed fields alone, as in a link someone sent
+    await refused(await login(undefined, { state: a.state, user })); // another browser
+    await refused(await login(a.cookie, { state: b.state, user })); // another visit's state
+    await refused(await login(a.cookie, { state: a.state, user })); // that try used the visit up
+    expect((await login(b.cookie, { state: b.state, user })).status).toBe(200);
+    await refused(await login(b.cookie, { state: b.state, user }));
+    const late = await start();
+    clock.now += 11 * MINUTE_MS;
+    await refused(await login(late.cookie, { state: late.state, user: signed({ id: 1, auth_date: Math.floor(clock.now / 1000) }) }));
   });
 
   test("Mini App launch data signs in, and a launch already signed in keeps its session", async () => {
@@ -404,6 +436,22 @@ describe("API: sign-in", () => {
     expect(ok.headers.get("set-cookie")).toContain("__Host-kili=");
     const again = await call("POST", "/api/auth/link", { body: { token } });
     expect(again.status).toBe(401);
+  });
+
+  test("a login link says whose it is without being used up", async () => {
+    const { call, clock, services, alice } = world();
+    const { token } = services.webSessions.createLoginLink(alice.id, null);
+    const info = () => call("POST", "/api/auth/link/info", { body: { token } });
+    const res = await info();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ name: "alice" });
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect((await call("POST", "/api/auth/link", { body: { token } })).status).toBe(200);
+    expect((await info()).status).toBe(401); // used
+    expect((await call("POST", "/api/auth/link/info", { body: { token: "x" } })).status).toBe(401);
+    const later = services.webSessions.createLoginLink(alice.id, null).token;
+    clock.now += LOGIN_LINK_TTL_MS + 1;
+    expect((await call("POST", "/api/auth/link/info", { body: { token: later } })).status).toBe(401);
   });
 
   test("sign-in attempts are rate limited per address", async () => {

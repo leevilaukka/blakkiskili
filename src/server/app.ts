@@ -97,6 +97,7 @@ export function createWebApp(opts: WebAppOptions) {
       rpId: new URL(opts.origin).hostname,
       flows: {
         oauth: new FlowStore(10 * MINUTE_MS, now),
+        telegram: new FlowStore(10 * MINUTE_MS, now),
         passkey: new FlowStore(5 * MINUTE_MS, now),
         signup: new FlowStore(30 * MINUTE_MS, now),
       },

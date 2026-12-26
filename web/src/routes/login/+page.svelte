@@ -3,11 +3,11 @@
   import { fill, LANGUAGE_LINKS, lang, LOCALES, setLocale, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { LoginProvider } from "#shared/api.ts";
+  import type { LoginProvider, TelegramReturn } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/auth/logins.ts";
+  import { goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, telegramReturn, type OAuthProvider } from "#lib/auth/logins.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
   import { signupSource } from "#lib/auth/signupsource.ts";
@@ -15,6 +15,8 @@
 
   let error = $state("");
   let working = $state(false);
+  // A /web link waiting for a yes: anyone can send one, and theirs would sign in to their account.
+  let link = $state<{ token: string; name: string } | null>(null);
   let botUsername = $state("");
   let botId = $state(0);
   // Someone a known link brought here takes it along to the bot, whose /start then begins registering.
@@ -60,29 +62,61 @@
     goto(pending ?? back ?? "/", { replaceState: true });
   }
 
+  async function askLink(token: string) {
+    working = true;
+    error = "";
+    link = null;
+    try {
+      link = { token, name: (await api.linkInfo(token)).name };
+    } catch (e) {
+      error = errorText(e);
+      void loadOptions();
+    }
+    working = false;
+  }
+
+  function dropLink() {
+    link = null;
+    void loadOptions();
+  }
+
   async function withLink(token: string) {
     working = true;
     error = "";
+    link = null;
     try {
       await api.signInWithLink(token);
       await done(null);
     } catch (e) {
       error = errorText(e);
       working = false;
+      void loadOptions();
     }
   }
 
-  async function withTelegram(user: unknown) {
+  async function toTelegram() {
     working = true;
     error = "";
     try {
-      await api.signInWithTelegram(user);
+      await goToTelegram(botId, false); // the browser leaves for Telegram's page
+    } catch (e) {
+      error = errorText(e);
+      working = false;
+    }
+  }
+
+  async function withTelegram(back: TelegramReturn) {
+    working = true;
+    error = "";
+    try {
+      await api.signInWithTelegram(back);
       await done("telegram");
     } catch (e) {
       // No account yet: the server holds a sign-up for this Telegram login, as for the others.
       if (e instanceof ApiError && e.code === "not_registered") return goto("/signup", { replaceState: true });
       error = errorText(e);
       working = false;
+      void loadOptions();
     }
   }
 
@@ -112,21 +146,22 @@
   }
 
   // /web in the bot gives /login#t=TOKEN, and Telegram's sign-in comes back as
-  // /login#tgAuthResult=…. Both are in the fragment so they never reach a server log; remove
+  // /login?state=…#tgAuthResult=…. Both are in the fragment so they never reach a server log; remove
   // them from the address bar and history right away. OAuth providers come back through the
   // server, which sends the browser to /login#signedin or /login#error=<code>.
-  function takeFragment(): { token?: string; telegram?: string; signedIn: boolean; failed?: string } {
+  function takeFragment(): { token?: string; telegram?: string; search: string; signedIn: boolean; failed?: string } {
     const params = new URLSearchParams(location.hash.slice(1));
     const token = params.get("t") ?? undefined;
     const telegram = params.get("tgAuthResult") ?? undefined;
     const signedIn = params.has("signedin");
     const failed = params.get("error") ?? undefined;
+    const { search } = location;
     if (token || telegram !== undefined || signedIn || failed) history.replaceState(null, "", location.pathname);
-    return { token, telegram, signedIn, failed };
+    return { token, telegram, search, signedIn, failed };
   }
 
   function handleFragment(): boolean {
-    const { token, telegram, signedIn, failed } = takeFragment();
+    const { token, telegram, search, signedIn, failed } = takeFragment();
     if (failed) error = errorText(new ApiError(0, failed));
     if (signedIn) {
       working = true;
@@ -137,18 +172,18 @@
       return true;
     }
     if (token) {
-      withLink(token);
+      askLink(token);
       return true;
     }
     if (telegram !== undefined) {
-      let user: unknown;
+      let back: TelegramReturn;
       try {
-        user = decodeTelegramResult(telegram);
+        back = telegramReturn(telegram, search);
       } catch {
         error = T.auth.telegram_cancelled;
         return false;
       }
-      withTelegram(user);
+      withTelegram(back);
       return true;
     }
     return false;
@@ -177,7 +212,11 @@
     // The Mini App's Telegram user has no account: the sign-up for that login is waiting.
     if (session.miniAppSignup) return goto("/signup", { replaceState: true });
 
-    if (handleFragment()) return;
+    if (!handleFragment()) await loadOptions();
+  });
+
+  /** The sign-in methods, when nothing is being signed in with already (or it failed, or was turned down). */
+  async function loadOptions() {
     last = lastLogin();
 
     // The Telegram button needs the bot's id, and the site's domain registered with BotFather
@@ -190,15 +229,15 @@
       localAccounts = config.localAccounts;
       discordBot = config.discordInvite !== null;
     } catch (e) {
-      error = errorText(e);
+      error ||= errorText(e);
     }
-  });
+  }
 </script>
 
 {#snippet option(p: LoginProvider, primary: boolean, wide = false)}
   {@const cls = ["btn justify-center", primary && "btn-primary", wide && "col-span-2"]}
   {#if p === "telegram"}
-    <button class={cls} disabled={!botId} onclick={() => goToTelegram(botId, "/login")}><Icon name={LOGIN_ICONS[p]} /> {T.auth.with_telegram}</button>
+    <button class={cls} disabled={!botId} onclick={toTelegram}><Icon name={LOGIN_ICONS[p]} /> {T.auth.with_telegram}</button>
   {:else if p === "passkey"}
     <button class={cls} onclick={withPasskey}><Icon name={LOGIN_ICONS[p]} /> {T.auth.with_passkey}</button>
   {:else}
@@ -226,6 +265,13 @@
       <section class="card card-panel p-5 sm:p-7">
         {#if working}
           <p role="status">{T.auth.signing_in}</p>
+        {:else if link}
+          <h2 class="mb-2 mt-0 wrap-anywhere">{fill(T.auth.link_ask, { name: link.name })}</h2>
+          <p class="mt-0 text-secondary">{T.auth.link_note}</p>
+          <div class="grid gap-2.5">
+            <button class="btn btn-primary justify-center" onclick={() => link && withLink(link.token)}>{T.auth.link_yes}</button>
+            <button class="btn justify-center" onclick={dropLink}>{T.auth.link_no}</button>
+          </div>
         {:else}
           {#if moving}
             <div class="notice mb-5">
