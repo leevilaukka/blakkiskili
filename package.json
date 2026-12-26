@@ -20,7 +20,7 @@
     "@grammyjs/runner": "^2.0.3",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@resvg/resvg-js": "^2.6.2",
-    "@simplewebauthn/server": "13",
+    "@simplewebauthn/server": "14",
     "discord-api-types": "^0.38.64",
     "discord-interactions": "^4.4.0",
     "grammy": "^1.48.0",
