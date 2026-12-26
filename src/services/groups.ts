@@ -236,7 +236,7 @@ export class Groups {
     // Also forget an imported membership so the user isn't re-added automatically.
     this.deps.db
       .query("DELETE FROM legacy_group_memberships WHERE user_id = ? AND legacy_group_id = ?")
-      .run(userId, legacyHash(chatId));
+      .run(userId, this.legacyKey(chatId));
     this.bus.emit({ accountId: userId, groupId });
   }
 
@@ -706,10 +706,14 @@ export class Groups {
   // are in the group (anyone who knows a chat's id can write its hash), so the bot checks each
   // person's membership with Telegram before adopting them (see bot/groupmembers.ts).
 
+  private legacyKey(chatId: number): string {
+    return this.deps.crypto.legacyGroupKey(legacyHash(chatId));
+  }
+
   /** Accounts with an imported membership of this chat that hasn't been adopted yet. */
   legacyMembers(chatId: number): string[] {
     return (
-      this.deps.db.query("SELECT user_id FROM legacy_group_memberships WHERE legacy_group_id = ?").all(legacyHash(chatId)) as { user_id: string }[]
+      this.deps.db.query("SELECT user_id FROM legacy_group_memberships WHERE legacy_group_id = ?").all(this.legacyKey(chatId)) as { user_id: string }[]
     ).map((r) => r.user_id);
   }
 
@@ -725,7 +729,7 @@ export class Groups {
   dropLegacyMember(accountId: string, chatId: number) {
     this.deps.db
       .query("DELETE FROM legacy_group_memberships WHERE user_id = ? AND legacy_group_id = ?")
-      .run(accountId, legacyHash(chatId));
+      .run(accountId, this.legacyKey(chatId));
   }
 
   /** Members who have drunk within the estimate window, with their recent drinks (ascending). */

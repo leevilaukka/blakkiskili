@@ -294,17 +294,17 @@ export class CustomProducts {
       if (n >= REPORTS_PER_ACCOUNT) return { ok: false, reason: "too_many" };
     }
     db.query(
-      `INSERT INTO custom_product_reports (ean, reported_by, message, created_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (ean, reported_by) DO UPDATE SET message = excluded.message, created_at = excluded.created_at`,
-    ).run(product.ean, accountId, message, this.deps.now());
+      `INSERT INTO custom_product_reports (ean, reported_by, message_enc, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (ean, reported_by) DO UPDATE SET message_enc = excluded.message_enc, created_at = excluded.created_at`,
+    ).run(product.ean, accountId, this.deps.crypto.encrypt(message), this.deps.now());
     return { ok: true, created: !existing, product, message };
   }
 
   /** Products with open reports, the most recently reported first (for the admin page). */
   reported(): ReportedProduct[] {
     const rows = this.deps.db
-      .query("SELECT ean, message, created_at FROM custom_product_reports ORDER BY created_at DESC")
-      .all() as { ean: string; message: string; created_at: number }[];
+      .query("SELECT ean, message_enc, created_at FROM custom_product_reports ORDER BY created_at DESC")
+      .all() as { ean: string; message_enc: string; created_at: number }[];
     const byEan = new Map<string, ReportedProduct>();
     for (const r of rows) {
       let entry = byEan.get(r.ean);
@@ -314,7 +314,7 @@ export class CustomProducts {
         entry = { product, reports: [] };
         byEan.set(r.ean, entry);
       }
-      entry.reports.push({ message: r.message, createdAt: r.created_at });
+      entry.reports.push({ message: this.deps.crypto.decrypt(r.message_enc), createdAt: r.created_at });
     }
     return [...byEan.values()];
   }

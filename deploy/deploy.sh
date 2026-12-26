@@ -113,7 +113,10 @@ else
   git log --oneline --no-decorate "$OLD..$NEW"
   changed="$(git diff --name-only "$OLD" "$NEW")"
   # Each entry of MIGRATIONS starts with a /* N: … */ comment.
-  migrations() { git show "$1:src/db/index.ts" | grep -cE '^[[:space:]]*/\* [0-9]+:' || true; }
+  # They were in index.ts before migrations.ts: read both, as $1 may be a commit from either time.
+  migrations() {
+    { for f in index migrations; do git show "$1:src/db/$f.ts" 2>/dev/null || true; done; } | grep -cE '^[[:space:]]*/\* [0-9]+:' || true
+  }
   if [ "$(migrations "$NEW")" != "$(migrations "$OLD")" ]; then
     MIGRATION=1
     printf '\n%sThis adds database migrations (%s → %s): once it has run, going back to the old image needs a restore (RUNBOOK §4). The database is snapshotted first.%s\n' \

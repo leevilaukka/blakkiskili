@@ -36,6 +36,8 @@ export interface Crypto {
   groupKey(telegramChatId: number): string;
   /** Key of a Discord server (guild): its group's id, as groupKey is a Telegram chat's. Pass the id as a string. */
   guildKey(guildId: string): string;
+  /** Key of a group in the original bot's groups.csv, from its legacyHash there: anyone could find the chat id behind that. */
+  legacyGroupKey(hash: string): string;
   /** Key of one person in one Discord Activity instance (their Activity screen token). */
   activityKey(instanceId: string, userId: string): string;
   /** Lookup key for a one-time account-linking code. */
@@ -63,6 +65,7 @@ export function createCrypto(appSecret: string): Crypto {
     identityKey: (platform, id) => hmac(platform === "telegram" ? "user" : `${platform}-user`, id),
     groupKey: (id) => hmac("group", id),
     guildKey: (id) => hmac("discord-guild", id),
+    legacyGroupKey: (hash) => hmac("legacy-group", hash),
     activityKey: (instanceId, userId) => hmac("discord-activity", `${instanceId}:${userId}`),
     linkCodeKey: (code) => hmac("link-code", code),
     webTokenKey: (token) => hmac("web-token", token),
@@ -85,7 +88,7 @@ export function createCrypto(appSecret: string): Crypto {
 /**
  * The original bot's identifier: unsalted sha256 of the decimal Telegram ID.
  * Only used to verify that an imported /data export belongs to the sender, and to
- * recognise the sender's old groups. Never stored for users.
+ * recognise the sender's old groups (stored under Crypto.legacyGroupKey). Never stored as it is.
  */
 export function legacyHash(telegramId: number): string {
   return new Bun.CryptoHasher("sha256").update(String(telegramId)).digest("hex");

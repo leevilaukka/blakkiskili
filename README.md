@@ -136,7 +136,7 @@ Data minimisation was the reason the original bot was shut down, so:
 
 - Platform user IDs (Telegram, Discord, Google, Microsoft, passkeys), chat IDs and Discord server IDs are stored only as HMAC-SHA256 under a key derived from `APP_SECRET`. The old bot used unsalted sha256, which can be reversed by brute force.
 - Names are encrypted with AES-256-GCM, and so is each Telegram and Discord login's user ID, kept so the bots can message the person (inactivity warnings, notifications).
-- What is stored: name and the platform names (Telegram, Discord) used in groups and charts, weight, height, gender, drinks (amount, description, time, estimated energy, and for catalogue drinks the Alko product number), favourites, mixed drinks, morning ratings (encrypted), group memberships and roles, breathalyzer readings and the personal model's history if used, and products the person added. No message contents: the Telegram bot only receives commands in groups (privacy mode), and the Discord bot only interactions.
+- What is stored: name and the platform names (Telegram, Discord) used in groups and charts, weight, height, gender, drinks (amount, description, time, estimated energy, and for catalogue drinks the Alko product number), favourites, mixed drinks (name and parts encrypted), morning ratings (encrypted), group memberships and roles, breathalyzer readings and the personal model's history if used, and products the person added. No message contents: the Telegram bot only receives commands in groups (privacy mode), and the Discord bot only interactions.
 - Groups see each member's estimate and drinks counts; the recap names the drinks at least two had, by how many had them, without saying who. A Discord server never sees an account's Telegram name, nor a Telegram chat its Discord name.
 - Deleting the account (*Asetukset → Poista tunnus*, or on the website) removes everything immediately.
 - **Inactive accounts are deleted** after `INACTIVE_DELETE_DAYS` (default 730, about 24 months). The user is warned `INACTIVE_WARN_DAYS` (default 30) days before, by Telegram, Discord DM or Web Push, and any use cancels it. An account no channel can reach is treated as warned and deleted after the notice period. A job runs every 6 hours.
@@ -178,7 +178,8 @@ Groups are keyed by platform: a Telegram chat, a Discord server or a web group. 
 ```
 src/index.ts          entry point: config, DB, bots, website, jobs
 src/config.ts         environment variables
-src/db/index.ts       SQLite schema + migrations (PRAGMA user_version)
+src/db/index.ts       opens the SQLite database and runs the migrations (PRAGMA user_version)
+src/db/migrations.ts  SQLite schema, as an append-only list of migrations
 src/lib/              pure code: alcomath (BAC), calibration, units, catalogue servings, charts, CSV, ids/crypto, formatting
 src/services/         domain logic, no platform dependency (accounts, identities, drinks, groups, products, screens, calibration…)
 src/bot/              Telegram bot (grammY): menu nodes and typed-input flows shared with Discord, commands

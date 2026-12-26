@@ -221,7 +221,7 @@ export class Importer {
       for (const r of rows) {
         const gid = (r.groupid ?? "").trim().toLowerCase();
         // Only the original bot's sha256 format can be matched to a chat later.
-        if (/^[0-9a-f]{64}$/.test(gid) && insert.run(userId, gid).changes > 0) groups += 1;
+        if (/^[0-9a-f]{64}$/.test(gid) && insert.run(userId, this.deps.crypto.legacyGroupKey(gid)).changes > 0) groups += 1;
       }
     })();
     return { ok: true, kind: "groups", groups };

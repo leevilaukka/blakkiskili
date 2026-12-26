@@ -7,7 +7,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MIGRATIONS, migrate, openDatabase } from "../src/db/index.ts";
+import { migrate, openDatabase } from "../src/db/index.ts";
+import { MIGRATIONS } from "../src/db/migrations.ts";
 import { estimateFor } from "../src/lib/bac.ts";
 import { createCrypto } from "../src/lib/ids.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
@@ -146,10 +147,10 @@ function lived(services: Services, db: Database) {
     s.screens.create({ accountId: id }, id);
     s.passkeys.add(id, { id: `cred-${id.slice(0, 8)}`, publicKey: new Uint8Array([1, 2, 3]), counter: 0 });
     const sql = (q: string, ...args: (string | number)[]) => db.query(q).run(...args);
-    sql("INSERT INTO mixes (user_id, name, parts, alcohol_mg, created_at, updated_at) VALUES (?, 'Sekoitus', '[]', 9000, 1, 1)", id);
+    sql("INSERT INTO mixes (user_id, name_enc, parts_enc, alcohol_mg, created_at, updated_at) VALUES (?, ?, ?, 9000, 1, 1)", id, crypto.encrypt("Sekoitus"), crypto.encrypt("[]"));
     sql("INSERT INTO legacy_group_memberships (user_id, legacy_group_id) VALUES (?, 'vanha')", id);
     sql("INSERT INTO custom_products (ean, kind, name, size_l, abv, added_by, created_at, updated_at) VALUES (?, 'olut', 'Oma', 0.33, 5, ?, 1, 1)", id === alice ? "1111" : "2222", id);
-    sql("INSERT INTO custom_product_reports (ean, reported_by, message, created_at) VALUES ('1111', ?, 'väärin', 1)", id);
+    sql("INSERT INTO custom_product_reports (ean, reported_by, message_enc, created_at) VALUES ('1111', ?, ?, 1)", id, crypto.encrypt("väärin"));
     sql("INSERT INTO activity_screens (token_hash, group_id, holder, identity, created_at, expires_at) VALUES (?, ?, ?, ?, 1, 9999999999999)", `token-${id === alice ? 1 : 2}`, web.id, `holder-${id === alice ? 1 : 2}`, identity);
   }
   return accounts;

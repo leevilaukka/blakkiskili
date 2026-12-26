@@ -296,8 +296,8 @@ export class Accounts {
       .query("SELECT ean, kind, name, size_l, abv, kcal100, created_at FROM custom_products WHERE added_by = ? ORDER BY created_at")
       .all(userId) as { ean: string; kind: string; name: string; size_l: number; abv: number; kcal100: number | null; created_at: number }[];
     const reports = this.deps.db
-      .query("SELECT ean, message, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
-      .all(userId) as { ean: string; message: string; created_at: number }[];
+      .query("SELECT ean, message_enc, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
+      .all(userId) as { ean: string; message_enc: string; created_at: number }[];
 
     const measurements = this.deps.db
       .query(
@@ -407,7 +407,7 @@ export class Accounts {
               filename: "product_reports.csv",
               csv: toCsv(
                 ["ean", "message", "created"],
-                reports.map((r) => ({ ean: r.ean, message: r.message, created: new Date(r.created_at) })),
+                reports.map((r) => ({ ean: r.ean, message: this.deps.crypto.decrypt(r.message_enc), created: new Date(r.created_at) })),
               ),
             },
           ]
@@ -511,12 +511,12 @@ export class Accounts {
 
     const mixedDrinks = (
       this.deps.db
-        .query("SELECT id, name, parts, alcohol_mg, kcal, created_at, updated_at FROM mixes WHERE user_id = ? ORDER BY created_at, id")
-        .all(userId) as { id: number; name: string; parts: string; alcohol_mg: number; kcal: number | null; created_at: number; updated_at: number }[]
+        .query("SELECT id, name_enc, parts_enc, alcohol_mg, kcal, created_at, updated_at FROM mixes WHERE user_id = ? ORDER BY created_at, id")
+        .all(userId) as { id: number; name_enc: string; parts_enc: string; alcohol_mg: number; kcal: number | null; created_at: number; updated_at: number }[]
     ).map((m) => ({
       id: m.id,
-      name: m.name,
-      parts: JSON.parse(m.parts) as unknown,
+      name: this.deps.crypto.decrypt(m.name_enc),
+      parts: JSON.parse(this.deps.crypto.decrypt(m.parts_enc)) as unknown,
       alcoholMg: m.alcohol_mg,
       kcal: m.kcal,
       createdAt: iso(m.created_at),
@@ -693,9 +693,9 @@ export class Accounts {
 
     const reports = (
       this.deps.db
-        .query("SELECT ean, message, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
-        .all(userId) as { ean: string; message: string; created_at: number }[]
-    ).map((r) => ({ ean: r.ean, message: r.message, createdAt: iso(r.created_at) }));
+        .query("SELECT ean, message_enc, created_at FROM custom_product_reports WHERE reported_by = ? ORDER BY created_at")
+        .all(userId) as { ean: string; message_enc: string; created_at: number }[]
+    ).map((r) => ({ ean: r.ean, message: this.deps.crypto.decrypt(r.message_enc), createdAt: iso(r.created_at) }));
 
     const screens = (
       this.deps.db

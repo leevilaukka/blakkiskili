@@ -1,4 +1,5 @@
 import { MAX_MIXES, mixTotals, parseParts, type MixPart, type MixRecipe } from "../lib/mix.ts";
+import type { Crypto } from "../lib/ids.ts";
 import type { Deps } from "./index.ts";
 
 /** A saved mixed drink: its recipe, and what logging it adds (worked out when saved). */
@@ -11,38 +12,40 @@ export interface Mix extends MixRecipe {
 
 interface MixRow {
   id: number;
-  name: string;
-  parts: string;
+  name_enc: string;
+  parts_enc: string;
   alcohol_mg: number;
   kcal: number | null;
 }
 
-function toMix(r: MixRow): Mix | null {
-  const parts = parseParts(r.parts);
+function toMix(crypto: Crypto, r: MixRow): Mix | null {
+  const parts = parseParts(crypto.decrypt(r.parts_enc));
   if (!parts) return null;
-  return { id: r.id, name: r.name, parts, alcoholMg: r.alcohol_mg, kcal: r.kcal, cl: mixTotals(parts).cl };
+  return { id: r.id, name: crypto.decrypt(r.name_enc), parts, alcoholMg: r.alcohol_mg, kcal: r.kcal, cl: mixTotals(parts).cl };
 }
 
 export type SaveMixResult = { result: "saved"; mix: Mix } | { result: "full" } | { result: "not_found" };
 
-/** Mixed drinks (lib/mix.ts): saved per account, logged as one drink. Only their maker sees them. */
+/** Mixed drinks (lib/mix.ts): saved per account, logged as one drink. Only their maker sees them;
+ * the name and the parts are stored encrypted. */
 export class Mixes {
   constructor(private readonly deps: Deps) {}
 
   list(userId: string): Mix[] {
-    const rows = this.deps.db.query("SELECT id, name, parts, alcohol_mg, kcal FROM mixes WHERE user_id = ? ORDER BY created_at, id").all(userId) as MixRow[];
-    return rows.map(toMix).filter((m): m is Mix => m !== null);
+    const rows = this.deps.db.query("SELECT id, name_enc, parts_enc, alcohol_mg, kcal FROM mixes WHERE user_id = ? ORDER BY created_at, id").all(userId) as MixRow[];
+    return rows.map((r) => toMix(this.deps.crypto, r)).filter((m): m is Mix => m !== null);
   }
 
   get(userId: string, id: number): Mix | null {
-    const row = this.deps.db.query("SELECT id, name, parts, alcohol_mg, kcal FROM mixes WHERE user_id = ? AND id = ?").get(userId, id) as MixRow | null;
-    return row ? toMix(row) : null;
+    const row = this.deps.db.query("SELECT id, name_enc, parts_enc, alcohol_mg, kcal FROM mixes WHERE user_id = ? AND id = ?").get(userId, id) as MixRow | null;
+    return row ? toMix(this.deps.crypto, row) : null;
   }
 
   /** A new mix (`id` undefined) or a change to one; the recipe must have passed checkMix. */
   save(userId: string, recipe: MixRecipe, id?: number): SaveMixResult {
     const t = mixTotals(recipe.parts);
-    const parts = JSON.stringify(recipe.parts satisfies MixPart[]);
+    const name = this.deps.crypto.encrypt(recipe.name);
+    const parts = this.deps.crypto.encrypt(JSON.stringify(recipe.parts satisfies MixPart[]));
     const now = this.deps.now();
     return this.deps.db.transaction((): SaveMixResult => {
       let mixId = id;
@@ -51,13 +54,13 @@ export class Mixes {
         if (n >= MAX_MIXES) return { result: "full" };
         mixId = (
           this.deps.db
-            .query("INSERT INTO mixes (user_id, name, parts, alcohol_mg, kcal, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
-            .get(userId, recipe.name, parts, t.alcoholMg, t.kcal, now, now) as { id: number }
+            .query("INSERT INTO mixes (user_id, name_enc, parts_enc, alcohol_mg, kcal, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+            .get(userId, name, parts, t.alcoholMg, t.kcal, now, now) as { id: number }
         ).id;
       } else {
         const changed = this.deps.db
-          .query("UPDATE mixes SET name = ?, parts = ?, alcohol_mg = ?, kcal = ?, updated_at = ? WHERE user_id = ? AND id = ?")
-          .run(recipe.name, parts, t.alcoholMg, t.kcal, now, userId, mixId).changes;
+          .query("UPDATE mixes SET name_enc = ?, parts_enc = ?, alcohol_mg = ?, kcal = ?, updated_at = ? WHERE user_id = ? AND id = ?")
+          .run(name, parts, t.alcoholMg, t.kcal, now, userId, mixId).changes;
         if (!changed) return { result: "not_found" };
       }
       return { result: "saved", mix: this.get(userId, mixId)! };
