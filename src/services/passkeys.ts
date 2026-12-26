@@ -21,6 +21,8 @@ export interface Passkey {
   transports: string[];
   createdAt: number;
   lastUsedAt: number | null;
+  /** Since when it opens /admin on an admin's account; null when it doesn't. */
+  adminSince: number | null;
 }
 
 export interface NewPasskey {
@@ -39,6 +41,7 @@ interface Row {
   transports: string | null;
   created_at: number;
   last_used_at: number | null;
+  admin_since: number | null;
 }
 
 /** ok; last: removing it would leave the account with no way to sign in; not_found. */
@@ -67,6 +70,7 @@ export class Passkeys {
       transports,
       createdAt: r.created_at,
       lastUsedAt: r.last_used_at,
+      adminSince: r.admin_since,
     };
   }
 
@@ -88,10 +92,11 @@ export class Passkeys {
 
   /**
    * Stores a passkey for an account that already exists, creating its passkey identity if it has
-   * none. False when the account has the maximum already.
+   * none. False when the account has the maximum already. `admin`: it may open /admin at once,
+   * since it was added with one that may.
    */
-  add(accountId: string, passkey: NewPasskey): boolean {
-    return this.deps.db.transaction(() => {
+  add(accountId: string, passkey: NewPasskey, admin = false): boolean {
+    const added = this.deps.db.transaction(() => {
       if (this.list(accountId).length >= PASSKEYS_PER_ACCOUNT) return false;
       let identity = this.identities.find(accountId, "passkey");
       if (!identity) {
@@ -99,8 +104,16 @@ export class Passkeys {
         identity = this.identities.find(accountId, "passkey")!;
       }
       this.insert(identity.id, passkey);
+      if (admin) this.setAdmin(passkey.id, true);
       return true;
     })();
+    if (added) this.identities.added(accountId, "passkey");
+    return added;
+  }
+
+  /** Whether the passkey opens /admin (src/ops/adminpasskeys.ts, run on the server, or `add`). */
+  setAdmin(credentialId: string, allowed: boolean) {
+    this.deps.db.query("UPDATE passkeys SET admin_since = ? WHERE id = ?").run(allowed ? this.deps.now() : null, credentialId);
   }
 
   /** Stores a passkey under a given passkey identity (signing up: the identity was just made). */
@@ -120,7 +133,9 @@ export class Passkeys {
    * is allowed only when the account has another login.
    */
   remove(accountId: string, credentialId: string): RemovePasskeyResult {
-    return this.deps.db.transaction((): RemovePasskeyResult => {
+    const contacts = this.identities.contacts(accountId);
+    let lastOne = false;
+    const result = this.deps.db.transaction((): RemovePasskeyResult => {
       const all = this.list(accountId);
       const target = all.find((p) => p.id === credentialId);
       if (!target) return "not_found";
@@ -128,8 +143,11 @@ export class Passkeys {
         this.deps.db.query("DELETE FROM passkeys WHERE id = ?").run(credentialId);
         return "ok";
       }
+      lastOne = true; // unlink tells of it
       const r = this.identities.unlink(accountId, "passkey");
       return r === "ok" ? "ok" : r === "last" ? "last" : "not_found";
     })();
+    if (result === "ok" && !lastOne) this.identities.onLoginChange?.({ accountId, kind: "removed", platform: "passkey", contacts });
+    return result;
   }
 }

@@ -64,12 +64,12 @@ export function authRoutes(api: Api): Routes {
 
     "/api/auth/telegram/start": {
       // its own budget: a venue's visitors share an address, and each sign-in comes back to the next route
-      POST: limitByIp("signIn", "telegram:")(() => startTelegram(api, null)),
+      POST: limitByIp("signIn", "telegram:")(() => startTelegram(api, "login", null)),
     },
 
     "/api/auth/telegram": {
       POST: signInLimit(async (c) => {
-        const check = await finishTelegram(api, c, null);
+        const check = await finishTelegram(api, c, "login", null);
         if (check instanceof Response) return check;
         const identityId = services.identities.key({ platform: "telegram", platformUserId: check.telegramId });
         const accountId = services.identities.accountOf(identityId);
@@ -94,7 +94,11 @@ export function authRoutes(api: Api): Routes {
         const accountId = services.identities.accountOf(identityId);
         const current = c.req.cookies.get(cookies.session);
         const existing = current ? services.webSessions.authenticate(current) : null;
-        if (accountId && existing?.accountId === accountId && existing.identityId === identityId) return json({ ok: true });
+        if (accountId && existing?.accountId === accountId && existing.identityId === identityId) {
+          // Telegram vouched for them when it launched the app: as good as confirming then.
+          services.webSessions.confirm(services.webSessions.tokenHash(current!), { at: check.authAt });
+          return json({ ok: true });
+        }
         if (current) {
           services.webSessions.revoke(current);
           live.endSession(current);
@@ -106,7 +110,7 @@ export function authRoutes(api: Api): Routes {
           if (current) headers.append("set-cookie", cookies.clear(cookies.session));
           return notRegistered(check.telegramId, check.names, headers);
         }
-        const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
+        const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId, { at: check.authAt });
         return signedIn(sessionToken, expiresAt);
       }),
     },

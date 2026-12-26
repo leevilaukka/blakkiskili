@@ -98,7 +98,7 @@
     working = true;
     error = "";
     try {
-      await goToTelegram(botId, false); // the browser leaves for Telegram's page
+      await goToTelegram(botId, "login"); // the browser leaves for Telegram's page
     } catch (e) {
       error = errorText(e);
       working = false;
@@ -125,7 +125,7 @@
     error = "";
     try {
       noteLoginStart(platform);
-      await goToProvider(platform, false); // the browser leaves for the provider's page
+      await goToProvider(platform, "login"); // the browser leaves for the provider's page
     } catch (e) {
       error = errorText(e);
       working = false;

@@ -785,6 +785,20 @@ export const MIGRATIONS: Migration[] = [
   /* 53: mixed drinks, error reports and imported group ids no longer readable */ sealTexts,
 
   /* 54: breathalyzer readings encrypted */ sealReadings,
+
+  /* 55: confirming again with a login, sessions' longest life, admin passkeys */ `
+  -- When the person last proved who they are in this session: signing in, or confirming again before
+  -- an export, a deletion or a change of logins. 0: not since this was added.
+  ALTER TABLE web_sessions ADD COLUMN verified_at INTEGER NOT NULL DEFAULT 0;  -- epoch ms
+  -- The passkey (passkeys.id) that proof was made with, if it was one: /admin asks for it.
+  ALTER TABLE web_sessions ADD COLUMN verified_passkey TEXT;
+  -- The passkey the session was signed in with: removing it ends the session.
+  ALTER TABLE web_sessions ADD COLUMN passkey_id TEXT;
+  -- Since when this passkey opens /admin on an admin's account (src/ops/adminpasskeys.ts); null: it doesn't.
+  ALTER TABLE passkeys ADD COLUMN admin_since INTEGER;  -- epoch ms
+  -- No session outlives 90 days from its sign-in (SESSION_MAX_MS) from now on.
+  UPDATE web_sessions SET expires_at = min(expires_at, created_at + 7776000000);
+  `,
 ];
 
 /**

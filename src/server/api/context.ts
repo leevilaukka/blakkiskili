@@ -119,28 +119,40 @@ export interface WebAppOptions {
 
 export type OAuthPlatform = OidcPlatform | "discord" | "github";
 
-/** An OAuth sign-in on its way (see api/logins.ts). `link`: adding it to a signed-in account. */
+/** The signed-in account a flow is for, and the session (its hash) that started it. */
+export interface FlowOwner {
+  accountId: string;
+  sessionHash: string;
+}
+
+/** What a visit to a login's page is for: signing in, adding the login to `owner`'s account, or confirming with it (api/confirm.ts). */
+export type FlowPurpose = "login" | "link" | "confirm";
+
+/** An OAuth sign-in on its way (see api/logins.ts). `owner`: null when signing in. */
 export interface OAuthFlow {
   platform: OAuthPlatform;
   state: string;
   nonce: string;
   verifier: string;
-  link: { accountId: string; sessionHash: string } | null;
+  purpose: FlowPurpose;
+  owner: FlowOwner | null;
   /** Where the person came from (SIGNUP_SOURCES), given back to the page after the redirects. */
   source: SignupSource | null;
 }
 
-/** A visit to Telegram's login page on its way (see api/telegramlogin.ts). `link` as in OAuthFlow. */
+/** A visit to Telegram's login page on its way (see api/telegramlogin.ts). As in OAuthFlow. */
 export interface TelegramFlow {
   state: string;
-  link: { accountId: string; sessionHash: string } | null;
+  purpose: FlowPurpose;
+  owner: FlowOwner | null;
 }
 
 /** A passkey challenge waiting for the browser's answer (see api/passkeys.ts). */
 export type PasskeyFlow =
   | { kind: "login"; challenge: string }
   | { kind: "signup"; challenge: string; handle: string }
-  | { kind: "add"; challenge: string; accountId: string };
+  | { kind: "add"; challenge: string; accountId: string }
+  | { kind: "confirm"; challenge: string; owner: FlowOwner };
 
 /** May create an account for this login: it signed in fine but has no account yet. */
 export interface SignupTicket {

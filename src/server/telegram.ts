@@ -59,7 +59,7 @@ export const MINI_APP_MAX_AGE_S = 60 * 60;
 const INIT_DATA_MAX_LENGTH = 4096;
 
 export type MiniAppCheck =
-  | { ok: true; telegramId: number; names: { name: string; fullName: string } }
+  | { ok: true; telegramId: number; names: { name: string; fullName: string }; /** When Telegram launched the app (epoch ms). */ authAt: number }
   | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
 
 const NAME_MAX = 128;
@@ -99,7 +99,7 @@ export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs
   const age = nowMs / 1000 - authDate;
   if (age > MINI_APP_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
   const names = telegramNames(u) ?? { name: String(id), fullName: "" };
-  return { ok: true, telegramId: id, names };
+  return { ok: true, telegramId: id, names, authAt: authDate * 1000 };
 }
 
 /** A Telegram user's names as displayName() and fullName() in src/bot/context.ts take them: the @username, else the full name. */

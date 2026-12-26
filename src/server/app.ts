@@ -30,6 +30,7 @@ import { groupRoutes } from "./api/groups.ts";
 import { sameOrigin } from "./api/guards.ts";
 import { createLive } from "./api/live.ts";
 import { createOg } from "./api/og.ts";
+import { confirmRoutes } from "./api/confirm.ts";
 import { loginRoutes } from "./api/logins.ts";
 import { passkeyRoutes } from "./api/passkeys.ts";
 import { FlowStore } from "./authflows.ts";
@@ -54,7 +55,7 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
-const MODULES = [authRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, mixRoutes, hangoverRoutes, drinkRoutes, yearRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
+const MODULES = [authRoutes, confirmRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, mixRoutes, hangoverRoutes, drinkRoutes, yearRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 

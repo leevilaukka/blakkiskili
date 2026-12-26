@@ -12,7 +12,7 @@ import { findPreset } from "../src/lib/catalog.ts";
 import { contentSecurityPolicy, inlineScriptHashes, StaticSite } from "../src/server/static.ts";
 import { LOGIN_MAX_AGE_S, MINI_APP_MAX_AGE_S, verifyMiniAppInitData, verifyTelegramLogin } from "../src/server/telegram.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
-import { LOGIN_LINK_TTL_MS, SESSION_TTL_MS } from "../src/services/websessions.ts";
+import { LOGIN_LINK_TTL_MS, SESSION_MAX_MS, SESSION_TTL_MS } from "../src/services/websessions.ts";
 import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
 import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
@@ -189,6 +189,32 @@ describe("web sessions", () => {
     expect(services.webSessions.authenticate(sessionToken)).not.toBeNull(); // still alive thanks to the renewal
     clock.now += SESSION_TTL_MS + 1;
     expect(services.webSessions.authenticate(sessionToken)).toBeNull();
+  });
+
+  test("a session in use every day still ends 90 days after its sign-in", () => {
+    const { services, clock, alice } = world();
+    const { sessionToken, expiresAt } = services.webSessions.createSession(alice.id, null);
+    expect(expiresAt).toBe(clock.now + SESSION_MAX_MS); // the cookie lasts as long
+    const day = 24 * HOUR_MS;
+    for (let i = 1; i < SESSION_MAX_MS / day; i += 1) {
+      clock.now += day;
+      expect(services.webSessions.authenticate(sessionToken)).not.toBeNull();
+    }
+    clock.now += day;
+    expect(services.webSessions.authenticate(sessionToken)).toBeNull();
+  });
+
+  test("a confirmation never moves back, nor into the future", () => {
+    const { services, clock, alice } = world();
+    const { sessionToken } = services.webSessions.createSession(alice.id, null);
+    const at = () => services.webSessions.authenticate(sessionToken)!.verifiedAt;
+    const signedInAt = clock.now;
+    const hash = services.webSessions.tokenHash(sessionToken);
+    services.webSessions.confirm(hash, { at: signedInAt - HOUR_MS });
+    expect(at()).toBe(signedInAt);
+    clock.now += HOUR_MS;
+    services.webSessions.confirm(hash, { at: clock.now + HOUR_MS });
+    expect(at()).toBe(clock.now);
   });
 
   test("revoke, revokeAll, prune and account deletion end sessions", () => {
@@ -375,6 +401,18 @@ describe("API: sign-in", () => {
     expect(again.status).toBe(200);
     expect(again.headers.get("set-cookie")).toBeNull();
     expect(services.webSessions.count(alice.id)).toBe(1);
+
+    // Telegram signed the launch then, so it confirms the session as of then: an old launch replayed doesn't.
+    const verifiedAt = () => services.webSessions.authenticate(cookie.split(";")[0]!.split("=")[1]!)!.verifiedAt;
+    clock.now += 20 * MINUTE_MS;
+    const relaunch = (auth_date: number) => call("POST", "/api/auth/telegram/miniapp", { cookie: cookie.split(";")[0], body: { initData: initData({ user: miniAppUser(1), auth_date }) } });
+    await relaunch(now);
+    expect(verifiedAt()).toBe(now * 1000);
+    expect((await call("GET", "/api/account/gdpr-export", { cookie: cookie.split(";")[0] })).status).toBe(403);
+    await relaunch(now + 20 * 60);
+    expect(verifiedAt()).toBe((now + 20 * 60) * 1000);
+    expect((await call("GET", "/api/account/gdpr-export", { cookie: cookie.split(";")[0] })).status).toBe(200);
+    clock.now -= 20 * MINUTE_MS;
 
     // Signed in as Bob in that webview, Alice's launch signs Bob out and Alice in.
     const bobs = telegramCookie(bob.id, 2);

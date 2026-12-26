@@ -81,7 +81,7 @@
     busy = true;
     error = "";
     try {
-      await goToTelegram(botId, false); // the browser leaves for Telegram's page
+      await goToTelegram(botId, "login"); // the browser leaves for Telegram's page
     } catch (e) {
       error = errorText(e);
       busy = false;

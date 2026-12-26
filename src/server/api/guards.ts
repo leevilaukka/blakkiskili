@@ -9,8 +9,11 @@
 //     app.ts applies this to every route.
 //   - Rate limits: per client address for sign-in, per account for everything else.
 //   - Nothing here takes an account id from the request: the account is always the session's.
-//   - Admin: see Api.isAdmin.
+//   - Exports, deletion and changes of logins need a recent sign-in or confirmation (`confirmed`).
+//   - Admin: see Api.isAdmin, and the `admin` guard for the passkey it needs.
 
+import type { LoginProvider } from "../../../shared/api.ts";
+import { MINUTE_MS } from "../../lib/units.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { fail } from "../http.ts";
@@ -133,11 +136,54 @@ export const userOrVisitor =
     return visitors ? limitByIp(limit, "visitor:")(h)(c) : fail(401, "unauthorized");
   };
 
+/** How long a sign-in or a confirmation covers what the `confirmed` and `admin` guards protect. */
+export const CONFIRM_MS = 10 * MINUTE_MS;
+
+const recent = (c: Ctx) => c.api.now() - c.session.verifiedAt < CONFIRM_MS;
+
+/** The account's logins the site can confirm with now (their providers are configured). */
+export const confirmMethods = ({ auth, services }: Api, accountId: string): LoginProvider[] => {
+  const has = new Set<string>(services.identities.list(accountId).map((i) => i.platform));
+  return auth.providers.filter((p) => has.has(p));
+};
+
+/**
+ * Inside `user`, for what someone with a stolen session must not do: take all the data, delete the
+ * account, or add and remove logins (which would make the theft permanent). The person must have
+ * signed in or confirmed with one of the account's logins lately (api/confirm.ts); otherwise 403
+ * confirm_needed, which the page answers by asking them to (web/src/lib/auth/stepup.svelte.ts).
+ * An account none of whose logins work on the site any more has nothing to confirm with, and must
+ * still get its data out.
+ */
+export const confirmed: Guard = (h) => (c) => (recent(c) || confirmMethods(c.api, c.session.accountId).length === 0 ? h(c) : fail(403, "confirm_needed"));
+
+/** A passkey approved for /admin was used in this session lately. */
+export const adminPasskey = (c: Ctx): boolean => {
+  const passkey = lastPasskey(c);
+  return passkey !== null && passkey.adminSince !== null;
+};
+
+/** The account's passkey used in this session lately, or null. */
+const lastPasskey = (c: Ctx) => {
+  const passkey = recent(c) && c.session.verifiedPasskey ? c.api.services.passkeys.get(c.session.verifiedPasskey) : null;
+  return passkey?.accountId === c.session.accountId ? passkey : null;
+};
+
 /**
  * Not an admin: the same answer as for a path that doesn't exist, suspended or not. (Admins
- * can't be restricted.)
+ * can't be restricted.) An admin must also have used a passkey lately, one approved for this on the
+ * server (src/ops/adminpasskeys.ts): a passkey can't be phished, or made with a leaked bot token.
+ * Without PASSKEYS there are none, and any of the account's logins will do.
  */
-export const admin: Guard = (h) => user(whileSuspended((c) => (c.admin ? h(c) : fail(404, "not_found"))));
+export const admin: Guard = (h) =>
+  user(
+    whileSuspended((c) => {
+      if (!c.admin) return fail(404, "not_found");
+      if (!c.api.auth.providers.includes("passkey")) return recent(c) ? h(c) : fail(403, "confirm_needed");
+      if (!lastPasskey(c)) return fail(403, "passkey_needed");
+      return adminPasskey(c) ? h(c) : fail(403, "passkey_not_approved");
+    }),
+  );
 
 /**
  * Event screens are authorised by the link's token, kept in a cookie after /api/screen/open, or

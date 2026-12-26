@@ -182,7 +182,7 @@
   function addLogin(p: LoginProvider) {
     if (p === "passkey") return loginAction(addPasskey, T.settings.passkey_added);
     loginBusy = true;
-    (p === "telegram" ? goToTelegram(botId, true) : goToProvider(p, true)).catch((err) => {
+    (p === "telegram" ? goToTelegram(botId, "link") : goToProvider(p, "link")).catch((err) => {
       loginError = errorText(err);
       loginBusy = false;
     });
@@ -628,8 +628,9 @@
                   <span class="text-sm text-secondary">
                     {fill(T.settings.passkey_dates, { created: date(k.createdAt) })}{#if k.lastUsedAt}{fill(T.settings.passkey_used, { used: date(k.lastUsedAt) })}{/if}
                   </span>
-                  <!-- the last one would take this browser's login with it: the server refuses, so no button -->
-                  {#if logins.passkeys.length > 1 || !l.current}
+                  {#if k.current}<span class="text-sm text-secondary">{T.settings.this_browser}</span>{/if}
+                  <!-- the one this browser signed in with, or the last one, would take its login along: the server refuses, so no button -->
+                  {#if !k.current && (logins.passkeys.length > 1 || !l.current)}
                     <button class="btn btn-ghost btn-sm ml-auto" disabled={loginBusy} onclick={() => removePasskey(k.id)}><Icon name="trash" /> {T.settings.remove}</button>
                   {/if}
                 </div>

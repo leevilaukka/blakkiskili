@@ -9,6 +9,9 @@ import { loadConfig, type Config } from "../src/config.ts";
 import { PLATFORM_NAMES } from "../src/strings.ts";
 import { webName } from "../src/services/accounts.ts";
 import { FlowStore } from "../src/server/authflows.ts";
+import { tellLoginChange } from "../src/bot/loginnotice.ts";
+import { run as adminPasskeys } from "../src/ops/adminpasskeys.ts";
+import { CONFIRM_MS } from "../src/server/api/guards.ts";
 import { PROVIDERS } from "../src/server/oidc.ts";
 import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
 
@@ -189,11 +192,11 @@ function telegramUser(w: { clock: { now: number } }, user: { id: number; first_n
   return { ...fields, hash: new Bun.CryptoHasher("sha256", secret).update(check).digest("hex") };
 }
 
-function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, passkeys: true, local: false }) {
+function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, passkeys: true, local: false }, adminIds: number[] = []) {
   const w = setup();
   const provider = fakeProvider();
   const alice = w.services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen" }).profile;
-  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth, oidcFetch: provider.fetchFn, discordFetch: provider.fetchFn, githubFetch: provider.fetchFn });
+  const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, auth, adminIds, oidcFetch: provider.fetchFn, discordFetch: provider.fetchFn, githubFetch: provider.fetchFn });
   apps.push(app);
 
   /** A browser: keeps its cookies, like the real one. */
@@ -213,7 +216,7 @@ function world(auth: Config["auth"] = { google: GOOGLE, microsoft: MICROSOFT, pa
       return res;
     };
     /** Starts a Google/Microsoft sign-in (or link) and comes back from the provider. */
-    const viaProvider = async (platform: "google" | "microsoft", kind: "start" | "link" = "start", tweak?: (q: URLSearchParams) => void) => {
+    const viaProvider = async (platform: "google" | "microsoft", kind: "start" | "link" | "confirm" = "start", tweak?: (q: URLSearchParams) => void) => {
       const start = await call("POST", `/api/auth/${platform}/${kind}`, {});
       expect(start.status).toBe(200);
       const { url } = (await start.json()) as { url: string };
@@ -871,9 +874,10 @@ describe("passkeys", () => {
     expect(view.logins.map((l) => l.platform)).toEqual(["passkey"]);
     expect(view.passkeys).toHaveLength(2);
 
-    // One of two can go; the last one is the only way in (and this browser's login).
-    expect((await b.call("DELETE", `/api/auth/passkeys/${credential.id}`)).status).toBe(200);
-    expect((await b.call("DELETE", `/api/auth/passkeys/${view.passkeys[1]!.id}`)).status).toBe(409);
+    // One of two can go, but not the one this browser signed in with; the last one is the only way in.
+    expect((await b.call("DELETE", `/api/auth/passkeys/${credential.id}`)).status).toBe(409);
+    expect((await b.call("DELETE", `/api/auth/passkeys/${view.passkeys[1]!.id}`)).status).toBe(200);
+    expect((await b.call("DELETE", `/api/auth/passkeys/${credential.id}`)).status).toBe(409);
     expect((await b.call("DELETE", "/api/auth/passkeys/someone-elses")).status).toBe(404);
   });
 
@@ -891,6 +895,252 @@ describe("passkeys", () => {
     expect((await b.call("DELETE", `/api/auth/passkeys/${other.credential.id}`)).status).toBe(404);
     expect((await b.call("DELETE", `/api/auth/passkeys/${made.id}`)).status).toBe(200);
     expect(w.services.identities.list(w.alice.id).map((i) => i.platform)).toEqual(["telegram"]);
+  });
+});
+
+describe("confirming again", () => {
+  type Options = { challenge: string; user: { id: string }; allowCredentials?: { id: string }[] };
+  type World = ReturnType<typeof world>;
+  type Browser = ReturnType<World["browser"]>;
+  const error = async (res: Response) => `${res.status} ${((await res.json()) as { error?: string }).error}`;
+
+  /** Alice's browser, signed in with Telegram so long ago that she must confirm. */
+  const stale = (w: World) => {
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    w.clock.now += CONFIRM_MS;
+    return b;
+  };
+  const addPasskey = async (b: Browser, auth = authenticator()) => {
+    const made = auth.create((await (await b.call("POST", "/api/auth/passkey/add/options", {})).json()) as Options);
+    expect((await b.call("POST", "/api/auth/passkey/add", { response: made })).status).toBe(200);
+    return { auth, id: made.id };
+  };
+  const withPasskey = async (b: Browser, key: { auth: ReturnType<typeof authenticator>; id: string }) => {
+    const options = (await (await b.call("POST", "/api/auth/confirm/passkey/options", {})).json()) as Options;
+    return b.call("POST", "/api/auth/confirm/passkey", { response: key.auth.get(options, key.id) });
+  };
+  const viaTelegram = async (w: World, b: Browser, id: number) => {
+    const { state } = (await (await b.call("POST", "/api/auth/confirm/telegram/start", {})).json()) as { state: string };
+    return b.call("POST", "/api/auth/confirm/telegram", { state, user: telegramUser(w, { id, first_name: "A" }) });
+  };
+
+  const GUARDED: [string, string, unknown?][] = [
+    ["GET", "/api/account/gdpr-export"],
+    ["POST", "/api/account/gdpr-export", {}],
+    ["GET", "/api/account/export"],
+    ["POST", "/api/account/export", {}],
+    ["DELETE", "/api/account", { confirm: true }],
+    ["POST", "/api/auth/google/link", {}],
+    ["POST", "/api/auth/telegram/link/start", {}],
+    ["POST", "/api/auth/passkey/add/options", {}],
+    ["DELETE", "/api/auth/passkeys/x"],
+    ["DELETE", "/api/auth/logins/google"],
+  ];
+
+  test("a session older than ten minutes can't export, delete or change logins; the rest goes on", async () => {
+    const w = world();
+    const b = stale(w);
+    for (const [method, path, body] of GUARDED) expect(`${method} ${path}: ${await error(await b.call(method, path, body))}`).toBe(`${method} ${path}: 403 confirm_needed`);
+    expect(w.services.accounts.get(w.alice.id)).not.toBeNull();
+    for (const path of ["/api/me", "/api/auth/logins", "/api/auth/confirm"]) expect((await b.call("GET", path)).status).toBe(200);
+  });
+
+  test("a new passkey's answer needs a challenge given to a confirmed session", async () => {
+    const w = world();
+    const b = stale(w);
+    const made = authenticator().create({ challenge: "x", user: { id: "y" } });
+    expect((await b.call("POST", "/api/auth/passkey/add", { response: made })).status).toBe(401);
+    expect(w.services.passkeys.list(w.alice.id)).toEqual([]);
+  });
+
+  test("Telegram confirms for ten minutes, only as the account's own login and with this visit's state", async () => {
+    const w = world();
+    const b = stale(w);
+    expect(await (await b.call("GET", "/api/auth/confirm")).json()).toEqual({ methods: ["telegram"] });
+    expect(await error(await viaTelegram(w, b, 999))).toBe("403 confirm_other_login");
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(403);
+    // A result Telegram signed, but for a visit made to sign in.
+    const { state } = (await (await b.call("POST", "/api/auth/telegram/start", {})).json()) as { state: string };
+    expect((await b.call("POST", "/api/auth/confirm/telegram", { state, user: telegramUser(w, { id: 1, first_name: "A" }) })).status).toBe(401);
+
+    expect((await viaTelegram(w, b, 1)).status).toBe(200);
+    w.clock.now += CONFIRM_MS - 1;
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(200);
+    w.clock.now += 1;
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(403);
+    // It confirmed this browser's session, not the account's others.
+    const other = stale(w);
+    await viaTelegram(w, b, 1);
+    expect((await other.call("GET", "/api/account/gdpr-export")).status).toBe(403);
+  });
+
+  test("Google confirms through its callback; a stranger's Google doesn't, nor does it link", async () => {
+    const w = world();
+    w.services.identities.link(w.alice.id, { platform: "google", platformUserId: "g-alice" });
+    const b = stale(w);
+    w.provider.claims = w.googleClaims("g-mallory");
+    expect((await b.viaProvider("google", "confirm")).location).toBe("/settings#confirm_error=confirm_other_login");
+    expect((await b.call("DELETE", "/api/auth/logins/google")).status).toBe(403);
+    expect(w.services.identities.accountOf(w.services.identities.key({ platform: "google", platformUserId: "g-mallory" }))).toBeNull();
+    w.provider.claims = w.googleClaims("g-alice");
+    expect((await b.viaProvider("google", "confirm")).location).toBe("/settings#confirmed");
+    expect((await b.call("DELETE", "/api/auth/logins/google")).status).toBe(200);
+  });
+
+  test("a passkey confirms, only the account's own and once", async () => {
+    const w = world();
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    const key = await addPasskey(b);
+    w.clock.now += CONFIRM_MS;
+    expect(await error(await b.call("GET", "/api/account/gdpr-export"))).toBe("403 confirm_needed");
+    // Mallory's passkey, for an account of their own.
+    const mallory = w.browser("6.6.6.6");
+    const auth = authenticator();
+    const made = auth.create((await (await mallory.call("POST", "/api/auth/passkey/signup/options", { name: "M" })).json()) as Options);
+    expect((await mallory.call("POST", "/api/auth/signup", { ...PROFILE, passkey: made })).status).toBe(200);
+    expect(await error(await withPasskey(b, { auth, id: made.id }))).toBe("403 confirm_other_login");
+    // A sign-in's challenge doesn't confirm.
+    const options = (await (await b.call("POST", "/api/auth/passkey/login/options", {})).json()) as Options;
+    expect((await b.call("POST", "/api/auth/confirm/passkey", { response: key.auth.get(options, key.id) })).status).toBe(401);
+
+    expect((await withPasskey(b, key)).status).toBe(200);
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(200);
+  });
+
+  test("a suspended account can confirm, and so get its data and delete it", async () => {
+    const w = world();
+    const b = stale(w);
+    w.services.restrictions.set(w.alice.id, "all", null);
+    expect(await error(await b.call("GET", "/api/account/gdpr-export"))).toBe("403 confirm_needed");
+    expect((await viaTelegram(w, b, 1)).status).toBe(200);
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(200);
+    expect((await b.call("DELETE", "/api/account", { confirm: true })).status).toBe(200);
+  });
+
+  test("an account whose only logins are switched off has nothing to confirm with, and isn't locked out of its data", async () => {
+    const w = world({ passkeys: false, local: false });
+    const ref = { platform: "google", platformUserId: "g-x" } as const;
+    const { id } = w.services.accounts.register(ref, { name: "kalle", weight: 80, height: 180, gender: "mies" }).profile;
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(id, w.services.identities.key(ref)).sessionToken);
+    w.clock.now += CONFIRM_MS;
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(200);
+  });
+
+  test("removing a passkey ends the sessions signed in with it", async () => {
+    const w = world();
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    const key = await addPasskey(b);
+    await addPasskey(b);
+    const phone = w.browser();
+    const options = (await (await phone.call("POST", "/api/auth/passkey/login/options", {})).json()) as Options;
+    expect((await phone.call("POST", "/api/auth/passkey/login", { response: key.auth.get(options, key.id) })).status).toBe(200);
+    expect((await phone.call("DELETE", `/api/auth/passkeys/${key.id}`)).status).toBe(409); // its own
+    expect((await b.call("DELETE", `/api/auth/passkeys/${key.id}`)).status).toBe(200);
+    expect((await phone.call("GET", "/api/me")).status).toBe(401);
+    expect((await b.call("GET", "/api/me")).status).toBe(200);
+  });
+
+  test("/admin opens only with a passkey approved on the server, used lately", async () => {
+    const w = world(undefined, [1]);
+    const config = { adminIds: [1] };
+    const tool = (...args: string[]) => adminPasskeys(w.services, config, args);
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    const admin = async () => error(await b.call("GET", "/api/admin"));
+    // A fresh sign-in with Telegram isn't enough.
+    expect(await admin()).toBe("403 passkey_needed");
+    const key = await addPasskey(b);
+    expect(await admin()).toBe("403 passkey_needed"); // made, but not used
+    expect((await withPasskey(b, key)).status).toBe(200);
+    expect(await admin()).toBe("403 passkey_not_approved");
+
+    expect(tool().text).toContain(`${key.id.slice(0, 8)}  added`);
+    expect(tool("approve", key.id.slice(0, 4)).ok).toBe(false);
+    expect(tool("approve", key.id.slice(0, 8)).ok).toBe(true);
+    expect((await b.call("GET", "/api/admin")).status).toBe(200);
+
+    // One added with it is approved with it; one added after confirming with Telegram isn't.
+    const second = await addPasskey(b);
+    expect(w.services.passkeys.get(second.id)?.adminSince).toBe(w.clock.now);
+    w.clock.now += 1;
+    expect((await viaTelegram(w, b, 1)).status).toBe(200);
+    expect(await admin()).toBe("403 passkey_needed");
+    const third = await addPasskey(b);
+    expect(w.services.passkeys.get(third.id)?.adminSince).toBeNull();
+
+    expect((await withPasskey(b, second)).status).toBe(200);
+    expect((await b.call("GET", "/api/admin")).status).toBe(200);
+    w.clock.now += CONFIRM_MS;
+    expect(await admin()).toBe("403 passkey_needed");
+    await withPasskey(b, second);
+    expect(tool("revoke", second.id.slice(0, 8)).ok).toBe(true);
+    expect(await admin()).toBe("403 passkey_not_approved");
+  });
+
+  test("the approval tool names only admins' passkeys, and /admin stays hidden from others", async () => {
+    const w = world(undefined, [2]);
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    const key = await addPasskey(b);
+    await withPasskey(b, key);
+    expect(adminPasskeys(w.services, { adminIds: [2] }, ["approve", key.id]).ok).toBe(false);
+    w.services.passkeys.setAdmin(key.id, true);
+    expect((await b.call("GET", "/api/admin")).status).toBe(404);
+  });
+});
+
+describe("telling the owner of login changes", () => {
+  test("every way of adding and removing tells it, with where the owner could be reached", () => {
+    const { services } = setup();
+    const { id } = services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen" }).profile;
+    const seen: string[] = [];
+    services.identities.onLoginChange = (c) => seen.push(`${c.kind} ${c.platform} → ${c.contacts.map((x) => x.platform).join(",")}`);
+    services.identities.link(id, { platform: "google", platformUserId: "g" });
+    services.identities.link(id, { platform: "google", platformUserId: "g" }); // already there: nothing
+    services.identities.redeemLinkCode(services.identities.createLinkCode(id).code, { platform: "discord", platformUserId: "7" });
+    const key = (id: string) => ({ id, publicKey: new Uint8Array(1), counter: 0 });
+    services.passkeys.add(id, key("k1"));
+    services.passkeys.add(id, key("k2"));
+    services.passkeys.remove(id, "k1");
+    services.passkeys.remove(id, "k2");
+    services.identities.unlink(id, "telegram"); // the owner's own, perhaps by someone else
+    expect(seen).toEqual([
+      "added google → telegram",
+      "added discord → telegram,discord",
+      "added passkey → telegram,discord",
+      "added passkey → telegram,discord",
+      "removed passkey → telegram,discord",
+      "removed passkey → telegram,discord",
+      "removed telegram → telegram,discord",
+    ]);
+  });
+
+  test("the message goes to every chat and browser, in the account's language, and one failing doesn't stop the rest", async () => {
+    const { services } = setup();
+    const { id } = services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen", locale: "en" }).profile;
+    const sent: string[] = [];
+    let blocked = false;
+    const api = { sendMessage: async (to: number, text: string) => (blocked ? Promise.reject(new Error("blocked")) : void sent.push(`tg ${to} ${text}`)) } as never;
+    const discord = { dm: async (to: string) => (sent.push(`dc ${to}`), "ok") } as never;
+    services.push.upsert(id, { endpoint: "https://push.example/1", p256dh: "p", auth: "a" });
+    const push = { send: async (_: unknown, m: { body: string }) => (sent.push(`push ${m.body}`), "ok" as const) };
+    const change = { accountId: id, kind: "added", platform: "passkey", contacts: [{ platform: "telegram", address: "1" }, { platform: "discord", address: "7" }] } as const;
+    expect(await tellLoginChange({ api, services, push, discord }, { ...change, contacts: [...change.contacts] })).toBe(3);
+    expect(sent[0]).toStartWith("tg 1 🔐 A sign-in method was added to your account: <b>Passkey</b>.");
+    expect(sent).toContain("dc 7");
+    expect(sent.at(-1)).toStartWith("push A sign-in method was added to your account: Passkey.");
+    blocked = true;
+    const original = console.error;
+    console.error = () => {};
+    try {
+      expect(await tellLoginChange({ api, services, push, discord }, { ...change, contacts: [...change.contacts] })).toBe(2);
+    } finally {
+      console.error = original;
+    }
   });
 });
 

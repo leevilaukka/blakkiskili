@@ -23,10 +23,10 @@ import {
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import type { NewProfile } from "../../services/accounts.ts";
-import { Passkeys, PASSKEYS_PER_ACCOUNT } from "../../services/passkeys.ts";
+import { Passkeys, PASSKEYS_PER_ACCOUNT, type Passkey } from "../../services/passkeys.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Routes } from "./context.ts";
-import { limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import type { Api, Ctx, PasskeyFlow, Routes } from "./context.ts";
+import { adminPasskey, confirmed, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
 
 const RP_NAME = "Bläkkiskili";
 
@@ -52,13 +52,55 @@ async function verifyNew(api: Api, response: unknown, challenge: string) {
   }
 }
 
+/** The passkey whose answer to the challenge this is (its counter noted), or the refusal. */
+export async function checkPasskey({ services, auth, opts }: Api, response: unknown, challenge: string): Promise<Passkey | Response> {
+  if (!isResponse(response)) return fail(400, "bad_request");
+  const passkey = services.passkeys.get(response.id);
+  if (!passkey) return fail(401, "unknown_passkey");
+  try {
+    const r = await verifyAuthenticationResponse({
+      response: response as AuthenticationResponseJSON,
+      expectedChallenge: challenge,
+      expectedOrigin: opts.origin,
+      expectedRPID: auth.rpId,
+      credential: {
+        id: passkey.id,
+        publicKey: passkey.publicKey as Uint8Array<ArrayBuffer>,
+        counter: passkey.counter,
+        transports: passkey.transports as never,
+      },
+      requireUserVerification: true,
+    });
+    if (!r.verified) return fail(401, "passkey_failed");
+    services.passkeys.used(passkey.id, r.authenticationInfo.newCounter);
+    return passkey;
+  } catch {
+    return fail(401, "passkey_failed");
+  }
+}
+
+/** Options for answering with a passkey, the challenge kept as `flow` makes it. `allowed`: only these (any of the site's otherwise). */
+export async function passkeyOptions(api: Api, flow: (challenge: string) => PasskeyFlow, allowed?: Passkey[]): Promise<Response> {
+  const options = await generateAuthenticationOptions({
+    rpID: api.auth.rpId,
+    userVerification: "required",
+    ...(allowed ? { allowCredentials: allowed.map((p) => ({ id: p.id, transports: p.transports as never })) } : {}),
+  });
+  return withChallenge(api, options, flow(options.challenge));
+}
+
+function withChallenge({ auth, cookies, now }: Api, options: object, flow: PasskeyFlow): Response {
+  const flows = auth.flows.passkey;
+  return json(options, 200, { "set-cookie": cookies.set(cookies.passkey, flows.put(flow), now() + flows.ttlMs) });
+}
+
 /** A new account with its first passkey (POST /api/auth/signup with `passkey`, see logins.ts). */
 export async function finishPasskeySignup(
   api: Api,
   c: Ctx,
   response: unknown,
   profile: NewProfile,
-): Promise<{ ok: true; accountId: string; identityId: string } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; accountId: string; identityId: string; passkeyId: string } | { ok: false; status: number; error: string }> {
   const { services, auth, cookies } = api;
   const flow = auth.flows.passkey.take(c.req.cookies.get(cookies.passkey));
   if (flow?.kind !== "signup") return { ok: false, status: 401, error: "passkey_expired" };
@@ -72,17 +114,14 @@ export async function finishPasskeySignup(
     services.passkeys.insert(identityId, passkey);
     return p.id;
   })();
-  return { ok: true, accountId, identityId };
+  return { ok: true, accountId, identityId, passkeyId: passkey.id };
 }
 
 export function passkeyRoutes(api: Api): Routes {
-  const { services, auth, cookies, now, opts } = api;
+  const { services, auth, cookies, opts } = api;
   if (!auth.providers.includes("passkey")) return {};
   const flows = auth.flows.passkey;
   const signInLimit = limitByIp("signIn");
-
-  const withChallenge = (options: object, key: string) =>
-    json(options, 200, { "set-cookie": cookies.set(cookies.passkey, key, now() + flows.ttlMs) });
 
   // Tells password managers where a passkey is added and removed (W3C "Passkey Endpoints").
   const settings = `${opts.origin}/settings`;
@@ -93,10 +132,7 @@ export function passkeyRoutes(api: Api): Routes {
     },
 
     "/api/auth/passkey/login/options": {
-      POST: signInLimit(async () => {
-        const options = await generateAuthenticationOptions({ rpID: auth.rpId, userVerification: "required" });
-        return withChallenge(options, flows.put({ kind: "login", challenge: options.challenge }));
-      }),
+      POST: signInLimit(() => passkeyOptions(api, (challenge) => ({ kind: "login", challenge }))),
     },
 
     "/api/auth/passkey/login": {
@@ -104,32 +140,9 @@ export function passkeyRoutes(api: Api): Routes {
         const data = await c.body(PASSKEY_BODY_MAX);
         const flow = flows.take(c.req.cookies.get(cookies.passkey));
         if (flow?.kind !== "login") return fail(401, "passkey_expired");
-        const response = data?.response;
-        if (!isResponse(response)) return fail(400, "bad_request");
-        const passkey = services.passkeys.get(response.id);
-        if (!passkey) return fail(401, "unknown_passkey");
-        let newCounter: number;
-        try {
-          const r = await verifyAuthenticationResponse({
-            response: response as AuthenticationResponseJSON,
-            expectedChallenge: flow.challenge,
-            expectedOrigin: opts.origin,
-            expectedRPID: auth.rpId,
-            credential: {
-              id: passkey.id,
-              publicKey: passkey.publicKey as Uint8Array<ArrayBuffer>,
-              counter: passkey.counter,
-              transports: passkey.transports as never,
-            },
-            requireUserVerification: true,
-          });
-          if (!r.verified) return fail(401, "passkey_failed");
-          newCounter = r.authenticationInfo.newCounter;
-        } catch {
-          return fail(401, "passkey_failed");
-        }
-        services.passkeys.used(passkey.id, newCounter);
-        const { sessionToken, expiresAt } = services.webSessions.createSession(passkey.accountId, passkey.identityId);
+        const passkey = await checkPasskey(api, data?.response, flow.challenge);
+        if (passkey instanceof Response) return passkey;
+        const { sessionToken, expiresAt } = services.webSessions.createSession(passkey.accountId, passkey.identityId, { passkeyId: passkey.id });
         return json({ ok: true }, 200, { "set-cookie": cookies.set(cookies.session, sessionToken, expiresAt) });
       }),
     },
@@ -148,12 +161,12 @@ export function passkeyRoutes(api: Api): Routes {
           attestationType: "none",
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
         });
-        return withChallenge(options, flows.put({ kind: "signup", challenge: options.challenge, handle }));
+        return withChallenge(api, options, { kind: "signup", challenge: options.challenge, handle });
       }),
     },
 
     "/api/auth/passkey/add/options": {
-      POST: user(async (c) => {
+      POST: user(confirmed(async (c) => {
         const existing = services.passkeys.list(c.user.id);
         if (existing.length >= PASSKEYS_PER_ACCOUNT) return fail(409, "too_many_passkeys");
         const options = await generateRegistrationOptions({
@@ -167,8 +180,8 @@ export function passkeyRoutes(api: Api): Routes {
           excludeCredentials: existing.map((p) => ({ id: p.id, transports: p.transports as never })),
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
         });
-        return withChallenge(options, flows.put({ kind: "add", challenge: options.challenge, accountId: c.user.id }));
-      }),
+        return withChallenge(api, options, { kind: "add", challenge: options.challenge, accountId: c.user.id });
+      })),
     },
 
     "/api/auth/passkey/add": {
@@ -179,17 +192,21 @@ export function passkeyRoutes(api: Api): Routes {
         const passkey = await verifyNew(api, data?.response, flow.challenge);
         if (!passkey) return fail(400, "passkey_failed");
         if (services.passkeys.get(passkey.id)) return fail(409, "passkey_exists");
-        if (!services.passkeys.add(c.user.id, passkey)) return fail(409, "too_many_passkeys");
+        // One added with a passkey that opens /admin opens it too; the first is approved on the server.
+        const by = adminPasskey(c);
+        if (!services.passkeys.add(c.user.id, passkey, by)) return fail(409, "too_many_passkeys");
         return json({ ok: true });
       }),
     },
 
     "/api/auth/passkeys/:id": {
-      DELETE: user((c) => {
+      DELETE: user(confirmed((c) => {
         const id = c.param("id", /^[A-Za-z0-9_-]{1,1024}$/);
         if (!id) return fail(404, "not_found");
         const passkey = services.passkeys.get(id);
         if (!passkey || passkey.accountId !== c.user.id) return fail(404, "not_found");
+        // Its sessions end with it, so not the one this browser signed in with, as with other logins.
+        if (c.session.passkeyId === id) return fail(409, "current_login");
         const all = services.passkeys.list(c.user.id);
         if (all.length === 1) {
           // The last passkey takes the passkey login with it: the same rules as removing a login.
@@ -200,8 +217,9 @@ export function passkeyRoutes(api: Api): Routes {
         const r = services.passkeys.remove(c.user.id, id);
         if (r === "last") return fail(409, "last_login");
         if (r === "not_found") return fail(404, "not_found");
+        services.webSessions.revokePasskey(id);
         return json({ ok: true });
-      }),
+      })),
     },
   };
 }

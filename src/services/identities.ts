@@ -35,6 +35,15 @@ export interface Contact {
   address: string;
 }
 
+/** A way to sign in was added to an account or removed from it. */
+export interface LoginChange {
+  accountId: string;
+  kind: "added" | "removed";
+  platform: Platform;
+  /** Where the owner could be messaged before the change and after it: also a login just removed. */
+  contacts: Contact[];
+}
+
 export const LINK_CODE_TTL_MS = 10 * MINUTE_MS;
 // Unambiguous when read aloud or typed from another screen: no 0/O, 1/I/L.
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -68,6 +77,9 @@ export function formatLinkCode(code: string): string {
 }
 
 export class Identities {
+  /** Told of every change of an account's logins, on the site or in the bots: the owner gets a message (src/bot/loginnotice.ts). */
+  onLoginChange: ((change: LoginChange) => void) | null = null;
+
   constructor(
     private readonly deps: Deps,
     private readonly bus = new ChangeBus(),
@@ -176,6 +188,7 @@ export class Identities {
    * without one stays as if typed, without the full name.
    */
   unlink(accountId: string, platform: Platform): UnlinkResult {
+    const contacts = this.contacts(accountId);
     const result = this.deps.db.transaction((): UnlinkResult => {
       const all = this.list(accountId);
       const target = all.find((i) => i.platform === platform);
@@ -189,8 +202,16 @@ export class Identities {
       }
       return "ok";
     })();
-    if (result === "ok") this.bus.emit({ accountId });
+    if (result === "ok") {
+      this.bus.emit({ accountId });
+      this.onLoginChange?.({ accountId, kind: "removed", platform, contacts });
+    }
     return result;
+  }
+
+  /** Tells onLoginChange that `platform` was added (a passkey by Passkeys, the rest here). */
+  added(accountId: string, platform: Platform) {
+    this.onLoginChange?.({ accountId, kind: "added", platform, contacts: this.contacts(accountId) });
   }
 
   /**
@@ -198,7 +219,7 @@ export class Identities {
    * already has an account (accounts aren't merged), and one login per platform.
    */
   link(accountId: string, ref: IdentityRef): LinkResult {
-    return this.deps.db.transaction((): LinkResult => {
+    const result = this.deps.db.transaction((): LinkResult => {
       const current = this.accountOf(this.key(ref));
       if (current === accountId) return "already_linked";
       if (current) return "has_account";
@@ -206,6 +227,8 @@ export class Identities {
       this.attach(accountId, ref);
       return "ok";
     })();
+    if (result === "ok") this.added(accountId, ref.platform);
+    return result;
   }
 
   /** The account's login on `platform`, if any. */
@@ -231,7 +254,7 @@ export class Identities {
   redeemLinkCode(code: string, ref: IdentityRef): RedeemResult {
     const now = this.deps.now();
     const codeHash = this.deps.crypto.linkCodeKey(normalizeLinkCode(code));
-    return this.deps.db.transaction((): RedeemResult => {
+    const result = this.deps.db.transaction((): RedeemResult => {
       const row = this.deps.db.query("SELECT account_id, expires_at FROM link_codes WHERE code_hash = ?").get(codeHash) as
         | { account_id: string; expires_at: number }
         | null;
@@ -248,6 +271,8 @@ export class Identities {
       this.deps.db.query("DELETE FROM link_codes WHERE code_hash = ?").run(codeHash);
       return { ok: true, accountId: row.account_id };
     })();
+    if (result.ok) this.added(result.accountId, ref.platform);
+    return result;
   }
 
   /** Deletes the link codes that have expired. Returns how many. */

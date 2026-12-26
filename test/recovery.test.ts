@@ -92,6 +92,20 @@ describe("migrations", () => {
     expect(dump(db)).toEqual(done);
   });
 
+  test("55 ends sessions 90 days after their sign-in, and asks those there to confirm", () => {
+    const db = firstVersion();
+    migrate(db, { to: 54, crypto });
+    const day = 24 * 3_600_000;
+    const add = db.query("INSERT INTO web_sessions (token_hash, account_id, created_at, last_seen_at, expires_at) SELECT ?, id, ?, ?, ? FROM users LIMIT 1");
+    add.run("old", NOW - 80 * day, NOW, NOW + 30 * day);
+    add.run("new", NOW, NOW, NOW + 30 * day);
+    migrate(db, { crypto });
+    expect(db.query("SELECT token_hash AS t, expires_at AS e, verified_at AS v FROM web_sessions ORDER BY t DESC").all()).toEqual([
+      { t: "old", e: NOW + 10 * day, v: 0 },
+      { t: "new", e: NOW + 30 * day, v: 0 },
+    ]);
+  });
+
   // 33 encrypts, 42 rebuilds the accounts' table (everything refers to it), the last one is the newest.
   for (const [moment, version] of [["commit", 33], ["commit", 42], ["commit", MIGRATIONS.length], ["vacuum", MIGRATIONS.length]] as const) {
     test(`the process killed ${moment === "commit" ? `in the middle of migration ${version}` : "between encrypting and rewriting the file"}: the next start finishes, no plaintext left`, () => {

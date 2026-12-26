@@ -117,7 +117,18 @@ export interface LoginsView {
     /** It can be used to sign in to the website now (its provider is configured). */
     usable: boolean;
   }[];
-  passkeys: { id: string; createdAt: number; lastUsedAt: number | null }[];
+  passkeys: {
+    id: string;
+    createdAt: number;
+    lastUsedAt: number | null;
+    /** This browser signed in with it. */
+    current: boolean;
+  }[];
+}
+
+/** GET /api/auth/confirm: the account's logins that can confirm who is using the session (src/server/api/confirm.ts). */
+export interface ConfirmInfo {
+  methods: LoginPlatform[];
 }
 
 /** POST /api/push/subscribe: a browser's Web Push subscription (PushSubscription.toJSON()). */

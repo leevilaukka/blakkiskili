@@ -7,6 +7,8 @@ const fi = {
   intro: "Vain ADMIN_IDS-listassa olevat Telegram-tilit pääsevät tänne.",
   updated: "Päivitetty {time}.",
   refresh: "Päivitä",
+  /** Without a passkey used lately (src/server/api/guards.ts); `approve` comes before the command. */
+  locked: { title: "Ylläpitosivu on lukittu", not_approved: "Pääsyavainta ei ole vielä hyväksytty", approve: "Hyväksy se kerran palvelimella, hakemistossa ~/blakkiskili:", again: "Yritä uudelleen" },
   tabs_label: "Ylläpidon näkymät",
   tabs: {
     overview: "Yhteenveto",
@@ -367,6 +369,7 @@ const en: typeof fi = {
   intro: "Only Telegram accounts on the ADMIN_IDS list get in here.",
   updated: "Updated {time}.",
   refresh: "Refresh",
+  locked: { title: "The admin page is locked", not_approved: "The passkey isn't approved yet", approve: "Approve it once on the server, in ~/blakkiskili:", again: "Try again" },
   tabs_label: "Admin views",
   tabs: {
     overview: "Overview",

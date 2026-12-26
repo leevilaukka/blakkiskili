@@ -113,6 +113,15 @@
     }
   }
 
+  /** No passkey yet; `code`: the one used isn't approved for this page, and this is what the server calls it. */
+  let locked = $state<{ code: string | null } | null>(null);
+
+  /** The passkey used last, as src/ops/adminpasskeys.ts names it. */
+  async function lastPasskeyCode(): Promise<string | null> {
+    const used = (await api.logins().catch(() => null))?.passkeys.toSorted((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))[0];
+    return used ? used.id.slice(0, 8) : null;
+  }
+
   async function load() {
     try {
       view = await api.admin();
@@ -121,7 +130,15 @@
         hasLoaded = true;
       }
       error = "";
+      locked = null;
     } catch (e) {
+      // The page needs a passkey used lately (src/server/api/guards.ts `admin`): asked for in the
+      // layout's sheet and not given, or one that isn't approved for this page yet.
+      if (e instanceof ApiError && e.status === 403) {
+        view = null;
+        locked = { code: e.code === "passkey_not_approved" ? await lastPasskeyCode() : null };
+        return;
+      }
       // 404: not an admin (the API hides the page from everyone else).
       if (e instanceof ApiError && e.status === 404) return goto("/", { replaceState: true });
       error = errorText(e);
@@ -755,6 +772,17 @@
         </section>
       </div>
     {/if}
+  {:else if locked}
+    <section class="card card-panel mt-4">
+      <h2>{locked.code ? T.admin.locked.not_approved : T.admin.locked.title}</h2>
+      {#if locked.code}
+        <p class="text-secondary">{T.admin.locked.approve}</p>
+        <p><code class="break-all">docker compose exec kili bun src/ops/adminpasskeys.ts approve {locked.code}</code></p>
+      {:else}
+        <p class="text-secondary">{T.auth.confirm.text_admin}</p>
+      {/if}
+      <button class="btn btn-primary" disabled={busy} onclick={load}><Icon name="key" /> {T.admin.locked.again}</button>
+    </section>
   {:else if !error}
     <Loading text={T.loading.admin} tall />
   {/if}

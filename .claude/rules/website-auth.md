@@ -4,6 +4,11 @@ paths:
   - "src/server/authflows.ts"
   - "src/server/api/auth.ts"
   - "src/server/api/logins.ts"
+  - "src/server/api/confirm.ts"
+  - "src/server/api/telegramlogin.ts"
+  - "src/bot/loginnotice.ts"
+  - "src/ops/adminpasskeys.ts"
+  - "web/src/lib/auth/**"
   - "src/server/api/passkeys.ts"
   - "src/server/api/admin.ts"
   - "src/server/api/me.ts"
@@ -26,7 +31,11 @@ paths:
 
 - Sign-in is `/web` (single-use link, token in the URL fragment) or a redirect to Telegram's login page (oauth.telegram.org, back to `/login?state=…#tgAuthResult=…`; not the widget script, whose `eval` the CSP forbids). The Mini App's sign-in is in `telegram-miniapp.md`, the Activity's in `discord-activity.md`.
 - **A sign-in, or adding a login, finishes only in the browser that started it.** Telegram's signature says who signed in there, not that this browser asked, so a visit to its page starts at `POST /api/auth/telegram/start` (or `…/link/start`) and `finishTelegram` (`src/server/api/telegramlogin.ts`) takes the result only with that visit's state and cookie, once, as the OAuth callbacks do. Never act on a login found in an address without them. A `/web` link can't be tied to a browser, so `/login` names its account (`POST /api/auth/link/info`) and asks before using it.
-- Sessions are in `src/services/websessions.ts` (token hashes only).
+- Sessions are in `src/services/websessions.ts` (token hashes only): 30 days unused, 90 days (`SESSION_MAX_MS`) after the sign-in at the latest. The cookie lasts the 90; the server decides the rest.
+- **Confirming again** (`confirmed` in `api/guards.ts`): exports, deleting the account and adding or removing a login need a sign-in or confirmation at most 10 minutes old in this session (`web_sessions.verified_at`), or get 403 `confirm_needed`. Wrap any new route that takes out all of someone's data or changes how they sign in. `api/confirm.ts` has the ways: the account's own passkey, Telegram, or a provider (`/api/auth/<p>/confirm`, through the usual callback), each bound to this session and purpose; another account's login answers `confirm_other_login`. A Mini App launch confirms as of when Telegram signed it. All of it works while suspended, and an account none of whose logins the site offers any more is let through, so nobody is locked out of their data.
+  - In the browser `api.ts` turns the refusal into a question (`#lib/auth/stepup.svelte.ts`, the layout's `ConfirmLogin.svelte`) and sends the call again after a passkey; the other ways leave the page, so the person starts again from Settings. A download goes through `fetchConfirmed` for the same reason, never a plain link.
+- Adding or removing a login, on the site or in a bot, tells the owner everywhere they can be reached (`Identities.onLoginChange` → `src/bot/loginnotice.ts`), the login just removed included.
+- Removing a passkey ends the sessions signed in with it; the one this browser signed in with can't be removed (`current_login`).
 - Discord, Google, Microsoft, GitHub and passkeys are optional sign-in methods, each on only when configured (`Config.auth`, from `DISCORD_CLIENT_*`, `GOOGLE_*`, `MICROSOFT_*`, `GITHUB_*`, `PASSKEYS`). `Api.auth.providers` is the one list the login page (`Config.loginProviders`), the routes (unconfigured ones aren't registered) and the privacy text (`webPrivacyText`) follow.
 - They are identities like Telegram (`google`, `microsoft`, `github`, `passkey` in `PLATFORMS`, no contact stored; Discord keeps one for the bot's DMs). OIDC is `src/server/oidc.ts` (only `sub` is used, never email); Discord and GitHub are plain OAuth (`src/server/discord.ts`, `src/server/github.ts`: no scope beyond `identify` / none, only the numeric user id is kept, the access token is dropped), routes in `src/server/api/logins.ts` and `passkeys.ts` (credentials in table `passkeys` under the account's one passkey identity), in-flight state in memory (`src/server/authflows.ts`).
 - A login with no account goes to `/signup`, Telegram's too: `POST /api/auth/telegram` answers `not_registered` and holds a sign-up ticket with their Telegram names, as the Mini App's route does (`telegram-miniapp.md`), so the account is named as the bot names it.
@@ -35,4 +44,4 @@ paths:
 - Never link by email or merge accounts (`Identities.link`), and never let the last working login be removed.
 - An account's name (`users.name_enc`) is apart from its logins' names (`identities.name_enc`). `users.name_follows` (`Profile.nameFollows`) says which chat login it is kept in step with (`Identities.setNames` renames both); null is a name the person typed (`webName`), which linking or using a login never changes. They choose in the site's Settings (`PATCH /api/me`: `nameFollows`, or `name` with `nameFollows: null`) or in the bots (nodes `amn`, `amo`). Unlinking deletes the login's names (`Identities.unlink`).
 - Accounts without Telegram have no export/import.
-- Admin (`/admin`, `/api/admin/*`) is decided per session by `isAdmin` (built in `app.ts`, checked by the `admin` guard): the session's Telegram identity key must be one of `ADMIN_IDS`'s and still belong to the account; `Me.admin` only shows the nav link. Not to be confused with Telegram group admins (`groups.md`).
+- Admin (`/admin`, `/api/admin/*`) is decided per session by `isAdmin` (built in `app.ts`, checked by the `admin` guard): the session's Telegram identity key must be one of `ADMIN_IDS`'s and still belong to the account; `Me.admin` only shows the nav link. With `PASSKEYS` on, the guard also needs a passkey used in this session in the last 10 minutes (`passkey_needed`) and approved for it on the server (`passkeys.admin_since`, `src/ops/adminpasskeys.ts`; `passkey_not_approved`). One added while using an approved one is approved by itself. Without `PASSKEYS`, a recent confirmation does. Product editing on the barcode pages and the bots' admin commands don't ask. Not to be confused with Telegram group admins (`groups.md`).

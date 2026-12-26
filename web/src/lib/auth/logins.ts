@@ -11,7 +11,7 @@ import {
 } from "@simplewebauthn/browser";
 import { T } from "../i18n.svelte.ts";
 import type { LoginPlatform, TelegramReturn } from "#shared/api.ts";
-import { api, ApiError } from "../api.ts";
+import { api, ApiError, type LoginPurpose } from "../api.ts";
 import { signupSource } from "./signupsource.ts";
 import type { IconName } from "../components/ui/Icon.svelte";
 
@@ -40,14 +40,15 @@ export const LOGIN_ICONS: Record<LoginPlatform, IconName> = {
  * forbids): oauth.telegram.org asks the person to confirm, then sends them back to
  * `<page>?state=…#tgAuthResult=<base64url JSON>`, the same signed fields the widget would give.
  * The server gives the state and takes the fields only with it (src/server/api/telegramlogin.ts).
- * `link`: to add Telegram to the signed-in account.
+ * `purpose`: signing in, adding Telegram to the signed-in account, or confirming with it.
  */
-export async function goToTelegram(botId: number, link: boolean) {
-  const { state } = await api.telegramStart(link);
-  const back = new URL(link ? "/settings" : "/login", location.origin);
+export async function goToTelegram(botId: number, purpose: LoginPurpose) {
+  const { state } = await api.telegramStart(purpose);
+  const back = new URL(purpose === "login" ? "/login" : "/settings", location.origin);
   back.searchParams.set("state", state);
+  if (purpose === "confirm") back.searchParams.set("confirm", "1");
   const source = signupSource();
-  if (source && !link) back.searchParams.set("from", source);
+  if (source && purpose === "login") back.searchParams.set("from", source);
   const q = new URLSearchParams({
     bot_id: String(botId),
     origin: location.origin,
@@ -75,8 +76,8 @@ export type OAuthProvider = "discord" | "google" | "microsoft" | "github";
 export const isOAuthProvider = (p: string | null | undefined): p is OAuthProvider => p === "discord" || p === "google" || p === "microsoft" || p === "github";
 
 /** Discord, Google, Microsoft or GitHub: the server gives the provider's address, and the browser goes there. */
-export async function goToProvider(platform: OAuthProvider, link: boolean) {
-  const { url } = await api.oauthStart(platform, link, signupSource());
+export async function goToProvider(platform: OAuthProvider, purpose: LoginPurpose) {
+  const { url } = await api.oauthStart(platform, purpose, signupSource());
   location.href = url;
 }
 
@@ -104,6 +105,15 @@ export async function signInWithPasskey(): Promise<boolean> {
   const response = await browserStep(() => startAuthentication({ optionsJSON: options }));
   if (!response) return false;
   await api.passkeyLogin(response);
+  return true;
+}
+
+/** Confirms with one of the account's passkeys (#lib/auth/stepup.svelte.ts); false if the person cancelled. */
+export async function confirmWithPasskey(): Promise<boolean> {
+  const options = (await api.confirmPasskeyOptions()) as unknown as PublicKeyCredentialRequestOptionsJSON;
+  const response = await browserStep(() => startAuthentication({ optionsJSON: options }));
+  if (!response) return false;
+  await api.confirmPasskey(response);
   return true;
 }
 

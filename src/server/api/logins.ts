@@ -3,8 +3,9 @@
 //   Discord / Google / Microsoft / GitHub (only when configured, see Config.auth; otherwise the routes don't exist):
 //     POST /api/auth/<p>/start      → { url }: the provider's page; the browser goes there
 //     POST /api/auth/<p>/link       → the same, to add the login to the signed-in account
+//     POST /api/auth/<p>/confirm    → the same, to confirm with it (confirm.ts)
 //     GET  /api/auth/<p>/callback   ← the provider sends the browser back here; we redirect to
-//                                     /login#signedin, /signup (a new person), /settings#linked=<p>,
+//                                     /login#signedin, /signup (a new person), /settings#linked=<p>, /settings#confirmed,
 //                                     or #error=<code> on the page it came from
 //   Sign-up (a login that worked but has no account yet, Telegram's too, a Mini App launch without one, or a new passkey):
 //     GET  /api/auth/signup         → { method, name } while a sign-up is waiting (name: the
@@ -27,9 +28,9 @@ import { isPlatform, type Platform } from "../../lib/ids.ts";
 import { isSignupSource, type LoginPlatform, type LoginsView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import { signupSourceRequest } from "../schemas.ts";
-import type { OAuthPlatform } from "./context.ts";
-import type { Api, Ctx, Handler, Routes } from "./context.ts";
-import { limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import type { Api, Ctx, FlowPurpose, Handler, OAuthPlatform, Routes } from "./context.ts";
+import { ownerOf } from "./confirm.ts";
+import { confirmed, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
 import { finishPasskeySignup } from "./passkeys.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
@@ -65,28 +66,27 @@ export function loginRoutes(api: Api): Routes {
   const signInLimit = limitByIp("signIn");
   const usable = (p: Platform) => (auth.providers as readonly string[]).includes(p);
 
-  const sessionCookie = (accountId: string, identityId: string) => {
-    const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
+  const sessionCookie = (accountId: string, identityId: string, passkeyId?: string) => {
+    const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId, { passkeyId });
     return cookies.set(cookies.session, sessionToken, expiresAt);
   };
-  /** The account and session that ask to add a login. */
-  const linkOf = (c: Ctx) => ({ accountId: c.session.accountId, sessionHash: services.webSessions.tokenHash(c.sessionToken!) });
   const flowCookie = (name: string, key: string, ttlMs: number) => cookies.set(name, key, now() + ttlMs);
 
   // ---------- OAuth providers ----------
 
   const start =
-    (platform: OAuthPlatform, link: boolean): Handler =>
+    (platform: OAuthPlatform, purpose: FlowPurpose): Handler =>
     async (c) => {
       const client = auth.oauth[platform]!;
-      const source = link ? undefined : (await c.body())?.source;
+      const source = purpose === "login" ? (await c.body())?.source : undefined;
       const s = client.start();
       const key = flows.oauth.put({
         platform,
         state: s.state,
         nonce: s.nonce,
         verifier: s.verifier,
-        link: link ? linkOf(c) : null,
+        purpose,
+        owner: purpose === "login" ? null : ownerOf(c),
         source: isSignupSource(source) ? source : null,
       });
       return json({ url: s.url }, 200, { "set-cookie": flowCookie(cookies.oauth, key, flows.oauth.ttlMs) });
@@ -99,8 +99,8 @@ export function loginRoutes(api: Api): Routes {
       const clear = [cookies.clear(cookies.oauth)];
       // The page forgets where the person came from when it goes to the provider: give it back.
       const from = flow?.source ? `?from=${flow.source}` : "";
-      const back = flow?.link ? "/settings" : `/login${from}`;
-      const failed = (code: string) => redirect(`${back}#error=${code}`, clear);
+      const back = flow?.owner ? "/settings" : `/login${from}`;
+      const failed = (code: string) => redirect(`${back}#${flow?.purpose === "confirm" ? "confirm_error" : "error"}=${code}`, clear);
       const q = c.url.searchParams;
       const code = q.get("code");
       if (!flow || flow.platform !== platform || q.get("state") !== flow.state) return failed("invalid_state");
@@ -111,9 +111,14 @@ export function loginRoutes(api: Api): Routes {
       if (!result.ok) return failed("provider_failed");
       const ref = { platform, platformUserId: result.sub };
 
-      if (flow.link) {
-        const session = services.webSessions.byHash(flow.link.sessionHash);
-        if (session?.accountId !== flow.link.accountId) return failed("unauthorized");
+      if (flow.owner) {
+        const session = services.webSessions.byHash(flow.owner.sessionHash);
+        if (session?.accountId !== flow.owner.accountId) return failed("unauthorized");
+        if (flow.purpose === "confirm") {
+          if (services.identities.accountOf(services.identities.key(ref)) !== session.accountId) return failed("confirm_other_login");
+          services.webSessions.confirm(flow.owner.sessionHash);
+          return redirect("/settings#confirmed", clear);
+        }
         const r = services.identities.link(session.accountId, ref);
         return r === "ok" ? redirect(`/settings#linked=${platform}`, clear) : failed(r);
       }
@@ -128,8 +133,9 @@ export function loginRoutes(api: Api): Routes {
 
   const oauthRoutes: Routes = {};
   for (const platform of Object.keys(auth.oauth) as OAuthPlatform[]) {
-    oauthRoutes[`/api/auth/${platform}/start`] = { POST: signInLimit(start(platform, false)) };
-    oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(start(platform, true)) };
+    oauthRoutes[`/api/auth/${platform}/start`] = { POST: signInLimit(start(platform, "login")) };
+    oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(confirmed(start(platform, "link"))) };
+    oauthRoutes[`/api/auth/${platform}/confirm`] = { POST: user(whileSuspended(start(platform, "confirm"))) };
     oauthRoutes[`/api/auth/${platform}/callback`] = { GET: signInLimit(callback(platform)) };
   }
 
@@ -147,7 +153,7 @@ export function loginRoutes(api: Api): Routes {
       const r = await finishPasskeySignup(api, c, data!.passkey, checked.profile);
       if (!r.ok) return fail(r.status, r.error);
       if (source) services.stats.recordSourcedAccount(source, "passkey");
-      return json({ ok: true }, 200, { "set-cookie": sessionCookie(r.accountId, r.identityId) });
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie(r.accountId, r.identityId, r.passkeyId) });
     }
 
     const ticket = flows.signup.take(c.req.cookies.get(cookies.signup));
@@ -172,7 +178,7 @@ export function loginRoutes(api: Api): Routes {
       current: i.id === c.session.identityId,
       usable: usable(i.platform),
     })),
-    passkeys: services.passkeys.list(c.user.id).map((p) => ({ id: p.id, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt })),
+    passkeys: services.passkeys.list(c.user.id).map((p) => ({ id: p.id, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, current: p.id === c.session.passkeyId })),
   });
 
   return {
@@ -205,7 +211,7 @@ export function loginRoutes(api: Api): Routes {
     // mid-click; sign in another way first), never the last one, and never so that only logins
     // the site can't currently sign in with are left.
     "/api/auth/logins/:platform": {
-      DELETE: user((c) => {
+      DELETE: user(confirmed((c) => {
         const platform = c.param("platform", /^[a-z]{1,16}$/);
         if (!platform || !isPlatform(platform)) return fail(404, "not_found");
         const all = services.identities.list(c.user.id);
@@ -216,18 +222,18 @@ export function loginRoutes(api: Api): Routes {
         const r = services.identities.unlink(c.user.id, platform);
         if (r === "last") return fail(409, "last_login");
         return json(loginsView(c));
-      }),
+      })),
     },
 
     // Adds Telegram to an account made on the website. The browser went to Telegram's login page
     // and came back to /settings?state=…#tgAuthResult=…, like signing in (see telegramlogin.ts).
     "/api/auth/telegram/link/start": {
-      POST: user((c) => startTelegram(api, linkOf(c))),
+      POST: user(confirmed((c) => startTelegram(api, "link", ownerOf(c)))),
     },
 
     "/api/auth/telegram/link": {
       POST: user(async (c) => {
-        const check = await finishTelegram(api, c, linkOf(c));
+        const check = await finishTelegram(api, c, "link", ownerOf(c));
         if (check instanceof Response) return check;
         const r = services.identities.link(c.user.id, { platform: "telegram", platformUserId: check.telegramId });
         return r === "ok" ? json(loginsView(c)) : fail(409, r);

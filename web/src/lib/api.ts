@@ -39,6 +39,9 @@ import { LocalError } from "./local/core.ts";
 import { session } from "./session.svelte.ts";
 import { T } from "./i18n.svelte.ts";
 
+/** What a visit to a login's page is for: signing in, adding the login to the account, or confirming with it (#lib/auth/stepup.svelte.ts). */
+export type LoginPurpose = "login" | "link" | "confirm";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -58,17 +61,32 @@ export async function responseError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, res.status >= 502 && res.status <= 504 ? "network" : "error");
 }
 
+/** Asks the person to confirm with a login; set by #lib/auth/stepup.svelte.ts, which imports this module. */
+let confirmLogin: ((passkeyOnly: boolean) => Promise<boolean>) | null = null;
+export const onConfirmNeeded = (ask: typeof confirmLogin) => void (confirmLogin = ask);
+
+/** `go`'s answer; when the server first wants a confirmation of who is asking, asks for it and goes again. */
+export async function fetchConfirmed(go: () => Promise<Response>): Promise<Response> {
+  const res = await go();
+  if (res.status !== 403 || !confirmLogin) return res;
+  const error = (await res.clone().json().catch(() => null))?.error;
+  if (error !== "confirm_needed" && error !== "passkey_needed") return res;
+  return (await confirmLogin(error === "passkey_needed")) ? go() : res;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    signal,
-    credentials: "same-origin",
-    headers: {
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
-      ...(method === "GET" ? {} : { "x-kili": "1" }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const res = await fetchConfirmed(() =>
+    fetch(path, {
+      method,
+      signal,
+      credentials: "same-origin",
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(method === "GET" ? {} : { "x-kili": "1" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  );
   if (!res.ok) throw await responseError(res);
   return (await res.json().catch(() => ({}))) as T;
 }
@@ -154,7 +172,12 @@ const server = {
   moveDrink: (id: number, at: number) => call("PATCH /api/drinks/:id", { params: { id }, body: { at } }),
   remove: (id: number) => call("DELETE /api/drinks/:id", { params: { id } }),
   /** A visit to Telegram's login page: the state it must come back with (#lib/auth/logins.ts goToTelegram). */
-  telegramStart: (link: boolean) => (link ? call("POST /api/auth/telegram/link/start") : call("POST /api/auth/telegram/start")),
+  telegramStart: (purpose: LoginPurpose) =>
+    call(({ login: "POST /api/auth/telegram/start", link: "POST /api/auth/telegram/link/start", confirm: "POST /api/auth/confirm/telegram/start" } as const)[purpose]),
+  confirmInfo: () => call("GET /api/auth/confirm"),
+  confirmTelegram: (body: TelegramReturn) => call("POST /api/auth/confirm/telegram", { body }),
+  confirmPasskeyOptions: () => call("POST /api/auth/confirm/passkey/options"),
+  confirmPasskey: (response: unknown) => call("POST /api/auth/confirm/passkey", { body: { response } }),
   signInWithTelegram: (body: TelegramReturn) => call("POST /api/auth/telegram", { body }),
   /** The Mini App's launch data (#lib/app/miniapp.ts). */
   signInWithMiniApp: (initData: string) => call("POST /api/auth/telegram/miniapp", { body: { initData } }),
@@ -166,7 +189,7 @@ const server = {
   sessions: () => call("GET /api/auth/sessions"),
 
   // Sign-in methods besides Telegram (#lib/auth/logins.ts drives them) and the account's logins.
-  oauthStart: (platform: "discord" | "google" | "microsoft" | "github", link: boolean, source?: SignupSource) => call("POST /api/auth/:platform/:action", { params: { platform, action: link ? "link" : "start" }, body: { source } }),
+  oauthStart: (platform: "discord" | "google" | "microsoft" | "github", purpose: LoginPurpose, source?: SignupSource) => call("POST /api/auth/:platform/:action", { params: { platform, action: purpose === "login" ? "start" : purpose }, body: { source } }),
   /** The sign-up waiting for this browser; `name` is the platform's, which the account takes (Telegram). */
   signupInfo: () => call("GET /api/auth/signup"),
   signup: (body: SignupRequest) => call("POST /api/auth/signup", { body }),

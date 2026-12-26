@@ -40,6 +40,7 @@ import type {
   LocalImportResult,
   Locale,
   LoginPlatform,
+  ConfirmInfo,
   LoginsView,
   LogDrinkRequest,
   Me,
@@ -134,6 +135,11 @@ export interface Endpoints {
   "POST /api/auth/signup": { body: SignupRequest; res: Ok };
   "POST /api/signup-source": { body: SignupSourceRequest; res: Ok };
   "GET /api/auth/logins": { res: LoginsView };
+  "GET /api/auth/confirm": { res: ConfirmInfo };
+  "POST /api/auth/confirm/passkey/options": { res: Record<string, unknown> };
+  "POST /api/auth/confirm/passkey": { body: { response: unknown }; res: Ok };
+  "POST /api/auth/confirm/telegram/start": { res: { state: string } };
+  "POST /api/auth/confirm/telegram": { body: TelegramReturn; res: Ok };
   "DELETE /api/auth/logins/:platform": { res: LoginsView };
   "POST /api/auth/passkey/login/options": { res: Record<string, unknown> };
   "POST /api/auth/passkey/login": { body: { response: unknown }; res: Ok };

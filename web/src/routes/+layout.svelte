@@ -37,6 +37,8 @@
   import { showError } from "#lib/ui/toasts.svelte.ts";
   import { forgetAll } from "#lib/cache.ts";
   import ConfirmSheet from "#lib/components/ui/ConfirmSheet.svelte";
+  import ConfirmLogin from "#lib/components/layout/ConfirmLogin.svelte";
+  import { finishConfirm } from "#lib/auth/stepup.svelte.ts";
   import ShortcutHelp from "#lib/components/layout/ShortcutHelp.svelte";
   import { watchKeyboard } from "#lib/ui/keyboard.ts";
   import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
@@ -467,6 +469,7 @@
       }
     }
     if (session.me) {
+      if (!session.local) await finishConfirm(); // back from confirming on a provider's page
       void keepStorage();
       // Back where the app was left, before a page is drawn (no flash of home); / stays under it for Back.
       if (resumeTo && !session.miniApp && !session.me.restrictions.some((r) => r.scope === "all") && page.url.pathname === "/") {
@@ -681,6 +684,7 @@
 {#if session.me && !onScreen}<PullToRefresh top={headerHeight} />{/if}
 {#if !onScreen}<InstallPrompt />{/if}
 <ConfirmSheet />
+<ConfirmLogin />
 <ShortcutHelp open={helpOpen} pages={helpPages} ondismiss={() => (helpOpen = false)} />
 
 {#if !session.ready && loadingFrame}
