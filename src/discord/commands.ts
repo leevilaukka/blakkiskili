@@ -40,7 +40,7 @@ import {
 import { contactExtras, importResultText, zipImportText, termsHtml } from "../bot/context.ts";
 import { anonymityView, barcodeView, customAmountView, drankText, findDrink, juoView, logServing, productView, registerStartView, renderNode, searchResultsView, startView } from "../bot/menu.ts";
 import { groupListingText } from "../bot/grouplisting.ts";
-import { tooManyExportsText, type View } from "../bot/ui.ts";
+import { exportLinkView, tooManyExportsText, type View } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { KALJA033, KALJA05 } from "../lib/catalog.ts";
 import { normalizeEan } from "../lib/ean.ts";
@@ -388,7 +388,8 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     description: "lataa kaikki tallennetut tietosi", en: "download all your stored data", sv: "ladda ner alla dina lagrade uppgifter",
     needsUser: false,
     run: async (ctx) => {
-      const { profile, services } = ctx.kili;
+      const { profile, services, config } = ctx.kili;
+      if (profile && config.web.enabled) return exportLinkView(ctx, profile, "all");
       const archive = profile ? await services.exports.gdprZip(profile.id) : null;
       if (archive === "too_many") return text(tooManyExportsText());
       if (!archive) return text(S.commands.data_none);

@@ -1,11 +1,12 @@
 import { InputFile } from "grammy";
 import type { InlineKeyboardButton } from "grammy/types";
-import type { BotContext } from "./context.ts";
+import type { BotContext, MenuCtx } from "./context.ts";
 import { startParam } from "../../shared/startapp.ts";
 import { escapeAttribute, escapeHtml, fmt, raw } from "../lib/format.ts";
 import { MINUTE_MS } from "../lib/units.ts";
 import { MINI_APP_PATH } from "../server/static.ts";
 import { EXPORTS_PER_HOUR } from "../services/exports.ts";
+import type { Profile } from "../services/accounts.ts";
 import { LOGIN_LINK_TTL_MS } from "../services/websessions.ts";
 import { S } from "../strings.ts";
 
@@ -71,34 +72,36 @@ export const webLink = (url: string, text: string) =>
 export const tooManyExportsText = () => fmt(S.commands.data_too_many, { max: EXPORTS_PER_HOUR });
 
 /**
- * /tiedot and /data with the website on: a file would stay in the chat for whoever gets into it
- * later, so the answer is a way to the site's downloads. A sign-in link as /web's, for any browser,
- * and a button that opens the same place in Telegram, which saves the file on the device.
+ * The answer to /tiedot ("all") and /data ("csv") on both bots with the website on: a file would
+ * stay in the chat for whoever gets into it later, so this is a way to the site's downloads. A
+ * sign-in link as /web's, for any browser, and on Telegram a button that opens the same place in
+ * the app, which saves the file on the device.
  */
-async function sendExportLink(ctx: BotContext, where: string): Promise<boolean> {
-  const { profile, services, config, identityId } = ctx.kili;
-  if (!profile) {
-    await sendHtml(ctx, S.commands.data_none);
-    return false;
-  }
+export function exportLinkView(ctx: MenuCtx, p: Profile, what: "all" | "csv"): View {
+  const { services, config, identityId } = ctx.kili;
   const { origin } = config.web;
   const to = startParam("/settings#tietosi")!;
-  const { token } = services.webSessions.createLoginLink(profile.id, identityId);
+  const { token } = services.webSessions.createLoginLink(p.id, identityId);
   const link = webLink(`${origin}/login#t=${token}&to=${to}`, S.links.open_data);
   // Telegram refuses buttons to a development site's plain http.
   const app = ctx.kili.platform.miniApp && origin.startsWith("https://");
-  await sendHtml(
-    ctx,
-    fmt(S.commands.data_link, { link, where: raw(where), minutes: LOGIN_LINK_TTL_MS / MINUTE_MS }),
-    app ? [[{ text: S.commands.data_link_app, web_app: { url: `${origin}${MINI_APP_PATH}?tgWebAppStartParam=${to}` } }]] : undefined,
-  );
-  return true;
+  const where = raw(what === "all" ? S.commands.data_link_all : S.commands.data_link_csv);
+  return {
+    text: fmt(S.commands.data_link, { link, where, minutes: LOGIN_LINK_TTL_MS / MINUTE_MS }),
+    keyboard: app ? [[{ text: S.commands.data_link_app, web_app: { url: `${origin}${MINI_APP_PATH}?tgWebAppStartParam=${to}` } }]] : [],
+  };
+}
+
+async function sendExportLink(ctx: BotContext, what: "all" | "csv"): Promise<boolean> {
+  const { profile } = ctx.kili;
+  await (profile ? sendView(ctx, exportLinkView(ctx, profile, what)) : sendHtml(ctx, S.commands.data_none));
+  return !!profile;
 }
 
 /** /data: the user's data as CSV files in a zip (private chat only): a link to it, or without the website the file. */
 export async function sendExport(ctx: BotContext, telegramUserId: number): Promise<boolean> {
   const { profile, services, config } = ctx.kili;
-  if (config.web.enabled) return sendExportLink(ctx, S.commands.data_link_csv);
+  if (config.web.enabled) return sendExportLink(ctx, "csv");
   const archive = profile ? await services.exports.csvZip(profile.id, telegramUserId) : null;
   if (archive === "too_many") {
     await sendHtml(ctx, tooManyExportsText());
@@ -116,7 +119,7 @@ export async function sendExport(ctx: BotContext, telegramUserId: number): Promi
 /** /tiedot: the complete personal-data export, independent of the legacy /data format; a link or the file, as /data. */
 export async function sendGdprExport(ctx: BotContext): Promise<boolean> {
   const { profile, services, config } = ctx.kili;
-  if (config.web.enabled) return sendExportLink(ctx, S.commands.data_link_all);
+  if (config.web.enabled) return sendExportLink(ctx, "all");
   const archive = profile ? await services.exports.gdprZip(profile.id) : null;
   if (archive === "too_many") {
     await sendHtml(ctx, tooManyExportsText());

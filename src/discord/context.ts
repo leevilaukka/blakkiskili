@@ -6,7 +6,7 @@ import type { RawFile } from "@discordjs/rest";
 import type { MenuCtx } from "../bot/context.ts";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
-import { tooManyExportsText } from "../bot/ui.ts";
+import { exportLinkView, tooManyExportsText } from "../bot/ui.ts";
 import { S } from "../strings.ts";
 import { D } from "../strings.ts";
 import { currentLocale } from "../i18n.ts";
@@ -58,12 +58,13 @@ export function telegramIdOf(services: Services, accountId: string): number | nu
   return contact && Number.isSafeInteger(id) ? id : null;
 }
 
-/** The original bot's CSV files of the account, or why there are none. */
+/** The original bot's CSV files of the account: a link to them with the website on, else the zip; or why there are none. */
 export async function legacyExport(ctx: DiscordCtx): Promise<{ html: string; files: RawFile[] }> {
   const { profile, services } = ctx.kili;
   if (!profile) return { html: D.user404, files: [] };
   const telegramId = telegramIdOf(services, profile.id);
   if (telegramId === null) return { html: D.data_no_telegram, files: [] };
+  if (ctx.kili.config.web.enabled) return { html: exportLinkView(ctx, profile, "csv").text, files: [] };
   const archive = await services.exports.csvZip(profile.id, telegramId);
   if (archive === "too_many") return { html: tooManyExportsText(), files: [] };
   if (!archive) return { html: S.commands.data_none, files: [] };

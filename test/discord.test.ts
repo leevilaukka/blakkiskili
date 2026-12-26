@@ -191,7 +191,7 @@ function assertMarkdown(m: any, legacy = false) {
 }
 
 async function harness(
-  opts: { announcements?: Announcement[]; products?: boolean; photos?: Record<string, string | null>; discord?: Partial<NonNullable<Config["discord"]>> } = {},
+  opts: { announcements?: Announcement[]; products?: boolean; photos?: Record<string, string | null>; discord?: Partial<NonNullable<Config["discord"]>>; web?: false } = {},
 ) {
   const { publicKey, privateKey } = await keys();
   const products = opts.products ? new Products() : undefined;
@@ -204,6 +204,7 @@ async function harness(
   const discord = fakeDiscord();
   const config = baseConfig(publicKey);
   config.discord = { ...config.discord!, ...opts.discord };
+  if (opts.web === false) config.web = { ...config.web, enabled: false };
   const api = new DiscordApi({ applicationId: APP_ID, botToken: BOT_TOKEN, fetch: discord.fetchFn, ackRetryMs: [5, 5, 5, 5] });
   const adminNotes: string[] = [];
   const bot = createDiscordBot(config, env.services, {
@@ -438,8 +439,29 @@ describe("Discord: accounts", () => {
     expect(again.text).toContain("vanhentunut");
   });
 
-  test("/whoami, /tiedot and /data (which needs a Telegram login)", async () => {
+  test("/tiedot and /data answer a link to the website's downloads, not a file, and only to the person", async () => {
     const h = await harness();
+    expect((await h.command("29", "tiedot")).text).toContain("ei ole tallennettu"); // no account
+    const { profile } = h.services.accounts.register(tg(79), { name: "tgname", weight: 70, height: 170, gender: "nainen" });
+    await h.command("29", "yhdista", [{ name: "koodi", type: 3, value: h.services.identities.createLinkCode(profile.id).code }]);
+    const link = /\(<https:\/\/kili\.test\/login#t=([\w-]+)&to=data>\)/;
+    for (const [name, where] of [["tiedot", "Täydellinen tietovienti"], ["data", "CSV-tiedostot"]] as const) {
+      const r = await h.command("29", name);
+      expect(r.edit!.files).toEqual([]);
+      expect(r.text).toContain(where);
+      expect(h.services.webSessions.loginLinkAccount(link.exec(r.text)![1]!)).toBe(profile.id);
+      const onServer = await h.command("29", name, [], {});
+      expect(onServer.answer.data.flags & 64).toBe(64); // ephemeral
+      expect(onServer.text).toMatch(link);
+    }
+    // Asetukset → Lataa tiedot sends it after the menu
+    const { after } = await h.press("29", "m:ax");
+    expect(after.flatMap((x) => x.files)).toEqual([]);
+    expect(after.map((x) => h.textOf(x.body)).join("\n")).toMatch(link);
+  });
+
+  test("/whoami, and without the website /tiedot and /data (which needs a Telegram login)", async () => {
+    const h = await harness({ web: false });
     await h.register("26");
     expect((await h.command("26", "whoami")).text).toContain("Paino: 80kg");
     const gdpr = await h.command("26", "tiedot");
@@ -449,8 +471,8 @@ describe("Discord: accounts", () => {
     expect(data.edit!.files).toEqual([]);
   });
 
-  test("/data sends a zip, which /tuo takes back", async () => {
-    const h = await harness();
+  test("/data without the website sends a zip, which /tuo takes back", async () => {
+    const h = await harness({ web: false });
     const { profile } = h.services.accounts.register(tg(78), { name: "tgname", weight: 70, height: 170, gender: "nainen" });
     const { code } = h.services.identities.createLinkCode(profile.id);
     await h.command("28", "yhdista", [{ name: "koodi", type: 3, value: code }]);
@@ -989,7 +1011,7 @@ describe("restrictions", () => {
     expect(h.services.drinks.last(p.id)).toBeNull();
     expect((await h.autocomplete("41", [{ name: "tuote", type: 3, value: "karhu", focused: true }])).answer.data.choices).toEqual([]);
 
-    expect((await h.command("41", "tiedot")).edit!.files).toEqual(["blakkiskili-tiedot.zip"]);
+    expect((await h.command("41", "tiedot")).text).toContain("/login#t=");
     expect((await h.press("41", "m:hp")).text).toContain("Rekisterinpitäjä");
     await h.press("41", "m:ad");
     await h.press("41", "m:ad1");
@@ -1071,7 +1093,7 @@ describe("Discord: installs, the Activity button, the apps menu", () => {
   });
 
   test("files are shown in the message: the chart as a picture, other files as files", async () => {
-    const h = await harness();
+    const h = await harness({ web: false });
     await h.register("87");
     const r = await h.command("87", "tiedot");
     expect(r.edit!.files).toEqual(["blakkiskili-tiedot.zip"]);
