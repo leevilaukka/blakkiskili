@@ -5,6 +5,7 @@ paths:
   - "shared/chartwire.ts"
   - "test/helpers.ts"
   - "test/web.test.ts"
+  - "test/wronguser.test.ts"
   - "test/server.test.ts"
   - "test/live.test.ts"
 ---
@@ -21,6 +22,7 @@ paths:
 - Request bodies are read with `c.parse(schema)` (schemas in `src/server/schemas.ts`, Zod; null is a 400 `bad_request`). Where `shared/api.ts` has a type for the body, the schema is `satisfies z.ZodType<…>` of it. Zod is for the server only: `shared/` and `src/lib/` stay dependency-free. A value of the right shape that may not be allowed has its own 4xx in the route, so keep it out of the schema (`routeChecked`).
 - Routes that stay on `c.body()` and their own checks, because every field has its own error code or the body is signed: `PATCH /api/me`, mixes (`checkMix`, shared with local accounts), Calibrate's measurements, products and sign-up forms, Telegram's widget and launch data, passkey responses, the CSV and zip imports.
 - `shared/endpoints.ts` is the table of JSON endpoints (`"POST /api/groups/:id/jams"` → body, query, answer). The client's `call()` in `web/src/lib/api.ts` is typed from it; `test/endpoints.test.ts` checks every key in it against the server's real routes. A new route with a JSON answer goes in the table and in `server` there; its body, if validated, gets a schema.
+- `test/wronguser.test.ts` tries every route as the wrong person, and fails for a route that isn't in its `ROUTES` table. List a new one there with who it is for; if it takes an id in the body or query, give someone else's id (`hers`) too, as the test can't find those by itself.
 - The CSP forbids inline styles and scripts; `static.ts` hashes the one SvelteKit bootstrap script and the theme script in `app.html` into it. It allows only our own images: images from elsewhere (Alko product photos, Telegram group photos, Discord server icons) are fetched by the server in `src/server/photos.ts` (`GroupPictures` picks the group's) and served from `/api`, so browsers never contact those hosts.
 - A stream asked with `?chart=packed` gets its chart in the small form of `shared/chartwire.ts`, which pages read with `readView`; without it, plain `ChartData` as from the JSON routes, which pages and Cast receivers opened before a deploy still need. A new field in `ChartData` or `ChartLine` passes through both; a change to the points' times goes in `chartTimes`, used by `src/lib/chart.ts` too. `viewJson` (`api/live.ts`) writes a group's chart out once for all its viewers, so keep per-viewer data out of `chart`.
 - A stream whose last push hasn't gone out yet (a stalled connection) gets nothing queued behind it: `send` in `api/live.ts` returns false, and the newest data goes when the stream has drained (`pull`). Never enqueue to a stream past that check, or stalled phones fill the bot's memory.
