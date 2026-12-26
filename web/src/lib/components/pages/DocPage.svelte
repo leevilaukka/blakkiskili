@@ -62,7 +62,7 @@
       {:else if g.type === "heading"}
         {#if nested}<h3 class="mt-5.5 mb-1.5 text-lg">{@render text(g.block)}</h3>{:else}<h2 class="mt-8">{@render text(g.block)}</h2>{/if}
       {:else if g.type === "paragraph"}
-        <p>{@render text(g.block)}</p>
+        <p class="my-3">{@render text(g.block)}</p>
       {:else if g.type === "list"}
         <ul class="my-[1em] list-disc pl-5">
           {#each g.items as item}<li class="my-1.5">{@render text(item)}</li>{/each}

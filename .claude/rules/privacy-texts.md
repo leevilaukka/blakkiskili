@@ -32,6 +32,7 @@ The same texts exist in English (`src/strings.en.ts`) and Swedish (`src/strings.
 - The privacy text (`privacyHtml`) starts with the controller (`MAINTAINER`, required with `NODE_ENV=production`) and keeps the legal basis and the right to complain before the optional paragraphs (calibration, Discord, website).
 - The calibration paragraph is in every privacy text (bot pages and site), before the website part; the bots' summary says readings are shown only to the person.
 - It is the website's `/privacy` page. With the website on, the bots show a summary (`S.help.privacy.summary`, `privacySummaryHtml`: controller, the key points, legal basis, rights and complaint, then the link), and without it the whole text in pages (`privacyPages`, node `hp:<page>`).
+- Keep paragraphs short (a few sentences on one subject, `\n\n` between them), and the website part under its `<b>` subheadings: put a new sentence under the one it belongs to, at the same place in all three languages. Optional parts put into a text (`{logins}`, `{events}`, `{activity}`…) start with their own `\n\n`.
 - The summary must say nothing the whole text doesn't, so keep it in step.
 
 ## On the website
