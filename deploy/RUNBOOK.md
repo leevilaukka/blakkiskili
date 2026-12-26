@@ -61,17 +61,18 @@ Never put `APP_SECRET` in the same place as the backups. Backups are only safe b
 
    ```sh
    npx wrangler login
+   bucket=backups   # the bucket's name
    for repo in kili kili-b; do for part in data/ snapshots/ index/ keys/ config; do
-     npx wrangler r2 bucket lock add <bucket> "$repo-${part%/}" "$repo/$part" --retention-days 40 --jurisdiction eu
+     npx wrangler r2 bucket lock add "$bucket" "$repo-${part%/}" "$repo/$part" --retention-days 40 --jurisdiction eu
    done; done
-   npx wrangler r2 bucket lock list <bucket> --jurisdiction eu   # ten rules
+   npx wrangler r2 bucket lock list "$bucket" --jurisdiction eu   # ten rules
    ```
 
    - **Don't lock `locks/` or the whole bucket**: restic removes its own lock files after every command, and each would hang.
    - **If the repository was in use before 26 December 2026**, the script of that time deletes young files. First run `docker compose up -d --force-recreate backup` with the present one and wait for `backup ok` in `docker compose logs -f backup`.
    - **The days must stay below `TURN_DAYS` in `deploy/backup.sh`** (43), or emptying a repository is refused.
    - **The server's key must not be able to change the lock**: an R2 token with *Object Read & Write* for this bucket only, never an *Admin* one.
-   - **Check it** with a snapshot nobody needs: `docker compose run --rm backup backup --host kili --tag test /backup.sh` prints its ID, and `docker compose run --rm backup forget <ID>` must say `ObjectLockedByBucketPolicy`. Then press Ctrl-C, as restic would go on trying for 15 minutes.
+   - **Check it** with a snapshot nobody needs: `docker compose run --rm backup backup --host kili --tag test /backup.sh` prints its ID, and `docker compose run --rm backup forget <ID>` must say `The object is locked by the bucket policy`. Then press Ctrl-C, as restic would go on trying for 15 minutes.
    - Never run `forget` or `prune` by hand otherwise.
 
 ## 3. Deploy
@@ -192,7 +193,7 @@ A page that can't reach the server at all (no network, DevTools' Offline) shows 
 
 **Someone asks for access to an account** (a lost phone, a new Telegram account, "I can't sign in", by email, Telegram or from someone you know): never add a login, move data or tell what an account holds because of a message, however convincing. We can't check who is writing, and a login added for the wrong person hands over their health data. The only way in is a login the account already has; the person adds others themselves in Settings. If none is left, the account can't be recovered: they can make a new one, and import a `/data` export if they have one. The same goes for a request to send or delete someone's data: point them to `/tiedot` and Settings → Delete account. Someone who can't sign in still gets an answer (GDPR gives a month), but we act only once we can tell the account is theirs (art. 12(6)).
 
-**Backups failing** (healthchecks email or admin DM): check `docker compose logs backup`. Usual causes are an expired or rotated key, a full bucket, or the bot being down, which shows as "snapshot is older than…". `ObjectLockedByBucketPolicy` means the storage refused to delete something: compare the bucket's lock rules with §2 step 4. Backups still go to the repository in use meanwhile.
+**Backups failing** (healthchecks email or admin DM): check `docker compose logs backup`. Usual causes are an expired or rotated key, a full bucket, or the bot being down, which shows as "snapshot is older than…". `The object is locked by the bucket policy` means the storage refused to delete something: compare the bucket's lock rules with §2 step 4. Backups still go to the repository in use meanwhile.
 
 **A wrong or offensive user-added barcode product:** users add products for barcodes Alko doesn't know, and everyone sees them. As an admin (in `ADMIN_IDS`), send the barcode to the bot and press 🗑 Poista tuote (or ✏️ Muokkaa tuotetta). Additions and deletions are logged (`docker compose logs kili | grep "Custom barcode"`). To list them all: `docker compose exec kili bun -e 'import {Database} from "bun:sqlite"; console.table(new Database("/app/data/kili.sqlite").query("SELECT ean, kind, name, size_l, abv, created_at FROM custom_products ORDER BY created_at DESC").all())'`
 
