@@ -295,7 +295,7 @@ const local = localApi((id, key) => request<ServingDrink>("GET", `/api/products/
 /** Calls that go to the server for a local account too: nothing personal in them. */
 const ALWAYS_SERVER = new Set<string>([
   "config", "docs", "products", "product", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
-  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "yearEvent", "countSource", "signInWithMiniApp", "signInWithLink", "openScreen", "screen", "jamPreview",
+  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "yearEvent", "countSource", "signInWithMiniApp", "linkInfo", "signInWithLink", "openScreen", "screen", "jamPreview",
 ]);
 
 type Fn = (...args: never[]) => Promise<unknown>;

@@ -144,6 +144,7 @@ const FI = {
   // Link texts of /web.
   links: {
     open_site: "Avaa Bläkkiskili",
+    open_data: "Avaa tietojen lataus",
     open_group: "Avaa ryhmän sivu",
     here: "täällä",
   },
@@ -761,6 +762,10 @@ const FI = {
     data_reply: "Tässä kaikki sinun käyttäjätunnukseesi liitetyt tiedot. Voit tuoda ne takaisin komennolla /tuo.",
     gdpr_reply: "Tässä kaikki tallennetut tietosi. Tiedostot on tarkoitettu tietojen katseluun, ei vanhan /data-viennin tavoin uudelleen tuomiseen.",
     data_too_many: "Olet ladannut tietosi jo {max} kertaa tunnin sisällä. Kokeile myöhemmin uudelleen.",
+    data_link: "Tietosi ladataan verkkosivulta, jotta tiedosto ei jää tähän keskusteluun: {link}\n\n{where}\n\nLinkki toimii kerran ja vanhenee {minutes} minuutissa. Älä jaa sitä muille: sillä pääsee tunnukseesi.",
+    data_link_all: "Paina sivulla <b>Täydellinen tietovienti</b> -kohdan <b>Lataa</b>.",
+    data_link_csv: "Avaa sivulla <b>Vanhan Bläkkisvuohen CSV-tiedostot</b> ja paina <b>Lataa tietoni</b>. Voit tuoda paketin takaisin komennolla /tuo.",
+    data_link_app: "📥 Lataa Telegramissa",
     data_none: "Sinun käyttäjätunnuksella ei ole tallennettu yhtään tietoa.",
     yhdista: {
       usage:

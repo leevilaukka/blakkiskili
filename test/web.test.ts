@@ -158,7 +158,7 @@ describe("web sessions", () => {
     const { token } = services.webSessions.createLoginLink(alice.id, null);
     const s = services.webSessions.redeemLoginLink(token);
     expect(s).not.toBeNull();
-    expect(services.webSessions.authenticate(s!.sessionToken)?.accountId).toBe(alice.id);
+    expect(services.webSessions.authenticate(s!.session!.sessionToken)?.accountId).toBe(alice.id);
     expect(services.webSessions.redeemLoginLink(token)).toBeNull();
   });
 
@@ -174,7 +174,7 @@ describe("web sessions", () => {
   test("only hashes are stored", () => {
     const { services, db, alice } = world();
     const { token } = services.webSessions.createLoginLink(alice.id, null);
-    const { sessionToken } = services.webSessions.redeemLoginLink(token)!;
+    const { sessionToken } = services.webSessions.redeemLoginLink(token)!.session!;
     const stored = JSON.stringify(db.query("SELECT * FROM web_sessions").all()) + JSON.stringify(db.query("SELECT * FROM web_login_links").all());
     expect(stored).not.toContain(token);
     expect(stored).not.toContain(sessionToken);
@@ -522,6 +522,38 @@ describe("API: sign-in", () => {
     expect(ok.headers.get("set-cookie")).toContain("__Host-kili=");
     const again = await call("POST", "/api/auth/link", { body: { token } });
     expect(again.status).toBe(401);
+  });
+
+  test("a login link used where someone is signed in: the same account's session is confirmed, another's ends", async () => {
+    const { call, clock, services, alice, bob, telegramCookie } = world();
+    const cookie = telegramCookie(alice.id, 1);
+    const count = () => services.webSessions.count(alice.id);
+    const exports = (c: string) => call("GET", "/api/account/gdpr-export", { cookie: c }).then((r) => r.status);
+    const use = (accountId: string) => call("POST", "/api/auth/link", { cookie, body: { token: services.webSessions.createLoginLink(accountId, null).token } });
+    clock.now += 11 * 60_000;
+    expect(await exports(cookie)).toBe(403); // the sign-in is over ten minutes old
+    const same = await use(alice.id);
+    expect(same.status).toBe(200);
+    expect(same.headers.get("set-cookie")).toBeNull();
+    expect(count()).toBe(1);
+    expect(await exports(cookie)).toBe(200);
+
+    const other = await use(bob.id);
+    expect(count()).toBe(0);
+    expect(await exports(cookie)).toBe(401);
+    const bobs = other.headers.get("set-cookie")!.split(";")[0]!;
+    expect(((await (await call("GET", "/api/me", { cookie: bobs })).json()) as { name: string }).name).toBe("bob");
+    // A used or made-up link leaves the session here as it is.
+    expect((await call("POST", "/api/auth/link", { cookie: bobs, body: { token: "x" } })).status).toBe(401);
+    expect(await exports(bobs)).toBe(200);
+  });
+
+  test("a suspended account can sign in with a link and get its data", async () => {
+    const { call, services, alice } = world();
+    services.restrictions.set(alice.id, "all", null);
+    const res = await call("POST", "/api/auth/link", { body: { token: services.webSessions.createLoginLink(alice.id, null).token } });
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    expect((await call("GET", "/api/account/gdpr-export", { cookie })).status).toBe(200);
   });
 
   test("a login link says whose it is without being used up", async () => {

@@ -82,8 +82,11 @@ export class WebSessions {
     return row?.account_id ?? null;
   }
 
-  /** Exchanges a login link for a session. The link works once. */
-  redeemLoginLink(token: string): { sessionToken: string; expiresAt: number } | null {
+  /**
+   * Exchanges a login link for a session. The link works once. A browser already signed in to that
+   * account (`current`, its session token) keeps its session, now confirmed: null `session`.
+   */
+  redeemLoginLink(token: string, current?: string | null): { session: { sessionToken: string; expiresAt: number } | null } | null {
     const now = this.deps.now();
     const hash = this.deps.crypto.webTokenKey(token);
     return this.deps.db.transaction(() => {
@@ -93,7 +96,11 @@ export class WebSessions {
       if (!row) return null;
       this.deps.db.query("DELETE FROM web_login_links WHERE token_hash = ?").run(hash);
       if (row.expires_at <= now) return null;
-      return this.createSession(row.account_id, row.identity_id);
+      if (current && this.authenticate(current)?.accountId === row.account_id) {
+        this.confirm(this.tokenHash(current));
+        return { session: null };
+      }
+      return { session: this.createSession(row.account_id, row.identity_id) };
     })();
   }
 

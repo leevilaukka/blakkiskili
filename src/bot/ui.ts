@@ -1,8 +1,12 @@
 import { InputFile } from "grammy";
 import type { InlineKeyboardButton } from "grammy/types";
 import type { BotContext } from "./context.ts";
-import { fmt } from "../lib/format.ts";
+import { startParam } from "../../shared/startapp.ts";
+import { escapeAttribute, escapeHtml, fmt, raw } from "../lib/format.ts";
+import { MINUTE_MS } from "../lib/units.ts";
+import { MINI_APP_PATH } from "../server/static.ts";
 import { EXPORTS_PER_HOUR } from "../services/exports.ts";
+import { LOGIN_LINK_TTL_MS } from "../services/websessions.ts";
 import { S } from "../strings.ts";
 
 export interface View {
@@ -58,12 +62,43 @@ export async function editView(ctx: BotContext, view: View) {
   }
 }
 
+// Telegram drops links to localhost (and other plain-http hosts) from HTML, which leaves only the
+// link text. For those (development) show the URL itself, to copy into a browser.
+export const webLink = (url: string, text: string) =>
+  url.startsWith("https://") ? raw(`<a href="${escapeAttribute(url)}">${escapeHtml(text)}</a>`) : raw(`<code>${escapeHtml(url)}</code>`);
+
 /** The answer to someone who has downloaded their data several times within the hour. */
 export const tooManyExportsText = () => fmt(S.commands.data_too_many, { max: EXPORTS_PER_HOUR });
 
-/** /data: sends the user's data as CSV files in a zip (private chat only). */
+/**
+ * /tiedot and /data with the website on: a file would stay in the chat for whoever gets into it
+ * later, so the answer is a way to the site's downloads. A sign-in link as /web's, for any browser,
+ * and a button that opens the same place in Telegram, which saves the file on the device.
+ */
+async function sendExportLink(ctx: BotContext, where: string): Promise<boolean> {
+  const { profile, services, config, identityId } = ctx.kili;
+  if (!profile) {
+    await sendHtml(ctx, S.commands.data_none);
+    return false;
+  }
+  const { origin } = config.web;
+  const to = startParam("/settings#tietosi")!;
+  const { token } = services.webSessions.createLoginLink(profile.id, identityId);
+  const link = webLink(`${origin}/login#t=${token}&to=${to}`, S.links.open_data);
+  // Telegram refuses buttons to a development site's plain http.
+  const app = ctx.kili.platform.miniApp && origin.startsWith("https://");
+  await sendHtml(
+    ctx,
+    fmt(S.commands.data_link, { link, where: raw(where), minutes: LOGIN_LINK_TTL_MS / MINUTE_MS }),
+    app ? [[{ text: S.commands.data_link_app, web_app: { url: `${origin}${MINI_APP_PATH}?tgWebAppStartParam=${to}` } }]] : undefined,
+  );
+  return true;
+}
+
+/** /data: the user's data as CSV files in a zip (private chat only): a link to it, or without the website the file. */
 export async function sendExport(ctx: BotContext, telegramUserId: number): Promise<boolean> {
-  const { profile, services } = ctx.kili;
+  const { profile, services, config } = ctx.kili;
+  if (config.web.enabled) return sendExportLink(ctx, S.commands.data_link_csv);
   const archive = profile ? await services.exports.csvZip(profile.id, telegramUserId) : null;
   if (archive === "too_many") {
     await sendHtml(ctx, tooManyExportsText());
@@ -78,9 +113,10 @@ export async function sendExport(ctx: BotContext, telegramUserId: number): Promi
   return true;
 }
 
-/** /tiedot: sends a complete personal-data export independent of the legacy /data format. */
+/** /tiedot: the complete personal-data export, independent of the legacy /data format; a link or the file, as /data. */
 export async function sendGdprExport(ctx: BotContext): Promise<boolean> {
-  const { profile, services } = ctx.kili;
+  const { profile, services, config } = ctx.kili;
+  if (config.web.enabled) return sendExportLink(ctx, S.commands.data_link_all);
   const archive = profile ? await services.exports.gdprZip(profile.id) : null;
   if (archive === "too_many") {
     await sendHtml(ctx, tooManyExportsText());

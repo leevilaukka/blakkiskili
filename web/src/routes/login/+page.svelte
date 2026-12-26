@@ -4,6 +4,7 @@
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { LoginProvider, TelegramReturn } from "#shared/api.ts";
+  import { startPath } from "#shared/startapp.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -16,7 +17,8 @@
   let error = $state("");
   let working = $state(false);
   // A /web link waiting for a yes: anyone can send one, and theirs would sign in to their account.
-  let link = $state<{ token: string; name: string } | null>(null);
+  // `to`: the page it is for (the bot's /tiedot: downloading one's data), else null.
+  let link = $state<{ token: string; name: string; to: string | null } | null>(null);
   let botUsername = $state("");
   let botId = $state(0);
   // Someone a known link brought here takes it along to the bot, whose /start then begins registering.
@@ -41,8 +43,8 @@
   const first = $derived(recent ?? "telegram");
   const others = $derived(options.filter((p) => p !== first));
 
-  /** `method`: the one used (`null`: the bot's /web link); left out, the one noted before a redirect. */
-  async function done(method?: LoginProvider | null) {
+  /** `method`: the one used (`null`: the bot's /web link); left out, the one noted before a redirect. `to`: the page to open. */
+  async function done(method?: LoginProvider | null, to: string | null = null) {
     rememberLogin(method);
     session.local = false; // a server session now; a local account on the device stays until moved
     session.me = await api.me();
@@ -59,15 +61,15 @@
       pending = keptJam() ? `/liity/${keptJam()}` : sessionStorage.getItem("kili-invite") ? "/join" : null;
     } catch {}
     const back = takeReturn();
-    goto(pending ?? back ?? "/", { replaceState: true });
+    goto(to ?? pending ?? back ?? "/", { replaceState: true });
   }
 
-  async function askLink(token: string) {
+  async function askLink(token: string, to: string | null) {
     working = true;
     error = "";
     link = null;
     try {
-      link = { token, name: (await api.linkInfo(token)).name };
+      link = { token, to, name: (await api.linkInfo(token)).name };
     } catch (e) {
       error = errorText(e);
       void loadOptions();
@@ -77,16 +79,22 @@
 
   function dropLink() {
     link = null;
+    if (signedInHere()) return void goto("/", { replaceState: true });
     void loadOptions();
   }
 
-  async function withLink(token: string) {
+  /** Signed in already: only a link that is for a page of its own is asked about then. */
+  const signedInHere = () => !!session.me && !session.local;
+
+  async function withLink({ token, to }: { token: string; to: string | null }) {
     working = true;
     error = "";
     link = null;
     try {
       await api.signInWithLink(token);
-      await done(null);
+      // It may have been another account's until now: a fresh page keeps nothing of theirs.
+      if (signedInHere()) return location.replace(to ?? "/");
+      await done(null, to);
     } catch (e) {
       error = errorText(e);
       working = false;
@@ -145,23 +153,24 @@
     working = false;
   }
 
-  // /web in the bot gives /login#t=TOKEN, and Telegram's sign-in comes back as
-  // /login?state=…#tgAuthResult=…. Both are in the fragment so they never reach a server log; remove
+  // /web in the bot gives /login#t=TOKEN (/tiedot and /data add &to=data, shared/startapp.ts), and
+  // Telegram's sign-in comes back as /login?state=…#tgAuthResult=…. Both are in the fragment so they never reach a server log; remove
   // them from the address bar and history right away. OAuth providers come back through the
   // server, which sends the browser to /login#signedin or /login#error=<code>.
-  function takeFragment(): { token?: string; telegram?: string; search: string; signedIn: boolean; failed?: string } {
+  function takeFragment(): { token?: string; to: string | null; telegram?: string; search: string; signedIn: boolean; failed?: string } {
     const params = new URLSearchParams(location.hash.slice(1));
     const token = params.get("t") ?? undefined;
+    const to = startPath(params.get("to") ?? "");
     const telegram = params.get("tgAuthResult") ?? undefined;
     const signedIn = params.has("signedin");
     const failed = params.get("error") ?? undefined;
     const { search } = location;
     if (token || telegram !== undefined || signedIn || failed) history.replaceState(null, "", location.pathname);
-    return { token, telegram, search, signedIn, failed };
+    return { token, to, telegram, search, signedIn, failed };
   }
 
   function handleFragment(): boolean {
-    const { token, telegram, search, signedIn, failed } = takeFragment();
+    const { token, to, telegram, search, signedIn, failed } = takeFragment();
     if (failed) error = errorText(new ApiError(0, failed));
     if (signedIn) {
       working = true;
@@ -172,7 +181,7 @@
       return true;
     }
     if (token) {
-      askLink(token);
+      askLink(token, to);
       return true;
     }
     if (telegram !== undefined) {
@@ -207,8 +216,8 @@
   }
 
   onMount(async () => {
-    if (session.me && !session.local && !location.hash.includes("signedin")) return goto("/", { replaceState: true });
-    // (a signed-in visitor never sees this page)
+    // A signed-in visitor sees this page only to answer a link that is for a page of its own.
+    if (signedInHere() && !location.hash.includes("signedin") && !/[#&]to=/.test(location.hash)) return goto("/", { replaceState: true });
     // The Mini App's Telegram user has no account: the sign-up for that login is waiting.
     if (session.miniAppSignup) return goto("/signup", { replaceState: true });
 
@@ -269,7 +278,7 @@
           <h2 class="mb-2 mt-0 wrap-anywhere">{fill(T.auth.link_ask, { name: link.name })}</h2>
           <p class="mt-0 text-secondary">{T.auth.link_note}</p>
           <div class="grid gap-2.5">
-            <button class="btn btn-primary justify-center" onclick={() => link && withLink(link.token)}>{T.auth.link_yes}</button>
+            <button class="btn btn-primary justify-center" onclick={() => link && withLink(link)}>{T.auth.link_yes}</button>
             <button class="btn justify-center" onclick={dropLink}>{T.auth.link_no}</button>
           </div>
         {:else}

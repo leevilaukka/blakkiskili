@@ -2,7 +2,7 @@ import type { Bot } from "grammy";
 import type { BotContext, MenuCtx } from "./context.ts";
 import { contactExtras, isPrivate, termsHtml } from "./context.ts";
 import { anonymityView, beginRegistration, importIntro, juoView, lateView, registerStartView, renderNode, sessionEnergyText, shortPermilles, startView } from "./menu.ts";
-import { sendExport, sendGdprExport, sendHtml, sendView } from "./ui.ts";
+import { sendExport, sendGdprExport, sendHtml, sendView, webLink } from "./ui.ts";
 import { InputFile } from "grammy";
 import { buildPermilleChart, type ChartSeries } from "../lib/chart.ts";
 import { svgToPng } from "../lib/render.ts";
@@ -12,7 +12,7 @@ import { S, randomDrinkResponse } from "../strings.ts";
 import { currentLocale, type Locale } from "../i18n.ts";
 import { chartLabels, plainText } from "../chartimage.ts";
 import { KALJA033, KALJA05, type DrinkPreset } from "../lib/catalog.ts";
-import { dateTime, drinkList, escapeAttribute, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
+import { dateTime, drinkList, escapeHtml, fmt, hhmm, hoursMinutes, lastClockTime, num, raw, shortDate, weekday } from "../lib/format.ts";
 import { sharedDrinks } from "../lib/groupyear.ts";
 import { drinkName, hourSpan, nightWindow, summarizeNight } from "../lib/recap.ts";
 import { parseObservation, parseReadingText, type BacUnit } from "../lib/calibration.ts";
@@ -554,11 +554,6 @@ export function adminStatsText(ctx: MenuCtx): string {
     list: g.top.map((value, i) => `${i + 1}. ${value}`).join("\n"),
   });
 }
-
-// Telegram drops links to localhost (and other plain-http hosts) from HTML, which leaves only the
-// link text. For those (development) show the URL itself, to copy into a browser.
-export const webLink = (url: string, text: string) =>
-  url.startsWith("https://") ? raw(`<a href="${escapeAttribute(url)}">${escapeHtml(text)}</a>`) : raw(`<code>${escapeHtml(url)}</code>`);
 
 /** Commands shown in Telegram's "/" menu, described in `locale`. */
 export function commandMenus(config: Config, locale: Locale = "fi") {

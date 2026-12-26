@@ -78,6 +78,7 @@ export const EN: Strings = {
 
   links: {
     open_site: "Open Bläkkiskili",
+    open_data: "Open the download page",
     open_group: "Open the group's page",
     here: "here",
   },
@@ -652,6 +653,10 @@ export const EN: Strings = {
     data_reply: "Here's all the data linked to your account. You can import it back with /tuo.",
     gdpr_reply: "Here's all your stored data. The files are for viewing your data, not for importing them again like the old /data export.",
     data_too_many: "You've already downloaded your data {max} times within an hour. Try again later.",
+    data_link: "Your data is downloaded from the website, so that the file doesn't stay in this chat: {link}\n\n{where}\n\nThe link works once and expires in {minutes} minutes. Don't share it: it gets into your account.",
+    data_link_all: "On the page, press <b>Download</b> next to <b>Full data export</b>.",
+    data_link_csv: "On the page, open <b>The old Bläkkisvuohi's CSV files</b> and press <b>Download my data</b>. You can import the zip back with /tuo.",
+    data_link_app: "📥 Download in Telegram",
     data_none: "No data is stored for your account.",
     yhdista: {
       usage:

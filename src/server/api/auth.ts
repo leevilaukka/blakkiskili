@@ -143,9 +143,16 @@ export function authRoutes(api: Api): Routes {
       POST: signInLimit(async (c) => {
         const data = await c.parse(loginLinkRequest);
         if (!data) return fail(400, "bad_request");
-        const redeemed = services.webSessions.redeemLoginLink(data.token);
+        const current = c.req.cookies.get(cookies.session);
+        const redeemed = services.webSessions.redeemLoginLink(data.token, current);
         if (!redeemed) return fail(401, "invalid_link");
-        return signedIn(redeemed.sessionToken, redeemed.expiresAt);
+        if (!redeemed.session) return json({ ok: true });
+        // Signed in here as someone else until now: that session ends, as in the Mini App.
+        if (current) {
+          services.webSessions.revoke(current);
+          live.endSession(current);
+        }
+        return signedIn(redeemed.session.sessionToken, redeemed.session.expiresAt);
       }),
     },
 

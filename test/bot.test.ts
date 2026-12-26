@@ -18,7 +18,9 @@ import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { setup, TEST_SECRET } from "./helpers.ts";
 import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
-import { E } from "../src/strings.ts";
+import { E, STRINGS } from "../src/strings.ts";
+import { startPath } from "../shared/startapp.ts";
+import { AREAS } from "../web/src/lib/i18n/index.ts";
 import { drinksBefore, estimateWith } from "../src/lib/bac.ts";
 
 const config: Config = {
@@ -236,7 +238,7 @@ function harness(
 
 const textOf = (calls: Call[]) => calls.filter((c) => typeof c.payload.text === "string").map((c) => c.payload.text as string).join("\n---\n");
 const buttonsOf = (calls: Call[]) =>
-  calls.flatMap((c) => (c.payload.reply_markup?.inline_keyboard ?? []).flat()) as { text: string; callback_data: string }[];
+  calls.flatMap((c) => (c.payload.reply_markup?.inline_keyboard ?? []).flat()) as { text: string; callback_data: string; web_app?: { url: string } }[];
 const urlButtonsOf = (calls: Call[]) =>
   calls.flatMap((c) => (c.payload.reply_markup?.inline_keyboard ?? []).flat()).filter(
     (b): b is { text: string; url: string } => typeof b.url === "string",
@@ -467,10 +469,8 @@ describe("bot end-to-end", () => {
     expect(textOf(await h.send(2002, "/moro", G))).toContain("Rekisteröidy");
 
     // Export
-    const exported = await h.send(A, "/data");
-    expect(exported.filter((c) => c.method === "sendDocument")).toHaveLength(1);
-    const gdprExported = await h.send(A, "/tiedot");
-    expect(gdprExported.filter((c) => c.method === "sendDocument")).toHaveLength(1);
+    // (a link to the website: "/tiedot and /data" below)
+    for (const command of ["/data", "/tiedot"]) expect(textOf(await h.send(A, command))).toContain("/login#t=");
 
     // Admin only
     expect(textOf(await h.send(2002, "/admin_stats"))).toContain("Ei käyttöoikeutta");
@@ -1221,6 +1221,55 @@ describe("barcodes", () => {
   });
 });
 
+describe("/tiedot and /data", () => {
+  const web = (origin: string) => ({ web: { enabled: origin !== "", origin, port: 0, distDir: "" } });
+
+  test("with the website on, a link that opens its downloads, and no file in the chat", async () => {
+    const h = harness(undefined, [], undefined, web("https://kili.test"));
+    expect(textOf(await h.send(7101, "/tiedot"))).toContain("ei ole tallennettu"); // no account
+    await registerUser(h, 7101);
+
+    const ways = [
+      [() => h.send(7101, "/tiedot"), "Täydellinen tietovienti"],
+      [() => h.send(7101, "/data"), "CSV-tiedostot"],
+      [() => h.press(7101, "m:ax"), "CSV-tiedostot"],
+    ] as const;
+    for (const [ask, where] of ways) {
+      const calls = await ask();
+      expect(textOf(calls)).toContain(where);
+      expect(calls.some((c) => c.method === "sendDocument")).toBe(false);
+      const [, token, to] = /href="https:\/\/kili\.test\/login#t=([\w-]+)&amp;to=(\w+)"/.exec(textOf(calls))!;
+      expect(startPath(to!)).toBe("/settings#tietosi");
+      expect(h.services.webSessions.loginLinkAccount(token!)).toBe(h.account(7101));
+      const button = buttonsOf(calls).find((b) => b.web_app)!;
+      expect(button.web_app).toEqual({ url: `https://kili.test/tg?tgWebAppStartParam=${to}` }); // no token in it
+    }
+  });
+
+  test("the names the answers point to are the ones on the page", () => {
+    const strip = (s: string) => [...s.matchAll(/<b>(.*?)<\/b>/g)].map((m) => m[1]);
+    for (const l of ["fi", "en", "sv"] as const) {
+      const t = AREAS.settings[l];
+      expect(strip(STRINGS[l].commands.data_link_all).sort()).toEqual([t.export_all, t.download_short].sort());
+      expect(strip(STRINGS[l].commands.data_link_csv)).toEqual([t.legacy, t.download]);
+    }
+  });
+
+  test("on plain http (development) no button, which Telegram would refuse", async () => {
+    const h = harness(undefined, [], undefined, web("http://localhost:8081"));
+    await registerUser(h, 7102);
+    const calls = await h.send(7102, "/tiedot");
+    expect(textOf(calls)).toMatch(/<code>http:\/\/localhost:8081\/login#t=[\w-]+&amp;to=data<\/code>/);
+    expect(buttonsOf(calls)).toEqual([]);
+  });
+
+  test("without the website, the files", async () => {
+    const h = harness(undefined, [], undefined, web(""));
+    await registerUser(h, 7103);
+    for (const command of ["/data", "/tiedot"]) expect((await h.send(7103, command)).filter((c) => c.method === "sendDocument")).toHaveLength(1);
+  });
+});
+
 describe("/web", () => {
   test("gives a login link that signs the account in, once", async () => {
     const h = harness(undefined, [], undefined, { web: { enabled: true, origin: "https://kili.test", port: 0, distDir: "" } });
@@ -1234,7 +1283,7 @@ describe("/web", () => {
     const token = url!.split("#t=")[1]!;
     const session = h.services.webSessions.redeemLoginLink(token);
     expect(session).not.toBeNull();
-    expect(h.services.webSessions.authenticate(session!.sessionToken)?.accountId).toBe(h.account(7001));
+    expect(h.services.webSessions.authenticate(session!.session!.sessionToken)?.accountId).toBe(h.account(7001));
     expect(h.services.webSessions.redeemLoginLink(token)).toBeNull();
   });
 
@@ -1600,7 +1649,7 @@ describe("restrictions", () => {
 
     // What still works
     expect(textOf(await h.send(A, "/whoami"))).not.toContain("estänyt");
-    expect((await h.send(A, "/tiedot")).filter((c) => c.method === "sendDocument")).toHaveLength(1);
+    expect(textOf(await h.send(A, "/tiedot"))).toContain("/login#t=");
     expect(textOf(await h.press(A, "m:hp"))).toContain("Rekisterinpitäjä");
     expect(textOf(await h.send(A, "/poistu", group))).not.toContain("estänyt");
 

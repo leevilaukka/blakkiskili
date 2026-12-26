@@ -1,7 +1,8 @@
 // Which page of the site a Telegram Mini App link opens: https://t.me/<bot>?startapp=<param>.
 // Telegram hands the parameter to /tg (tgWebAppStartParam); web/src/routes/tg goes to the page.
 // The bot makes these links for group chats (/web, the yearly post), the site for sharing a pikakutsu. They only
-// name a page: what it shows still depends on who opens it. Telegram allows A-Z, a-z, 0-9, _ and -,
+// name a page: what it shows still depends on who opens it. The bot's sign-in links take the same
+// parameter (/login#t=…&to=<param>). Telegram allows A-Z, a-z, 0-9, _ and -,
 // at most 512 characters. Dependency-free: the bot and the site both use it.
 
 const PAGES = {
@@ -11,6 +12,7 @@ const PAGES = {
   groups: "/groups",
   settings: "/settings",
   year: "/year",
+  data: "/settings#tietosi", // downloading one's data: /tiedot and /data (src/bot/ui.ts)
 } as const;
 
 /** The pages with a fixed link (not a group's or a pikakutsu's): "/year", "/log", … */

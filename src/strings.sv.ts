@@ -80,6 +80,7 @@ export const SV: Strings = {
 
   links: {
     open_site: "Öppna Bläkkiskili",
+    open_data: "Öppna nedladdningen",
     open_group: "Öppna gruppens sida",
     here: "här",
   },
@@ -657,6 +658,10 @@ export const SV: Strings = {
     data_reply: "Här är alla uppgifter som hör till ditt användarkonto. Du kan föra tillbaka dem med kommandot /tuo.",
     gdpr_reply: "Här är alla dina sparade uppgifter. Filerna är avsedda för att granska uppgifterna, inte för att importeras på nytt som den gamla /data-exporten.",
     data_too_many: "Du har redan laddat ner dina uppgifter {max} gånger inom en timme. Försök igen senare.",
+    data_link: "Dina uppgifter laddas ner från webbplatsen, så att filen inte blir kvar i den här chatten: {link}\n\n{where}\n\nLänken fungerar en gång och går ut om {minutes} minuter. Dela den inte med andra: med den kommer man in på ditt konto.",
+    data_link_all: "Tryck på <b>Ladda ner</b> vid <b>Fullständig dataexport</b> på sidan.",
+    data_link_csv: "Öppna <b>Gamla Bläkkisvuohis CSV-filer</b> på sidan och tryck på <b>Ladda ner mina uppgifter</b>. Du kan föra tillbaka paketet med kommandot /tuo.",
+    data_link_app: "📥 Ladda ner i Telegram",
     data_none: "Inga uppgifter har sparats för ditt användarkonto.",
     yhdista: {
       usage:
