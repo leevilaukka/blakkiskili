@@ -82,6 +82,7 @@
       <button class="btn btn-icon" onclick={() => music.toggle()} aria-label={music.paused ? T.screen.music.play : T.screen.music.pause}>
         <Icon name={music.paused ? "play" : "pause"} />
       </button>
+      <button class="btn btn-icon" onclick={() => music.skip()} disabled={!music.canSkip} aria-label={T.screen.music.skip}><Icon name="skip" /></button>
     {/if}
     {#if music.jam}
       <button class="btn btn-ghost btn-sm" onclick={() => music.setJam("")}>{T.screen.music.jam_hide}</button>

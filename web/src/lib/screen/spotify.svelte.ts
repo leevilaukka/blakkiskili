@@ -27,6 +27,8 @@ interface SdkState {
   duration: number;
   /** 2: the same song over and over. */
   repeat_mode: number;
+  /** What Spotify doesn't allow now. */
+  disallows?: { skipping_next?: boolean };
   track_window: { current_track: SdkTrack | null; next_tracks?: SdkTrack[] };
 }
 interface SdkPlayer {
@@ -36,6 +38,7 @@ interface SdkPlayer {
   getCurrentState(): Promise<SdkState | null>;
   resume(): Promise<void>;
   pause(): Promise<void>;
+  nextTrack(): Promise<void>;
   addListener(event: "ready" | "not_ready", f: (e: { device_id: string }) => void): void;
   addListener(event: "player_state_changed", f: (s: SdkState | null) => void): void;
   addListener(event: "autoplay_failed", f: () => void): void;
@@ -108,6 +111,8 @@ export class Music {
   /** The song after it; null at the end of the queue and when one song repeats. */
   next = $state<Song | null>(null);
   paused = $state(true);
+  /** Spotify lets the song be skipped now. */
+  canSkip = $state(false);
   /** How far the song is, and its length (ms). */
   played = $state(0);
   duration = $state(0);
@@ -213,6 +218,7 @@ export class Music {
     if (!s || !t) {
       this.track = this.next = this.#place = null;
       this.paused = true;
+      this.canSkip = false;
       return;
     }
     // the same song keeps its object, so its cover isn't drawn anew at every update
@@ -220,6 +226,7 @@ export class Music {
     const next = s.track_window.next_tracks?.[0];
     this.next = next && s.repeat_mode !== 2 ? song(next) : null;
     this.paused = s.paused;
+    this.canSkip = !s.disallows?.skipping_next;
     this.duration = s.duration;
     this.#place = { position: s.position, duration: s.duration, paused: s.paused, at: performance.now() };
     this.played = s.position;
@@ -239,6 +246,14 @@ export class Music {
     if (!player) return;
     void player.activateElement();
     void (this.paused ? player.resume() : player.pause()).catch(() => (this.problem = "playback"));
+  }
+
+  /** To the next song; the player then tells what plays. */
+  skip() {
+    const player = this.#player;
+    if (!player) return;
+    void player.activateElement();
+    void player.nextTrack().catch(() => (this.problem = "playback"));
   }
 
   /** Shows the Jam whose invite was pasted; false if it isn't one. An empty text takes the code off. */
