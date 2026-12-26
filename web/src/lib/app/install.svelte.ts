@@ -12,8 +12,8 @@
 // opened in the installed app's window, and the popup's events as daily counts without who.
 
 import type { AppInstallEvent, AppInstallMethod, AppInstallSource } from "#shared/api.ts";
-import { api } from "./api.ts";
-import { session } from "./session.svelte.ts";
+import { api } from "../api.ts";
+import { session } from "../session.svelte.ts";
 
 /** Chromium's install event (not in TypeScript's DOM types). */
 interface BeforeInstallPromptEvent extends Event {

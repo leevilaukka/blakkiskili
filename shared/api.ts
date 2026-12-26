@@ -184,7 +184,7 @@ export interface SignupRequest {
 
 /**
  * Where new people come from: links to the site with ?from=<source>, e.g. a banner on another site
- * (web/src/lib/signupsource.ts). Only these are counted, per day and without who (services/stats.ts);
+ * (web/src/lib/auth/signupsource.ts). Only these are counted, per day and without who (services/stats.ts);
  * nothing is stored in the account or the browser. The login page's link to the bot carries it as
  * ?start=tunnus_<source>. Lower case letters only.
  */
@@ -1221,7 +1221,7 @@ export interface AdminFeatureUsage {
 }
 
 /**
- * The website installed as an app (PWA). What happened to the install prompt (#lib/install.svelte.ts):
+ * The website installed as an app (PWA). What happened to the install prompt (#lib/app/install.svelte.ts):
  * `shown` (our popup appeared), `later` (closed with "Ei nyt"), `done` (closed with "Selvä" after
  * the steps of a browser that installs from its own menu: whether it was installed can't be seen),
  * `accepted` / `declined` (the browser's own install dialog after our button), `installed` (the
@@ -1366,7 +1366,7 @@ export interface ApiError {
 
 
 /**
- * POST /api/client-errors: an error the website hit in the browser (web/src/lib/errorreport.ts),
+ * POST /api/client-errors: an error the website hit in the browser (web/src/lib/app/errorreport.ts),
  * for the admins. Nothing that identifies the person: no address, account or session.
  */
 export interface ClientErrorReport {

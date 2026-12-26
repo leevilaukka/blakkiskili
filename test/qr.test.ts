@@ -1,10 +1,10 @@
-// The site's QR codes (web/src/lib/qr.ts) still read with their round modules and the goat over the middle.
+// The site's QR codes (web/src/lib/groups/qr.ts) still read with their round modules and the goat over the middle.
 
 import { Resvg } from "@resvg/resvg-js";
 import { expect, test } from "bun:test";
 import { readBarcodes } from "zxing-wasm/reader";
 import { writeBarcode } from "zxing-wasm/writer";
-import { drawQr } from "../web/src/lib/qr.ts";
+import { drawQr } from "../web/src/lib/groups/qr.ts";
 
 const JAM = "https://blakkiskili.party/liity/q3Zt8KxW1vBn0RyPcLd5Ag";
 const GROUP = "https://blakkiskili.party/groups/0123456789abcdef0123456789abcdef";

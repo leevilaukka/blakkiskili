@@ -96,7 +96,7 @@ Tunnisteet tiivistetään ja nimet salataan. /tiedot antaa kaikki tietosi, ja tu
 Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
   },
   {
-    // The year review's launch. The home page's card shows January 1-14 (web/src/lib/year.ts), so
+    // The year review's launch. The home page's card shows January 1-14 (web/src/lib/year/year.ts), so
     // the site needs no banner as well.
     publishedAt: "2027-01-01T11:00:00+02:00",
     showOnWeb: false,

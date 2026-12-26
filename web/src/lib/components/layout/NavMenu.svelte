@@ -16,8 +16,8 @@
   import GroupAvatar from "#lib/components/groups/GroupAvatar.svelte";
   import Icon, { type IconName } from "#lib/components/ui/Icon.svelte";
   import { onDestroy } from "svelte";
-  import { haptic } from "#lib/miniapp.ts";
-  import { reducedMotion } from "#lib/motion.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
   import { T } from "#lib/i18n.svelte.ts";
 
   /** A row: with an icon, or a group's photo. */

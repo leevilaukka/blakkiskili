@@ -1,4 +1,4 @@
-// Reading a link's ?from= (#lib/signupsource.ts): kept apart from the browser's APIs so
+// Reading a link's ?from= (#lib/auth/signupsource.ts): kept apart from the browser's APIs so
 // test/signupsource.test.ts can check it.
 
 import { isSignupSource, type SignupSource } from "#shared/api.ts";

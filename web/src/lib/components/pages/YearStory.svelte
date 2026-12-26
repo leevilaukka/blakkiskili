@@ -4,11 +4,11 @@
   src/lib/yearreview.ts; a local account's browser does the same), and nothing is kept. A tap on
   the right goes on, on the left back; holding pauses, and each card moves on by itself after
   SLIDE_MS (not with less motion, where the person taps). The last card sums it up and can be
-  shared as a picture drawn in the browser (#lib/yearcard.ts). No money and no ‰: see yearreview.ts.
+  shared as a picture drawn in the browser (#lib/year/yearcard.ts). No money and no ‰: see yearreview.ts.
   With `group` it is that group's year instead (GET /api/groups/:id/year/:year, src/lib/groupyear.ts):
   the same cards told of the members together, without names; `g` is set and `review` is its numbers
   in the personal review's shape (asReview).
-  Sound effects, off until turned on with the speaker button, are #lib/yearsound.ts.
+  Sound effects, off until turned on with the speaker button, are #lib/year/yearsound.ts.
 -->
 <script lang="ts">
   import LoadingGlass from "#lib/components/ui/LoadingGlass.svelte";
@@ -19,16 +19,16 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import CountUp from "#lib/components/ui/CountUp.svelte";
-  import { saveBlob } from "#lib/download.ts";
+  import { saveBlob } from "#lib/app/download.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { haptic } from "#lib/miniapp.ts";
-  import { reducedMotion } from "#lib/motion.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { showError } from "#lib/toasts.svelte.ts";
-  import { asReview, change, dayDate, groupQuipOf, groupSlidesOf, groupType, KIND_COLORS, KIND_EMOJI, markSeen, persona, pie, PIZZA_KCAL, quipOf, slidesOf, yearOver, type SlideId } from "#lib/year.ts";
-  import { drawYearCard } from "#lib/yearcard.ts";
-  import { YearSound } from "#lib/yearsound.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
+  import { asReview, change, dayDate, groupQuipOf, groupSlidesOf, groupType, KIND_COLORS, KIND_EMOJI, markSeen, persona, pie, PIZZA_KCAL, quipOf, slidesOf, yearOver, type SlideId } from "#lib/year/year.ts";
+  import { drawYearCard } from "#lib/year/yearcard.ts";
+  import { YearSound } from "#lib/year/yearsound.ts";
 
   let { group }: { group?: string } = $props();
 

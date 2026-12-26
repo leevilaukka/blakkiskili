@@ -14,7 +14,7 @@
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
 
 import { startPath } from "#shared/startapp.ts";
-import { barColor, barIsRed, onThemeChange, setPlatformTheme } from "./theme.ts";
+import { barColor, barIsRed, onThemeChange, setPlatformTheme } from "../ui/theme.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";
 const STORE = "kili-miniapp";
@@ -152,7 +152,7 @@ function isDark(color: string | undefined): boolean | null {
   return Math.sqrt(0.299 * r * r + 0.587 * g * g + 0.114 * b * b) < 120;
 }
 
-/** Follows Telegram's theme rather than the system's (unless one is chosen in Asetukset, see #lib/theme.ts). */
+/** Follows Telegram's theme rather than the system's (unless one is chosen in Asetukset, see #lib/ui/theme.ts). */
 function applyTheme(theme: ThemeParams | null) {
   const dark = isDark(theme?.bg_color);
   if (dark !== null) setPlatformTheme(dark ? "dark" : "light");
@@ -317,7 +317,7 @@ export function addToHomeScreen() {
 
 /**
  * Telegram downloads files itself (Bot API 8.0): its apps' webviews ignore <a download>. Use
- * #lib/download.ts, which asks the server for a link Telegram can fetch without our cookie.
+ * #lib/app/download.ts, which asks the server for a link Telegram can fetch without our cookie.
  */
 export const canDownload = () => active && supports("8.0");
 

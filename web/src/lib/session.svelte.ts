@@ -10,7 +10,7 @@ export const session = $state<{
   ready: boolean;
   offline: boolean;
   local: boolean;
-  /** Inside the bot's Telegram Mini App (#lib/miniapp.ts): signed in by Telegram, so no sign-out. */
+  /** Inside the bot's Telegram Mini App (#lib/app/miniapp.ts): signed in by Telegram, so no sign-out. */
   miniApp: boolean;
   /** The Mini App's Telegram user has no account: the server holds a sign-up for them (/signup). */
   miniAppSignup: boolean;

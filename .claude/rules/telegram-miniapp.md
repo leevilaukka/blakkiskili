@@ -1,8 +1,8 @@
 ---
 paths:
   - "web/src/routes/tg/**"
-  - "web/src/lib/miniapp.ts"
-  - "web/src/lib/theme.ts"
+  - "web/src/lib/app/miniapp.ts"
+  - "web/src/lib/ui/theme.ts"
   - "src/server/telegram.ts"
   - "src/server/api/auth.ts"
   - "shared/startapp.ts"
@@ -10,7 +10,7 @@ paths:
   - "src/server/downloads.ts"
   - "src/server/api/downloads.ts"
   - "src/server/api/telegramshare.ts"
-  - "web/src/lib/download.ts"
+  - "web/src/lib/app/download.ts"
 ---
 
 # Telegram Mini App
@@ -18,16 +18,16 @@ paths:
 RUNBOOK §12; nothing to configure on the server.
 
 - **Entry.** The /start menu's *Web* (node `w`) has *Avaa sivusto*, a `web_app` button to `/tg` in private chats (`platform.miniApp`; a link on Discord), and BotFather can add it to the bot's profile and menu button. Telegram's apps open `/tg` (`MINI_APP_PATH` in `src/server/static.ts`, page `web/src/routes/tg`) with launch parameters in the fragment.
-- **Sign-in.** The root layout takes them out of the address (`takeLaunch` in `#lib/miniapp.ts`) and posts `tgWebAppData` to `POST /api/auth/telegram/miniapp` (`src/server/api/auth.ts`), which checks it with `verifyMiniAppInitData` (`src/server/telegram.ts`: HMAC under `HMAC("WebAppData", bot token)`, `signature` accepted inside or outside the hash, `MINI_APP_MAX_AGE_S`, only `user.id` used) and signs in that Telegram login's account: a session of the same login is kept, anyone else's is ended, and a person without an account gets `not_registered` and no session. `session.miniApp` hides sign-out.
-- **No Telegram script.** `telegram-web-app.js` is never loaded (the CSP stays `'self'`): `#lib/miniapp.ts` speaks the protocol itself (`postEvent` through `TelegramWebviewProxy`, events back through `window.Telegram.WebView.receiveEvent`) for:
-  - Telegram's theme (as `data-theme`, through `setPlatformTheme` in `#lib/theme.ts`, which a light or dark choice in Asetukset overrides), and the header and bottom bar in the page's colour, dimmed under an open sheet (`barColor`);
+- **Sign-in.** The root layout takes them out of the address (`takeLaunch` in `#lib/app/miniapp.ts`) and posts `tgWebAppData` to `POST /api/auth/telegram/miniapp` (`src/server/api/auth.ts`), which checks it with `verifyMiniAppInitData` (`src/server/telegram.ts`: HMAC under `HMAC("WebAppData", bot token)`, `signature` accepted inside or outside the hash, `MINI_APP_MAX_AGE_S`, only `user.id` used) and signs in that Telegram login's account: a session of the same login is kept, anyone else's is ended, and a person without an account gets `not_registered` and no session. `session.miniApp` hides sign-out.
+- **No Telegram script.** `telegram-web-app.js` is never loaded (the CSP stays `'self'`): `#lib/app/miniapp.ts` speaks the protocol itself (`postEvent` through `TelegramWebviewProxy`, events back through `window.Telegram.WebView.receiveEvent`) for:
+  - Telegram's theme (as `data-theme`, through `setPlatformTheme` in `#lib/ui/theme.ts`, which a light or dark choice in Asetukset overrides), and the header and bottom bar in the page's colour, dimmed under an open sheet (`barColor`);
   - insets (`--tg-inset-*`, folded into `--inset-*` in `app.css`: use `var(--inset-bottom)` etc., not `env(safe-area-inset-*)`);
   - the back button and the ⋯ menu's Settings entry (layout, shown when signed in);
   - links (`t.me` in Telegram, other sites and `_blank` in the browser);
   - haptics (`haptic()`: Telegram's in the app, `navigator.vibrate` elsewhere, a hidden switch's tick on iPhones; use it rather than vibrate);
   - Telegram's home screen shortcut (Asetukset, `watchHomeScreen`);
   - confirmation before closing while a form holds typed input (`holdClose()` from an `$effect`, as `CustomProductForm` and `/signup` do).
-  - downloads (Bot API 8.0): the webviews ignore `<a download>`, so save files with `saveFile(path)` from `#lib/download.ts`, never a blob link of your own. In the Mini App it POSTs the GET route, which `asDownloadLink` (`src/server/api/downloads.ts`) turns into a link held five minutes in memory (`Downloads`, `src/server/downloads.ts`; per account, dropped with it) that Telegram fetches without our cookie: `GET /api/download/<token>`. Give a new downloadable route a POST the same way, under the same guards;
+  - downloads (Bot API 8.0): the webviews ignore `<a download>`, so save files with `saveFile(path)` from `#lib/app/download.ts`, never a blob link of your own. In the Mini App it POSTs the GET route, which `asDownloadLink` (`src/server/api/downloads.ts`) turns into a link held five minutes in memory (`Downloads`, `src/server/downloads.ts`; per account, dropped with it) that Telegram fetches without our cookie: `GET /api/download/<token>`. Give a new downloadable route a POST the same way, under the same guards;
   - Telegram's QR reader (`scanQr`, Bot API 6.4): "Lue QR-koodi" on `/groups` opens a pikakutsu's or a screen's code (`invitePathFromUrl`, nothing else); outside the Mini App the same button is the browser's reader (`CodeReader`, `groups.md`);
   - minimising: Telegram's `visibility_changed` makes `document.visibilityState` read `hidden` and sends a `visibilitychange`, so listen to that as anywhere else;
   - a sent form closes the keyboard (`web_app_hide_keyboard`, Bot API 9.1).

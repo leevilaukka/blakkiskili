@@ -2,8 +2,8 @@
 <script lang="ts">
   import { clock } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import type { screenCountdown } from "#lib/countdown.ts";
-  import { minutesLeft, type NewYear } from "#lib/newyear.ts";
+  import type { screenCountdown } from "#lib/screen/countdown.ts";
+  import { minutesLeft, type NewYear } from "#lib/screen/newyear.ts";
 
   let { newYear, event, startsAt }: { newYear: NewYear | null; event: ReturnType<typeof screenCountdown>; startsAt: number | null } = $props();
   const BIG = "block leading-none font-bold text-white tabular-nums";

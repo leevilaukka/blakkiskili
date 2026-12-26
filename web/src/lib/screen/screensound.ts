@@ -5,7 +5,7 @@
 
 import type { NewYear } from "./newyear.ts";
 import { type Count, countdownCue, drankBetween, type Members } from "./screencues.ts";
-import { hz, Synth, vary } from "./synth.ts";
+import { hz, Synth, vary } from "../ui/synth.ts";
 
 /** Drinks logged closer together than this share a clink. */
 const CLINK_GAP_MS = 3000;

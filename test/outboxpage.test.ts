@@ -1,4 +1,4 @@
-// The website's outbox as the page runs it: #lib/outbox.svelte.ts itself (its state, its storage)
+// The website's outbox as the page runs it: #lib/drinks/outbox.svelte.ts itself (its state, its storage)
 // under the layout's own $effect, with a fake network, IndexedDB and clock. The courier alone is in
 // test/outbox.test.ts, but the request storm of 2026-12-17 was in neither: the layout's effect read
 // the outbox's state and so ran again after every failed send.
@@ -8,7 +8,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } from "bun:test";
 import { join } from "node:path";
 import type { LogDrinkRequest } from "../shared/api.ts";
-import type { Trigger } from "../web/src/lib/outbox-core.ts";
+import type { Trigger } from "../web/src/lib/drinks/outbox-core.ts";
 import { fakeIndexedDB } from "./support/fakeidb.ts";
 import { defineModule, hasSvelte, LIB, useSvelteModules } from "./support/sveltemodules.ts";
 
@@ -88,7 +88,7 @@ describe.skipIf(!hasSvelte)("the outbox on the page", () => {
       "layouteffect.svelte.ts",
       `import { untrack as hidden } from "svelte";
        import { session } from "./session.svelte.ts";
-       import { outbox, startOutbox as start } from "./outbox.svelte.ts";
+       import { outbox, startOutbox as start } from "./drinks/outbox.svelte.ts";
        const onScreen = false, updateBadge = async () => {}, clearBadge = () => {};
        export const mount = ({ readsState = false, noUntrack = false } = {}) => {
          const untrack = noUntrack ? (fn) => fn() : hidden;
@@ -101,8 +101,8 @@ describe.skipIf(!hasSvelte)("the outbox on the page", () => {
          return $effect.root(() => { ${effect} });
        };`,
     );
-    outbox = await import(`${LIB}/outbox.svelte.ts`);
-    note = await import(`${LIB}/drinknote.svelte.ts`);
+    outbox = await import(`${LIB}/drinks/outbox.svelte.ts`);
+    note = await import(`${LIB}/drinks/drinknote.svelte.ts`);
     ({ session } = await import(`${LIB}/session.svelte.ts`));
     ({ mount } = (await import(path)) as { mount: typeof mount });
     session.ready = true;

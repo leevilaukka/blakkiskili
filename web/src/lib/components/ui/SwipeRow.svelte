@@ -16,7 +16,7 @@
   import { T } from "#lib/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   import type { MenuPoint } from "./ContextMenu.svelte";
-  import { haptic } from "#lib/miniapp.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
 
   interface Props {
     children: Snippet;

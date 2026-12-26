@@ -8,7 +8,7 @@ paths:
   - "web/src/lib/components/charts/Chart.svelte"
   - "web/src/lib/components/charts/SeriesKey.svelte"
   - "web/src/lib/components/ui/CountTo.svelte"
-  - "web/src/lib/motion.ts"
+  - "web/src/lib/ui/motion.ts"
   - "test/chart.test.ts"
   - "test/recap.test.ts"
 ---
@@ -29,7 +29,7 @@ paths:
 
 ## Website chart and motion
 
-- Motion lives in `#lib/motion.ts`: the durations (`GLIDE_MS` for the chart and numbers, `REORDER_MS` for rows changing places, `BOARD_MS`), `reducedMotion()` (check it wherever motion is added; it turns all of it off) and `rankWatcher()` (the rows that moved up, which pass over the others).
+- Motion lives in `#lib/ui/motion.ts`: the durations (`GLIDE_MS` for the chart and numbers, `REORDER_MS` for rows changing places, `BOARD_MS`), `reducedMotion()` (check it wherever motion is added; it turns all of it off) and `rankWatcher()` (the rows that moved up, which pass over the others).
 - `Chart`'s `animate` (screen, discord, cast) glides new data in on `requestAnimationFrame` with plain numbers, so the Chromecast keeps up. Lines reshape in place, and each frame gets a point at its own "now", so the dot stays on its line.
 - Its legend list follows `data`, not the frame: a list rebuilt every frame would restart, and so cancel, the entries' flip, so only the values come from the frame.
 - `#lib/components/ui/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/components/charts/SeriesKey.svelte` is a line's colour key.

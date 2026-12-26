@@ -5,13 +5,13 @@
   import { onMount } from "svelte";
   import type { LoginProvider } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import { loadAnnouncements } from "#lib/announcements.ts";
+  import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/logins.ts";
+  import { decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, type OAuthProvider } from "#lib/auth/logins.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
-  import { signupSource } from "#lib/signupsource.ts";
-  import { lastLogin, noteLoginStart, rememberLogin } from "#lib/lastlogin.ts";
+  import { signupSource } from "#lib/auth/signupsource.ts";
+  import { lastLogin, noteLoginStart, rememberLogin } from "#lib/auth/lastlogin.ts";
 
   let error = $state("");
   let working = $state(false);

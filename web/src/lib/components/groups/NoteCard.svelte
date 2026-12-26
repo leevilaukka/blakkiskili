@@ -1,4 +1,4 @@
-<!-- A web group's note: everyone reads it, the owner and admins write it, with buttons for its formatting (#lib/notemark.ts).
+<!-- A web group's note: everyone reads it, the owner and admins write it, with buttons for its formatting (#lib/groups/notemark.ts).
      A card at the top of the page; without a note, a row among the tools for those who may write one. -->
 <script lang="ts">
   import type { GroupView } from "#shared/api.ts";
@@ -8,8 +8,8 @@
   import Icon from "#lib/components/ui/Icon.svelte";
   import NoteText from "#lib/components/groups/NoteText.svelte";
   import { T } from "#lib/i18n.svelte.ts";
-  import { scrollToTop } from "#lib/motion.ts";
-  import { applyTool, hasFormatting, type Tool } from "#lib/notemark.ts";
+  import { scrollToTop } from "#lib/ui/motion.ts";
+  import { applyTool, hasFormatting, type Tool } from "#lib/groups/notemark.ts";
 
   let { view, manages, onview }: { view: GroupView; manages: boolean; onview: (view: GroupView) => void } = $props();
   const MAX = 500; // NOTE_MAX in src/services/groups.ts

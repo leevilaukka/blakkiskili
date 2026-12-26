@@ -1,6 +1,6 @@
 // Files waiting for Telegram's downloader. Inside the Telegram Mini App a page can't save a file
 // itself (the apps' webviews ignore <a download>), so it asks Telegram to download it
-// (web_app_request_file_download, web/src/lib/miniapp.ts). Telegram fetches the address on its own,
+// (web_app_request_file_download, web/src/lib/app/miniapp.ts). Telegram fetches the address on its own,
 // without our session cookie, so the file is made while the person is signed in and held here for
 // a few minutes under a random token: GET /api/download/<token> (api/downloads.ts).
 //

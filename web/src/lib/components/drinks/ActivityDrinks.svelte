@@ -5,7 +5,7 @@
   // channel just sees the chart change.
   import { onMount } from "svelte";
   import type { ActivityDrinkItem, ActivityDrinkRequest, ActivityDrinks, PresetItem } from "#shared/api.ts";
-  import { activityDrinks, activityLog, activityUndo } from "#lib/activity.ts";
+  import { activityDrinks, activityLog, activityUndo } from "#lib/screen/activity.ts";
   import { ApiError, errorText } from "#lib/api.ts";
   import { decimal1, permille } from "#lib/format.ts";
   import { fill, presetLabel, T } from "#lib/i18n.svelte.ts";

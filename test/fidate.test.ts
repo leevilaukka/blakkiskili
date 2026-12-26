@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readDate, readTime, showDate, showTime } from "../web/src/lib/fidate.ts";
+import { readDate, readTime, showDate, showTime } from "../web/src/lib/ui/fidate.ts";
 
 const now = new Date(2026, 10, 12);
 

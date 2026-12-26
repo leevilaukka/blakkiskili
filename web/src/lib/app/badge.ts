@@ -10,7 +10,7 @@
 // sober time while the app is open. Closed, it keeps the last number until the app is opened again.
 
 import type { Dashboard } from "#shared/api.ts";
-import { api } from "./api.ts";
+import { api } from "../api.ts";
 import { standalone } from "./install.svelte.ts";
 
 const KEY = "kili-badge";

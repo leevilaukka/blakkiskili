@@ -12,12 +12,12 @@ export default defineConfig({
     sveltekit({
       // A single-page app: the bot's web server answers every route with index.html (src/server/static.ts).
       adapter: adapter({ pages: "build", assets: "build", fallback: "index.html", strict: false }),
-      // Registered by the root layout instead, which skips it inside a Discord Activity (#lib/serviceworker.ts).
+      // Registered by the root layout instead, which skips it inside a Discord Activity (#lib/app/serviceworker.ts).
       serviceWorker: { register: false },
       // A deploy is noticed by asking for _app/version.json now and then (and when the page comes
       // back into view, UpdateBanner.svelte): the page offers Päivitä, and the next link it follows
       // loads the new build. This works without the service worker too (its own update is the other
-      // sign, #lib/serviceworker.ts).
+      // sign, #lib/app/serviceworker.ts).
       version: { pollInterval: 5 * 60_000 },
     }),
   ],

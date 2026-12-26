@@ -1,39 +1,39 @@
 <script lang="ts">
   import Loading from "#lib/components/ui/Loading.svelte";
-  import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { largeTitle } from "#lib/ui/pagetitle.svelte.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
-  import { drinksKey } from "#lib/prefetch.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { drinksKey } from "#lib/app/prefetch.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onRefresh } from "#lib/refresh.svelte.ts";
+  import { onRefresh } from "#lib/ui/refresh.svelte.ts";
   import { onMount, tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import type { ChartData, DrinkItem, DrinkLog, DrinkNight, FavoriteItem, HangoverRating } from "#shared/api.ts";
   import { ASK_AFTER_MS, nightOf, RECENT_DAYS } from "#core/hangover.ts";
   import { DAY_MS } from "#core/units.ts";
-  import { FACES, RATINGS } from "#lib/mornings.ts";
+  import { FACES, RATINGS } from "#lib/drinks/mornings.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { clock, decimal1, permille } from "#lib/format.ts";
-  import { dayAndTime } from "#lib/fidate.ts";
+  import { dayAndTime } from "#lib/ui/fidate.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import ContextMenu, { type MenuItem, type MenuPoint } from "#lib/components/ui/ContextMenu.svelte";
-  import { favoriteOf } from "#lib/favorites.ts";
-  import { haptic } from "#lib/miniapp.ts";
-  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
-  import { replay, sparkle } from "#lib/sparkle.ts";
+  import { favoriteOf } from "#lib/drinks/favorites.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { replay, sparkle } from "#lib/ui/sparkle.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import CountTo from "#lib/components/ui/CountTo.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
-  import { pendingNote, settleNote, showNote } from "#lib/drinknote.svelte.ts";
-  import { logDrink } from "#lib/outbox.svelte.ts";
+  import { pendingNote, settleNote, showNote } from "#lib/drinks/drinknote.svelte.ts";
+  import { logDrink } from "#lib/drinks/outbox.svelte.ts";
   import SwipeRow from "#lib/components/ui/SwipeRow.svelte";
   import TextField from "#lib/components/ui/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
-  import { blurOnEnter } from "#lib/keyboard.ts";
+  import { blurOnEnter } from "#lib/ui/keyboard.ts";
 
   // The filters live in the address (?range=&from=&to=&q=), so a view can be bookmarked and
   // survives a reload. Days are the browser's: the API takes plain timestamps.
@@ -41,7 +41,7 @@
   const RANGE_IDS = ["7", "30", "365", "all", "custom"] as const;
   type Range = (typeof RANGE_IDS)[number];
   const RANGES = $derived(RANGE_IDS.map((id) => ({ id, label: T.logbook.ranges[id], short: T.logbook.ranges_short[id] })));
-  const DEFAULT_RANGE: Range = "30"; // also logbookDefault in #lib/prefetch.ts
+  const DEFAULT_RANGE: Range = "30"; // also logbookDefault in #lib/app/prefetch.ts
   /** The server's page of drinks (LOG_PAGE in src/server/api/drinks.ts). */
   const PAGE = 100;
 
@@ -84,7 +84,7 @@
   // back on the page, or on a filter seen before, it is drawn at once and the fresh answer replaces
   // it in place. The page starts from it, not an effect later: going back restores the scroll right
   // after the first drawing, which must be as tall as the page that was left.
-  // The front page fetches the default view ahead (#lib/prefetch.ts, which has its key).
+  // The front page fetches the default view ahead (#lib/app/prefetch.ts, which has its key).
   const keyOf = drinksKey;
   const start = untrack(() => (typeof filter === "string" ? undefined : cached<DrinkLog>(keyOf(filter))));
   // A first visit fades the page in when it arrives; a kept one is there from the start.

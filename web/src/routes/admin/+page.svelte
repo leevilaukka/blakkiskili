@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loading from "#lib/components/ui/Loading.svelte";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";

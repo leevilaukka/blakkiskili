@@ -1,10 +1,10 @@
-<!-- The estimate in the header, on its way to the home page's big one (#lib/headerestimate.svelte.ts). -->
+<!-- The estimate in the header, on its way to the home page's big one (#lib/ui/headerestimate.svelte.ts). -->
 <script lang="ts">
   import { page } from "$app/state";
   import { fly } from "svelte/transition";
   import { permille as text } from "#lib/format.ts";
   import { T } from "#lib/i18n.svelte.ts";
-  import { reducedMotion, scrollToTop } from "#lib/motion.ts";
+  import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
   import CountTo from "#lib/components/ui/CountTo.svelte";
 
   let { permille }: { permille: number } = $props();

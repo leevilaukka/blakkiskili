@@ -1,5 +1,5 @@
 <!--
-  Pull to refresh, as phone apps have: at the top of a page that can refresh (#lib/refresh.svelte.ts),
+  Pull to refresh, as phone apps have: at the top of a page that can refresh (#lib/ui/refresh.svelte.ts),
   pulling down brings a circle out from under the header; let go past the line and the page fetches
   its data again. Only in the installed app and the Telegram Mini App: a browser tab has the
   browser's own. A sideways move is left to what is under the finger (the chart's scrub, a row's
@@ -8,9 +8,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { standalone } from "#lib/install.svelte.ts";
-  import { haptic } from "#lib/miniapp.ts";
-  import { refreshing, refreshPage } from "#lib/refresh.svelte.ts";
+  import { standalone } from "#lib/app/install.svelte.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { refreshing, refreshPage } from "#lib/ui/refresh.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
 
   /** px from the top of the window to the header's bottom edge, where the circle comes out. */

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { findPreset } from "../src/lib/catalog.ts";
 import { kindOf, kindOfProduct, yearReview, yearsWithDrinks, type ReviewDrink } from "../src/lib/yearreview.ts";
 import type { YearReview } from "../shared/api.ts";
-import { change, easterSunday, holidayOf, homeCardYear, persona, pie, quipOf, slidesOf, yearOver } from "../web/src/lib/year.ts";
+import { change, easterSunday, holidayOf, homeCardYear, persona, pie, quipOf, slidesOf, yearOver } from "../web/src/lib/year/year.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 /** A Helsinki wall-clock time (winter, UTC+2; summer, UTC+3) as epoch ms. */
@@ -171,7 +171,7 @@ describe("GET /api/year/:year", () => {
   });
 });
 
-describe("the review's cards (web/src/lib/year.ts)", () => {
+describe("the review's cards (web/src/lib/year/year.ts)", () => {
   const base = yearReview([], 2026, hki("2026-12-19T12:00:00"), "fi", []);
   const review = (over: Partial<YearReview>): YearReview => ({ ...base, ...over });
 
@@ -202,7 +202,7 @@ describe("the review's cards (web/src/lib/year.ts)", () => {
   });
 });
 
-describe("quips (web/src/lib/year.ts)", () => {
+describe("quips (web/src/lib/year/year.ts)", () => {
   const base = yearReview([], 2026, hki("2026-12-19T12:00:00"), "fi", []);
   const review = (over: Partial<YearReview>): YearReview => ({ ...base, ...over });
   const big = (date: string) => quipOf("big", review({ biggestNight: { date, drinks: 5, standardDrinks: 6 } }));
@@ -239,7 +239,7 @@ describe("quips (web/src/lib/year.ts)", () => {
   });
 });
 
-describe("the home page's card (web/src/lib/year.ts)", () => {
+describe("the home page's card (web/src/lib/year/year.ts)", () => {
   test("offers the year that ended for the first two weeks of January only", () => {
     expect(homeCardYear(new Date(2027, 0, 1, 0, 5))).toBe(2026);
     expect(homeCardYear(new Date(2027, 0, 14, 23, 59))).toBe(2026);

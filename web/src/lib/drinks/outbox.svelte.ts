@@ -1,10 +1,10 @@
 /**
  * Logging a drink without a connection, as a phone's own apps do: a drink that can't reach the
  * server (no network, the bot restarting, no answer in time) waits in this browser's IndexedDB
- * (#lib/outbox-store.ts) with the time it was tapped, and is sent when the connection is back:
+ * (#lib/drinks/outbox-store.ts) with the time it was tapped, and is sent when the connection is back:
  * when the page comes online or into view, on a retry timer with backoff, and on Chromium through
  * Background Sync even with the app closed (src/service-worker). When and how often it tries is
- * #lib/outbox-core.ts; this module holds what the page shows.
+ * #lib/drinks/outbox-core.ts; this module holds what the page shows.
  *
  * It is put there before the first try: a phone may end the app in the middle of one, when the note
  * has already said Lisätty.
@@ -20,13 +20,13 @@
  * effect reruns whenever it changes: that is how the layout once called flush in a loop.
  */
 import type { DrinkItem, LogDrinkRequest } from "#shared/api.ts";
-import { fill, T } from "./i18n.svelte.ts";
-import { api, ApiError, errorText } from "./api.ts";
+import { fill, T } from "../i18n.svelte.ts";
+import { api, ApiError, errorText } from "../api.ts";
 import { showNote } from "./drinknote.svelte.ts";
 import { ANSWER_MS, createCourier, OUTBOX_LOCK, outcomeOf, undoOf, type Trigger } from "./outbox-core.ts";
 import { clearQueue, dequeue, enqueue, queued, replace, type QueuedDrink, type QueuedItem } from "./outbox-store.ts";
-import { session } from "./session.svelte.ts";
-import { showError } from "./toasts.svelte.ts";
+import { session } from "../session.svelte.ts";
+import { showError } from "../ui/toasts.svelte.ts";
 
 /** The server takes drinks at most a week back: older ones of another account can only go. */
 const WEEK_MS = 7 * 24 * 3600_000;

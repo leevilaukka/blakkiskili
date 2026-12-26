@@ -14,14 +14,14 @@ paths:
   - "web/src/routes/jam/**"
   - "web/src/routes/join/**"
   - "web/src/routes/screen/**"
-  - "web/src/lib/qr.ts"
+  - "web/src/lib/groups/qr.ts"
   - "web/src/lib/components/ui/QrCode.svelte"
   - "web/src/lib/components/groups/JamCard.svelte"
   - "web/src/lib/components/groups/GroupsHelp.svelte"
   - "web/src/lib/components/groups/GroupsEdit.svelte"
-  - "web/src/lib/groupsort.ts"
-  - "web/src/lib/groupfilter.ts"
-  - "web/src/lib/qrimage.ts"
+  - "web/src/lib/groups/groupsort.ts"
+  - "web/src/lib/groups/groupfilter.ts"
+  - "web/src/lib/groups/qrimage.ts"
   - "web/src/lib/components/groups/JamBig.svelte"
   - "web/src/lib/components/groups/JamPoster.svelte"
   - "web/src/lib/components/groups/JamPrint.svelte"
@@ -38,7 +38,7 @@ paths:
   - "web/src/lib/components/ui/FoldRow.svelte"
   - "web/src/lib/components/groups/NoteCard.svelte"
   - "web/src/lib/components/groups/NoteText.svelte"
-  - "web/src/lib/notemark.ts"
+  - "web/src/lib/groups/notemark.ts"
   - "test/notemark.test.ts"
   - "test/groupextras.test.ts"
   - "test/groups.test.ts"
@@ -51,8 +51,8 @@ paths:
 ## The groups list (`/groups`)
 
 - The list comes first (the user's choice, 2026-12-25): *Luo ryhmä*, *Liity* and *Lisää botti* are buttons in the page top, each opening a `Sheet`; the intro shows only without groups or an account. A sheet's errors show inside it (`CodeReader`'s `inSheet` too): toasts are under the dialog.
-- Search and the platform filter (`#lib/groupfilter.ts`) show from `FILTER_FROM` (6) groups, and live in the address (`?q=&kind=`), so coming back from a group keeps them and the tab opens the whole list.
-- Orders are in `#lib/groupsort.ts`; the server always lists newest joined first. One's own order is `group_members.position` (`PUT /api/groups/order`, `Groups.setOrder`), the same on every device, in the data export and the privacy texts, seen by nobody else. A group joined since has none and comes first. Which order is on is this browser's (`kili-groups-sort`), and without a choice one's own once there is one. "Last opened" is from `#lib/recentgroups.ts`, never sent. The Ryhmät tab's hold menu fills up in the same order.
+- Search and the platform filter (`#lib/groups/groupfilter.ts`) show from `FILTER_FROM` (6) groups, and live in the address (`?q=&kind=`), so coming back from a group keeps them and the tab opens the whole list.
+- Orders are in `#lib/groups/groupsort.ts`; the server always lists newest joined first. One's own order is `group_members.position` (`PUT /api/groups/order`, `Groups.setOrder`), the same on every device, in the data export and the privacy texts, seen by nobody else. A group joined since has none and comes first. Which order is on is this browser's (`kili-groups-sort`), and without a choice one's own once there is one. "Last opened" is from `#lib/groups/recentgroups.ts`, never sent. The Ryhmät tab's hold menu fills up in the same order.
 - *Muokkaa* (from two groups up, `GroupsEdit.svelte`): tick to leave several, drag the handle or use the arrow keys on it to order. Handles go while a search or filter hides groups, and only ticked groups on screen are left. Dragging draws the rows aside without moving them in the page; the drop changes the order. Leaving asks once, names every group and says what ends (invites and screen links, the creator's rights, a web group whose only member one is), then calls the ordinary leave route for each; one that fails stays in the list.
 
 ## The group's page
@@ -91,7 +91,7 @@ paths:
 - `joins` counts who joined with it. Never store which member came with which.
 - A full group (`JamPreview.full`) is said on `/liity` before anyone signs up, and the card tells those who may invite when a tenth or less of the room is left (`GroupView.memberLimit`).
 - Someone signing up on the way to a jam sends its code (`invite`, from `keptJam()` in `#lib/session.svelte.ts`): past the usual sign-ups per address, `limitSignUp` (`api/guards.ts`) lets them on with a larger limit, since an event's Wi-Fi is one address.
-- The row on the group's page is `#lib/components/groups/JamCard.svelte`; its *Lataa kuva* (`#lib/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
+- The row on the group's page is `#lib/components/groups/JamCard.svelte`; its *Lataa kuva* (`#lib/groups/qrimage.ts`) draws the code as a PNG for print, with the standard's full quiet zone.
 - Those who may invite can show it again (code kept encrypted besides the hash; other members are never sent it, as they could pass it on).
 - The starter, owner or an admin ends it, and members who joined stay.
 - Anyone with the link sees a preview (`POST /api/jam/preview`; a starter hidden on screens isn't named).
@@ -113,27 +113,27 @@ paths:
 - `GET /api/groups/:group/year/:year`, members only, all three kinds of group; worked out by `src/lib/groupyear.ts` when asked, never stored or counted. Linked from the group's page from three members up, only January 1-14 like the home page's card for one's own (`homeCardYear`; the user's choice), but also after it has been seen. The address works all year.
 - Without names (the user's choice, 2026-12-24; named awards would need each member's opt-in). It must not tell of one person: `MIN_PEOPLE` (3) members with drinks for a year to exist (also in the year picker and the comparison), `SHARED_BY` (2) for a listed drink, the shared and the biggest night; the latest drink's name is never sent. No money, ‰ or energy. The texts never claim members were together, only that they drank on the same night. The privacy text says all this.
 - Counts the present members' whole year, also from before they joined (the join dates of groups from the old bot start in November 2026). Nights are noon to noon as in `/yhteenveto`, and a drink belongs to its night's year; weekdays count each member's nights.
-- The page is the personal review's (`YearStory.svelte` with `group`): `asReview` in `#lib/year.ts` puts the group's numbers in `YearReview`'s shape so the common cards and the sounds are the same code; the group's texts are `T.year.group`.
+- The page is the personal review's (`YearStory.svelte` with `group`): `asReview` in `#lib/year/year.ts` puts the group's numbers in `YearReview`'s shape so the common cards and the sounds are the same code; the group's texts are `T.year.group`.
 
 ## Last night, the note and the event
 
 - Events are behind `GROUP_EVENTS`, off for now (the user's choice, 2026-12-25). `Groups.extras` is the only reader of a group's event and finds none while it is off (`eventsOn`), so screens, casts, invites and the page show nothing; the event's routes answer 404 (`ifEvents`), `GroupView.events` hides its row, and the privacy text leaves out `privacy_group_events`. Stored events stay. New code reads the event through `extras`, never the columns.
 - `NightCard.svelte` shows the morning after on the group's page (all three kinds), closed to one line: `GET /api/groups/:group/night`, null outside 5-18 (`isMorningAfter`), the numbers of `summarizeNight`, `sharedDrinks` and `buildChartData` with a history. The same drinks as `/yhteenveto` (`charts.md`). A request of its own, not part of `GroupView`, which goes to every open page at each tick.
 - The note (`groups.note_enc`, `setNote`, at most `NOTE_MAX` characters) and the event (`event_from`, `event_to`, one at a time) are a web group's, set by the owner and admins, and in `GroupView`. Nobody is notified of either. The note is on screens only when `note_on_screen` was chosen: whoever sees a screen can read it.
-- The note's formatting is a small Markdown of our own (`#lib/notemark.ts`: bold, italic, links, lists), parsed in the browser to elements (`NoteText.svelte`), never `{@html}`; the server stores the text as written. Links are http(s) only, and a label that is itself an address shows the real one. The editor's buttons are `applyTool`. On screens it is one line, links as text.
+- The note's formatting is a small Markdown of our own (`#lib/groups/notemark.ts`: bold, italic, links, lists), parsed in the browser to elements (`NoteText.svelte`), never `{@html}`; the server stores the text as written. Links are http(s) only, and a label that is itself an address shows the real one. The editor's buttons are `applyTool`. On screens it is one line, links as text.
 - The event's recap (`src/lib/eventrecap.ts`, page `/groups/<id>/event`) follows the year review's rules: no names, `MIN_PEOPLE`, `SHARED_BY` (also for the busiest hour), no money or ‰, never stored. `validEvent` lets a start or end be at most a day back (`EVENT_BACK_MS`) unless unchanged: without that, whoever sets it could move the window over any past evening.
 - Before the event its page says how long is left (`untilEvent`) and, for `COUNTDOWN_MS`, the screens and casts count down in the heading's corner (`ScreenView.startsAt`, `ScreenCountdown.svelte`; New Year's countdown goes first). Members can download it as a calendar file (`src/lib/ics.ts`, `/event/calendar`). `event_on_invites` is the setter's choice to show the times to anyone with a pikakutsu: `JamPreview.event` until it is over, and `JamPoster.svelte`; not in link previews.
-- The screens' and casts' sound effects (`web/src/lib/screensound.ts` on the parts in `synth.ts`, shared with the year review) are off until turned on: the footer's button (`kili-screen-sound`), the embed link's `sound=1`, the cast menu's switch (`LOOK.sounds`). A drink is one soft clink whoever and whatever it is, found by comparing two updates (`drankBetween`), so a person's own screen, which has no members, has none; the countdowns tick for ten seconds. Not in the Discord Activity, where everyone would hear it in the voice channel at a different moment.
+- The screens' and casts' sound effects (`web/src/lib/screen/screensound.ts` on the parts in `synth.ts`, shared with the year review) are off until turned on: the footer's button (`kili-screen-sound`), the embed link's `sound=1`, the cast menu's switch (`LOOK.sounds`). A drink is one soft clink whoever and whatever it is, found by comparing two updates (`drankBetween`), so a person's own screen, which has no members, has none; the countdowns tick for ten seconds. Not in the Discord Activity, where everyone would hear it in the voice channel at a different moment.
 - On `/screen` a countdown and the header's buttons share the corner: the buttons while the mouse moves, otherwise the countdown (`sharing`); without a mouse both stay.
 - For `CLOSING_MS` after the event the group's screens and casts show the recap in the chart's place (`ScreenView.closing`, `EventClosing.svelte`), without members who are `absent` on screens. Not on a transparent overlay, nor the note or New Year.
 
 ## New Year on the screens
 
-`#lib/newyear.ts` (pure, tested), used by `/screen` and `/cast`: ten minutes of countdown in the heading, the last ten seconds big, a minute of greeting (`NewYear.svelte`). The display's own time zone but the server's clock (`NewYearClock.sync` with each update's `now`), as a TV's may be off.
+`#lib/screen/newyear.ts` (pure, tested), used by `/screen` and `/cast`: ten minutes of countdown in the heading, the last ten seconds big, a minute of greeting (`NewYear.svelte`). The display's own time zone but the server's clock (`NewYearClock.sync` with each update's `now`), as a TV's may be off.
 
 ## QR codes
 
-- `#lib/components/ui/QrCode.svelte` draws every code (`#lib/qr.ts`): dark red, joined round modules (the user's choice, 2026-12-24). `goat` puts the goat (`#lib/qrgoat.ts`, built into the page: as a file it could fail to load alone and leave a broken image on the code) in the middle, with error correction Q: the pikakutsu's card, big view and poster. The event screen's and the receiver's go without it: they are small and read from afar. `plain` (black squares) only on a transparent overlay. `test/qr.test.ts` decodes the drawn code: run it after changing the shapes, colours or the goat's size.
+- `#lib/components/ui/QrCode.svelte` draws every code (`#lib/groups/qr.ts`): dark red, joined round modules (the user's choice, 2026-12-24). `goat` puts the goat (`#lib/groups/qrgoat.ts`, built into the page: as a file it could fail to load alone and leave a broken image on the code) in the middle, with error correction Q: the pikakutsu's card, big view and poster. The event screen's and the receiver's go without it: they are small and read from afar. `plain` (black squares) only on a transparent overlay. `test/qr.test.ts` decodes the drawn code: run it after changing the shapes, colours or the goat's size.
 - *Näytä isona* is `JamBig.svelte` (a dialog over the window, the display kept awake), *Tulosta* `JamPrint.svelte`, which asks for the layout (poster, or eight A7 table cards to cut out) and the languages and mounts `JamPoster.svelte`: an A4 page put into `<body>` only for printing, whose `landscape:` classes follow the print dialog's orientation (so `@page poster` must have no `size`; Firefox ignores that named page on the first pages, so the component also adopts a plain `@page { margin: 0 }` while it is mounted: check changes through Firefox's own printing, not only a WebDriver print), optionally with an introduction (`poster_intro`: on the poster itself, on the cards' backs as a second page for two-sided printing) and in black and white (`data-mono` and the `mono:` variant; Firefox's dialog switches it on by itself through `(monochrome)`, Chrome and Safari don't tell the page) (the print rules at the end of `app.css`), with the invite's end as a date. Not in the Mini App, whose webviews can't print.
 
 ## Reading an invite's QR code

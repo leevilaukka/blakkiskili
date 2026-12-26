@@ -1,29 +1,29 @@
 <script lang="ts">
-  import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { largeTitle } from "#lib/ui/pagetitle.svelte.ts";
   import { around, fill, LANGUAGE_NAMES, lang, LOCALES, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
-  import { saveBlob, saveFile } from "#lib/download.ts";
+  import { saveBlob, saveFile } from "#lib/app/download.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { date } from "#lib/format.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { logout } from "#lib/logout.ts";
-  import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/miniapp.ts";
-  import { installMethod, openPopup, separateStorage } from "#lib/install.svelte.ts";
-  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported } from "#lib/logins.ts";
+  import { logout } from "#lib/auth/logout.ts";
+  import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/app/miniapp.ts";
+  import { installMethod, openPopup, separateStorage } from "#lib/app/install.svelte.ts";
+  import { addPasskey, decodeTelegramResult, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
   import { movedText, moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
-  import { disablePush, enablePush, pushState, pushSupported } from "#lib/push.ts";
+  import { disablePush, enablePush, pushState, pushSupported } from "#lib/app/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
-  import { chooseTheme, type ThemeChoice, themeChoice } from "#lib/theme.ts";
-  import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/outbox.svelte.ts";
-  import { badgeNeedsPermission, badgeOn, badgeSupported, chooseBadge, clearBadge } from "#lib/badge.ts";
+  import { chooseTheme, type ThemeChoice, themeChoice } from "#lib/ui/theme.ts";
+  import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/drinks/outbox.svelte.ts";
+  import { badgeNeedsPermission, badgeOn, badgeSupported, chooseBadge, clearBadge } from "#lib/app/badge.ts";
 
   const me = session.me!;
 
@@ -87,11 +87,11 @@
   // Web Push: warn this browser before an inactive account is deleted, so a login without
   // Telegram is still warned. Only on when the server is configured and the browser can.
   let pushConfigured = $state(keptConfig?.push === true);
-  // Installing the site as an app (#lib/install.svelte.ts); null once installed or where it can't be.
+  // Installing the site as an app (#lib/app/install.svelte.ts); null once installed or where it can't be.
   // Not in the Mini App, whose home screen shortcut is Telegram's (Aloitusnäyttö below).
   const installable = $derived(session.miniApp ? null : installMethod());
 
-  // The installed app's icon badge (#lib/badge.ts): this device only.
+  // The installed app's icon badge (#lib/app/badge.ts): this device only.
   const badgeOffered = badgeSupported();
   let badge = $state(badgeOn());
   let badgeBusy = $state(false);

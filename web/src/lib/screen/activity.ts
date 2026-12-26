@@ -6,7 +6,7 @@
 
 import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "#shared/api.ts";
 import { readView } from "#shared/chartwire.ts";
-import { ApiError, responseError } from "./api.ts";
+import { ApiError, responseError } from "../api.ts";
 
 /** Exchanges the Embedded App SDK's authorize code for a screen token (src/server/api/discord.ts). */
 export async function activitySession(code: string, instanceId: string): Promise<ActivitySession> {

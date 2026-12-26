@@ -1,6 +1,6 @@
 <!--
   The phones' Ryhmät tab: a tap opens the list as any tab does, holding it offers the groups opened
-  last (#lib/recentgroups.ts), the latest nearest the finger, as pills with their photos (NavMenu).
+  last (#lib/groups/recentgroups.ts), the latest nearest the finger, as pills with their photos (NavMenu).
 -->
 <script lang="ts">
   import type { ClassValue } from "svelte/elements";
@@ -9,9 +9,9 @@
   import NavMenu from "./NavMenu.svelte";
   import { api } from "#lib/api.ts";
   import { cached, cacheEpoch, keep } from "#lib/cache.ts";
-  import { groupSort, recentGroups } from "#lib/recentgroups.ts";
-  import { defaultSort, type GroupSort, sortGroups } from "#lib/groupsort.ts";
-  import { menuGroups } from "#lib/recentgroups-core.ts";
+  import { groupSort, recentGroups } from "#lib/groups/recentgroups.ts";
+  import { defaultSort, type GroupSort, sortGroups } from "#lib/groups/groupsort.ts";
+  import { menuGroups } from "#lib/groups/recentgroups-core.ts";
   import { session } from "#lib/session.svelte.ts";
   import { intlLocale, T } from "#lib/i18n.svelte.ts";
 

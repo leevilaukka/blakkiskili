@@ -4,19 +4,19 @@
   // The manifest's share target: an invite link, an Alko or Alkometriikka product link, a barcode
   // number, some words or a photo of a barcode shared to the installed app (Android's share sheet).
   // The service worker turns the post into ?title=&text=&url= here, and a photo into kuva=1 with the
-  // photo waiting on this phone (#lib/sharedphoto.ts); kuva=lost: it reached the server, which
+  // photo waiting on this phone (#lib/app/sharedphoto.ts); kuva=lost: it reached the server, which
   // doesn't read photos (src/server/sharepost.ts). They are read here (src/lib/sharetarget.ts, the
-  // photo's barcode with #lib/barcode.ts): an invite opens its page (signed out too: the page offers
+  // photo's barcode with #lib/drinks/barcode.ts): an invite opens its page (signed out too: the page offers
   // signing in or up), anything else Lisää juoma with the product, the barcode or the search; only
   // those go to the server, never the photo. A drink needs an account, so signed out this address
   // is kept for after the sign-in (a photo's barcode as its number: the photo is gone by then).
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import { readPhoto } from "#lib/barcode.ts";
+  import { readPhoto } from "#lib/drinks/barcode.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
-  import { takeSharedPhoto } from "#lib/sharedphoto.ts";
+  import { takeSharedPhoto } from "#lib/app/sharedphoto.ts";
   import { parseShared, type Shared } from "#core/sharetarget.ts";
 
   const params = page.url.searchParams;

@@ -1,5 +1,5 @@
 // The website installed as an app (PWA): the page says when it runs in the app's own window, and
-// what came of the install prompt (web/src/lib/install.svelte.ts). Only for the admin page's
+// what came of the install prompt (web/src/lib/app/install.svelte.ts). Only for the admin page's
 // counts: a session is marked as opened in the app (it goes with the session), and the prompt's
 // events are daily totals without who.
 

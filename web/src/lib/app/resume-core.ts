@@ -1,4 +1,4 @@
-// When the installed app goes back to the page it was left on (#lib/resume.ts): kept apart from
+// When the installed app goes back to the page it was left on (#lib/app/resume.ts): kept apart from
 // the browser's APIs so test/resume.test.ts can check it.
 
 export const RESUME_KEY = "kili-resume";

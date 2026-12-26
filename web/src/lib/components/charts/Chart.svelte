@@ -16,8 +16,8 @@
   import type { ChartData } from "#shared/api.ts";
   import { seriesColor } from "#shared/colors.ts";
   import { clock, permille } from "#lib/format.ts";
-  import { haptic } from "#lib/miniapp.ts";
-  import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
 
   let {
     data,

@@ -13,7 +13,7 @@
   import { onMount } from "svelte";
   import type { PresetItem, ScreenView } from "#shared/api.ts";
   import ActivityDrinks from "#lib/components/drinks/ActivityDrinks.svelte";
-  import { activitySession, screenWith, watchScreen, type WatchStatus } from "#lib/activity.ts";
+  import { activitySession, screenWith, watchScreen, type WatchStatus } from "#lib/screen/activity.ts";
   import { api, ApiError } from "#lib/api.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import { clock, decimal1, permille } from "#lib/format.ts";
@@ -23,7 +23,7 @@
   import CountTo from "#lib/components/ui/CountTo.svelte";
   import SeriesKey, { slotsByName } from "#lib/components/charts/SeriesKey.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
 
   let view = $state<ScreenView | null>(null);
   let status = $state<"starting" | WatchStatus | "ended">("starting");

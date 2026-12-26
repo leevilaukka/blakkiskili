@@ -7,13 +7,13 @@
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { T } from "#lib/i18n.svelte.ts";
   // Reads a barcode or a QR code from the camera (live) or a photo. Images are read in the browser
-  // (#lib/barcode.ts); only what the code says is handed on. Used by BarcodeScanner (/log) and the
+  // (#lib/drinks/barcode.ts); only what the code says is handed on. Used by BarcodeScanner (/log) and the
   // groups page's join sheet.
   import { onDestroy, tick } from "svelte";
-  import { type CodeKind, readFrame, readPhoto, warmUpDecoder } from "#lib/barcode.ts";
-  import { mainBackCamera, nextCamera } from "#lib/camera.ts";
+  import { type CodeKind, readFrame, readPhoto, warmUpDecoder } from "#lib/drinks/barcode.ts";
+  import { mainBackCamera, nextCamera } from "#lib/drinks/camera.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { haptic } from "#lib/miniapp.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
 
   interface Texts {
     open: string;

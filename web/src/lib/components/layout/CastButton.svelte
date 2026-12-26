@@ -5,7 +5,7 @@
   sets its own height, and dispatches "dismiss" on the <iframe> when it is done (Esc, cast ended).
 -->
 <script lang="ts">
-  import { CAST_CONTROLS, castLive } from "#lib/cast.ts";
+  import { CAST_CONTROLS, castLive } from "#lib/screen/cast.ts";
   import { T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";

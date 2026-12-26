@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayAndTime, readDate, readTime, showDate, showTime } from "#lib/fidate.ts";
+  import { dayAndTime, readDate, readTime, showDate, showTime } from "#lib/ui/fidate.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { intlLocale, lang, T } from "#lib/i18n.svelte.ts";
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fadeIn } from "#lib/fadein.ts";
+  import { fadeIn } from "#lib/ui/fadein.ts";
   // A group's Telegram photo or Discord server icon, or its platform's icon when there is none.
   import type { GroupSummary } from "#shared/api.ts";
   import Icon from "#lib/components/ui/Icon.svelte";

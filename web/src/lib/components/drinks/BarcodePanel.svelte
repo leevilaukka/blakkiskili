@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import { plainNumber } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
@@ -14,7 +14,7 @@
   import { onMount } from "svelte";
 
   /** `code`: a barcode to look up at once (one shared to the app, routes/share). */
-  // `log`'s label names the drink in the note if it has to wait for a connection (#lib/outbox.svelte.ts).
+  // `log`'s label names the drink in the note if it has to wait for a connection (#lib/drinks/outbox.svelte.ts).
   let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest, label: string) => Promise<void>; code?: string | null } = $props();
 
   const num = (n: number) => plainNumber(Math.round(n * 100) / 100);

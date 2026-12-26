@@ -1,6 +1,6 @@
-// The formatting of a web group's note (web/src/lib/notemark.ts) and the editor's buttons.
+// The formatting of a web group's note (web/src/lib/groups/notemark.ts) and the editor's buttons.
 import { describe, expect, test } from "bun:test";
-import { applyTool, hasFormatting, noteLines, parseNote, type Piece, type Tool } from "../web/src/lib/notemark.ts";
+import { applyTool, hasFormatting, noteLines, parseNote, type Piece, type Tool } from "../web/src/lib/groups/notemark.ts";
 
 /** One line's pieces. */
 const line = (s: string): Piece[] => {

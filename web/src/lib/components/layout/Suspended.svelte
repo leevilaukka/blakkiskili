@@ -6,7 +6,7 @@
   import { goto } from "$app/navigation";
   import type { MeRestriction } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
-  import { saveFile } from "#lib/download.ts";
+  import { saveFile } from "#lib/app/download.ts";
   import { clock, date } from "#lib/format.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { session } from "#lib/session.svelte.ts";

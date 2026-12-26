@@ -9,11 +9,11 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
-import { T } from "./i18n.svelte.ts";
+import { T } from "../i18n.svelte.ts";
 import type { LoginPlatform } from "#shared/api.ts";
-import { api, ApiError } from "./api.ts";
+import { api, ApiError } from "../api.ts";
 import { signupSource } from "./signupsource.ts";
-import type { IconName } from "./components/ui/Icon.svelte";
+import type { IconName } from "../components/ui/Icon.svelte";
 
 const LOGIN_NAMES: Record<Exclude<LoginPlatform, "passkey">, string> = {
   telegram: "Telegram",

@@ -1,12 +1,12 @@
 <!--
   Midnight on New Year's Eve over an event screen or a cast: the last ten seconds, then the greeting
-  for a minute (#lib/newyear.ts). Never over a transparent overlay.
+  for a minute (#lib/screen/newyear.ts). Never over a transparent overlay.
 -->
 <script lang="ts">
   import { fade } from "svelte/transition";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import { reducedMotion } from "#lib/motion.ts";
-  import type { NewYear } from "#lib/newyear.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
+  import type { NewYear } from "#lib/screen/newyear.ts";
 
   let { now }: { now: NewYear | null } = $props();
   const SPARKS = ["🎆", "✨", "🥂", "🎇", "✨", "🍾", "🎆", "✨", "🎇", "🥂"];

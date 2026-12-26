@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { noteEstimate } from "#lib/headerestimate.svelte.ts";
+  import { noteEstimate } from "#lib/ui/headerestimate.svelte.ts";
   import Loading from "#lib/components/ui/Loading.svelte";
   import FloatChart from "#lib/components/charts/FloatChart.svelte";
-  import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { largeTitle } from "#lib/ui/pagetitle.svelte.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onRefresh } from "#lib/refresh.svelte.ts";
+  import { onRefresh } from "#lib/ui/refresh.svelte.ts";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { backOut } from "svelte/easing";
@@ -16,13 +16,13 @@
   import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
-  import { canCast, castPage } from "#lib/cast.ts";
+  import { canCast, castPage } from "#lib/screen/cast.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import CountTo from "#lib/components/ui/CountTo.svelte";
   import ShareChart from "#lib/components/charts/ShareChart.svelte";
   import GroupAvatar from "#lib/components/groups/GroupAvatar.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { hold } from "#lib/hold.ts";
+  import { hold } from "#lib/ui/hold.ts";
   import { follow, type Live } from "#lib/live.ts";
   import ScreenQrSelect from "#lib/components/screen/ScreenQrSelect.svelte";
   import JamCard from "#lib/components/groups/JamCard.svelte";
@@ -31,10 +31,10 @@
   import NightCard from "#lib/components/groups/NightCard.svelte";
   import NoteCard from "#lib/components/groups/NoteCard.svelte";
   import { dayClock, decimal1, permille } from "#lib/format.ts";
-  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { homeCardYear } from "#lib/year.ts";
-  import { canSendPrepared } from "#lib/miniapp.ts";
+  import { homeCardYear } from "#lib/year/year.ts";
+  import { canSendPrepared } from "#lib/app/miniapp.ts";
 
 
   const id = page.params.id!;

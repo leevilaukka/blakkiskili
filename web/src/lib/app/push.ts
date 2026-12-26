@@ -2,7 +2,7 @@
 // deleted by a push (src/bot/inactivity.ts); a subscription only exists while notifications are
 // on in this browser. The push service's endpoint and keys are the browser's own.
 
-import { api } from "./api.ts";
+import { api } from "../api.ts";
 
 /** Whether this browser can do Web Push at all (and the page is on a secure origin). */
 export function pushSupported(): boolean {

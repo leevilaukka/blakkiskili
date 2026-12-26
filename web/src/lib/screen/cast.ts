@@ -3,7 +3,7 @@
 // which only those two paths' Content-Security-Policy allows (src/server/static.ts), so go to the
 // sender page with a full page load, never with SvelteKit's router.
 
-import { api } from "./api.ts";
+import { api } from "../api.ts";
 import { type CastOptions, parseChoices } from "./cast-core.ts";
 
 export const CAST_NAMESPACE = "urn:x-cast:party.blakkiskili.screen";

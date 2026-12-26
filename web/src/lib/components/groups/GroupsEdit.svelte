@@ -8,10 +8,10 @@
   import type { GroupSummary } from "#shared/api.ts";
   import GroupAvatar from "./GroupAvatar.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { landing, moved } from "#lib/groupsort.ts";
+  import { landing, moved } from "#lib/groups/groupsort.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import { haptic } from "#lib/miniapp.ts";
-  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
 
   let {
     groups,

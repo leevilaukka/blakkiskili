@@ -1,4 +1,4 @@
-// Which groups the tab bar's hold menu offers (#lib/recentgroups.ts): kept apart from the browser's
+// Which groups the tab bar's hold menu offers (#lib/groups/recentgroups.ts): kept apart from the browser's
 // APIs so test/recentgroups.test.ts can check it.
 
 export const MENU_GROUPS = 5;

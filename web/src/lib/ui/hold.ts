@@ -4,7 +4,7 @@
 // `[-webkit-touch-callout:none]` so iOS shows no text selection or callout meanwhile.
 // #lib/components/ui/SwipeRow.svelte has the same built in, as its swipes share the pointer.
 
-import { haptic } from "./miniapp.ts";
+import { haptic } from "../app/miniapp.ts";
 
 export const HOLD_MS = 480;
 const SLOP = 10;

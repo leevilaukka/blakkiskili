@@ -13,13 +13,13 @@
   import HourBars from "#lib/components/charts/HourBars.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import LoadingGlass from "#lib/components/ui/LoadingGlass.svelte";
-  import { saveBlob } from "#lib/download.ts";
+  import { saveBlob } from "#lib/app/download.ts";
   import { clock } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
-  import { reducedMotion } from "#lib/motion.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { showError } from "#lib/toasts.svelte.ts";
-  import { drawYearCard } from "#lib/yearcard.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
+  import { drawYearCard } from "#lib/year/yearcard.ts";
 
   const SLIDE_MS = 7000;
   const HOLD_MS = 220;

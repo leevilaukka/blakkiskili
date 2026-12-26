@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { filterGroups, isKind, kindCounts } from "../web/src/lib/groupfilter.ts";
+import { filterGroups, isKind, kindCounts } from "../web/src/lib/groups/groupfilter.ts";
 
 const groups = [
   { name: "Mökkiviikonloppu 2026", kind: "web" as const },

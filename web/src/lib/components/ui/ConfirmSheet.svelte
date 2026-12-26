@@ -1,6 +1,6 @@
-<!-- The question #lib/confirm.svelte.ts's ask() puts, in a sheet (in the layout, once). -->
+<!-- The question #lib/ui/confirm.svelte.ts's ask() puts, in a sheet (in the layout, once). -->
 <script lang="ts">
-  import { answer, asking, type Question } from "#lib/confirm.svelte.ts";
+  import { answer, asking, type Question } from "#lib/ui/confirm.svelte.ts";
   import { T } from "#lib/i18n.svelte.ts";
   import Sheet from "./Sheet.svelte";
 

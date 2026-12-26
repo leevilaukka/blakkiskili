@@ -2,11 +2,11 @@
   import EstimateHelp from "#lib/components/pages/EstimateHelp.svelte";
   import Loading from "#lib/components/ui/Loading.svelte";
   import FloatChart from "#lib/components/charts/FloatChart.svelte";
-  import { canSendPrepared, haptic } from "#lib/miniapp.ts";
-  import { prefetchTabs } from "#lib/prefetch.ts";
+  import { canSendPrepared, haptic } from "#lib/app/miniapp.ts";
+  import { prefetchTabs } from "#lib/app/prefetch.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
-  import { onRefresh } from "#lib/refresh.svelte.ts";
-  import { updateBadge } from "#lib/badge.ts";
+  import { onRefresh } from "#lib/ui/refresh.svelte.ts";
+  import { updateBadge } from "#lib/app/badge.ts";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
@@ -14,7 +14,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { follow } from "#lib/live.ts";
-  import { homeEstimate, noteEstimate } from "#lib/headerestimate.svelte.ts";
+  import { homeEstimate, noteEstimate } from "#lib/ui/headerestimate.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
   import ShareChart from "#lib/components/charts/ShareChart.svelte";
   import Chart from "#lib/components/charts/Chart.svelte";
@@ -24,8 +24,8 @@
   import Stat from "#lib/components/ui/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
-  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
-  import { homeCardYear, wasSeen } from "#lib/year.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { homeCardYear, wasSeen } from "#lib/year/year.ts";
 
   // A drink added slides into the list and one taken back folds away (only changes: the first
   // list is drawn as it is), the rest sliding to their places.
@@ -74,7 +74,7 @@
         const fresh = keep<Dashboard>("dashboard", view);
         dash = fresh;
         noteEstimate(fresh.permille); // the header's, once this page's has scrolled away
-        void updateBadge(fresh); // the icon's drink count (#lib/badge.ts), when on
+        void updateBadge(fresh); // the icon's drink count (#lib/app/badge.ts), when on
         error = "";
       },
       // The account signed out everywhere, was deleted or was suspended: find out which and leave.

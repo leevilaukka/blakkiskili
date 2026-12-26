@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { groupYear, groupYearBounds, previousBounds, type GroupYearDrink } from "../src/lib/groupyear.ts";
 import type { GroupYear, GroupYearAnswer } from "../shared/api.ts";
-import { asReview, groupQuipOf, groupSlidesOf, groupType } from "../web/src/lib/year.ts";
+import { asReview, groupQuipOf, groupSlidesOf, groupType } from "../web/src/lib/year/year.ts";
 import { elative } from "../web/src/lib/i18n/year.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 

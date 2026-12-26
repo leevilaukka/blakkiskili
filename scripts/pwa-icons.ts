@@ -54,7 +54,7 @@ console.log("web/static/notification-badge.png");
 magick(join(tmp, "mask.png"), "-trim", "+repage", "-resize", "300x300", "-background", "black", "-gravity", "center", "-extent", "512x512", join(tmp, "mono.png"));
 whiteOn(join(tmp, "mono.png"), 512, "web/static/icon-monochrome-512.png");
 console.log("web/static/icon-monochrome-512.png");
-// The same goat in the middle of QR codes, built into the page (web/src/lib/qrgoat.ts).
+// The same goat in the middle of QR codes, built into the page (web/src/lib/groups/qrgoat.ts).
 copyFileSync("web/static/icon-monochrome-512.png", "web/src/lib/assets/qr-goat.png");
 console.log("web/src/lib/assets/qr-goat.png");
 rmSync(tmp, { recursive: true, force: true });

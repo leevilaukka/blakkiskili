@@ -7,8 +7,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { onDestroy } from "svelte";
-  import { reducedMotion } from "#lib/motion.ts";
-  import { dimBars } from "#lib/theme.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
+  import { dimBars } from "#lib/ui/theme.ts";
 
   let { open, ondismiss, labelledby, children }: { open: boolean; ondismiss: () => void; labelledby: string; children: Snippet } = $props();
 

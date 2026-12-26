@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { largeTitle } from "#lib/ui/pagetitle.svelte.ts";
   import { fill, intlLocale, presetLabel, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { onMount, tick, untrack } from "svelte";
@@ -9,23 +9,23 @@
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, MixItem, Mixes, PresetItem, ProductItem } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinknote.svelte.ts";
-  import { logDrink } from "#lib/outbox.svelte.ts";
+  import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinks/drinknote.svelte.ts";
+  import { logDrink } from "#lib/drinks/outbox.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
-  import { favoriteOf } from "#lib/favorites.ts";
-  import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
-  import { replay, sparkle } from "#lib/sparkle.ts";
+  import { favoriteOf } from "#lib/drinks/favorites.ts";
+  import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { replay, sparkle } from "#lib/ui/sparkle.ts";
   import BarcodePanel from "#lib/components/drinks/BarcodePanel.svelte";
   import MixBuilder from "#lib/components/drinks/MixBuilder.svelte";
-  import { dayAndTime } from "#lib/fidate.ts";
+  import { dayAndTime } from "#lib/ui/fidate.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { ask } from "#lib/confirm.svelte.ts";
-  import { hold } from "#lib/hold.ts";
-  import { haptic } from "#lib/miniapp.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
+  import { hold } from "#lib/ui/hold.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
   import ProductCard from "#lib/components/drinks/ProductCard.svelte";
   import TextField from "#lib/components/ui/TextField.svelte";
   import { session } from "#lib/session.svelte.ts";
-  import { blurOnEnter } from "#lib/keyboard.ts";
+  import { blurOnEnter } from "#lib/ui/keyboard.ts";
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
 
@@ -287,7 +287,7 @@
   /** What the note calls a product's drink while it waits to be sent (the server names it once logged). */
   const productLabel = (p: ProductItem, serving: string) => `${p.name} ${p.servings.find((s) => s.key === serving)?.label ?? ""}`.trim();
 
-  /** `label`: the drink's name for the note if it has to wait for a connection (#lib/outbox.svelte.ts). */
+  /** `label`: the drink's name for the note if it has to wait for a connection (#lib/drinks/outbox.svelte.ts). */
   async function log(drink: LogDrinkRequest, label: string) {
     const at = chosenTime();
     if (at === null) {

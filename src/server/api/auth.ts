@@ -74,7 +74,7 @@ export function authRoutes({ services, opts, cookies, live, now, auth }: Api): R
       }),
     },
 
-    // The bot's Mini App (web/src/lib/miniapp.ts): the page opened inside Telegram posts its launch
+    // The bot's Mini App (web/src/lib/app/miniapp.ts): the page opened inside Telegram posts its launch
     // data, signed by Telegram for whoever opened it. Every launch does this, so a browser already
     // signed in with that same Telegram login keeps its session instead of piling up new ones; one
     // signed in as anyone else is signed out (its live pages too), then signed in as this person if

@@ -3,7 +3,7 @@
 
 import { createHash, createHmac } from "node:crypto";
 import { afterEach, describe, expect, test } from "bun:test";
-import { sourceOfUrl } from "../web/src/lib/signupsource-core.ts";
+import { sourceOfUrl } from "../web/src/lib/auth/signupsource-core.ts";
 import { DAY_MS } from "../src/lib/units.ts";
 import { serveTestApp, setup } from "./helpers.ts";
 

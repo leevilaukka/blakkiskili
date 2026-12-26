@@ -1,10 +1,10 @@
-// The website's offline outbox (web/src/lib/outbox-core.ts): when it sends waiting drinks and how
+// The website's offline outbox (web/src/lib/drinks/outbox-core.ts): when it sends waiting drinks and how
 // often. The request storm of 2026-12-17 (a $effect calling flush in a loop, one waiting drink sent
 // thousands of times a second) is the first case: however often flush is called, a failing queue
 // gets one request per backoff step.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { BACKOFF_MS, backoffDelay, createCourier, isQueued, LOCK_PATIENCE_MS, ONLINE_GAP_MS, outcomeOf, sendInBackground, undoOf, type CourierDeps, type QueuedDrink, type QueuedItem, type Trigger } from "../web/src/lib/outbox-core.ts";
+import { BACKOFF_MS, backoffDelay, createCourier, isQueued, LOCK_PATIENCE_MS, ONLINE_GAP_MS, outcomeOf, sendInBackground, undoOf, type CourierDeps, type QueuedDrink, type QueuedItem, type Trigger } from "../web/src/lib/drinks/outbox-core.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const HOUR = 3_600_000;

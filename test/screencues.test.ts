@@ -1,6 +1,6 @@
-// When an event screen makes a sound (web/src/lib/screencues.ts); the sounds themselves need a browser.
+// When an event screen makes a sound (web/src/lib/screen/screencues.ts); the sounds themselves need a browser.
 import { describe, expect, test } from "bun:test";
-import { countdownCue, drankBetween } from "../web/src/lib/screencues.ts";
+import { countdownCue, drankBetween } from "../web/src/lib/screen/screencues.ts";
 
 const m = (name: string, standardDrinks12h: number) => ({ name, standardDrinks12h });
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defaultSort, type GroupSort, landing, moved, sortGroups } from "../web/src/lib/groupsort.ts";
+import { defaultSort, type GroupSort, landing, moved, sortGroups } from "../web/src/lib/groups/groupsort.ts";
 
 // as the server lists them: newest joined first
 const groups = [

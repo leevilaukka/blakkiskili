@@ -1,9 +1,9 @@
 <script lang="ts">
-  // A QR code as SVG (uqr encodes, #lib/qr.ts draws; drawing it here keeps the CSP's no-inline-styles
+  // A QR code as SVG (uqr encodes, #lib/groups/qr.ts draws; drawing it here keeps the CSP's no-inline-styles
   // rule). Always dark on white, also in dark mode: that's what phone cameras read reliably.
   import { encode } from "uqr";
-  import { drawQr, QR_DARK, QR_EYE } from "#lib/qr.ts";
-  import { QR_GOAT } from "#lib/qrgoat.ts";
+  import { drawQr, QR_DARK, QR_EYE } from "#lib/groups/qr.ts";
+  import { QR_GOAT } from "#lib/groups/qrgoat.ts";
 
   interface Props {
     text: string;

@@ -1,6 +1,6 @@
-<!-- A group's note with its formatting (#lib/notemark.ts). `flat`: on one line for a screen, where nobody can press a link. -->
+<!-- A group's note with its formatting (#lib/groups/notemark.ts). `flat`: on one line for a screen, where nobody can press a link. -->
 <script lang="ts">
-  import { noteLines, parseNote, type Piece } from "#lib/notemark.ts";
+  import { noteLines, parseNote, type Piece } from "#lib/groups/notemark.ts";
 
   let { text, flat = false }: { text: string; flat?: boolean } = $props();
 </script>

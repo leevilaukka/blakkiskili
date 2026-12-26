@@ -6,8 +6,8 @@
  * to a card's timing there should be made here too.
  */
 import type { DrinkKind, YearReview } from "#shared/api.ts";
-import { hz, pick, Synth, tone, vary } from "#lib/synth.ts";
-import { change, dayDate, holidayOf, pie, PIZZA_KCAL, type PersonaId, type SlideId } from "#lib/year.ts";
+import { hz, pick, Synth, tone, vary } from "#lib/ui/synth.ts";
+import { change, dayDate, holidayOf, pie, PIZZA_KCAL, type PersonaId, type SlideId } from "#lib/year/year.ts";
 
 const STORAGE_KEY = "kili-year-sound";
 

@@ -6,9 +6,9 @@
   // so does the header's popup, which frames it (CastButton.svelte).
   import { onMount } from "svelte";
   import { api } from "#lib/api.ts";
-  import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/cast.ts";
-  import { screenWith } from "#lib/activity.ts";
-  import { type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen } from "#lib/cast-core.ts";
+  import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/screen/cast.ts";
+  import { screenWith } from "#lib/screen/activity.ts";
+  import { type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen } from "#lib/screen/cast-core.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import ScreenQr from "#lib/components/screen/ScreenQr.svelte";
   import { fill, isLocale, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";

@@ -14,28 +14,28 @@
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
-  import { canCast, castPage } from "#lib/cast.ts";
+  import { canCast, castPage } from "#lib/screen/cast.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import { flip } from "svelte/animate";
   import { fade } from "svelte/transition";
   import CountTo from "#lib/components/ui/CountTo.svelte";
   import SeriesKey, { slotsByName } from "#lib/components/charts/SeriesKey.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/motion.ts";
+  import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
   import EventClosing from "#lib/components/screen/EventClosing.svelte";
   import NewYear from "#lib/components/screen/NewYear.svelte";
-  import { ScreenSound } from "#lib/screensound.ts";
-  import { EventClock } from "#lib/countdown.svelte.ts";
+  import { ScreenSound } from "#lib/screen/screensound.ts";
+  import { EventClock } from "#lib/screen/countdown.svelte.ts";
   import ScreenCountdown from "#lib/components/screen/ScreenCountdown.svelte";
-  import { NewYearClock } from "#lib/newyear.svelte.ts";
+  import { NewYearClock } from "#lib/screen/newyear.svelte.ts";
   import NoteText from "#lib/components/groups/NoteText.svelte";
   import QrCode from "#lib/components/ui/QrCode.svelte";
   import ScreenQr from "#lib/components/screen/ScreenQr.svelte";
-  import { showError } from "#lib/toasts.svelte.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { follow, type Live } from "#lib/live.ts";
-  import { applyTheme as applySiteTheme } from "#lib/theme.ts";
+  import { applyTheme as applySiteTheme } from "#lib/ui/theme.ts";
 
   type Theme = "auto" | "dark" | "light";
 
@@ -52,7 +52,7 @@
     newYear.stop();
     eventClock.stop();
   });
-  // Sound effects (#lib/screensound.ts), off until turned on here (kept in this browser) or in the embed link.
+  // Sound effects (#lib/screen/screensound.ts), off until turned on here (kept in this browser) or in the embed link.
   const sound = new ScreenSound();
   let soundOn = $state(false);
   /** On, but the browser waits for a tap or a key before it plays (after a reload). */

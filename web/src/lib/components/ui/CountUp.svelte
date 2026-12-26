@@ -2,7 +2,7 @@
 <script lang="ts">
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
-  import { reducedMotion } from "#lib/motion.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
 
   let { value, format, delay = 150, duration = 1400 }: { value: number; format: (n: number) => string; delay?: number; duration?: number } = $props();
 

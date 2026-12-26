@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { webPrivacyText } from "../src/bot/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { StaticSite } from "../src/server/static.ts";
-import { LOOK, lookOf, parseChoices } from "../web/src/lib/cast-core.ts";
+import { LOOK, lookOf, parseChoices } from "../web/src/lib/screen/cast-core.ts";
 import { testConfig } from "./helpers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kili-cast-"));

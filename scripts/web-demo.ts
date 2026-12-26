@@ -105,7 +105,7 @@ const friend = services.accounts.register({ platform: "telegram", platformUserId
 for (const ago of [150, 90, 40]) services.drinks.add(friend.id, findPreset("w16")!.mg, findPreset("w16")!.name, { at: now - ago * MINUTE_MS, kcal: 90 });
 
 // A second account whose year review differs from the demo's in every way its sounds follow
-// (#lib/yearsound.ts): afternoon nights midweek ("early" instead of "owl"), wine, sparkling and
+// (#lib/year/yearsound.ts): afternoon nights midweek ("early" instead of "owl"), wine, sparkling and
 // cider, nothing from 2 January to 19 March (a long break, silent months), the biggest night on
 // Vappu, the latest drink at 22:15, and half as much as the year before.
 const wineLover = services.accounts.register({ platform: "telegram", platformUserId: 3 }, { name: "viinitar", fullName: "Viinitär", weight: 64, height: 170, gender: "nainen" }).profile;

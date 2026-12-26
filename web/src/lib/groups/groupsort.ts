@@ -1,5 +1,5 @@
 // The orders the groups list can be in (routes/groups, and the tab bar's menu after the latest
-// opened). Pure, so test/groupsort.test.ts can check it; the choice is kept by #lib/recentgroups.ts.
+// opened). Pure, so test/groupsort.test.ts can check it; the choice is kept by #lib/groups/recentgroups.ts.
 
 import type { GroupSummary } from "#shared/api.ts";
 

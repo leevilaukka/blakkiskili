@@ -16,10 +16,10 @@
   import { decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { haptic } from "#lib/miniapp.ts";
-  import { FACES, nightName, RATINGS } from "#lib/mornings.ts";
-  import { largeTitle } from "#lib/pagetitle.svelte.ts";
-  import { showNote } from "#lib/drinknote.svelte.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { FACES, nightName, RATINGS } from "#lib/drinks/mornings.ts";
+  import { largeTitle } from "#lib/ui/pagetitle.svelte.ts";
+  import { showNote } from "#lib/drinks/drinknote.svelte.ts";
 
   const kept = cached<HangoverView>("hangovers");
   let view = $state<HangoverView | null>(kept ?? null);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Loading from "#lib/components/ui/Loading.svelte";
-  import { pageTitle } from "#lib/pagetitle.svelte.ts";
-  import "#lib/polyfills.ts";
+  import { pageTitle } from "#lib/ui/pagetitle.svelte.ts";
+  import "#lib/app/polyfills.ts";
   import "../app.css";
   import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
   import { page } from "$app/state";
@@ -11,39 +11,39 @@
   import Icon, { type IconName } from "#lib/components/ui/Icon.svelte";
   import CastButton from "#lib/components/layout/CastButton.svelte";
   import HeaderEstimate from "#lib/components/layout/HeaderEstimate.svelte";
-  import { headerEstimate, refreshEstimate, resetEstimate } from "#lib/headerestimate.svelte.ts";
-  import { FRESH_MS, inHeader, REFRESH_MS } from "#lib/headerestimate-core.ts";
+  import { headerEstimate, refreshEstimate, resetEstimate } from "#lib/ui/headerestimate.svelte.ts";
+  import { FRESH_MS, inHeader, REFRESH_MS } from "#lib/ui/headerestimate-core.ts";
   import NavMenu from "#lib/components/layout/NavMenu.svelte";
   import GroupsTab from "#lib/components/layout/GroupsTab.svelte";
-  import { noteCast } from "#lib/cast.ts";
-  import { forgetRecentGroups, noteGroup } from "#lib/recentgroups.ts";
+  import { noteCast } from "#lib/screen/cast.ts";
+  import { forgetRecentGroups, noteGroup } from "#lib/groups/recentgroups.ts";
   import DrinkNote from "#lib/components/layout/DrinkNote.svelte";
   import JuoTab from "#lib/components/layout/JuoTab.svelte";
   import { FRAME_KEY, rememberReturn, session } from "#lib/session.svelte.ts";
-  import { takeVisit } from "#lib/signupsource.ts";
-  import { logout } from "#lib/logout.ts";
-  import { dismissAnnouncements, loadAnnouncements } from "#lib/announcements.ts";
+  import { takeVisit } from "#lib/auth/signupsource.ts";
+  import { logout } from "#lib/auth/logout.ts";
+  import { dismissAnnouncements, loadAnnouncements } from "#lib/app/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal } from "#lib/local/store.ts";
-  import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/miniapp.ts";
-  import { registerServiceWorker } from "#lib/serviceworker.ts";
-  import { installErrorReporting } from "#lib/errorreport.ts";
+  import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/app/miniapp.ts";
+  import { registerServiceWorker } from "#lib/app/serviceworker.ts";
+  import { installErrorReporting } from "#lib/app/errorreport.ts";
   import InstallPrompt from "#lib/components/layout/InstallPrompt.svelte";
   import UpdateBanner from "#lib/components/layout/UpdateBanner.svelte";
-  import { install, noteUse, openPopup, popupDue, watchInstall } from "#lib/install.svelte.ts";
-  import { applyTheme, setBar } from "#lib/theme.ts";
+  import { install, noteUse, openPopup, popupDue, watchInstall } from "#lib/app/install.svelte.ts";
+  import { applyTheme, setBar } from "#lib/ui/theme.ts";
   import Suspended from "#lib/components/layout/Suspended.svelte";
   import Toasts from "#lib/components/ui/Toasts.svelte";
-  import { showError } from "#lib/toasts.svelte.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
   import { forgetAll } from "#lib/cache.ts";
   import ConfirmSheet from "#lib/components/ui/ConfirmSheet.svelte";
   import ShortcutHelp from "#lib/components/layout/ShortcutHelp.svelte";
-  import { watchKeyboard } from "#lib/keyboard.ts";
-  import { reducedMotion, scrollToTop } from "#lib/motion.ts";
+  import { watchKeyboard } from "#lib/ui/keyboard.ts";
+  import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
   import PullToRefresh from "#lib/components/layout/PullToRefresh.svelte";
-  import { flush, outbox, startOutbox } from "#lib/outbox.svelte.ts";
-  import { clearBadge, updateBadge } from "#lib/badge.ts";
-  import { keepStorage, notePage, pageToResume } from "#lib/resume.ts";
+  import { flush, outbox, startOutbox } from "#lib/drinks/outbox.svelte.ts";
+  import { clearBadge, updateBadge } from "#lib/app/badge.ts";
+  import { keepStorage, notePage, pageToResume } from "#lib/app/resume.ts";
 
   let { children } = $props();
 
@@ -165,7 +165,7 @@
     tabScroll.clear();
   });
 
-  // The estimate in the header (#lib/headerestimate.svelte.ts), asked for while the page is seen;
+  // The estimate in the header (#lib/ui/headerestimate.svelte.ts), asked for while the page is seen;
   // the home page has its own live one and hands it over. Not for a suspended account.
   const estimating = $derived(session.ready && !!session.me && !onScreen && !suspension);
   $effect(() => {
@@ -195,8 +195,8 @@
   });
   const estimateShown = $derived(estimating && inHeader(headerEstimate.permille, page.url.pathname, headerEstimate.homeScrolledAway));
 
-  // Drinks logged without a connection (#lib/outbox.svelte.ts) go once their account is signed in;
-  // the icon badge (#lib/badge.ts) follows the account too. This runs again when the account
+  // Drinks logged without a connection (#lib/drinks/outbox.svelte.ts) go once their account is signed in;
+  // the icon badge (#lib/app/badge.ts) follows the account too. This runs again when the account
   // changes, and only then: untrack, since what it calls reads state of its own (the outbox's
   // `sending` made this call flush in a loop, thousands of requests a second while a drink waited).
   const outboxTag = $derived(session.me?.outboxTag);
@@ -414,7 +414,7 @@
       if (document.visibilityState === "visible") (window as Window & { kiliTextSize?: () => void }).kiliTextSize?.();
     });
     // The installed app notes its page as it goes into the background, and a start at / soon after
-    // goes back there (#lib/resume.ts); read before anything changes the address.
+    // goes back there (#lib/app/resume.ts); read before anything changes the address.
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && session.me && !onScreen && !onLogin) notePage(page.url.pathname + page.url.search);
     });
@@ -496,7 +496,7 @@
     if (source && !session.me) api.countSource({ source, event: "visit" }).catch(() => {});
   });
 
-  // Installing as an app (#lib/install.svelte.ts): use is noted once signed in, and the popup opens
+  // Installing as an app (#lib/app/install.svelte.ts): use is noted once signed in, and the popup opens
   // by itself on the home page once there has been enough of it, never over other notices, a
   // screen, the Mini App (Telegram has its own home screen shortcut, Asetukset) or a suspension.
   let usageNoted = false;
@@ -546,7 +546,7 @@
     <!-- phones have the estimate, a running cast or the sign-out icon beside it (the buttons are the bottom
          tab bar); a name too long for what is left ends in an ellipsis.
          There, once the page's big heading has scrolled under the header, the page's name takes
-         the wordmark's place, as an app's bar names its screen (#lib/pagetitle.svelte.ts). -->
+         the wordmark's place, as an app's bar names its screen (#lib/ui/pagetitle.svelte.ts). -->
     <span class="grid min-w-0 grid-cols-[minmax(0,auto)] items-center">
       <span
         class={[
@@ -661,7 +661,7 @@
       </div>
     {/if}
     {#if !onScreen && outbox.waiting.length > 0}
-      <!-- Drinks logged without a connection (#lib/outbox.svelte.ts): they go by themselves, dated when tapped. -->
+      <!-- Drinks logged without a connection (#lib/drinks/outbox.svelte.ts): they go by themselves, dated when tapped. -->
       <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">
         <Icon name="cloud-off" />
         <span>

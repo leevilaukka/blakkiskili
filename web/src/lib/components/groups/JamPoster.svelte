@@ -13,7 +13,7 @@
   import { dateClock } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { AREAS } from "#lib/i18n/index.ts";
-  import { QR_GOAT } from "#lib/qrgoat.ts";
+  import { QR_GOAT } from "#lib/groups/qrgoat.ts";
 
   interface Props {
     url: string;

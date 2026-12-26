@@ -2,7 +2,7 @@
 // type, and the dates and numbers as shown. No runes or DOM, so bun's tests can import it.
 
 import type { DrinkKind, GroupYear, YearReview } from "#shared/api.ts";
-import yearTexts from "./i18n/year.ts";
+import yearTexts from "../i18n/year.ts";
 
 export type PersonaId = "rare" | "loyal" | "explorer" | "weekend" | "owl" | "early" | "steady";
 

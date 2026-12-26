@@ -11,10 +11,10 @@
   import { decimal1 } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { haptic } from "#lib/miniapp.ts";
-  import { reducedMotion } from "#lib/motion.ts";
-  import { dismiss, FACES, RATINGS, wasDismissed } from "#lib/mornings.ts";
-  import { showError } from "#lib/toasts.svelte.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
+  import { dismiss, FACES, RATINGS, wasDismissed } from "#lib/drinks/mornings.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
 
   let night = $state<HangoverNight | null>(null);
   let rated = $state<HangoverRating | null>(null);

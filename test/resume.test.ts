@@ -1,7 +1,7 @@
-// The installed app going back to the page it was left on (web/src/lib/resume.ts).
+// The installed app going back to the page it was left on (web/src/lib/app/resume.ts).
 
 import { describe, expect, test } from "bun:test";
-import { RESUME_MS, resumePath } from "../web/src/lib/resume-core.ts";
+import { RESUME_MS, resumePath } from "../web/src/lib/app/resume-core.ts";
 
 const now = 1_800_000_000_000;
 const noted = (path: string, ago = 60_000) => ({ path, at: now - ago });

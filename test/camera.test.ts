@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mainBackCamera, nextCamera } from "../web/src/lib/camera.ts";
+import { mainBackCamera, nextCamera } from "../web/src/lib/drinks/camera.ts";
 
 const cam = (deviceId: string, label: string, kind = "videoinput") => ({ deviceId, label, kind });
 

@@ -6,15 +6,15 @@
   out): the button then offers it again, ready, for one more tap.
   In the Telegram Mini App the bot prepares it as a photo message (POST …/chart/share) for
   Telegram's share dialog; if Telegram refuses (the bot may not message them), Telegram downloads
-  the picture instead (#lib/download.ts).
+  the picture instead (#lib/app/download.ts).
 -->
 <script lang="ts">
   import Icon from "#lib/components/ui/Icon.svelte";
   import { T } from "#lib/i18n.svelte.ts";
   import { api, ApiError, errorText, responseError } from "#lib/api.ts";
-  import { saveBlob, saveFile } from "#lib/download.ts";
-  import { canSendPrepared, haptic, sendPreparedMessage } from "#lib/miniapp.ts";
-  import { showError } from "#lib/toasts.svelte.ts";
+  import { saveBlob, saveFile } from "#lib/app/download.ts";
+  import { canSendPrepared, haptic, sendPreparedMessage } from "#lib/app/miniapp.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
 
   let { url, title }: { url: string; title: string } = $props();
   let busy = $state(false);

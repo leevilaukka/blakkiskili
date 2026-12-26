@@ -122,7 +122,7 @@ export function drinkRoutes(api: Api): Routes {
       }),
     },
 
-    // The outbox's drink taken back before its answer came (web/src/lib/outbox-core.ts): it may have
+    // The outbox's drink taken back before its answer came (web/src/lib/drinks/outbox-core.ts): it may have
     // been logged or not, and both are fine.
     "/api/drinks/key/:key": {
       DELETE: user((c) => {

@@ -5,21 +5,21 @@
   // Discord Activity. Registered in the Cast console as <origin>/cast (RUNBOOK §11).
   import { onMount } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
-  import { watchScreen, type WatchStatus } from "#lib/activity.ts";
-  import { CAST_NAMESPACE, endCast, loadScript } from "#lib/cast.ts";
-  import { type CastState, LOOK, lookOf, shownScreen } from "#lib/cast-core.ts";
+  import { watchScreen, type WatchStatus } from "#lib/screen/activity.ts";
+  import { CAST_NAMESPACE, endCast, loadScript } from "#lib/screen/cast.ts";
+  import { type CastState, LOOK, lookOf, shownScreen } from "#lib/screen/cast-core.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import EventClosing from "#lib/components/screen/EventClosing.svelte";
   import NewYear from "#lib/components/screen/NewYear.svelte";
-  import { EventClock } from "#lib/countdown.svelte.ts";
+  import { EventClock } from "#lib/screen/countdown.svelte.ts";
   import ScreenCountdown from "#lib/components/screen/ScreenCountdown.svelte";
-  import { NewYearClock } from "#lib/newyear.svelte.ts";
+  import { NewYearClock } from "#lib/screen/newyear.svelte.ts";
   import NoteText from "#lib/components/groups/NoteText.svelte";
   import QrCode from "#lib/components/ui/QrCode.svelte";
   import { clock } from "#lib/format.ts";
-  import { ScreenSound } from "#lib/screensound.ts";
+  import { ScreenSound } from "#lib/screen/screensound.ts";
   import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
-  import { applyTheme } from "#lib/theme.ts";
+  import { applyTheme } from "#lib/ui/theme.ts";
 
   const SDK = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
   /** Nothing to show for this long (no screen was sent, or it ended): give the TV back. */

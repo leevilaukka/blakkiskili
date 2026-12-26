@@ -8,7 +8,7 @@
 // pages left open over a deploy whose old scripts are gone. A few reports per page load at most.
 
 import type { ClientErrorReport } from "#shared/api.ts";
-import { ApiError } from "./api.ts";
+import { ApiError } from "../api.ts";
 
 const MAX_PER_LOAD = 5;
 const NOT_OURS = [

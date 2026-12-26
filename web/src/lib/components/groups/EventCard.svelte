@@ -2,16 +2,16 @@
 <script lang="ts">
   import type { GroupView } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import FoldRow from "#lib/components/ui/FoldRow.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { untilEvent } from "#lib/countdown.ts";
-  import { saveFile } from "#lib/download.ts";
+  import { untilEvent } from "#lib/screen/countdown.ts";
+  import { saveFile } from "#lib/app/download.ts";
   import { dayClock } from "#lib/format.ts";
   import { T } from "#lib/i18n.svelte.ts";
-  import { canDownload } from "#lib/miniapp.ts";
-  import { fieldOf } from "#lib/timefield.ts";
+  import { canDownload } from "#lib/app/miniapp.ts";
+  import { fieldOf } from "#lib/ui/timefield.ts";
 
   let { view, manages, onview }: { view: GroupView; manages: boolean; onview: (view: GroupView) => void } = $props();
   const id = $derived(view.group.id);

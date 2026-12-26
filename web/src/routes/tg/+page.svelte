@@ -9,7 +9,7 @@
   // (this is the only page allowed in it, see MINI_APP_PATH).
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import { framed, postEvent, takeStartPath } from "#lib/miniapp.ts";
+  import { framed, postEvent, takeStartPath } from "#lib/app/miniapp.ts";
   import { rememberReturn, session } from "#lib/session.svelte.ts";
 
   const site = location.origin;

@@ -5,14 +5,14 @@
     <!-- viewport-fit=cover: the page reaches the screen's edges (an installed app on an iPhone), and the
          body and the phones' tab bar keep clear of the notch and home indicator with --inset-* (app.css).
          interactive-widget: on Android the keyboard shortens the page, so a sheet with a text field
-         rises above it instead of under it (#lib/keyboard.ts hides the tab bar meanwhile). -->
+         rises above it instead of under it (#lib/ui/keyboard.ts hides the tab bar meanwhile). -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <!-- the server replaces it per page (src/server/api/og.ts): only the public pages are indexed -->
     <meta name="robots" content="noindex" />
-    <!-- the browser bar matches the header, or the page where there is none (#lib/theme.ts BARS) -->
+    <!-- the browser bar matches the header, or the page where there is none (#lib/ui/theme.ts BARS) -->
     <meta name="theme-color" content="#eceef1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0d0f" media="(prefers-color-scheme: dark)" />
-    <!-- light or dark as chosen in Asetukset (#lib/theme.ts), before the first paint so a dark
+    <!-- light or dark as chosen in Asetukset (#lib/ui/theme.ts), before the first paint so a dark
          choice doesn't flash white; the server's CSP lists the hash of each inline script it serves -->
     <script>
       try {

@@ -1,30 +1,30 @@
 <script lang="ts">
   import Loading from "#lib/components/ui/Loading.svelte";
-  import { largeTitle } from "#lib/pagetitle.svelte.ts";
+  import { largeTitle } from "#lib/ui/pagetitle.svelte.ts";
   import { intlLocale, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
-  import { onRefresh } from "#lib/refresh.svelte.ts";
+  import { onRefresh } from "#lib/ui/refresh.svelte.ts";
   import { onDestroy, onMount } from "svelte";
   import { page } from "$app/state";
   import type { GroupKind, GroupSummary } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import CodeReader from "#lib/components/ui/CodeReader.svelte";
   import GroupsEdit from "#lib/components/groups/GroupsEdit.svelte";
   import GroupsHelp from "#lib/components/groups/GroupsHelp.svelte";
   import GroupAvatar from "#lib/components/groups/GroupAvatar.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
-  import { FILTER_FROM, filterGroups, isKind, kindCounts } from "#lib/groupfilter.ts";
-  import { defaultSort, GROUP_SORTS, type GroupSort, sortGroups } from "#lib/groupsort.ts";
-  import { blurOnEnter } from "#lib/keyboard.ts";
+  import { FILTER_FROM, filterGroups, isKind, kindCounts } from "#lib/groups/groupfilter.ts";
+  import { defaultSort, GROUP_SORTS, type GroupSort, sortGroups } from "#lib/groups/groupsort.ts";
+  import { blurOnEnter } from "#lib/ui/keyboard.ts";
   import { setMoving } from "#lib/local/migrate.ts";
-  import { groupSort, keepGroupSort, recentGroups } from "#lib/recentgroups.ts";
-  import { showError } from "#lib/toasts.svelte.ts";
+  import { groupSort, keepGroupSort, recentGroups } from "#lib/groups/recentgroups.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { canScanQr, scanQr } from "#lib/miniapp.ts";
+  import { canScanQr, scanQr } from "#lib/app/miniapp.ts";
   import { invitePathFromUrl } from "#core/sharetarget.ts";
 
   function startMove() {

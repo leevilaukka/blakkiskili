@@ -8,7 +8,7 @@
   // is shown here.
   import type { CustomKind, CustomProductItem, CustomProductRequest } from "#shared/api.ts";
   import { errorText } from "#lib/api.ts";
-  import { holdClose } from "#lib/miniapp.ts";
+  import { holdClose } from "#lib/app/miniapp.ts";
 
   let {
     ean,

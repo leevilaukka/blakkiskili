@@ -1,8 +1,8 @@
 ---
 paths:
   - "web/src/routes/cast/**"
-  - "web/src/lib/cast.ts"
-  - "web/src/lib/cast-core.ts"
+  - "web/src/lib/screen/cast.ts"
+  - "web/src/lib/screen/cast-core.ts"
   - "web/postcss.config.js"
   - "test/cast.test.ts"
 ---
@@ -11,7 +11,7 @@ paths:
 
 `CAST_APP_ID`; RUNBOOK §11.
 
-- Our receiver is `web/src/routes/cast` and the sender `web/src/routes/cast/send`, joined by `web/src/lib/cast.ts` and the messages in `web/src/lib/cast-core.ts`.
+- Our receiver is `web/src/routes/cast` and the sender `web/src/routes/cast/send`, joined by `web/src/lib/screen/cast.ts` and the messages in `web/src/lib/screen/cast-core.ts`.
 - Only those two paths may run Google's scripts (`CAST_POLICIES` in `src/server/static.ts`; the service worker never keeps them as the shell), so reach the sender with a full page load and link away from it with `data-sveltekit-reload`.
 - The receiver gets the screen token in a Cast message, keeps it in memory and uses it as a Bearer token (`watchScreen`), stores nothing (no service worker) and shows no ranked list. Against burn-in it moves the picture and swaps the heading's side (the sender's *OLED saver* switch, on by default, turns both off), and it always closes after an hour with everyone at zero.
 - The TV has no account and stores nothing, so its language comes in the message (`locale`): the sender page's (the account's) unless another is picked there. The receiver uses `showLocale`, never `setLocale`, which saves. Without one (an old sender) it is the TV's own.

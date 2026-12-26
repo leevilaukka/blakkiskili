@@ -4,8 +4,8 @@
  * page give it theirs as they come (`noteEstimate`); on the others the layout asks for it
  * (`refreshEstimate`): every 30 s, on a page change, and when a drink or the account changes.
  */
-import { api } from "./api.ts";
-import { keep } from "./cache.ts";
+import { api } from "../api.ts";
+import { keep } from "../cache.ts";
 import { estimateFeed } from "./headerestimate-core.ts";
 import { watchUnderHeader } from "./underheader.ts";
 

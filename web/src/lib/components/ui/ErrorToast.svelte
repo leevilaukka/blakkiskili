@@ -1,6 +1,6 @@
 <script lang="ts">
   // Drop-in for an inline error line: shows `message` as a toast whenever it becomes non-empty.
-  import { showError } from "#lib/toasts.svelte.ts";
+  import { showError } from "#lib/ui/toasts.svelte.ts";
 
   let { message }: { message: string } = $props();
 

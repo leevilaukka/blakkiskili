@@ -1,4 +1,4 @@
-// Sending the offline outbox's waiting drinks (#lib/outbox.svelte.ts): when to try, how often, and
+// Sending the offline outbox's waiting drinks (#lib/drinks/outbox.svelte.ts): when to try, how often, and
 // what one pass does. Plain TypeScript with everything it touches passed in, so test/outbox.test.ts
 // can drive it with a fake clock; nothing here reads Svelte state.
 //
@@ -21,7 +21,7 @@
 
 import type { LogDrinkRequest } from "#shared/api.ts";
 
-/** What waits in this browser's IndexedDB (#lib/outbox-store.ts). */
+/** What waits in this browser's IndexedDB (#lib/drinks/outbox-store.ts). */
 interface Queued {
   /** Its own in the queue; a drink's is the request's too (LogDrinkRequest.key): sending it again logs nothing new. */
   key: string;

@@ -8,10 +8,10 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { fill, LANGUAGE_NAMES, lang, LOCALES, setLocale, T, type Locale } from "#lib/i18n.svelte.ts";
-  import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/logins.ts";
-  import { forgetSource, signupSource } from "#lib/signupsource.ts";
-  import { rememberLogin } from "#lib/lastlogin.ts";
-  import { askWriteAccess, holdClose } from "#lib/miniapp.ts";
+  import { createSignupPasskey, goToTelegram, loginName, passkeysSupported } from "#lib/auth/logins.ts";
+  import { forgetSource, signupSource } from "#lib/auth/signupsource.ts";
+  import { rememberLogin } from "#lib/auth/lastlogin.ts";
+  import { askWriteAccess, holdClose } from "#lib/app/miniapp.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { checkProfile, LocalError, me as localMe, newLocalData } from "#lib/local/core.ts";
   import { finishMove, isMoving, localProfile } from "#lib/local/migrate.ts";

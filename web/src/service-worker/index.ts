@@ -10,9 +10,9 @@
 import { self } from "$app/service-worker";
 import { immutable, assets } from "$app/manifest";
 import { version } from "$app/env";
-import { ANSWER_MS, OUTBOX_LOCK, sendInBackground } from "../lib/outbox-core.ts";
-import { SHARE_CACHE, SHARED_PHOTO } from "../lib/sharedphoto.ts";
-import { dequeue, queued } from "../lib/outbox-store.ts";
+import { ANSWER_MS, OUTBOX_LOCK, sendInBackground } from "../lib/drinks/outbox-core.ts";
+import { SHARE_CACHE, SHARED_PHOTO } from "../lib/app/sharedphoto.ts";
+import { dequeue, queued } from "../lib/drinks/outbox-store.ts";
 
 const CACHE = `kili-${version}`;
 const SHELL = "/";
@@ -43,7 +43,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
-      // Which build took over: a page running another one offers Päivitä (#lib/serviceworker.ts).
+      // Which build took over: a page running another one offers Päivitä (#lib/app/serviceworker.ts).
       // A page already reloaded onto this build (it noticed the deploy by its version poll first)
       // must not be told again.
       .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
@@ -86,7 +86,7 @@ async function cacheFirst(request: Request, path: string): Promise<Response> {
 
 // The manifest's share target posts what was shared to /share (multipart). Text and links go on to
 // the page as ?title=&text=&url=, as a GET share would; a photo (a barcode, #routes/share) waits in
-// SHARE_CACHE on this phone (#lib/sharedphoto.ts), never sent anywhere, until the page reads it and
+// SHARE_CACHE on this phone (#lib/app/sharedphoto.ts), never sent anywhere, until the page reads it and
 // deletes it. src/server/sharepost.ts answers a post that reached the server because no worker ran.
 
 async function receiveShare(request: Request): Promise<Response> {
@@ -205,7 +205,7 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-// The offline outbox (#lib/outbox.svelte.ts): Chromium fires "sync" once the connection is back.
+// The offline outbox (#lib/drinks/outbox.svelte.ts): Chromium fires "sync" once the connection is back.
 // With a page of the site open, that page sends (and shows what couldn't be logged); with none,
 // this sends the signed-in account's waiting drinks itself. Throwing makes the browser try again
 // later; a drink the server refuses stays for the page to report next time it opens.

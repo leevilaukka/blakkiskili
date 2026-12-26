@@ -2,7 +2,7 @@
 // it and saves it itself; in the Telegram Mini App, whose webviews ignore <a download>, the server
 // holds it for a few minutes behind a link (src/server/api/downloads.ts) and Telegram downloads it.
 
-import { api, responseError } from "./api.ts";
+import { api, responseError } from "../api.ts";
 import { canDownload, downloadFile } from "./miniapp.ts";
 
 /** The file at `path` (a GET route that also takes the POST of api/downloads.ts), saved on the device. */

@@ -3,8 +3,8 @@
  * then draws at once from #lib/cache.ts, as a second visit already does, instead of "Ladataan…".
  * Once per page load, when the browser is idle, never on a data saver, and only what isn't kept.
  */
-import { api } from "./api.ts";
-import { cacheEpoch, cached, keep } from "./cache.ts";
+import { api } from "../api.ts";
+import { cacheEpoch, cached, keep } from "../cache.ts";
 
 type DrinksFilter = { from?: number; to?: number; q?: string };
 

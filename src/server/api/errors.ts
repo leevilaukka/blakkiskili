@@ -1,4 +1,4 @@
-// Errors the website hits in browsers (web/src/lib/errorreport.ts), passed to the admins through
+// Errors the website hits in browsers (web/src/lib/app/errorreport.ts), passed to the admins through
 // the error reporter (src/ops/errors.ts). Signed in or not, with no account or session attached:
 // a report is the error's name and message, frames in our own scripts (mapped back to source lines
 // with the build's source maps) and the page's route id.

@@ -9,11 +9,11 @@
   import { MIX_LIMITS, mixTotals } from "#core/mix.ts";
   import { toStandardDrinks } from "#core/units.ts";
   import { api, errorText } from "#lib/api.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import { decimal1, plainNumber } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { blurOnEnter } from "#lib/keyboard.ts";
+  import { blurOnEnter } from "#lib/ui/keyboard.ts";
   import Sheet from "#lib/components/ui/Sheet.svelte";
 
   let {

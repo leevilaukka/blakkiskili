@@ -3,9 +3,9 @@
  * fixed above the phones' tab bar (#lib/components/layout/DrinkNote.svelte, in the layout), so it shows however far
  * down the page the drink was tapped. The tab bar's quick drinks and Lisää juoma share it.
  */
-import { fill, T } from "./i18n.svelte.ts";
-import { api, ApiError, errorText } from "./api.ts";
-import { haptic } from "./miniapp.ts";
+import { fill, T } from "../i18n.svelte.ts";
+import { api, ApiError, errorText } from "../api.ts";
+import { haptic } from "../app/miniapp.ts";
 import { cancel } from "./outbox.svelte.ts";
 
 export const NOTE_MS = 6000;
@@ -13,7 +13,7 @@ export const NOTE_MS = 6000;
 /**
  * `drink`: the one the note is about, which its Kumoa takes back: not the latest in the log, which is
  * another when this one was dated earlier or something was logged elsewhere meanwhile.
- * `queued`: the drink waits in the offline outbox (#lib/outbox.svelte.ts), so Kumoa takes it out of there.
+ * `queued`: the drink waits in the offline outbox (#lib/drinks/outbox.svelte.ts), so Kumoa takes it out of there.
  * `pending`: tapped and on its way (`pendingNote`): Kumoa waits for the answer, as it would take back the drink before.
  */
 type Note = { id: number; text: string; undo: boolean; error: boolean; drink?: { id: number; description: string }; queued?: { key: string; label: string }; pending?: boolean };

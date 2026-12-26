@@ -11,7 +11,7 @@
   import Icon from "#lib/components/ui/Icon.svelte";
   import { clock, decimal1 } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import { onRefresh } from "#lib/refresh.svelte.ts";
+  import { onRefresh } from "#lib/ui/refresh.svelte.ts";
 
   let { group }: { group: string } = $props();
   let night = $state<GroupNight | null>(null);

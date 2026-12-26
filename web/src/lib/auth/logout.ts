@@ -1,10 +1,10 @@
 import { goto } from "$app/navigation";
-import { T } from "./i18n.svelte.ts";
+import { T } from "../i18n.svelte.ts";
 import { api } from "#lib/api.ts";
 import { session, takeReturn } from "#lib/session.svelte.ts";
-import { clearBadge } from "#lib/badge.ts";
-import { ask } from "#lib/confirm.svelte.ts";
-import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/outbox.svelte.ts";
+import { clearBadge } from "#lib/app/badge.ts";
+import { ask } from "#lib/ui/confirm.svelte.ts";
+import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/drinks/outbox.svelte.ts";
 
 /**
  * Signs this browser out (the header on wide screens, Settings on phones). A local account has

@@ -1,7 +1,7 @@
-// The groups the website's tab bar offers when Ryhmät is held (web/src/lib/recentgroups.ts).
+// The groups the website's tab bar offers when Ryhmät is held (web/src/lib/groups/recentgroups.ts).
 
 import { describe, expect, test } from "bun:test";
-import { KEPT_GROUPS, MENU_GROUPS, menuGroups, parseRecent, withOpened } from "../web/src/lib/recentgroups-core.ts";
+import { KEPT_GROUPS, MENU_GROUPS, menuGroups, parseRecent, withOpened } from "../web/src/lib/groups/recentgroups-core.ts";
 
 const groups = ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id }));
 const ids = (recent: string[]) => menuGroups(groups, recent).map((g) => g.id);

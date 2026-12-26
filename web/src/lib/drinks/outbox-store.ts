@@ -1,4 +1,4 @@
-// The offline outbox's storage (#lib/outbox.svelte.ts): drinks on their way to the server, in this
+// The offline outbox's storage (#lib/drinks/outbox.svelte.ts): drinks on their way to the server, in this
 // browser's IndexedDB until they are there. Used by the page and by the service worker (Background
 // Sync), so nothing here may touch `window`.
 //

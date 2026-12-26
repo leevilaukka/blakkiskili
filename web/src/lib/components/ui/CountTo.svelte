@@ -3,7 +3,7 @@
   import { untrack } from "svelte";
   import { cubicInOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
-  import { GLIDE_MS, reducedMotion } from "#lib/motion.ts";
+  import { GLIDE_MS, reducedMotion } from "#lib/ui/motion.ts";
 
   let { value, format }: { value: number; format: (n: number) => string } = $props();
 

@@ -1,7 +1,7 @@
-// The estimate in the website's header (web/src/lib/headerestimate-core.ts).
+// The estimate in the website's header (web/src/lib/ui/headerestimate-core.ts).
 
 import { describe, expect, test } from "bun:test";
-import { estimateFeed, inHeader, STALE_MS } from "../web/src/lib/headerestimate-core.ts";
+import { estimateFeed, inHeader, STALE_MS } from "../web/src/lib/ui/headerestimate-core.ts";
 
 describe("where the header has the estimate", () => {
   test("every page while above zero; home only once its own has scrolled away", () => {

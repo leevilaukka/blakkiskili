@@ -3,7 +3,7 @@
   import CodeReader from "#lib/components/ui/CodeReader.svelte";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { plausibleBarcode } from "#lib/barcode.ts";
+  import { plausibleBarcode } from "#lib/drinks/barcode.ts";
   import { T } from "#lib/i18n.svelte.ts";
 
   let { onCode, disabled = false }: { onCode: (ean: string) => void; disabled?: boolean } = $props();

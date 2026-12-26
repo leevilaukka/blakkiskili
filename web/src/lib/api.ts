@@ -89,7 +89,7 @@ async function postFile<T>(path: string, file: Blob): Promise<T> {
 /**
  * A call through the endpoint table (#shared/endpoints.ts): the path, its parameters, the body and
  * the answer are typed together. A body-less POST, PUT or PATCH sends `{}`, as the server expects JSON.
- * `signal`: the outbox aborts a send that gets no answer in time (#lib/outbox-core.ts).
+ * `signal`: the outbox aborts a send that gets no answer in time (#lib/drinks/outbox-core.ts).
  */
 function call<K extends EndpointKey>(key: K, ...[args]: {} extends CallArgs<K> ? [args?: CallArgs<K> & { signal?: AbortSignal }] : [args: CallArgs<K> & { signal?: AbortSignal }]): Promise<CallResult<K>> {
   const { params, query, body, signal } = (args ?? {}) as { params?: Record<string, string | number>; query?: Record<string, unknown>; body?: unknown; signal?: AbortSignal };
@@ -139,7 +139,7 @@ const server = {
   deleteCustomProduct: (ean: string) => call("DELETE /api/barcodes/:ean/product", { params: { ean } }),
   /** "Ilmoita virheestä" on a user-added product. */
   reportCustomProduct: (ean: string, message: string) => call("POST /api/barcodes/:ean/report", { params: { ean }, body: { message } }),
-  /** `signal`: the outbox aborts a send that gets no answer in time (#lib/outbox-core.ts). */
+  /** `signal`: the outbox aborts a send that gets no answer in time (#lib/drinks/outbox-core.ts). */
   log: (body: LogDrinkRequest, signal?: AbortSignal) => call("POST /api/drinks", { body, signal }),
   /** Deletes the drink logged under the outbox's `key`, if one was. */
   unlog: (key: string, owner: string, signal?: AbortSignal) => call("DELETE /api/drinks/key/:key", { params: { key }, query: { owner }, signal }),
@@ -153,19 +153,19 @@ const server = {
   moveDrink: (id: number, at: number) => call("PATCH /api/drinks/:id", { params: { id }, body: { at } }),
   remove: (id: number) => call("DELETE /api/drinks/:id", { params: { id } }),
   signInWithTelegram: (body: unknown) => call("POST /api/auth/telegram", { body }),
-  /** The Mini App's launch data (#lib/miniapp.ts). */
+  /** The Mini App's launch data (#lib/app/miniapp.ts). */
   signInWithMiniApp: (initData: string) => call("POST /api/auth/telegram/miniapp", { body: { initData } }),
   signInWithLink: (token: string) => call("POST /api/auth/link", { body: { token } }),
   logout: () => call("POST /api/auth/logout"),
   logoutEverywhere: () => call("POST /api/auth/logout-all"),
   sessions: () => call("GET /api/auth/sessions"),
 
-  // Sign-in methods besides Telegram (#lib/logins.ts drives them) and the account's logins.
+  // Sign-in methods besides Telegram (#lib/auth/logins.ts drives them) and the account's logins.
   oauthStart: (platform: "discord" | "google" | "microsoft" | "github", link: boolean, source?: SignupSource) => call("POST /api/auth/:platform/:action", { params: { platform, action: link ? "link" : "start" }, body: { source } }),
   /** The sign-up waiting for this browser; `name` is the platform's, which the account takes (Telegram). */
   signupInfo: () => call("GET /api/auth/signup"),
   signup: (body: SignupRequest) => call("POST /api/auth/signup", { body }),
-  /** Came through a known link (#lib/signupsource.ts): counted per day, without who. */
+  /** Came through a known link (#lib/auth/signupsource.ts): counted per day, without who. */
   countSource: (body: SignupSourceRequest) => call("POST /api/signup-source", { body }),
   logins: () => call("GET /api/auth/logins"),
   removeLogin: (platform: LoginPlatform) => call("DELETE /api/auth/logins/:platform", { params: { platform } }),
@@ -186,7 +186,7 @@ const server = {
   announcements: () => call("GET /api/announcements"),
   markAnnouncementsSeen: () => call("POST /api/announcements/seen"),
 
-  // The site installed as an app (#lib/install.svelte.ts): this session runs in the app's window,
+  // The site installed as an app (#lib/app/install.svelte.ts): this session runs in the app's window,
   // and what came of the install prompt (counted per day, without who).
   appOpened: () => call("POST /api/app/opened"),
   appInstallEvent: (body: AppInstallEventRequest) => call("POST /api/app/install-event", { body }),
@@ -234,7 +234,7 @@ const server = {
   prepareJamShare: (id: string, ref: string) => call("POST /api/groups/:id/jams/:ref/share", { params: { id, ref } }),
   /** The bot prepares a chart (`…/chart/share`) as a Telegram photo message (the Mini App's "Jaa kuvana"). */
   prepareChartShare: (path: string) => request<{ id: string }>("POST", path),
-  /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/download.ts). */
+  /** A file a GET path serves, held for Telegram's downloader (the Mini App, #lib/app/download.ts). */
   downloadLink: (path: string) => request<{ url: string; fileName: string }>("POST", path),
   createGroupScreen: (id: string, body: { hours: number; cast?: true; invite?: string }) => call("POST /api/groups/:id/screens", { params: { id }, body }),
   setScreenInvite: (id: string, ref: string, invite: string | null) => call("PATCH /api/groups/:id/screens/:ref", { params: { id, ref }, body: { invite } }),

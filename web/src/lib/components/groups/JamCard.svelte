@@ -3,19 +3,19 @@
   // pass it on, and the form for a new one. Several can go at once, so each may have a name.
   import type { GroupView, JamInfo } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
-  import { ask } from "#lib/confirm.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import FoldRow from "#lib/components/ui/FoldRow.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import JamBig from "#lib/components/groups/JamBig.svelte";
   import JamPrint from "#lib/components/groups/JamPrint.svelte";
   import QrCode from "#lib/components/ui/QrCode.svelte";
-  import { saveBlob } from "#lib/download.ts";
+  import { saveBlob } from "#lib/app/download.ts";
   import { dayClock } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
-  import { postEvent, sendPreparedMessage, supports } from "#lib/miniapp.ts";
+  import { postEvent, sendPreparedMessage, supports } from "#lib/app/miniapp.ts";
   import { session } from "#lib/session.svelte.ts";
-  import { fieldOf } from "#lib/timefield.ts";
+  import { fieldOf } from "#lib/ui/timefield.ts";
 
   let { view, onview }: { view: GroupView; onview: (view: GroupView) => void } = $props();
   const id = $derived(view.group.id);
@@ -179,7 +179,7 @@
 
   const download = (jam: JamInfo) =>
     run(async () => {
-      const { qrPng } = await import("#lib/qrimage.ts");
+      const { qrPng } = await import("#lib/groups/qrimage.ts");
       const file = `${view.group.name} ${jam.name ?? ""}`.trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase();
       saveBlob(await qrPng(urlOf(jam)), `qr-${file || "bläkkiskili"}.png`);
     });

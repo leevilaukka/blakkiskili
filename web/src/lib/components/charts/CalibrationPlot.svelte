@@ -21,7 +21,7 @@
   import { intlLocale, T } from "#lib/i18n.svelte.ts";
   import { permille } from "#lib/format.ts";
   import { bounceOut, cubicOut } from "svelte/easing";
-  import { reducedMotion } from "#lib/motion.ts";
+  import { reducedMotion } from "#lib/ui/motion.ts";
 
   let { points, kind, label }: { points: PlotPoint[]; kind: "time" | "scatter"; label: string } = $props();
 

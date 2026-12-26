@@ -5,7 +5,7 @@
   bar (#lib/components/layout/DrinkNote.svelte) then says what was logged, with Kumoa.
 -->
 <script lang="ts">
-  import { fadeIn } from "#lib/fadein.ts";
+  import { fadeIn } from "#lib/ui/fadein.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -14,13 +14,13 @@
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { keep } from "#lib/cache.ts";
-  import { drinkNote, pendingNote, settleNote } from "#lib/drinknote.svelte.ts";
+  import { drinkNote, pendingNote, settleNote } from "#lib/drinks/drinknote.svelte.ts";
   import { decimal1 } from "#lib/format.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { haptic } from "#lib/miniapp.ts";
-  import { logDrink } from "#lib/outbox.svelte.ts";
-  import { reducedMotion, scrollToTop } from "#lib/motion.ts";
-  import { replay } from "#lib/sparkle.ts";
+  import { haptic } from "#lib/app/miniapp.ts";
+  import { logDrink } from "#lib/drinks/outbox.svelte.ts";
+  import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
+  import { replay } from "#lib/ui/sparkle.ts";
 
   let { current }: { current: boolean } = $props();
 

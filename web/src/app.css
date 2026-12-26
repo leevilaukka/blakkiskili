@@ -322,7 +322,7 @@
   }
 }
 
-/* #lib/sparkle.ts: dots flying out of a point (fixed, at --x/--y) towards --dx/--dy, fading. */
+/* #lib/ui/sparkle.ts: dots flying out of a point (fixed, at --x/--y) towards --dx/--dy, fading. */
 @utility sparkle {
   position: fixed;
   left: var(--x);
@@ -397,7 +397,7 @@ html {
 :root {
   color-scheme: light;
   /* Clear of the notch, the home indicator and, in the Telegram Mini App, Telegram's own insets
-     (--tg-inset-*, set by #lib/miniapp.ts; the webview doesn't report them as safe areas). */
+     (--tg-inset-*, set by #lib/app/miniapp.ts; the webview doesn't report them as safe areas). */
   --inset-top: max(env(safe-area-inset-top, 0px), var(--tg-inset-top, 0px));
   --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-inset-bottom, 0px));
   --inset-left: max(env(safe-area-inset-left, 0px), var(--tg-inset-left, 0px));
@@ -1031,7 +1031,7 @@ html {
   }
 }
 
-/* While the on-screen keyboard is up (#lib/keyboard.ts): the phones' tab bar steps aside. */
+/* While the on-screen keyboard is up (#lib/ui/keyboard.ts): the phones' tab bar steps aside. */
 @custom-variant keyboard (:root[data-keyboard] &);
 
 /* The page is scrolled down (+layout.svelte): the sticky header casts a shadow and turns translucent. */

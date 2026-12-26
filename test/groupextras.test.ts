@@ -6,8 +6,8 @@ import { calendarFile } from "../src/lib/ics.ts";
 import { isMorningAfter } from "../src/lib/recap.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { cleanNote } from "../src/services/groups.ts";
-import { nextCount, screenCountdown, untilEvent } from "../web/src/lib/countdown.ts";
-import { minutesLeft, newYearAt, nextLook } from "../web/src/lib/newyear.ts";
+import { nextCount, screenCountdown, untilEvent } from "../web/src/lib/screen/countdown.ts";
+import { minutesLeft, newYearAt, nextLook } from "../web/src/lib/screen/newyear.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const at = (iso: string) => Date.parse(iso);
