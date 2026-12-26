@@ -23,6 +23,7 @@ import { serveTestApp, setup, tg } from "./helpers.ts";
 import { toCsv } from "../src/lib/csv.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { sealBody } from "../src/db/body.ts";
+import { sealReading } from "../src/db/reading.ts";
 
 const T0 = Date.parse("2026-11-06T18:00:00Z");
 const BODY: BodyProfile = { weight: 80, height: 180, gender: "mies" };
@@ -286,11 +287,12 @@ describe("the service", () => {
   test("at most MAX_OBSERVATIONS per account", () => {
     const { services, alice, db, crypto } = world();
     const insert = db.query(
-      "INSERT INTO calibration_observations (user_id, measured_at, value, unit, permille, body_enc, created_at, updated_at) VALUES (?, ?, 0, 'permille', 0, ?, 0, 0)",
+      "INSERT INTO calibration_observations (user_id, measured_at, reading_enc, body_enc, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)",
     );
     const body = sealBody(crypto, { weight: 80, height: 180, gender: "mies" });
+    const zero = sealReading(crypto, { value: 0, unit: "permille", breathRatio: null, permille: 0, deviceMaker: null, deviceModel: null });
     db.transaction(() => {
-      for (let i = 0; i < MAX_OBSERVATIONS; i++) insert.run(alice.id, T0 - i, body);
+      for (let i = 0; i < MAX_OBSERVATIONS; i++) insert.run(alice.id, T0 - i, zero, body);
     })();
     expect(services.calibration.add(alice.id, alice, input())).toBe("full");
   });

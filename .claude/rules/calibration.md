@@ -24,7 +24,7 @@ paths:
 ## Algorithms and storage
 
 - Algorithms are registered by id and version in `src/lib/bac.ts` (`blakkisvuohi@1` wraps `calculateEbac` unchanged over the 3 days of drinks strictly before the moment). A registered version is frozen, so a change is a new version, never an edit. `alcomath.ts` and the bot's own estimates don't go through it.
-- Units, input checks, comparison, phase, session and statistics are pure functions in `src/lib/calibration.ts`; storage and evaluation in `src/services/calibration.ts` (table `calibration_observations`, body data snapshotted when added, notes encrypted, comparisons computed on read from the drinks before `measured_at`); routes in `src/server/api/calibration.ts`.
+- Units, input checks, comparison, phase, session and statistics are pure functions in `src/lib/calibration.ts`; storage and evaluation in `src/services/calibration.ts` (table `calibration_observations`, body data snapshotted when added; the reading with its device (`sealReading`/`openReading` in `src/db/reading.ts`), the notes and the body data encrypted, comparisons computed on read from the drinks before `measured_at`); routes in `src/server/api/calibration.ts`.
 - Never query drinks per reading (or per night, `src/services/hangovers.ts`): `readWindows` (`src/services/drinkwindows.ts`) reads many time windows in one query, and `overview` gives the readings and the model from the same evaluation. `test/querycounts.test.ts` holds the query counts; `bun run scripts/bench.ts calibrate mornings` measures.
 
 ## Personal model ("Oma kalibroitu malli", opt-in per account)

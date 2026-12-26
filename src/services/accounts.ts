@@ -5,6 +5,7 @@ import type { ModelSegment } from "../lib/bac.ts";
 import type { BacModelChoice, ScreenPresence } from "../../shared/api.ts";
 import { CHAT_PLATFORMS, legacyHash } from "../lib/ids.ts";
 import { openBody, sealBody } from "../db/body.ts";
+import { openReading } from "../db/reading.ts";
 import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
@@ -301,17 +302,12 @@ export class Accounts {
 
     const measurements = this.deps.db
       .query(
-        `SELECT measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, body_enc
+        `SELECT measured_at, reading_enc, notes_enc, body_enc
          FROM calibration_observations WHERE user_id = ? ORDER BY measured_at, id`,
       )
       .all(userId) as {
       measured_at: number;
-      value: number;
-      unit: string;
-      breath_ratio: number | null;
-      permille: number;
-      device_maker: string | null;
-      device_model: string | null;
+      reading_enc: string;
       notes_enc: string | null;
       body_enc: string;
     }[];
@@ -385,17 +381,20 @@ export class Accounts {
               filename: "calibration.csv",
               csv: toCsv(
                 ["measured", "value", "unit", "breath_ratio", "permille", "device_maker", "device_model", "notes", "weight", "height", "gender"],
-                measurements.map((m) => ({
-                  ...openBody(this.deps.crypto, m.body_enc),
-                  measured: new Date(m.measured_at),
-                  value: m.value,
-                  unit: m.unit,
-                  breath_ratio: m.breath_ratio,
-                  permille: m.permille,
-                  device_maker: m.device_maker,
-                  device_model: m.device_model,
-                  notes: m.notes_enc === null ? null : this.deps.crypto.decrypt(m.notes_enc),
-                })),
+                measurements.map((m) => {
+                  const r = openReading(this.deps.crypto, m.reading_enc);
+                  return {
+                    ...openBody(this.deps.crypto, m.body_enc),
+                    measured: new Date(m.measured_at),
+                    value: r.value,
+                    unit: r.unit,
+                    breath_ratio: r.breathRatio,
+                    permille: r.permille,
+                    device_maker: r.deviceMaker,
+                    device_model: r.deviceModel,
+                    notes: m.notes_enc === null ? null : this.deps.crypto.decrypt(m.notes_enc),
+                  };
+                }),
               ),
             },
           ]
@@ -728,19 +727,13 @@ export class Accounts {
     const calibration = (
       this.deps.db
         .query(
-          `SELECT id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc,
-                  body_enc, created_at, updated_at
+          `SELECT id, measured_at, reading_enc, notes_enc, body_enc, created_at, updated_at
            FROM calibration_observations WHERE user_id = ? ORDER BY measured_at, id`,
         )
         .all(userId) as {
           id: number;
           measured_at: number;
-          value: number;
-          unit: string;
-          breath_ratio: number | null;
-          permille: number;
-          device_maker: string | null;
-          device_model: string | null;
+          reading_enc: string;
           notes_enc: string | null;
           body_enc: string;
           created_at: number;
@@ -749,12 +742,7 @@ export class Accounts {
     ).map((o) => ({
       id: o.id,
       measuredAt: iso(o.measured_at),
-      value: o.value,
-      unit: o.unit,
-      breathRatio: o.breath_ratio,
-      permille: o.permille,
-      deviceMaker: o.device_maker,
-      deviceModel: o.device_model,
+      ...openReading(this.deps.crypto, o.reading_enc),
       notes: o.notes_enc === null ? null : this.deps.crypto.decrypt(o.notes_enc),
       bodyWhenAdded: openBody(this.deps.crypto, o.body_enc),
       createdAt: iso(o.created_at),

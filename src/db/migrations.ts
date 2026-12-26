@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { BodyProfile } from "../lib/alcomath.ts";
 import type { Crypto } from "../lib/ids.ts";
 import { sealBody } from "./body.ts";
+import { sealReading, type Reading } from "./reading.ts";
 
 /**
  * A migration is SQL, or a function for the rare one that needs the app's keys (it encrypts
@@ -782,6 +783,8 @@ export const MIGRATIONS: Migration[] = [
   `,
 
   /* 53: mixed drinks, error reports and imported group ids no longer readable */ sealTexts,
+
+  /* 54: breathalyzer readings encrypted */ sealReadings,
 ];
 
 /**
@@ -843,6 +846,34 @@ function sealTexts(db: Database, crypto: Crypto): void {
   for (const g of db.query("SELECT DISTINCT legacy_group_id AS id FROM legacy_group_memberships").all() as { id: string }[]) {
     setGroup.run(crypto.legacyGroupKey(g.id), g.id);
   }
+}
+
+/**
+ * Migration 54: what the breathalyzer showed and the device become one AES-GCM value
+ * (src/db/reading.ts). The columns' NOT NULLs can't be altered, so the table is rebuilt.
+ */
+function sealReadings(db: Database, crypto: Crypto): void {
+  db.run(`
+    CREATE TABLE calibration_observations_new (
+      id          INTEGER PRIMARY KEY,
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      measured_at INTEGER NOT NULL,                -- epoch ms
+      reading_enc TEXT NOT NULL,                   -- AES-GCM encrypted value, unit, permille and device (src/db/reading.ts)
+      notes_enc   TEXT,                            -- AES-GCM encrypted free text
+      body_enc    TEXT NOT NULL,                   -- AES-GCM encrypted body data when added (src/db/body.ts)
+      created_at  INTEGER NOT NULL,                -- epoch ms
+      updated_at  INTEGER NOT NULL                 -- epoch ms
+    ) STRICT`);
+  const insert = db.query(`
+    INSERT INTO calibration_observations_new (id, user_id, measured_at, reading_enc, notes_enc, body_enc, created_at, updated_at)
+    SELECT id, user_id, measured_at, ?, notes_enc, body_enc, created_at, updated_at FROM calibration_observations WHERE id = ?`);
+  const rows = db
+    .query("SELECT id, value, unit, breath_ratio AS breathRatio, permille, device_maker AS deviceMaker, device_model AS deviceModel FROM calibration_observations ORDER BY id")
+    .all() as (Reading & { id: number })[];
+  for (const r of rows) insert.run(sealReading(crypto, r), r.id);
+  db.run("DROP TABLE calibration_observations");
+  db.run("ALTER TABLE calibration_observations_new RENAME TO calibration_observations");
+  db.run("CREATE INDEX calibration_observations_user ON calibration_observations (user_id, measured_at)");
 }
 
 /** Migration 33: fills `<table>_new.body_enc` from the old table's plaintext columns, row by row. */

@@ -9,6 +9,7 @@ import { compare, comparisonBy, fitPersonalModel, isFittable, MAX_FIT_SAMPLES, s
 import { nightByKey, nightOf, type HangoverRating, type Night } from "../src/lib/hangover.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { sealBody } from "../src/db/body.ts";
+import { sealReading } from "../src/db/reading.ts";
 import { SESSION_GAP_MS } from "../src/services/drinks.ts";
 import { joinWindows, readWindows } from "../src/services/drinkwindows.ts";
 import { countQueries, setup, tg } from "./helpers.ts";
@@ -31,7 +32,7 @@ function history(evenings: number, readings: number, seed = 1) {
   const { id } = w.services.accounts.register(tg(1), { name: "alice", weight: 70, height: 172, gender: "nainen" }).profile;
   const insert = w.db.query("INSERT OR IGNORE INTO drinks (user_id, alcohol_mg, description, created_at) VALUES (?, ?, ?, ?)");
   const read = w.db.query(
-    "INSERT INTO calibration_observations (user_id, measured_at, value, unit, permille, body_enc, created_at, updated_at) VALUES (?, ?, ?, 'permille', ?, ?, 0, 0)",
+    "INSERT INTO calibration_observations (user_id, measured_at, reading_enc, body_enc, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)",
   );
   const starts: number[] = [];
   w.db.transaction(() => {
@@ -45,7 +46,7 @@ function history(evenings: number, readings: number, seed = 1) {
     for (let r = 0; r < readings; r += 1) {
       const at = Math.round(starts[r % starts.length]! + rnd() * 14 * HOUR_MS);
       const value = Math.round(rnd() * 1500) / 1000;
-      read.run(id, at, value, value, sealBody(w.crypto, { weight: 65 + (r % 10), height: 172, gender: "nainen" }));
+      read.run(id, at, sealReading(w.crypto, { value: value, unit: "permille", breathRatio: null, permille: value, deviceMaker: null, deviceModel: null }), sealBody(w.crypto, { weight: 65 + (r % 10), height: 172, gender: "nainen" }));
     }
   })();
   return { ...w, id, starts, rnd };
@@ -142,10 +143,11 @@ describe("Calibrate", () => {
   test("readings the fit can't use don't hide older ones it can, past the first batch", () => {
     const w = history(30, 60);
     // 450 newer readings with no drinks before them
-    const insert = w.db.query("INSERT INTO calibration_observations (user_id, measured_at, value, unit, permille, body_enc, created_at, updated_at) VALUES (?, ?, 0, 'permille', 0, ?, 0, 0)");
+    const insert = w.db.query("INSERT INTO calibration_observations (user_id, measured_at, reading_enc, body_enc, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)");
     const before = w.services.calibration.model(w.id);
     const body = sealBody(w.crypto, { weight: 70, height: 172, gender: "nainen" });
-    for (let i = 0; i < 450; i += 1) insert.run(w.id, NOW + 30 * DAY_MS + i, body);
+    const zero = sealReading(w.crypto, { value: 0, unit: "permille", breathRatio: null, permille: 0, deviceMaker: null, deviceModel: null });
+    for (let i = 0; i < 450; i += 1) insert.run(w.id, NOW + 30 * DAY_MS + i, zero, body);
     expect(before.samples).toBeGreaterThan(5);
     expect(w.services.calibration.model(w.id)).toEqual(before);
   });

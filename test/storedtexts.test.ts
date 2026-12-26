@@ -1,11 +1,12 @@
 // What a copy of the database file gives away: nothing people typed into mixed drinks or error
-// reports, no group id that can be worked back to a chat, and nothing that has been deleted.
+// reports or read off a breathalyzer, no group id that can be worked back to a chat, and nothing that has been deleted.
 
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sealBody } from "../src/db/body.ts";
 import { migrate, openDatabase } from "../src/db/index.ts";
 import { createCrypto, legacyHash } from "../src/lib/ids.ts";
 import { createServices } from "../src/services/index.ts";
@@ -50,6 +51,39 @@ test("migration 53: mixes, reports and imported groups work as before, and aren'
     db.run("PRAGMA wal_checkpoint(TRUNCATE)");
     const file = readFileSync(path).toString("utf8");
     for (const text of ["Salajuoma", "Salaginiä", "Salaviesti", legacyHash(CHAT)]) expect(file).not.toContain(text);
+    db.close();
+  }));
+
+test("migration 54: breathalyzer readings keep every value, and aren't readable in the file", () =>
+  inFile((path) => {
+    const old = new Database(path, { create: true, strict: true });
+    migrate(old, { to: 53, crypto });
+    const body = { weight: 70, height: 170, gender: "mies" } as const;
+    const { id } = createServices({ db: old, crypto, now: () => 1 }).accounts.register(tg(1), { name: "a", ...body }).profile;
+    const insert = old.query(
+      `INSERT INTO calibration_observations (id, user_id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, body_enc, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 11, 12)`,
+    );
+    insert.run(3, id, 100, 0.12, "mg_l", 2100, 0.252, "Salamerkki", "Salamalli", crypto.encrypt("huomio"), sealBody(crypto, body));
+    insert.run(7, id, 200, 0.4, "permille", null, 0.4, null, null, null, sealBody(crypto, body));
+    old.close();
+
+    const db = openDatabase(path, crypto);
+    const s = createServices({ db, crypto, now: () => 300 });
+    const newer = { id: 7, measuredAt: 200, value: 0.4, unit: "permille", breathRatio: null, permille: 0.4, deviceMaker: null, deviceModel: null, notes: null, body, createdAt: 11, updatedAt: 12 } as const;
+    const older = { ...newer, id: 3, measuredAt: 100, value: 0.12, unit: "mg_l", breathRatio: 2100, permille: 0.252, deviceMaker: "Salamerkki", deviceModel: "Salamalli", notes: "huomio" } as const;
+    expect(s.calibration.list(id)).toEqual([newer, older]);
+    const { body: _body, measuredAt: _at, createdAt: _c, updatedAt: _u, ...entered } = older;
+    expect(JSON.stringify(s.accounts.exportGdpr(id))).toContain("Salamalli");
+    expect(Object.values(s.accounts.exportGdpr(id)!).flatMap((f: any) => (Array.isArray(f) ? f : Object.values(f).flat()))).toContainEqual(expect.objectContaining(entered));
+
+    s.calibration.update(id, 7, { measuredAt: 200, value: 0.5, unit: "permille", deviceMaker: "Salamerkki 2", deviceModel: null, notes: null });
+    db.run("PRAGMA wal_checkpoint(TRUNCATE)");
+    const file = readFileSync(path).toString("latin1");
+    for (const text of ["Salamerkki", "Salamalli", "mg_l"]) expect(file).not.toContain(text);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    db.query("DELETE FROM users WHERE id = ?").run(id);
+    expect(db.query("SELECT count(*) AS n FROM calibration_observations").get()).toEqual({ n: 0 });
     db.close();
   }));
 

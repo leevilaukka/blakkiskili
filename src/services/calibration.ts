@@ -47,20 +47,15 @@ import { ChangeBus } from "./changebus.ts";
 import { readWindows, type DrinkWindow } from "./drinkwindows.ts";
 import { SESSION_GAP_MS } from "./drinks.ts";
 import { openBody, sealBody } from "../db/body.ts";
+import { openReading, sealReading, type Reading } from "../db/reading.ts";
 import type { Deps } from "./index.ts";
 
 /** Most measurements one account keeps. */
 export const MAX_OBSERVATIONS = 1000;
 
-export interface Observation {
+export interface Observation extends Reading {
   id: number;
   measuredAt: number;
-  value: number;
-  unit: BacUnit;
-  breathRatio: number | null;
-  permille: number;
-  deviceMaker: string | null;
-  deviceModel: string | null;
   notes: string | null;
   body: BodyProfile;
   createdAt: number;
@@ -70,12 +65,8 @@ export interface Observation {
 interface Row {
   id: number;
   measured_at: number;
-  value: number;
-  unit: BacUnit;
-  breath_ratio: number | null;
-  permille: number;
-  device_maker: string | null;
-  device_model: string | null;
+  /** What the breathalyzer showed, encrypted (src/db/reading.ts). */
+  reading_enc: string;
   notes_enc: string | null;
   /** Body data when added, encrypted (src/db/body.ts). */
   body_enc: string;
@@ -126,22 +117,18 @@ export class Calibration {
   private toObservation = (r: Row): Observation => ({
     id: r.id,
     measuredAt: r.measured_at,
-    value: r.value,
-    unit: r.unit,
-    breathRatio: r.breath_ratio,
-    permille: r.permille,
-    deviceMaker: r.device_maker,
-    deviceModel: r.device_model,
+    ...openReading(this.deps.crypto, r.reading_enc),
     notes: r.notes_enc === null ? null : this.deps.crypto.decrypt(r.notes_enc),
     body: openBody(this.deps.crypto, r.body_enc),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   });
 
-  /** The reading in ‰ and the ratio it was converted with (mg/l only). */
-  private converted(input: ObservationInput) {
+  /** The reading as stored, with it in ‰ and the ratio it was converted with (mg/l only). */
+  private sealed(input: ObservationInput): string {
     const breathRatio = input.unit === "mg_l" ? BREATH_RATIO : null;
-    return { breathRatio, permille: Math.round(toPermille(input.value, input.unit, breathRatio ?? undefined) * 1000) / 1000 };
+    const permille = Math.round(toPermille(input.value, input.unit, breathRatio ?? undefined) * 1000) / 1000;
+    return sealReading(this.deps.crypto, { ...input, breathRatio, permille });
   }
 
   count(userId: string): number {
@@ -167,22 +154,16 @@ export class Calibration {
     const result = this.deps.db.transaction(() => {
       if (this.count(userId) >= MAX_OBSERVATIONS) return "full" as const;
       const now = this.deps.now();
-      const { breathRatio, permille } = this.converted(input);
       const row = this.deps.db
         .query(
           `INSERT INTO calibration_observations
-             (user_id, measured_at, value, unit, breath_ratio, permille, device_maker, device_model, notes_enc, body_enc, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+             (user_id, measured_at, reading_enc, notes_enc, body_enc, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *`,
         )
         .get(
           userId,
           input.measuredAt,
-          input.value,
-          input.unit,
-          breathRatio,
-          permille,
-          input.deviceMaker,
-          input.deviceModel,
+          this.sealed(input),
           input.notes === null ? null : this.deps.crypto.encrypt(input.notes),
           sealBody(this.deps.crypto, body),
           now,
@@ -196,21 +177,15 @@ export class Calibration {
 
   /** Replaces what was entered; the body data stays as it was when the measurement was added. Null if it isn't the account's. */
   update(userId: string, id: number, input: ObservationInput): Observation | null {
-    const { breathRatio, permille } = this.converted(input);
     const row = this.deps.db
       .query(
         `UPDATE calibration_observations
-         SET measured_at = ?, value = ?, unit = ?, breath_ratio = ?, permille = ?, device_maker = ?, device_model = ?, notes_enc = ?, updated_at = ?
+         SET measured_at = ?, reading_enc = ?, notes_enc = ?, updated_at = ?
          WHERE user_id = ? AND id = ? RETURNING *`,
       )
       .get(
         input.measuredAt,
-        input.value,
-        input.unit,
-        breathRatio,
-        permille,
-        input.deviceMaker,
-        input.deviceModel,
+        this.sealed(input),
         input.notes === null ? null : this.deps.crypto.encrypt(input.notes),
         this.deps.now(),
         userId,
