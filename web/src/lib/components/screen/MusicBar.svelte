@@ -3,6 +3,7 @@
   // what is playing. Songs are picked in the person's own Spotify app. The song and its artist are
   // shown as Spotify gives them, with Spotify's logo and a link there, as its design rules ask.
   import { onMount } from "svelte";
+  import VolumeButton from "#lib/components/screen/VolumeButton.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { nearEnd, playTime, trackUrl } from "#lib/screen/spotify-core.ts";
@@ -14,6 +15,7 @@
   /** The cover that couldn't be loaded, if any. */
   let coverFailed = $state<string | null>(null);
   const cover = $derived(music.track && music.track.cover !== coverFailed ? music.track.cover : null);
+  const playLabel = $derived(music.paused ? T.screen.music.play : T.screen.music.pause);
   const link = $derived(music.track && trackUrl(music.track.uri));
 
   // A Jam's QR code: Spotify doesn't tell apps about a Jam, so the host pastes its invite link.
@@ -40,7 +42,18 @@
   aria-label={T.screen.music.label}
 >
   <!-- in the text's colour: Spotify allows its green on black and white only -->
-  <span class="flex flex-none [&_svg]:size-[1.7em]"><Icon name="spotify" /><span class="sr-only">Spotify</span></span>
+  {#if link}
+    <!-- the song's link to Spotify, which its rules ask for; the margin takes back the tap area's padding -->
+    <a
+      class="-m-1.5 flex flex-none rounded-full p-1.5 text-fg transition-opacity hover:opacity-70 [&_svg]:size-[1.7em]"
+      href={link}
+      target="_blank"
+      rel="noopener"
+      title={T.screen.music.open}
+      aria-label={T.screen.music.open}><Icon name="spotify" /></a>
+  {:else}
+    <span class="flex flex-none [&_svg]:size-[1.7em]"><Icon name="spotify" /><span class="sr-only">Spotify</span></span>
+  {/if}
   {#if music.phase === "off"}
     <button class="btn btn-primary" onclick={() => music.signIn()}>{T.screen.music.connect}</button>
     {#if !music.problem}<span class="min-w-0 text-secondary">{T.screen.music.connect_text}</span>{/if}
@@ -70,27 +83,36 @@
     <span class="min-w-0 text-secondary" role="status">{fill(T.screen.music.waiting, { device: DEVICE })}</span>
   {/if}
   {#if music.problem}<span class="min-w-0" role="alert">{T.screen.music.problems[music.problem]}</span>{/if}
-  <!-- invisible rather than removed, so nothing moves when they come and go -->
+  <!-- invisible rather than removed, so nothing moves when they come and go. Two quick presses here
+       (skipping twice) aren't the double click that ends the full screen. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <span
+    ondblclick={(e) => e.stopPropagation()}
     class={[
       "ml-auto flex flex-wrap items-center justify-end gap-2 transition-[opacity,visibility] duration-300 motion-reduce:transition-none",
       !controls && "invisible opacity-0",
     ]}
   >
     {#if music.phase === "on" && music.track}
-      {#if link}<a class="text-[0.85em]" href={link} target="_blank" rel="noopener">{T.screen.music.open}</a>{/if}
-      <button class="btn btn-icon" onclick={() => music.toggle()} aria-label={music.paused ? T.screen.music.play : T.screen.music.pause}>
+      <button class="btn btn-icon" onclick={() => music.toggle()} title={playLabel} aria-label={playLabel}>
         <Icon name={music.paused ? "play" : "pause"} />
       </button>
-      <button class="btn btn-icon" onclick={() => music.skip()} disabled={!music.canSkip} aria-label={T.screen.music.skip}><Icon name="skip" /></button>
+      <button class="btn btn-icon" onclick={() => music.skip()} disabled={!music.canSkip} title={T.screen.music.skip} aria-label={T.screen.music.skip}><Icon name="skip" /></button>
+      <VolumeButton volume={music.volume} shown={controls} onchange={(v) => music.setVolume(v)} />
     {/if}
     {#if music.jam}
-      <button class="btn btn-ghost btn-sm" onclick={() => music.setJam("")}>{T.screen.music.jam_hide}</button>
+      <button class="btn btn-ghost btn-icon" onclick={() => music.setJam("")} title={T.screen.music.jam_hide} aria-label={T.screen.music.jam_hide}><Icon name="qr-off" /></button>
     {:else}
-      <button class="btn btn-ghost btn-sm" aria-expanded={jamOpen} aria-controls="jam-form" onclick={() => (jamOpen = !jamOpen)}>{T.screen.music.jam_show}</button>
+      <button
+        class="btn btn-ghost btn-icon"
+        onclick={() => (jamOpen = !jamOpen)}
+        title={T.screen.music.jam_show}
+        aria-label={T.screen.music.jam_show}
+        aria-expanded={jamOpen}
+        aria-controls="jam-form"><Icon name="qr" /></button>
     {/if}
     {#if music.phase === "ready" || music.phase === "on"}
-      <button class="btn btn-ghost btn-sm" onclick={() => music.disconnect()}>{T.screen.music.disconnect}</button>
+      <button class="btn btn-ghost btn-icon" onclick={() => music.disconnect()} title={T.screen.music.disconnect} aria-label={T.screen.music.disconnect}><Icon name="logout" /></button>
     {/if}
   </span>
   {#if jamOpen && !music.jam}

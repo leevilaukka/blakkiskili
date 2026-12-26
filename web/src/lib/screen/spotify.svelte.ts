@@ -13,6 +13,7 @@ const SDK = "https://sdk.scdn.co/spotify-player.js";
 const TOKENS_KEY = "kili-spotify";
 const PENDING_KEY = "kili-spotify-pending";
 const JAM_KEY = "kili-spotify-jam";
+const VOLUME_KEY = "kili-spotify-volume";
 
 /** The parts of Spotify's SDK used here. */
 interface SdkTrack {
@@ -39,6 +40,8 @@ interface SdkPlayer {
   resume(): Promise<void>;
   pause(): Promise<void>;
   nextTrack(): Promise<void>;
+  getVolume(): Promise<number | null>;
+  setVolume(volume: number): Promise<void>;
   addListener(event: "ready" | "not_ready", f: (e: { device_id: string }) => void): void;
   addListener(event: "player_state_changed", f: (s: SdkState | null) => void): void;
   addListener(event: "autoplay_failed", f: () => void): void;
@@ -113,6 +116,8 @@ export class Music {
   paused = $state(true);
   /** Spotify lets the song be skipped now. */
   canSkip = $state(false);
+  /** 0 to 1, the same as this device's in the Spotify app. */
+  volume = $state(kept<{ volume: number }>(VOLUME_KEY, [])?.volume ?? 0.8);
   /** How far the song is, and its length (ms). */
   played = $state(0);
   duration = $state(0);
@@ -178,7 +183,7 @@ export class Music {
       return;
     }
     if (this.#closed) return;
-    const player = new Player({ name: DEVICE, getOAuthToken: (give) => void this.#token().then((t) => t && give(t)), volume: 0.8 });
+    const player = new Player({ name: DEVICE, getOAuthToken: (give) => void this.#token().then((t) => t && give(t)), volume: this.volume });
     player.addListener("ready", () => {
       this.phase = "on";
       this.problem = null;
@@ -215,6 +220,7 @@ export class Music {
   #show(s: SdkState | null) {
     const t = s?.track_window.current_track;
     clearInterval(this.#ticker);
+    if (t) this.#readVolume();
     if (!s || !t) {
       this.track = this.next = this.#place = null;
       this.paused = true;
@@ -254,6 +260,27 @@ export class Music {
     if (!player) return;
     void player.activateElement();
     void player.nextTrack().catch(() => (this.problem = "playback"));
+  }
+
+  setVolume(volume: number) {
+    this.volume = volume;
+    keep(VOLUME_KEY, { volume });
+    void this.#player?.setVolume(volume).catch(() => {});
+  }
+
+  /** It is changed in the Spotify app too, which no event tells. */
+  #readVolume() {
+    const player = this.#player;
+    const shown = this.volume;
+    void player
+      ?.getVolume()
+      .then((v) => {
+        // an answer from before the slider moved is old
+        if (typeof v !== "number" || this.#player !== player || this.volume !== shown || v === shown) return;
+        this.volume = v;
+        keep(VOLUME_KEY, { volume: v });
+      })
+      .catch(() => {});
   }
 
   /** Shows the Jam whose invite was pasted; false if it isn't one. An empty text takes the code off. */
