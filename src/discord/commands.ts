@@ -40,7 +40,7 @@ import {
 import { contactExtras, importResultText, zipImportText, termsHtml } from "../bot/context.ts";
 import { anonymityView, barcodeView, customAmountView, drankText, findDrink, juoView, logServing, productView, registerStartView, renderNode, searchResultsView, startView } from "../bot/menu.ts";
 import { groupListingText } from "../bot/grouplisting.ts";
-import type { View } from "../bot/ui.ts";
+import { tooManyExportsText, type View } from "../bot/ui.ts";
 import type { Config } from "../config.ts";
 import { KALJA033, KALJA05 } from "../lib/catalog.ts";
 import { normalizeEan } from "../lib/ean.ts";
@@ -389,7 +389,8 @@ export const DISCORD_COMMANDS: DiscordCommand[] = [
     needsUser: false,
     run: async (ctx) => {
       const { profile, services } = ctx.kili;
-      const archive = profile ? await services.accounts.exportGdprZip(profile.id) : null;
+      const archive = profile ? await services.exports.gdprZip(profile.id) : null;
+      if (archive === "too_many") return text(tooManyExportsText());
       if (!archive) return text(S.commands.data_none);
       return { ...text(S.commands.gdpr_reply), files: [{ name: "blakkiskili-tiedot.zip", data: archive, contentType: "application/zip" }] };
     },

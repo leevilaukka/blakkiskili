@@ -6,6 +6,7 @@ export default messages(
     codes: {
       unauthorized: "Istunto on päättynyt. Kirjaudu uudelleen.",
       rate_limited: "Liian monta pyyntöä, yritä hetken päästä uudelleen.",
+      too_many_exports: "Olet ladannut tietosi jo monta kertaa tunnin sisällä. Kokeile myöhemmin uudelleen.",
       invalid_amount: "Tarkista määrä ja prosentti.",
       too_much: "Alkoholin määrä on liian suuri. Tarkista numerot.",
       invalid_mix: "Tarkista drinkin nimi ja osat: määrät ja prosentit.",
@@ -109,6 +110,7 @@ export default messages(
     codes: {
       unauthorized: "Your session has ended. Sign in again.",
       rate_limited: "Too many requests, try again in a moment.",
+      too_many_exports: "You've already downloaded your data several times within an hour. Try again later.",
       invalid_amount: "Check the amount and the percentage.",
       too_much: "The amount of alcohol is too large. Check the numbers.",
       invalid_mix: "Check the drink's name and parts: amounts and percentages.",
@@ -211,6 +213,7 @@ export default messages(
     codes: {
       unauthorized: "Sessionen har gått ut. Logga in på nytt.",
       rate_limited: "För många förfrågningar, försök igen om en stund.",
+      too_many_exports: "Du har redan laddat ner dina uppgifter flera gånger inom en timme. Försök igen senare.",
       invalid_amount: "Kontrollera mängden och procenten.",
       too_much: "Mängden alkohol är för stor. Kontrollera siffrorna.",
       invalid_mix: "Kontrollera drinkens namn och delar: mängder och procent.",

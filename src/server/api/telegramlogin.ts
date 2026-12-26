@@ -9,7 +9,8 @@
 // Telegram's signature says who signed in at Telegram, not that this browser asked for it. Without
 // that, a link carrying the sender's own fresh sign-in would add the sender's Telegram to the
 // account of whoever opened it. So, as with the OAuth logins, a visit starts here: its state goes to
-// Telegram and back in the return address, and its key in an HttpOnly cookie. Both must match, once.
+// Telegram and back in the return address, and its key in an HttpOnly cookie. Both must match, once,
+// and so must the result itself: each of Telegram's is good for one sign-in (usedlogins.ts).
 
 import { randomBytes } from "node:crypto";
 import { fail, json } from "../http.ts";
@@ -44,5 +45,7 @@ export async function finishTelegram(
     return fail(401, "invalid_state");
   }
   const check = verifyTelegramLogin(data.user, opts.botToken, now());
-  return check.ok ? check : fail(check.reason === "expired" ? 401 : 400, check.reason);
+  if (!check.ok) return fail(check.reason === "expired" ? 401 : 400, check.reason);
+  // A copy of someone's result, brought to a visit of one's own.
+  return auth.used.use(check.signature, check.validUntil) ? check : fail(401, "expired");
 }

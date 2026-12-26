@@ -3,8 +3,8 @@
 // https://core.telegram.org/widgets/login#checking-authorization
 //
 // The widget signs the user's fields with HMAC-SHA256 under SHA256(bot token). We recompute the
-// signature, compare in constant time, and reject old logins so a captured payload can't be
-// replayed later.
+// signature, compare in constant time, and reject old logins; the routes also take each one only
+// once (usedlogins.ts), so a captured payload can't be replayed.
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
@@ -12,7 +12,8 @@ export const LOGIN_MAX_AGE_S = 5 * 60;
 const FIELDS = ["id", "first_name", "last_name", "username", "photo_url", "auth_date"] as const;
 
 /** `names` as telegramNames; left out when Telegram gave none. */
-export type LoginCheck = { ok: true; telegramId: number; names?: { name: string; fullName: string } } | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
+/** `signature` and `validUntil` (epoch ms) are for UsedLogins: the check itself passes as often as asked. */
+export type LoginCheck = { ok: true; telegramId: number; signature: string; validUntil: number; names?: { name: string; fullName: string } } | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
 
 export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: number): LoginCheck {
   if (typeof data !== "object" || data === null) return { ok: false, reason: "malformed" };
@@ -39,7 +40,7 @@ export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: numb
   const age = nowMs / 1000 - authDate;
   if (age > LOGIN_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
   const names = telegramNames(d); // signed too: FIELDS
-  return { ok: true, telegramId: id, ...(names && { names }) };
+  return { ok: true, telegramId: id, signature: hash, validUntil: (authDate + LOGIN_MAX_AGE_S) * 1000 + 1, ...(names && { names }) };
 }
 
 // The bot's Mini App: Telegram opens the site with signed launch data (`initData`, the
@@ -53,13 +54,14 @@ export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: numb
 //
 // Signing in uses only `user.id`. The names (as the bot takes them from a message: the @username,
 // else the full name) are for creating an account in the Mini App. Each launch signs in afresh, so the age limit only has to cover loading
-// the page; an hour also allows for a slow network, and nothing is replayable after that.
+// the page; an hour also allows for a slow network. Within it, only the webview that used a launch
+// first may send it again (api/auth.ts).
 
 export const MINI_APP_MAX_AGE_S = 60 * 60;
 const INIT_DATA_MAX_LENGTH = 4096;
 
 export type MiniAppCheck =
-  | { ok: true; telegramId: number; names: { name: string; fullName: string }; /** When Telegram launched the app (epoch ms). */ authAt: number }
+  | { ok: true; telegramId: number; names: { name: string; fullName: string }; /** When Telegram launched the app (epoch ms). */ authAt: number; /** As in LoginCheck. */ signature: string; validUntil: number }
   | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
 
 const NAME_MAX = 128;
@@ -99,7 +101,7 @@ export function verifyMiniAppInitData(initData: unknown, botToken: string, nowMs
   const age = nowMs / 1000 - authDate;
   if (age > MINI_APP_MAX_AGE_S || age < -60) return { ok: false, reason: "expired" };
   const names = telegramNames(u) ?? { name: String(id), fullName: "" };
-  return { ok: true, telegramId: id, names, authAt: authDate * 1000 };
+  return { ok: true, telegramId: id, names, authAt: authDate * 1000, signature: hash, validUntil: (authDate + MINI_APP_MAX_AGE_S) * 1000 + 1 };
 }
 
 /** A Telegram user's names as displayName() and fullName() in src/bot/context.ts take them: the @username, else the full name. */

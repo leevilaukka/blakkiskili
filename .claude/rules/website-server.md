@@ -16,6 +16,7 @@ paths:
 - A route is `"/api/x/:id": { GET: user((c) => …) }`: handlers are wrapped in the guards they need (`api/guards.ts`: `user`, `admin`, `signedIn`, `screen`, rate limits; area-specific ones like `member` live in their module).
 - Bun's `:params` match any segment and arrive decoded, so check them with `c.param(name, regex)`.
 - The API takes the account from the session, never from the request; mutating requests need the `Origin` and `X-Kili` headers. The `user` guard also calls `accounts.touch`: using the site keeps an account from being deleted as inactive (written at most hourly).
+- Rate limits count `c.ip`, which is `addressKey` of the client's address (`src/lib/addresskey.ts`): an IPv6 client is its /64 network. Never limit by the raw header.
 - `Bun.serve`'s body limit is 10 MiB for imports; everything else is held to 4 KiB by `readJsonBody`. Read a body only through it or `readBytes`/`readText` (`src/lib/readbody.ts`), which stop at the limit: a `Content-Length` can be missing, so checking the header alone is not a limit.
 - Tests call the API through `serveTestApp` in `test/helpers.ts` (a real server on port 0).
 - API types shared with the client are in `shared/api.ts`; keep it dependency-free.

@@ -6,6 +6,7 @@ import type { RawFile } from "@discordjs/rest";
 import type { MenuCtx } from "../bot/context.ts";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
+import { tooManyExportsText } from "../bot/ui.ts";
 import { S } from "../strings.ts";
 import { D } from "../strings.ts";
 import { currentLocale } from "../i18n.ts";
@@ -63,7 +64,8 @@ export async function legacyExport(ctx: DiscordCtx): Promise<{ html: string; fil
   if (!profile) return { html: D.user404, files: [] };
   const telegramId = telegramIdOf(services, profile.id);
   if (telegramId === null) return { html: D.data_no_telegram, files: [] };
-  const archive = await services.accounts.exportCsvZip(profile.id, telegramId);
+  const archive = await services.exports.csvZip(profile.id, telegramId);
+  if (archive === "too_many") return { html: tooManyExportsText(), files: [] };
   if (!archive) return { html: S.commands.data_none, files: [] };
   return {
     html: S.commands.data_reply,

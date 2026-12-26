@@ -44,6 +44,8 @@ export function cookieJar(secure: boolean, now: () => number) {
     telegram: secure ? "__Host-kili-telegram" : "kili-telegram",
     passkey: secure ? "__Host-kili-passkey" : "kili-passkey",
     signup: secure ? "__Host-kili-signup" : "kili-signup",
+    /** Tells the webview that used a Mini App launch from one with a copy of it (api/auth.ts). */
+    launch: secure ? "__Host-kili-launch" : "kili-launch",
     /** A Set-Cookie value that lasts until `expiresAt`. */
     set: (name: string, value: string, expiresAt: number) => `${name}=${value}${attributes(Math.max(0, Math.floor((expiresAt - now()) / 1000)))}`,
     clear: (name: string) => `${name}=${attributes(0)}`,

@@ -8,7 +8,7 @@ import { S } from "../strings.ts";
 import { btn, type View } from "./ui.ts";
 
 /** "15.12.2026 18:00 asti", or "toistaiseksi". */
-export const restrictionWhen = (r: Restriction) => (r.until === null ? S.restricted.forever : fmt(S.restricted.until, { date: dateTime(r.until) }));
+export const restrictionWhen = (r: Pick<Restriction, "until">) => (r.until === null ? S.restricted.forever : fmt(S.restricted.until, { date: dateTime(r.until) }));
 
 /** What the restriction stops, and until when (Telegram HTML). */
 export const restrictionText = (r: Restriction) => fmt(S.restricted[r.scope], { when: restrictionWhen(r) });

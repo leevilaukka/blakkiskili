@@ -99,6 +99,7 @@ describe("signing up", () => {
     expect(((await (await w.call("GET", "/api/me")).json()) as { name: string }).name).toBe("kalle");
     const profile = w.services.accounts.byIdentity(w.services.identities.key({ platform: "telegram", platformUserId: 999 }))!;
     expect(profile).toMatchObject({ name: "kalle", fullName: "Kalle K", nameFollows: "telegram" });
+    w.clock.now += 1000; // Telegram signs each sign-in anew
     expect((await login()).status).toBe(200); // the same login signs in from now on
     expect(w.sources()[0]).toMatchObject({ accounts: { last30: 1, total: 1 }, methods: [{ method: "telegram", last30: 1, total: 1 }] });
   });

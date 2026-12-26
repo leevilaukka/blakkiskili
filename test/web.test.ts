@@ -100,7 +100,7 @@ describe("Telegram login widget", () => {
   const fields = (over: Record<string, string | number> = {}) => ({ id: 1, first_name: "Alice", username: "alice", auth_date: now / 1000 - 10, ...over });
 
   test("accepts a correctly signed login", () => {
-    expect(verifyTelegramLogin(signed(fields()), BOT_TOKEN, now)).toEqual({ ok: true, telegramId: 1, names: { name: "alice", fullName: "Alice" } });
+    expect(verifyTelegramLogin(signed(fields()), BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 1, names: { name: "alice", fullName: "Alice" } });
   });
 
   test("rejects a changed field, a wrong bot token and a missing hash", () => {
@@ -399,14 +399,15 @@ describe("API: sign-in", () => {
     // Opened again in the same webview: the same login's session stays, nothing new is made.
     const again = await call("POST", "/api/auth/telegram/miniapp", { cookie: cookie.split(";")[0], body: { initData: initData({ user: miniAppUser(1), auth_date: now }) } });
     expect(again.status).toBe(200);
-    expect(again.headers.get("set-cookie")).toBeNull();
+    expect(again.headers.getSetCookie().filter((c) => c.startsWith("__Host-kili="))).toEqual([]);
     expect(services.webSessions.count(alice.id)).toBe(1);
 
     // Telegram signed the launch then, so it confirms the session as of then: an old launch replayed doesn't.
     const verifiedAt = () => services.webSessions.authenticate(cookie.split(";")[0]!.split("=")[1]!)!.verifiedAt;
     clock.now += 20 * MINUTE_MS;
-    const relaunch = (auth_date: number) => call("POST", "/api/auth/telegram/miniapp", { cookie: cookie.split(";")[0], body: { initData: initData({ user: miniAppUser(1), auth_date }) } });
-    await relaunch(now);
+    const webview = again.headers.getSetCookie().find((c) => c.startsWith("__Host-kili-launch="))!.split(";")[0]!;
+    const relaunch = (auth_date: number) => call("POST", "/api/auth/telegram/miniapp", { cookie: `${webview}; ${cookie.split(";")[0]}`, body: { initData: initData({ user: miniAppUser(1), auth_date }) } });
+    expect((await relaunch(now)).status).toBe(200);
     expect(verifiedAt()).toBe(now * 1000);
     expect((await call("GET", "/api/account/gdpr-export", { cookie: cookie.split(";")[0] })).status).toBe(403);
     await relaunch(now + 20 * 60);
@@ -416,7 +417,7 @@ describe("API: sign-in", () => {
 
     // Signed in as Bob in that webview, Alice's launch signs Bob out and Alice in.
     const bobs = telegramCookie(bob.id, 2);
-    const switched = await call("POST", "/api/auth/telegram/miniapp", { cookie: bobs, body: { initData: initData({ user: miniAppUser(1), auth_date: now }) } });
+    const switched = await call("POST", "/api/auth/telegram/miniapp", { cookie: bobs, body: { initData: initData({ user: miniAppUser(1), auth_date: now, query_id: "AAF" }) } });
     expect(switched.status).toBe(200);
     expect(switched.headers.get("set-cookie")).toMatch(/^__Host-kili=/);
     expect(services.webSessions.authenticate(bobs.split("=")[1]!)).toBeNull();
@@ -445,10 +446,57 @@ describe("API: sign-in", () => {
     const accountId = services.identities.accountOf(services.identities.key(tg(555)))!;
     expect(services.accounts.get(accountId)).toMatchObject({ name: "mattim", fullName: "Matti M", weight: 80 });
     expect(services.identities.contacts(accountId)).toEqual([{ platform: "telegram", address: "555" }]);
-    // The next launch signs straight in.
+    // The page loaded again after that (the same launch), and the next launch, are signed straight in.
+    const webview = launch.headers.getSetCookie().find((c) => c.startsWith("__Host-kili-launch="))!.split(";")[0]!;
     const cookie = res.headers.getSetCookie().find((c) => c.startsWith("__Host-kili="))!.split(";")[0]!;
-    const again = await call("POST", "/api/auth/telegram/miniapp", { cookie, body: { initData: initData({ user, auth_date: now }) } });
-    expect(again.status).toBe(200);
+    for (const [cookies, query_id] of [[`${webview}; ${cookie}`, undefined], [cookie, "next"]] as const) {
+      const again = await call("POST", "/api/auth/telegram/miniapp", { cookie: cookies, body: { initData: initData({ user, auth_date: now, ...(query_id && { query_id }) }) } });
+      expect(again.status).toBe(200);
+    }
+  });
+
+  test("a Mini App launch works again only in the webview that used it", async () => {
+    const { call, clock, services, alice } = world();
+    const now = Math.floor(clock.now / 1000);
+    const data = initData({ user: miniAppUser(1), auth_date: now });
+    const post = (cookie?: string) => call("POST", "/api/auth/telegram/miniapp", { cookie, body: { initData: data } });
+    const cookieIn = (res: Response, name: string) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))!.split(";")[0]!;
+    const first = await post();
+    expect(first.status).toBe(200);
+    const webview = cookieIn(first, "__Host-kili-launch");
+    expect(first.headers.getSetCookie().find((c) => c.startsWith(webview))).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=3600; Secure$/);
+
+    // A copy of it elsewhere, with nothing, with a made-up cookie or signed in as someone else.
+    for (const cookie of [undefined, `__Host-kili-launch=${"x".repeat(43)}`, cookieIn(first, "__Host-kili")]) {
+      const copy = await post(cookie);
+      expect(copy.status).toBe(401);
+      expect(await copy.json()).toEqual({ error: "expired" });
+      expect(copy.headers.getSetCookie()).toEqual([]);
+    }
+    expect(services.webSessions.count(alice.id)).toBe(1);
+
+    // The same webview, its session kept, lost or ended.
+    expect((await post(`${webview}; ${cookieIn(first, "__Host-kili")}`)).status).toBe(200);
+    expect(services.webSessions.count(alice.id)).toBe(1);
+    expect((await post(webview)).status).toBe(200);
+
+    // Another launch there keeps the webview's key, so either page can be loaded again.
+    const later = await call("POST", "/api/auth/telegram/miniapp", { cookie: webview, body: { initData: initData({ user: miniAppUser(1), auth_date: now, query_id: "B" }) } });
+    expect(cookieIn(later, "__Host-kili-launch")).toBe(webview);
+    expect((await post(webview)).status).toBe(200);
+  });
+
+  test("Telegram's login page's result signs in once, whoever started the visit", async () => {
+    const { telegramLogin, clock, services, alice } = world();
+    const user = signed({ id: 1, first_name: "Alice", auth_date: Math.floor(clock.now / 1000) });
+    expect((await telegramLogin(user)).status).toBe(200);
+    const copy = await telegramLogin(user); // on a visit of the thief's own
+    expect(copy.status).toBe(401);
+    expect(await copy.json()).toEqual({ error: "expired" });
+    expect(services.webSessions.count(alice.id)).toBe(1);
+    // Signing in again gives a new one.
+    clock.now += 1000;
+    expect((await telegramLogin(signed({ id: 1, first_name: "Alice", auth_date: Math.floor(clock.now / 1000) }))).status).toBe(200);
   });
 
   test("Mini App launch data: unregistered, forged, other bot's, expired and malformed", async () => {

@@ -4,10 +4,13 @@ paths:
   - "src/bot/restricted.ts"
   - "src/bot/ratelimit.ts"
   - "src/server/api/admin.ts"
+  - "src/services/adminactions.ts"
+  - "src/bot/adminnotice.ts"
   - "src/server/api/guards.ts"
   - "web/src/lib/components/layout/Suspended.svelte"
   - "web/src/routes/admin/**"
   - "test/restrictions.test.ts"
+  - "test/alerts.test.ts"
 ---
 
 # Restrictions and suspensions
@@ -19,4 +22,5 @@ paths:
 - Keep those exits open: a suspended person must always be able to get and delete their data.
 - Scopes `products` and `reports` are enforced in `CustomProducts.save`/`report` (and checked at the start of the bot's flows).
 - No reason is stored; ended rows are pruned; the privacy text says so.
+- **Every use of an admin's rights is told to all admins** (`services.adminActions.record` → `src/bot/adminnotice.ts`): who and what, never whose account. Record a new admin action the same way; `CustomProducts` does it itself for someone else's product, from the bots too. Lookups are told found or not, and limited (`limits.adminFind`).
 - Repeat floods get an automatic, in-memory cooldown in the bots' `RateLimiter` (`BOT_ESCALATION`).

@@ -1,6 +1,8 @@
 import { InputFile } from "grammy";
 import type { InlineKeyboardButton } from "grammy/types";
 import type { BotContext } from "./context.ts";
+import { fmt } from "../lib/format.ts";
+import { EXPORTS_PER_HOUR } from "../services/exports.ts";
 import { S } from "../strings.ts";
 
 export interface View {
@@ -56,10 +58,17 @@ export async function editView(ctx: BotContext, view: View) {
   }
 }
 
+/** The answer to someone who has downloaded their data several times within the hour. */
+export const tooManyExportsText = () => fmt(S.commands.data_too_many, { max: EXPORTS_PER_HOUR });
+
 /** /data: sends the user's data as CSV files in a zip (private chat only). */
 export async function sendExport(ctx: BotContext, telegramUserId: number): Promise<boolean> {
   const { profile, services } = ctx.kili;
-  const archive = profile ? await services.accounts.exportCsvZip(profile.id, telegramUserId) : null;
+  const archive = profile ? await services.exports.csvZip(profile.id, telegramUserId) : null;
+  if (archive === "too_many") {
+    await sendHtml(ctx, tooManyExportsText());
+    return false;
+  }
   if (!archive) {
     await sendHtml(ctx, S.commands.data_none);
     return false;
@@ -72,7 +81,11 @@ export async function sendExport(ctx: BotContext, telegramUserId: number): Promi
 /** /tiedot: sends a complete personal-data export independent of the legacy /data format. */
 export async function sendGdprExport(ctx: BotContext): Promise<boolean> {
   const { profile, services } = ctx.kili;
-  const archive = profile ? await services.accounts.exportGdprZip(profile.id) : null;
+  const archive = profile ? await services.exports.gdprZip(profile.id) : null;
+  if (archive === "too_many") {
+    await sendHtml(ctx, tooManyExportsText());
+    return false;
+  }
   if (!archive) {
     await sendHtml(ctx, S.commands.data_none);
     return false;

@@ -15,6 +15,8 @@ import type { OidcClient, OidcPlatform } from "../oidc.ts";
 import type { DiscordClient } from "../discord.ts";
 import type { GitHubClient } from "../github.ts";
 import type { RateLimiter } from "../../bot/ratelimit.ts";
+import { addressKey } from "../../lib/addresskey.ts";
+import type { UsedLogins } from "../usedlogins.ts";
 import type { InlineQueryResult } from "grammy/types";
 import type { Profile } from "../../services/accounts.ts";
 import type { Services } from "../../services/index.ts";
@@ -185,6 +187,8 @@ export interface Api {
     /** Passkeys' relying party id: the site's host name. */
     rpId: string;
     flows: { oauth: FlowStore<OAuthFlow>; telegram: FlowStore<TelegramFlow>; passkey: FlowStore<PasskeyFlow>; signup: FlowStore<SignupTicket> };
+    /** Telegram's signed sign-ins already used. */
+    used: UsedLogins;
   };
   /** Signed in to an account that still has a linked Telegram login in ADMIN_IDS. */
   isAdmin: (s: WebSession) => boolean;
@@ -209,6 +213,12 @@ export interface Api {
     clientError: RateLimiter;
     /** Charts drawn as pictures to share (resvg takes a moment of CPU each), per account. */
     chartImage: RateLimiter;
+    /** Adding and removing logins, per account: the owner gets a message of each. */
+    loginChange: RateLimiter;
+    /** Imported files (up to 10 MiB each to read through), per account. */
+    dataImport: RateLimiter;
+    /** Looking accounts up on /admin, per admin. */
+    adminFind: RateLimiter;
   };
 }
 
@@ -225,7 +235,7 @@ function need<T>(value: T | undefined, what: string): T {
 /** One request. */
 export class Ctx {
   readonly url: URL;
-  /** The client's address. The port is reached only through the Cloudflare Tunnel (see server.ts), so its header is trusted. */
+  /** The client's address, as the limits count it (addressKey). The port is reached only through the Cloudflare Tunnel (see server.ts), so its header is trusted. */
   readonly ip: string;
   /** The raw session cookie, for signing out. Set by signedIn. */
   sessionToken: string | null = null;
@@ -241,7 +251,7 @@ export class Ctx {
     readonly server: Server<unknown>,
   ) {
     this.url = new URL(req.url);
-    this.ip = req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "unknown";
+    this.ip = addressKey(req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "unknown");
   }
 
   /** Set by the signedIn guard; throws if the route doesn't have it (a bug, so a 500). */

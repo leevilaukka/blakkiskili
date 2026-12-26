@@ -41,8 +41,8 @@ const toAdminProduct = (services: Services, names: Map<string, string>, c: Custo
 
 const ean = (c: Ctx) => c.param("ean", /^\d{8,14}$/);
 
-export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api): Routes {
-  const { customProducts, restrictions } = services;
+export function adminRoutes({ services, live, now, opts, limits, isAdminAccount }: Api): Routes {
+  const { customProducts, restrictions, adminActions } = services;
 
   /** The account behind a handle: any account, so every id is tried (admins only, and rarely). */
   const accountByRef = (ref: string | null): string | null => {
@@ -96,6 +96,7 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         if (!adder) return fail(404, "not_found");
         // Newly verified: they hear it from the bot, so they know they can add more.
         const changed = customProducts.setTrusted(adder.accountId, trusted);
+        if (changed) adminActions.record(c.user.id, { kind: trusted ? "verify" : "unverify" });
         // In the person's language (the website itself is Finnish).
         const message = withLocale(services.accounts.localeOf(adder.accountId), () => S.custom.verified_user);
         const notified = changed && trusted ? ((await opts.messageAccount?.(adder.accountId, message)) ?? false) : false;
@@ -103,16 +104,19 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
       }),
     },
 
-    // An account by one of its logins: a Telegram user id, or discord:<user id>.
+    // An account by one of its logins: a Telegram user id, or discord:<user id>. The admins hear of
+    // it, found or not (either answer tells something), and there are only so many an hour.
     "/api/admin/accounts/find": {
       POST: admin(async (c) => {
         const login = (await c.body())?.login;
         const m = typeof login === "string" ? /^(?:(telegram|discord):)?(\d{1,20})$/.exec(login.trim().toLowerCase()) : null;
         if (!m) return fail(422, "invalid_login");
+        if (limits.adminFind.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
         const platform = m[1] === "discord" ? "discord" : "telegram";
         const key = services.identities.key({ platform, platformUserId: platform === "telegram" ? Number(m[2]) : m[2]! });
         const account = services.accounts.byIdentity(key);
         const found = account ? toAdminAccount(account.id) : null;
+        adminActions.record(c.user.id, { kind: "find", found: found !== null });
         return found ? json(found) : fail(404, "not_found");
       }),
     },
@@ -134,6 +138,7 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         restrictions.set(id, scope, until);
         if (scope === "all") live.endOwner(id); // its open pages find out at once
         console.log(`Admin restricted an account: ${scope}, ${hours === null ? "until lifted" : `${hours} h`}`);
+        adminActions.record(c.user.id, { kind: "restrict", scope, until });
         const message = withLocale(services.accounts.localeOf(id), () => restrictionText({ scope, until, createdAt: now() }));
         const notified = (await opts.messageAccount?.(id, message)) ?? false;
         return json({ ok: true, notified, account: toAdminAccount(id) });
@@ -147,6 +152,7 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
         if (!id || !isRestrictionScope(scope)) return fail(404, "not_found");
         if (!restrictions.lift(id, scope)) return fail(404, "not_found");
         console.log(`Admin lifted an account's restriction: ${scope}`);
+        adminActions.record(c.user.id, { kind: "lift", scope });
         return json({ ok: true, account: toAdminAccount(id) });
       }),
     },
@@ -155,7 +161,11 @@ export function adminRoutes({ services, live, now, opts, isAdminAccount }: Api):
     "/api/admin/products/:ean/reports": {
       DELETE: admin((c) => {
         const code = ean(c);
-        return code ? json({ ok: true, cleared: customProducts.clearReports(code) }) : fail(404, "not_found");
+        if (!code) return fail(404, "not_found");
+        const product = customProducts.get(code);
+        const cleared = customProducts.clearReports(code);
+        if (product && cleared > 0) adminActions.record(c.user.id, { kind: "reports_cleared", name: product.name, ean: product.ean });
+        return json({ ok: true, cleared });
       }),
     },
   };

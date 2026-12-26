@@ -10,7 +10,7 @@ import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Handler, Routes } from "./context.ts";
 import { asDownloadLink } from "./downloads.ts";
-import { confirmed, user, whileSuspended } from "./guards.ts";
+import { confirmed, limitByAccount, user, whileSuspended } from "./guards.ts";
 import { confirmRequest } from "../schemas.ts";
 
 /** Telegram's import limit in the bot; the same here. */
@@ -54,7 +54,8 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
   };
 
   const gdprExport: Handler = async (c) => {
-    const archive = await services.accounts.exportGdprZip(c.user.id);
+    const archive = await services.exports.gdprZip(c.user.id);
+    if (archive === "too_many") return fail(429, "too_many_exports");
     if (!archive) return fail(409, "no_account");
     const day = new Date(now()).toISOString().slice(0, 10);
     return new Response(archive, {
@@ -68,7 +69,8 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
 
   const csvExport: Handler = async (c) => {
     const id = telegramId(c.user.id);
-    const archive = id === null ? null : await services.accounts.exportCsvZip(c.user.id, id);
+    const archive = id === null ? null : await services.exports.csvZip(c.user.id, id);
+    if (archive === "too_many") return fail(429, "too_many_exports");
     if (!archive) return fail(409, "no_telegram");
     return new Response(archive.data, {
       headers: {
@@ -94,7 +96,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
 
     // One CSV file per request (user.csv, drinks.csv or groups.csv), as the raw text.
     "/api/account/import": {
-      POST: user(async (c) => {
+      POST: user(limitByAccount("dataImport")(async (c) => {
         const text = await readText(c.req, MAX_IMPORT_BYTES);
         if (text === null) return fail(413, "too_big");
         const id = telegramId(c.user.id);
@@ -102,13 +104,13 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         const result = services.importer.import(text, id, c.user.name);
         // Importing user.csv may change the name or body data; the open pages follow.
         return json({ ok: result.ok, message: importResultText(result) } satisfies ImportOutcome);
-      }),
+      })),
     },
 
     // The CSV export's zip (or any zip of those files), as the raw bytes. Its declared sizes are
     // checked before it is unpacked (importer.ts, IMPORT_ZIP_LIMITS).
     "/api/account/import-zip": {
-      POST: user(async (c) => {
+      POST: user(limitByAccount("dataImport")(async (c) => {
         const bytes = await readBytes(c.req, MAX_IMPORT_BYTES);
         if (!bytes) return fail(413, "too_big");
         const id = telegramId(c.user.id);
@@ -117,7 +119,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         if (!result.ok) return json({ ok: false, message: S.import[result.reason], files: [] } satisfies ImportZipOutcome);
         const files = result.files.map((f) => ({ name: f.name, ok: f.result.ok, message: importResultText(f.result) }));
         return json({ ok: files.every((f) => f.ok), files } satisfies ImportZipOutcome);
-      }),
+      })),
     },
 
     // A local account (the website without an account, data in the browser) moving online: its

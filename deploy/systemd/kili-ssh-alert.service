@@ -1,0 +1,21 @@
+# Tells the admins of SSH logins (deploy/sshalert.sh). Install: RUNBOOK §5.
+[Unit]
+Description=Bläkkiskili: tell the admins of SSH logins
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=kili
+# Reading the journal of sshd and tailscaled.
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/home/kili/blakkiskili
+ExecStart=/home/kili/blakkiskili/deploy/sshalert.sh
+Restart=always
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

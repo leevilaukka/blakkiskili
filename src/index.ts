@@ -13,6 +13,7 @@ import { runAnnouncementJob } from "./bot/announcements.ts";
 import { runGroupYearPosts } from "./bot/groupyearpost.ts";
 import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
+import { AdminNotices } from "./bot/adminnotice.ts";
 import { tellLoginChange } from "./bot/loginnotice.ts";
 import { writeSnapshot } from "./ops/backup.ts";
 import { startJobs, type Job } from "./ops/scheduler.ts";
@@ -232,6 +233,14 @@ const stopJobs = startJobs(jobs, (job, err) => {
 // Owners hear of every login added to or removed from their account, on the site and in the bots.
 services.identities.onLoginChange = (change) => void tellLoginChange({ api: bot.api, services, push: webPush, discord: discordApi }, change);
 
+// Admins hear of what any of them does with their rights, on the site and in the bots.
+const adminNotices = new AdminNotices(services, toAdmins);
+services.adminActions.on = (adminId, action) => adminNotices.tell(adminId, action);
+
+// Many people downloading all their data at once is rare, and may be someone else doing it for them.
+services.exports.onMany = (accounts) =>
+  void alert("data downloads", `${accounts} accounts have downloaded all their data within an hour. If nothing explains it (an announcement?), see RUNBOOK §6.`);
+
 // The website must never take the bot down: if it can't start, say so and carry on without it.
 let web: ReturnType<typeof startWebServer> | undefined;
 if (config.web.enabled) {
@@ -305,6 +314,7 @@ let runner: RunnerHandle | undefined;
 const shutdown = async () => {
   stopJobs();
   await web?.shutdown();
+  await Promise.race([adminNotices.flush(), Bun.sleep(3000)]);
   // Lets updates that are being handled finish before the database closes
   await (runner?.isRunning() ? runner.stop() : bot.stop()).catch(() => {});
   db.close();

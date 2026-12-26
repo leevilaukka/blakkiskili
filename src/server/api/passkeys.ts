@@ -26,7 +26,7 @@ import type { NewProfile } from "../../services/accounts.ts";
 import { Passkeys, PASSKEYS_PER_ACCOUNT, type Passkey } from "../../services/passkeys.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, PasskeyFlow, Routes } from "./context.ts";
-import { adminPasskey, confirmed, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import { adminPasskey, confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
 
 const RP_NAME = "Bläkkiskili";
 
@@ -166,7 +166,7 @@ export function passkeyRoutes(api: Api): Routes {
     },
 
     "/api/auth/passkey/add/options": {
-      POST: user(confirmed(async (c) => {
+      POST: user(confirmed(limitByAccount("loginChange")(async (c) => {
         const existing = services.passkeys.list(c.user.id);
         if (existing.length >= PASSKEYS_PER_ACCOUNT) return fail(409, "too_many_passkeys");
         const options = await generateRegistrationOptions({
@@ -181,7 +181,7 @@ export function passkeyRoutes(api: Api): Routes {
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
         });
         return withChallenge(api, options, { kind: "add", challenge: options.challenge, accountId: c.user.id });
-      })),
+      }))),
     },
 
     "/api/auth/passkey/add": {
@@ -200,7 +200,7 @@ export function passkeyRoutes(api: Api): Routes {
     },
 
     "/api/auth/passkeys/:id": {
-      DELETE: user(confirmed((c) => {
+      DELETE: user(confirmed(limitByAccount("loginChange")((c) => {
         const id = c.param("id", /^[A-Za-z0-9_-]{1,1024}$/);
         if (!id) return fail(404, "not_found");
         const passkey = services.passkeys.get(id);
@@ -219,7 +219,7 @@ export function passkeyRoutes(api: Api): Routes {
         if (r === "not_found") return fail(404, "not_found");
         services.webSessions.revokePasskey(id);
         return json({ ok: true });
-      })),
+      }))),
     },
   };
 }

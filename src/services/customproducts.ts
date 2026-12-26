@@ -5,6 +5,7 @@
 
 import { normalizeEan } from "../lib/ean.ts";
 import { customCatalogDrink, isCustomKind, type CatalogDrink, type CustomKind, type CustomProductData } from "../lib/servings.ts";
+import type { AdminActions } from "./adminactions.ts";
 import type { Deps } from "./index.ts";
 import type { Barcodes } from "./barcodes.ts";
 import type { Products } from "./products.ts";
@@ -125,6 +126,8 @@ export class CustomProducts {
   constructor(
     private readonly deps: Deps,
     private readonly restrictions: Restrictions,
+    /** An admin changing someone else's product, wherever they do it. */
+    private readonly adminActions: AdminActions,
   ) {}
 
   /**
@@ -185,6 +188,7 @@ export class CustomProducts {
         .query("UPDATE custom_products SET kind = ?, name = ?, size_l = ?, abv = ?, kcal100 = ?, updated_at = ? WHERE ean = ?")
         .run(clean.kind, name, clean.sizeL, clean.abv, clean.kcal100, now, ean);
       this.drinksCache = null;
+      if (existing.addedBy !== accountId) this.adminActions.record(accountId, { kind: "product_edit", name, ean });
       return { ok: true, created: false, product: this.get(ean)! };
     }
     if (!isAdmin && !this.isTrusted(accountId)) {
@@ -208,6 +212,7 @@ export class CustomProducts {
     if (!p || !this.canEdit(p, accountId, isAdmin)) return false;
     const deleted = this.deps.db.query("DELETE FROM custom_products WHERE ean = ?").run(p.ean).changes > 0;
     if (deleted) this.drinksCache = null;
+    if (deleted && p.addedBy !== accountId) this.adminActions.record(accountId, { kind: "product_delete", name: p.name, ean: p.ean });
     return deleted;
   }
 

@@ -30,7 +30,7 @@ import { fail, json } from "../http.ts";
 import { signupSourceRequest } from "../schemas.ts";
 import type { Api, Ctx, FlowPurpose, Handler, OAuthPlatform, Routes } from "./context.ts";
 import { ownerOf } from "./confirm.ts";
-import { confirmed, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
+import { confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
 import { finishPasskeySignup } from "./passkeys.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
@@ -64,6 +64,7 @@ export function loginRoutes(api: Api): Routes {
   const { services, cookies, auth, now, opts } = api;
   const { flows } = auth;
   const signInLimit = limitByIp("signIn");
+  const changeLimit = limitByAccount("loginChange");
   const usable = (p: Platform) => (auth.providers as readonly string[]).includes(p);
 
   const sessionCookie = (accountId: string, identityId: string, passkeyId?: string) => {
@@ -134,7 +135,7 @@ export function loginRoutes(api: Api): Routes {
   const oauthRoutes: Routes = {};
   for (const platform of Object.keys(auth.oauth) as OAuthPlatform[]) {
     oauthRoutes[`/api/auth/${platform}/start`] = { POST: signInLimit(start(platform, "login")) };
-    oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(confirmed(start(platform, "link"))) };
+    oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(confirmed(changeLimit(start(platform, "link")))) };
     oauthRoutes[`/api/auth/${platform}/confirm`] = { POST: user(whileSuspended(start(platform, "confirm"))) };
     oauthRoutes[`/api/auth/${platform}/callback`] = { GET: signInLimit(callback(platform)) };
   }
@@ -211,7 +212,7 @@ export function loginRoutes(api: Api): Routes {
     // mid-click; sign in another way first), never the last one, and never so that only logins
     // the site can't currently sign in with are left.
     "/api/auth/logins/:platform": {
-      DELETE: user(confirmed((c) => {
+      DELETE: user(confirmed(changeLimit((c) => {
         const platform = c.param("platform", /^[a-z]{1,16}$/);
         if (!platform || !isPlatform(platform)) return fail(404, "not_found");
         const all = services.identities.list(c.user.id);
@@ -222,13 +223,13 @@ export function loginRoutes(api: Api): Routes {
         const r = services.identities.unlink(c.user.id, platform);
         if (r === "last") return fail(409, "last_login");
         return json(loginsView(c));
-      })),
+      }))),
     },
 
     // Adds Telegram to an account made on the website. The browser went to Telegram's login page
     // and came back to /settings?state=…#tgAuthResult=…, like signing in (see telegramlogin.ts).
     "/api/auth/telegram/link/start": {
-      POST: user(confirmed((c) => startTelegram(api, "link", ownerOf(c)))),
+      POST: user(confirmed(changeLimit((c) => startTelegram(api, "link", ownerOf(c))))),
     },
 
     "/api/auth/telegram/link": {

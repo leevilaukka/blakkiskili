@@ -147,6 +147,15 @@ Delete `restore/` when done. It contains the whole database.
   ```
 
   Repeat the `cp` and `daemon-reload` when `deploy/systemd/` changes. Last runs: `journalctl -u kili-deploy -n 50`; next run: `systemctl list-timers kili-deploy`. Pause with `sudo systemctl stop kili-deploy.timer` (`start` to resume; it stays on across reboots unless `disable`d). The GHCR package must be public or `kili` logged in (`docker login ghcr.io`), as for `deploy.sh`.
+- **SSH login alerts:** `kili-ssh-alert` (`deploy/sshalert.sh`) sends the Telegram admins a message of every SSH login, through sshd or Tailscale, with the user, the address and the key or the Tailscale login. The same one is told of once in ten minutes. It reads `BOT_TOKEN` and `ADMIN_IDS` from `.env`. Install, once, from `~/blakkiskili`:
+
+  ```sh
+  deploy/sshalert.sh --test   # the admins get a message
+  sudo cp deploy/systemd/kili-ssh-alert.service /etc/systemd/system/
+  sudo systemctl daemon-reload && sudo systemctl enable --now kili-ssh-alert
+  ```
+
+  Then sign in from another terminal and see that the message comes. After a new `BOT_TOKEN`, a change of `ADMIN_IDS` or a new version of the script: `sudo systemctl restart kili-ssh-alert`.
 - **Telling users about an update:** add an entry to `src/announcements.ts` before deploying. Users see it once, privately, on their next interaction. With `push: true` it is sent within 5 minutes instead, by Telegram, else Discord DM, else Web Push.
 - **Dependencies:** run `bun audit` and `bun outdated` now and then, and before deploys. `web/package.json` has `overrides` for `unzipper`, `uuid` and `zod`: `exceljs` 4.4.0 and `@discord/embedded-app-sdk` 2.5.0 ask for versions with known vulnerabilities. Drop each once its parent asks for a fixed one. They only change what is installed: both parents ship bundles with copies of their own (the SDK has zod 3 inside), which only a new release of theirs updates.
 - **Who has access:** check `~/.ssh/authorized_keys` and the vault members when maintainers change, and remove people who have left.
@@ -160,6 +169,12 @@ Delete `restore/` when done. It contains the whole database.
 3. Work out what leaked. If the database or a backup leaked **together with** `APP_SECRET`, names, body data (weight, height, gender), typed notes, mixed drinks, breathalyzer readings and platform user IDs (Telegram, and any linked platform) can be decrypted. Without it, drinks and favourites are readable but tied only to random account ids.
 4. **GDPR:** a breach that risks people's rights must be reported to the Data Protection Ombudsman (tietosuoja.fi) **within 72 hours** of finding out, and users must be told when the risk is high. Write down what happened and when, even if you decide not to report.
 5. Rebuild on a fresh server from §1 and restore from a backup taken before the compromise.
+
+**🔑 "SSH-kirjautuminen" (admin DM)** that none of the maintainers made: "Suspected compromise" above, starting now. Whoever is on the server as `kili` can read everything, `.env` included.
+
+**🛡 "Ylläpitäjä …" (admin DM)**: an admin looked an account up, restricted one, or changed someone else's product, on `/admin`, the barcode pages or in a bot. It says who and what, never whose account; what follows within a minute comes as one message. If that admin didn't do it, someone else has their account: take their ids out of `ADMIN_IDS` in `.env` and `docker compose up -d`, then have them sign out everywhere (Settings), remove logins they don't know and check their Telegram's *Devices*. If it may have been a leaked `BOT_TOKEN`, see below. Lifting restrictions made meanwhile is up to the others.
+
+**"data downloads" (admin DM)**: ten or more accounts downloaded all their data within an hour, on the site and in the bots together (`src/services/exports.ts`; at most one message in 12 h). After an announcement about exports it is people. Otherwise look at `[traffic]` for `…/account/…` and `…/auth/…`: many sign-ins just before them point to someone else's hands, and to `BOT_TOKEN` (below).
 
 **🐞 "error in the …" (admin DM)**: an error nothing handled, in the Telegram bot, the Discord bot, the website's API or a browser (`src/ops/errors.ts`). The message says where (a command, a menu node, an API route's pattern or a page's route), the error and its stack. The same bug is one message; if it keeps happening, the next one comes after 6 h with the count. At most 10 messages an hour, plus 3 for browsers, so during a flood read `docker compose logs kili | grep '\[error:'`, where every occurrence is. Browser reports are unverified (anyone can send one). Their places are mapped back to source lines with the build's source maps, which the image holds but the site never serves; a page opened before a deploy names scripts the new build no longer has, and those places stay minified. Losing the connection, a person blocking the bot and pages left open over a deploy aren't reported.
 
@@ -186,7 +201,7 @@ A page that can't reach the server at all (no network, DevTools' Offline) shows 
 
 **Leaked `BOT_TOKEN`** (in a log, a paste, a screenshot, someone else's hands): the Telegram login page and the Mini App prove who someone is with a signature made from this token, so treat it as a key to every account with a Telegram login, not only as the bot's voice.
 1. BotFather → `/revoke` → the bot. The old token stops working at Telegram at once, but our server accepts signatures made with it until step 2.
-2. Put the new token in `.env` and run `docker compose up -d`. Check that the bot answers and that `/login` signs you in with Telegram.
+2. Put the new token in `.env` and run `docker compose up -d` and `sudo systemctl restart kili-ssh-alert` (§5). Check that the bot answers and that `/login` signs you in with Telegram.
 3. Sign everybody out (§7 Incidents): sessions opened with the old token live on otherwise.
 4. Look for logins added while it was out, as one added then keeps working. This lists them by account since a given day, with no names: `docker compose exec kili bun -e 'import {Database} from "bun:sqlite"; const t = Date.parse("2026-01-31"); const db = new Database("/app/data/kili.sqlite", {readonly: true}); console.table(db.query("SELECT i.account_id, i.platform, i.created_at FROM identities i JOIN users u ON u.id = i.account_id WHERE i.created_at >= ? AND i.created_at > u.created_at + 60000").all(t)); console.table(db.query("SELECT i.account_id, k.created_at FROM passkeys k JOIN identities i ON i.id = k.identity_id WHERE k.created_at >= ?").all(t))'`. Most are people's own, so don't remove any on a guess: everyone sees their logins in Settings, so ask people with an announcement to check theirs.
 5. If someone may have signed in as others, it is a breach of personal data: step 4 of "Suspected compromise".

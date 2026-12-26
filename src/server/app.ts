@@ -34,12 +34,13 @@ import { confirmRoutes } from "./api/confirm.ts";
 import { loginRoutes } from "./api/logins.ts";
 import { passkeyRoutes } from "./api/passkeys.ts";
 import { FlowStore } from "./authflows.ts";
+import { UsedLogins } from "./usedlogins.ts";
 import { OidcClient, type OidcPlatform } from "./oidc.ts";
 import { DiscordClient } from "./discord.ts";
 import { GitHubClient } from "./github.ts";
 import type { OAuthPlatform } from "./api/context.ts";
 import type { LoginProvider } from "../../shared/api.ts";
-import { MINUTE_MS } from "../lib/units.ts";
+import { HOUR_MS, MINUTE_MS } from "../lib/units.ts";
 import { describeError } from "../lib/redact.ts";
 import { errorRoutes } from "./api/errors.ts";
 import { meRoutes } from "./api/me.ts";
@@ -102,6 +103,7 @@ export function createWebApp(opts: WebAppOptions) {
         passkey: new FlowStore(5 * MINUTE_MS, now),
         signup: new FlowStore(30 * MINUTE_MS, now),
       },
+      used: new UsedLogins(now),
     },
     isAdmin: (s: WebSession) =>
       s.identityId !== null &&
@@ -118,6 +120,9 @@ export function createWebApp(opts: WebAppOptions) {
       join: new RateLimiter(20, 60_000, now),
       clientError: new RateLimiter(10, 60_000, now),
       chartImage: new RateLimiter(20, 60_000, now),
+      loginChange: new RateLimiter(20, HOUR_MS, now),
+      dataImport: new RateLimiter(30, HOUR_MS, now),
+      adminFind: new RateLimiter(30, HOUR_MS, now),
     },
   };
 
