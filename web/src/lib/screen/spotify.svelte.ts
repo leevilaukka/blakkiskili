@@ -5,14 +5,14 @@
 // (sessionStorage) and go to nobody but Spotify.
 
 import { MUSIC_META } from "#shared/music.ts";
-import { authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, newPending, parseKept, playedMs, PLAYLISTS_PAGE, playlistsIn, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Found, type Pending, type Place, type Playlist, type Tokens } from "./spotify-core.ts";
+import { authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, newPending, parseKept, playedMs, PLAYLISTS_PAGE, playlistsIn, queueIn, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Found, type Pending, type Place, type Playlist, type Tokens } from "./spotify-core.ts";
 
 /** The name in the Spotify app's list of devices. */
 export const DEVICE = "Bläkkiskili";
 const SDK = "https://sdk.scdn.co/spotify-player.js";
 /** Its number goes up with SCOPES: tokens from before lack the new permission. */
-const TOKENS_KEY = "kili-spotify-3";
-const OLD_TOKENS_KEY = "kili-spotify";
+const TOKENS_KEY = "kili-spotify-4";
+const OLD_TOKENS_KEY = "kili-spotify-3";
 const PENDING_KEY = "kili-spotify-pending";
 const JAM_KEY = "kili-spotify-jam";
 const VOLUME_KEY = "kili-spotify-volume";
@@ -127,6 +127,12 @@ export class Music {
   /** How far the song is, and its length (ms). */
   played = $state(0);
   duration = $state(0);
+  /** What comes after this song, once asked for (loadQueue). */
+  queue = $state.raw<Found[] | null>(null);
+  /** Changes when the queue probably has: another song playing or coming next, or one added here. */
+  queueKey = $state("");
+  #added = 0;
+  #queueAsked = 0;
   /** The account's playlists, once asked for; `more`: there are others after these. */
   playlists = $state.raw<{ list: Playlist[]; more: boolean; asked: number; at: number } | null>(null);
   /** The invite link of the host's Jam, pasted by them: shown as a QR code until taken off, as nothing tells when a Jam ends. */
@@ -233,7 +239,9 @@ export class Music {
     const t = s?.track_window.current_track;
     clearInterval(this.#ticker);
     if (t) this.#readVolume();
+    this.#noteQueue(s);
     if (!s || !t) {
+      this.queue = null;
       this.track = this.next = this.#place = null;
       this.paused = true;
       this.canSkip = false;
@@ -257,6 +265,18 @@ export class Music {
       // nothing to say (null) isn't news: the event tells when playing moves elsewhere
       void player.getCurrentState().then((now) => now && this.#player === player && this.#show(now)).catch(() => {});
     }, TICK_MS);
+  }
+
+  #upcoming = "";
+  #noteQueue(s: SdkState | null) {
+    this.#upcoming = s ? [s.track_window.current_track, ...(s.track_window.next_tracks ?? [])].map((t) => t?.uri).join() : "";
+    this.queueKey = `${this.#added} ${this.#upcoming}`;
+  }
+
+  async loadQueue() {
+    const asked = ++this.#queueAsked;
+    const queue = queueIn(await (await this.#api("GET", "me/player/queue", {})).json());
+    if (asked === this.#queueAsked && this.track) this.queue = queue; // a later request or a stop beat this one
   }
 
   toggle() {
@@ -304,6 +324,8 @@ export class Music {
 
   async enqueue(uri: string) {
     await this.#api("POST", "me/player/queue", { uri, device_id: this.#device });
+    this.#added++;
+    this.queueKey = `${this.#added} ${this.#upcoming}`;
   }
 
   /**

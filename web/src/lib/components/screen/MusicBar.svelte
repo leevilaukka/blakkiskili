@@ -10,8 +10,9 @@
   import { nearEnd, playTime, trackUrl } from "#lib/screen/spotify-core.ts";
   import { DEVICE, type Music } from "#lib/screen/spotify.svelte.ts";
 
-  /** `controls`: the buttons show; off on a TV until the mouse moves, as the screen's own. */
-  let { music, controls = true }: { music: Music; controls?: boolean } = $props();
+  /** `controls`: the buttons show; off on a TV until the mouse moves, as the screen's own. The queue is in the screen's side column. */
+  let { music, controls, queueOpen, onqueue }: { music: Music; controls: boolean; queueOpen: boolean; onqueue: () => void } = $props();
+  const queueLabel = $derived(queueOpen ? T.screen.music.queue_hide : T.screen.music.queue_show);
   const next = $derived(music.next && nearEnd(music.played, music.duration) ? music.next : null);
   /** The cover that couldn't be loaded, if any. */
   let coverFailed = $state<string | null>(null);
@@ -108,6 +109,7 @@
         <Icon name={music.paused ? "play" : "pause"} />
       </button>
       <button class="btn btn-icon" onclick={() => music.skip()} disabled={!music.canSkip} title={T.screen.music.skip} aria-label={T.screen.music.skip}><Icon name="skip" /></button>
+      <button class="btn btn-icon aria-expanded:bg-surface-2" onclick={onqueue} title={queueLabel} aria-label={queueLabel} aria-expanded={queueOpen} aria-controls="side"><Icon name="queue" /></button>
       <VolumeButton volume={music.volume} shown={controls} onchange={(v) => music.setVolume(v)} />
     {/if}
     {#if music.jam}

@@ -10,7 +10,7 @@ import { loadConfig } from "../src/config.ts";
 import { createWebApp } from "../src/server/app.ts";
 import { serveWebApp } from "../src/server/server.ts";
 import { StaticSite } from "../src/server/static.ts";
-import { ApiError, authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playedMs, playlistsIn, playTime, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
+import { ApiError, authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playedMs, playlistsIn, playTime, queueIn, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
 import { setup, testConfig, tg } from "./helpers.ts";
 
 const CLIENT = "0123456789abcdef0123456789abcdef";
@@ -248,6 +248,20 @@ describe("finding songs", () => {
       { uri, name: "Song", artists: "A, B", cover: "https://i.scdn.co/image/300", duration: 61_000 },
     ]);
     for (const broken of [null, {}, { tracks: null }, { tracks: { items: "x" } }]) expect(foundSongs(broken)).toEqual([]);
+  });
+
+  test("the queue in its order, the same song twice too, an episode with its show, a file without a link", () => {
+    const track = { uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC", name: "Song", duration_ms: 1000, artists: [{ name: "A" }], album: { images: [{ url: "https://i.scdn.co/image/1", width: 300 }] } };
+    const episode = { uri: "spotify:episode:4uLU6hMCjMI75M1A2tKUQC", name: "Osa 1", duration_ms: 2000, show: { name: "Podcast" }, images: [{ url: "https://i.scdn.co/image/2", width: 300 }] };
+    const file = { uri: "spotify:local:a:b:c:1", name: "Oma", duration_ms: 3000, artists: [] };
+    const song = { uri: track.uri, name: "Song", artists: "A", cover: "https://i.scdn.co/image/1", duration: 1000 };
+    expect(queueIn({ currently_playing: track, queue: [track, episode, null, track, file] })).toEqual([
+      song,
+      { uri: episode.uri, name: "Osa 1", artists: "Podcast", cover: "https://i.scdn.co/image/2", duration: 2000 },
+      song,
+      { uri: file.uri, name: "Oma", artists: "", cover: null, duration: 3000 },
+    ]);
+    for (const broken of [null, {}, { queue: null }]) expect(queueIn(broken)).toEqual([]);
   });
 
   test("the account's playlists, with covers from Spotify's servers only", () => {

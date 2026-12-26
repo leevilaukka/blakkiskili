@@ -61,6 +61,7 @@
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     play: '<path d="M6 4l14 8-14 8z"/>',
     pause: '<path d="M8 4v16M16 4v16"/>',
+    queue: '<path d="M3 5h18M3 12h9M3 19h9M16 11l6 4-6 4z"/>',
     skip: '<path d="M5 4l11 8-11 8zM19 5v14"/>',
     volume: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>',
     "volume-off": '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m23 9-6 6M17 9l6 6"/>',

@@ -37,9 +37,11 @@
   import { follow, type Live } from "#lib/live.ts";
   import { applyTheme as applySiteTheme } from "#lib/ui/theme.ts";
 
-  // Only routes/screen/music gives `music`: its row under the chart, told whether buttons show now, and `corner`, a QR code at the
-  // footer's right. This page's own sounds are then off, as Spotify doesn't let its music be mixed with others'.
-  let { music, corner }: { music?: Snippet<[boolean]>; corner?: Snippet } = $props();
+  // Only routes/screen/music gives `music`: its row under the chart, told whether buttons show now, `corner`, a QR code at the
+  // footer's right, and `side`, the queue, which takes the board's column while it is open (`sideReady`: there is one to show). This page's own sounds are then off, as Spotify doesn't let its music be mixed with others'.
+  let { music, corner, side, sideReady = false }: { music?: Snippet<[boolean, boolean, () => void]>; corner?: Snippet; side?: Snippet<[boolean]>; sideReady?: boolean } = $props();
+  let sideOpen = $state(false);
+  const showSide = $derived(sideOpen && sideReady && !!side);
 
   type Theme = "auto" | "dark" | "light";
 
@@ -89,7 +91,7 @@
   let photoFailed = $state(false);
   /** The leaderboard beside the chart; closed by default so the chart gets the whole width. */
   let boardOpen = $state(false);
-  const showBoard = $derived(boardOpen && !!view && view.members.length > 1);
+  const showBoard = $derived(boardOpen && !showSide && !!view && view.members.length > 1);
   /** The board scrolls by itself when it has more rows than fit (off by default, saved per device). */
   let autoScroll = $state(false);
   let boardEl = $state<HTMLElement>();
@@ -215,10 +217,16 @@
   const boardMs = $derived(boardMotion ? BOARD_MS : 0);
   function toggleBoard() {
     boardMotion = !reducedMotion();
-    boardOpen = !boardOpen;
+    boardOpen = showSide || !boardOpen;
+    sideOpen = false;
     try {
       localStorage.setItem("kili-screen-board", boardOpen ? "open" : "closed");
     } catch {}
+  }
+  /** The board, if it was open, is back when this closes. */
+  function toggleSide() {
+    boardMotion = !reducedMotion();
+    sideOpen = !showSide;
   }
   function toggleAutoScroll() {
     autoScroll = !autoScroll;
@@ -531,7 +539,7 @@
     <div
       class={[
         "@container grid flex-1 gap-y-[clamp(1rem,2.5vw,2.5rem)] max-[800px]:grid-cols-[minmax(0,1fr)]",
-        showBoard ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,2fr)_minmax(0,0fr)]",
+        showBoard || showSide ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,2fr)_minmax(0,0fr)]",
         boardMotion && "transition-[grid-template-columns] duration-[450ms] ease-in-out",
         fit ? "min-h-0 grid-rows-[minmax(0,1fr)] items-stretch" : "items-start",
       ]}
@@ -549,12 +557,14 @@
       <!-- Opening and closing (after a click): its column grows from nothing or shrinks away while it
            fades, and the chart resizes with it. The inside is always as wide as the open column (a
            third of the grid, cqw), so the column uncovers it rather than rows rewrapping. -->
-      {#if showBoard}
+      {#if showBoard || showSide}
         <!-- clipped only sideways where the browser can, so the card keeps its shadow -->
         <div class={["min-w-0 overflow-hidden supports-[overflow:clip]:overflow-x-clip supports-[overflow:clip]:overflow-y-visible", fit && "min-h-0"]} transition:fade={{ duration: boardMs }}>
           <div class={["w-[33.333cqw] min-w-[16rem] pl-[clamp(1rem,2.5vw,2.5rem)] max-[800px]:w-full max-[800px]:pl-0", fit && "h-full"]}>
-          <div class={[fit && "flex max-h-full flex-col", !bare && "card px-[calc(1.1rem*var(--k,1))] py-[calc(0.4rem*var(--k,1))]"]}>
-          {#if !boardRows.length}
+          <div class={[fit && "flex max-h-full flex-col", !bare && "card px-[calc(1.1rem*var(--k,1))] py-[calc(0.4rem*var(--k,1))]"]} id="side">
+          {#if showSide}
+            {@render side?.(fit)}
+          {:else if !boardRows.length}
             <!-- everyone back at zero: say so, rather than leave the board's column empty -->
             <p class="m-0 self-start py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] text-secondary" id="board">
               {T.screen.nobody}
@@ -588,7 +598,7 @@
     {#if view.note && !bare}<p class="m-0 flex-none line-clamp-3 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 <NoteText text={view.note} flat /></p>{/if}
   {/if}
 
-  {@render music?.(!presenting || cursorShown)}
+  {@render music?.(!presenting || cursorShown, showSide, toggleSide)}
 
   {#if !embed}
     {#if panelOpen && !presenting}

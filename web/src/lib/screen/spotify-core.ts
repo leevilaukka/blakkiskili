@@ -7,8 +7,8 @@ import { COVER_HOSTS } from "#shared/music.ts";
 const AUTHORIZE = "https://accounts.spotify.com/authorize";
 const TOKEN = "https://accounts.spotify.com/api/token";
 const API = "https://api.spotify.com/v1/";
-/** What Spotify's player asks for, the queue's (user-modify-playback-state) and the playlists'. The page reads neither the email address nor the subscription. */
-export const SCOPES = "streaming user-read-email user-read-private user-modify-playback-state playlist-read-private playlist-read-collaborative";
+/** What Spotify's player asks for, the queue's (user-read-playback-state, user-modify-playback-state) and the playlists'. The page reads neither the email address nor the subscription. */
+export const SCOPES = "streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative";
 /** Tokens are renewed this long before they end. */
 const RENEW_MS = 60_000;
 
@@ -177,7 +177,19 @@ export async function callApi(token: string, method: "GET" | "POST" | "PUT", pat
   return res;
 }
 
-/** A song a search found. */
+/** A song as Spotify's Web API gives it, or a podcast's episode (in the queue). */
+interface ApiSong {
+  uri?: string;
+  name?: string;
+  duration_ms?: number;
+  is_playable?: boolean;
+  artists?: { name: string }[];
+  album?: { images?: { url: string; width?: number | null }[] };
+  show?: { name?: string };
+  images?: { url: string; width?: number | null }[];
+}
+
+/** A song a search found, or one in the queue. */
 export interface Found {
   uri: string;
   name: string;
@@ -191,11 +203,26 @@ export function foundSongs(answer: unknown): Found[] {
   const items = (answer as { tracks?: { items?: unknown } } | null)?.tracks?.items;
   if (!Array.isArray(items)) return [];
   const seen = new Set<string>();
-  return (items as (null | { uri?: string; name?: string; duration_ms?: number; is_playable?: boolean; artists?: { name: string }[]; album?: { images?: { url: string; width?: number | null }[] } })[]).flatMap((t) => {
+  return (items as (ApiSong | null)[]).flatMap((t) => {
     if (!t?.uri || !t.name || t.is_playable === false || !trackUrl(t.uri) || seen.has(t.uri)) return [];
     seen.add(t.uri);
-    return [{ uri: t.uri, name: t.name, artists: (t.artists ?? []).map((a) => a.name).join(", "), cover: coverUrl(t.album?.images, 88), duration: t.duration_ms ?? 0 }];
+    return [found(t, t.uri, t.name)];
   });
+}
+
+const found = (t: ApiSong, uri: string, name: string): Found => ({
+  uri,
+  name,
+  artists: t.artists?.map((a) => a.name).join(", ") ?? t.show?.name ?? "",
+  cover: coverUrl(t.album?.images ?? t.images, 88),
+  duration: t.duration_ms ?? 0,
+});
+
+/** What comes after the song that plays, in order: queued songs, then the playlist's. The same song may be there twice. */
+export function queueIn(answer: unknown): Found[] {
+  const queue = (answer as { queue?: unknown } | null)?.queue;
+  if (!Array.isArray(queue)) return [];
+  return (queue as (ApiSong | null)[]).flatMap((t) => (t?.uri && t.name ? [found(t, t.uri, t.name)] : []));
 }
 
 /** One of the account's own or followed playlists. */
