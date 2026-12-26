@@ -238,6 +238,10 @@ kili_started="$(docker inspect --format '{{.State.StartedAt}}' "$(running_contai
 if [[ "${kili_started%%.*}" < "${started%Z}" ]]; then
   docker compose restart kili
 fi
+# The backup service runs the script it was started with: compose doesn't notice a changed one.
+if grep -qx deploy/backup.sh <<<"${changed:-}" && [ -n "$(docker compose ps -q backup 2>/dev/null)" ]; then
+  docker compose up -d --force-recreate --no-deps backup
+fi
 
 rollback_hint() {
   if docker image inspect "$REPO:previous" >/dev/null 2>&1; then

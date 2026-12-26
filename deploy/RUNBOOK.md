@@ -54,9 +54,25 @@ Never put `APP_SECRET` in the same place as the backups. Backups are only safe b
 
 ## 2. Off-site backup storage
 
-1. Create an S3-compatible bucket **in the EU** (Hetzner Object Storage, UpCloud Object Storage, Backblaze B2 EU, …). Keep it private and turn on versioning or object lock if offered.
+1. Create an S3-compatible bucket **in the EU** (Hetzner Object Storage, UpCloud Object Storage, Backblaze B2 EU, …). Keep it private. Leave S3 versioning and object lock off: the lock is step 4.
 2. Create an access key that can reach **only this bucket**.
 3. Optional: create a free check at healthchecks.io with period 6 h and grace 12 h, and put its ping URL in `BACKUP_PING_URL`. You get an email when backups stop or fail.
+4. **Lock the backups**, so that nobody holding the server's key can delete or overwrite them for 40 days. The backups go into two repositories that take turns of 43 days, `kili/` (the path in `RESTIC_REPOSITORY`) and `kili-b/` (`deploy/backup.sh` explains why). On Cloudflare R2, on your own computer, in bash:
+
+   ```sh
+   npx wrangler login
+   for repo in kili kili-b; do for part in data/ snapshots/ index/ keys/ config; do
+     npx wrangler r2 bucket lock add <bucket> "$repo-${part%/}" "$repo/$part" --retention-days 40 --jurisdiction eu
+   done; done
+   npx wrangler r2 bucket lock list <bucket> --jurisdiction eu   # ten rules
+   ```
+
+   - **Don't lock `locks/` or the whole bucket**: restic removes its own lock files after every command, and each would hang.
+   - **If the repository was in use before 26 December 2026**, the script of that time deletes young files. First run `docker compose up -d --force-recreate backup` with the present one and wait for `backup ok` in `docker compose logs -f backup`.
+   - **The days must stay below `TURN_DAYS` in `deploy/backup.sh`** (43), or emptying a repository is refused.
+   - **The server's key must not be able to change the lock**: an R2 token with *Object Read & Write* for this bucket only, never an *Admin* one.
+   - **Check it** with a snapshot nobody needs: `docker compose run --rm backup backup --host kili --tag test /backup.sh` prints its ID, and `docker compose run --rm backup forget <ID>` must say `ObjectLockedByBucketPolicy`. Then press Ctrl-C, as restic would go on trying for 15 minutes.
+   - Never run `forget` or `prune` by hand otherwise.
 
 ## 3. Deploy
 
@@ -90,11 +106,15 @@ A backup you've never restored isn't a backup.
 
 ```sh
 cd ~/blakkiskili
-docker compose run --rm --entrypoint restic backup snapshots
+docker compose run --rm backup snapshots
 mkdir -p restore && sudo chown 1000:1000 restore
-docker compose run --rm --entrypoint restic -v ./restore:/restore backup restore latest --target /restore
+docker compose run --rm -v ./restore:/restore backup restore latest --tag db --target /restore
 sqlite3 restore/backups/kili-snapshot.sqlite "PRAGMA integrity_check; SELECT count(*) FROM users;"
 ```
+
+These read the repository in use, and say which it is. For a backup from before the last switch, read the other one: `docker compose run --rm --entrypoint sh -v ./restore:/restore backup -c 'restic -r "$RESTIC_REPOSITORY-b" snapshots'` (without `-b` when that one is in use), and `restore <ID> --target /restore` the same way.
+
+**If someone may have been at the storage:** replace the storage key first. Then look at both repositories, run `check --read-data`, and restore a snapshot from before the break-in: `latest` may be something the intruder wrote.
 
 **Real restore** (e.g. a new server):
 1. Set up §1–3 with the **same** `APP_SECRET` and `backup.env`.
@@ -129,7 +149,7 @@ Delete `restore/` when done. It contains the whole database.
 - **Telling users about an update:** add an entry to `src/announcements.ts` before deploying. Users see it once, privately, on their next interaction. With `push: true` it is sent within 5 minutes instead, by Telegram, else Discord DM, else Web Push.
 - **Dependencies:** run `bun audit` and `bun outdated` now and then, and before deploys. `web/package.json` has `overrides` for `unzipper`, `uuid` and `zod`: `exceljs` 4.4.0 and `@discord/embedded-app-sdk` 2.5.0 ask for versions with known vulnerabilities. Drop each once its parent asks for a fixed one. They only change what is installed: both parents ship bundles with copies of their own (the SDK has zod 3 inside), which only a new release of theirs updates.
 - **Who has access:** check `~/.ssh/authorized_keys` and the vault members when maintainers change, and remove people who have left.
-- **Retention:** accounts are deleted after 24 months of inactivity, and backups keep 7 daily, 4 weekly and 3 monthly snapshots. The privacy text promises "about 3 months" for backups. If you change the policy in `deploy/backup.sh`, update `src/strings.ts` too.
+- **Retention:** accounts are deleted after 24 months of inactivity, and every backup is kept for 43 to 86 days: two repositories take turns of 43 days, and one is emptied when its turn comes again. The privacy text promises "about 3 months" for backups. If you change the policy in `deploy/backup.sh`, update `src/strings.ts` too.
 
 ## 6. If something goes wrong
 
@@ -172,7 +192,7 @@ A page that can't reach the server at all (no network, DevTools' Offline) shows 
 
 **Someone asks for access to an account** (a lost phone, a new Telegram account, "I can't sign in", by email, Telegram or from someone you know): never add a login, move data or tell what an account holds because of a message, however convincing. We can't check who is writing, and a login added for the wrong person hands over their health data. The only way in is a login the account already has; the person adds others themselves in Settings. If none is left, the account can't be recovered: they can make a new one, and import a `/data` export if they have one. The same goes for a request to send or delete someone's data: point them to `/tiedot` and Settings → Delete account. Someone who can't sign in still gets an answer (GDPR gives a month), but we act only once we can tell the account is theirs (art. 12(6)).
 
-**Backups failing** (healthchecks email or admin DM): check `docker compose logs backup`. Usual causes are an expired or rotated key, a full bucket, or the bot being down, which shows as "snapshot is older than…".
+**Backups failing** (healthchecks email or admin DM): check `docker compose logs backup`. Usual causes are an expired or rotated key, a full bucket, or the bot being down, which shows as "snapshot is older than…". `ObjectLockedByBucketPolicy` means the storage refused to delete something: compare the bucket's lock rules with §2 step 4. Backups still go to the repository in use meanwhile.
 
 **A wrong or offensive user-added barcode product:** users add products for barcodes Alko doesn't know, and everyone sees them. As an admin (in `ADMIN_IDS`), send the barcode to the bot and press 🗑 Poista tuote (or ✏️ Muokkaa tuotetta). Additions and deletions are logged (`docker compose logs kili | grep "Custom barcode"`). To list them all: `docker compose exec kili bun -e 'import {Database} from "bun:sqlite"; console.table(new Database("/app/data/kili.sqlite").query("SELECT ean, kind, name, size_l, abv, created_at FROM custom_products ORDER BY created_at DESC").all())'`
 

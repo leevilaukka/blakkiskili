@@ -147,7 +147,7 @@ Data minimisation was the reason the original bot was shut down, so:
 - **Restrictions:** admins can suspend an account or bar it from adding products or reports. A suspended person can still export and delete their data. No reason is stored.
 - **Backups:**
   - Every hour the bot writes a consistent snapshot of the database (`VACUUM INTO`, integrity-checked, mode 600).
-  - The `backup` service uses restic to ship it off-site, encrypted client-side, keeping 7 daily, 4 weekly and 3 monthly snapshots.
+  - The `backup` service uses restic to ship it off-site, encrypted client-side, keeping every one for 43 to 86 days. It never deletes anything younger, so the storage can be set to refuse it.
   - It optionally pings a dead-man's switch, and failures are DMed to `ADMIN_IDS`.
   - The backup service has its own credentials file (`backup.env`) and never sees `APP_SECRET`.
 - **Containers:** read-only root filesystem, all capabilities dropped, `no-new-privileges`, non-root user, memory and process limits, and log rotation. The process umask is 077.
