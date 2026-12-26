@@ -55,7 +55,7 @@ export interface Crypto {
   readonly writes: SealFormat;
 }
 
-/** With format 0 by itself, which the migrations before 56 wrote and read. Nothing else uses it. */
+/** With format 0 by itself, which the migrations before 58 wrote and read. Nothing else uses it. */
 export interface MigrationCrypto extends Crypto {
   encrypt(plain: string): string;
   decrypt(token: string): string;

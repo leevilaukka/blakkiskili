@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { BodyProfile } from "../lib/alcomath.ts";
 import type { MigrationCrypto } from "../lib/ids.ts";
+import type { SealedColumn } from "../lib/sealed.ts";
 import type { Reading } from "./reading.ts";
 
 /**
@@ -809,7 +810,70 @@ export const MIGRATIONS: Migration[] = [
   -- /admin (BIG_GROUP_LIMITS), for a big event.
   ALTER TABLE groups ADD COLUMN member_limit INTEGER CHECK (member_limit > 0);
   `,
+
+  /* 58: every encrypted value sealed for its column and row, and padded; the personal model's parameters encrypted */ resealAll,
 ];
+
+/** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */
+const SEALED_58 = [
+  ["users", "name_enc", "id"],
+  ["users", "full_name_enc", "id"],
+  ["users", "body_enc", "id"],
+  ["identities", "name_enc", "id"],
+  ["identities", "full_name_enc", "id"],
+  ["identities", "contact_enc", "id"],
+  ["groups", "name_enc", "id"],
+  ["groups", "chat_enc", "id"],
+  ["groups", "guild_enc", "id"],
+  ["groups", "note_enc", "id"],
+  ["group_jams", "code_enc", "code_hash"],
+  ["group_jams", "name_enc", "code_hash"],
+  ["push_subscriptions", "endpoint_enc", "endpoint_hash"],
+  ["push_subscriptions", "p256dh_enc", "endpoint_hash"],
+  ["push_subscriptions", "auth_enc", "endpoint_hash"],
+  ["calibration_observations", "reading_enc", "user_id"],
+  ["calibration_observations", "notes_enc", "user_id"],
+  ["calibration_observations", "body_enc", "user_id"],
+  ["hangovers", "rating_enc", "user_id || ':' || night"],
+  ["mixes", "name_enc", "user_id"],
+  ["mixes", "parts_enc", "user_id"],
+  ["custom_product_reports", "message_enc", "ean || ':' || reported_by"],
+  ["pending", "state", "user_id"],
+] as const;
+
+/**
+ * Migration 58: every value still in format 0 is written again in format 1 (src/lib/sealed.ts), and
+ * the personal model's parameters, plain numbers until now, are encrypted. A value that doesn't open
+ * is left as it is: it was unreadable before this too, and must not keep the bot from starting.
+ */
+function resealAll(db: Database, crypto: MigrationCrypto): void {
+  for (const [table, name, key] of SEALED_58) {
+    const column = `${table}.${name}` as SealedColumn;
+    const set = db.query(`UPDATE ${table} SET ${name} = ? WHERE rowid = ?`);
+    const rows = db.query(`SELECT rowid AS n, ${key} AS key, ${name} AS value FROM ${table} WHERE ${name} NOT LIKE 'v1.%'`).all() as { n: number; key: string; value: string }[];
+    let unreadable = 0;
+    for (const { n, key, value } of rows) {
+      let plain: string;
+      try {
+        plain = crypto.open(column, key, value);
+      } catch {
+        unreadable += 1;
+        continue;
+      }
+      const sealed = crypto.seal(column, key, plain);
+      if (crypto.open(column, key, sealed) !== plain) throw new Error(`Migration 58: a value of ${column} changed when sealed again`);
+      set.run(sealed, n);
+    }
+    if (unreadable) console.warn(`Migration 58: ${unreadable} of ${rows.length} value(s) of ${column} don't open, left as they were`);
+  }
+
+  // As src/services/bacmodel.ts writes them. The default model's rows have no parameters.
+  const set = db.query("UPDATE bac_model_history SET dose_factor = NULL, elimination_rate = NULL, model_version = NULL, params_enc = ? WHERE user_id = ? AND from_at = ?");
+  const segments = db
+    .query("SELECT user_id AS userId, from_at AS at, dose_factor AS doseFactor, elimination_rate AS eliminationRate, model_version AS version FROM bac_model_history WHERE dose_factor IS NOT NULL")
+    .all() as { userId: string; at: number; doseFactor: number; eliminationRate: number; version: string }[];
+  for (const { userId, at, ...params } of segments) set.run(crypto.seal("bac_model_history.params_enc", `${userId}:${at}`, JSON.stringify(params)), userId, at);
+}
 
 /**
  * Migration 43: users.name_enc was both the person's name and a copy of Telegram's. Each chat login

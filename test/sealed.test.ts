@@ -1,12 +1,12 @@
 // The encrypted columns and their two formats (src/lib/sealed.ts): what one release writes the
 // other must read, wherever it is read, and a value opens only where it was sealed.
 
-import type { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { Database } from "bun:sqlite";
+import { describe, expect, spyOn, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase } from "../src/db/index.ts";
+import { migrate, openDatabase } from "../src/db/index.ts";
 import { createCrypto, type Crypto } from "../src/lib/ids.ts";
 import { pad, SEALED, unpad, type SealedColumn, type SealFormat } from "../src/lib/sealed.ts";
 import { LIMITS } from "../src/services/accounts.ts";
@@ -121,6 +121,84 @@ describe("the encrypted columns", () => {
       expect(mixed.profiles[0]).toMatchObject({ weight: 99, height: 170, name: "uusi", fullName: null });
       expect(read(under(db, other), people)).toEqual(mixed);
     }
+  });
+});
+
+describe("migration 58", () => {
+  /** A database file as the release before it left it, in use. */
+  function before58(path: string) {
+    const db = new Database(path, { create: true, strict: true });
+    db.run("PRAGMA journal_mode = WAL");
+    db.run("PRAGMA foreign_keys = ON");
+    migrate(db, { to: 57, crypto: v0 });
+    const services = under(db, v0);
+    const people = full(services, db);
+    // back on the default model before that
+    db.query("INSERT INTO bac_model_history (user_id, from_at) VALUES (?, 5)").run(people.alice);
+    return { db, services, people };
+  }
+  const inFile = (work: (path: string) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), "kili-test-"));
+    try {
+      work(join(dir, "kili.sqlite"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  test("seals everything again: the same data for this release and the one before, and nothing of the old values left in the file", () => {
+    inFile((path) => {
+      const old = before58(path);
+      const before = read(old.services, old.people);
+      const values = COLUMNS.flatMap((c) => valuesOf(old.db, c)).map((v) => v.value);
+      expect(values.length).toBeGreaterThan(COLUMNS.length);
+      expect(values.some(isV1)).toBe(false);
+      old.db.close();
+
+      const db = openDatabase(path, v1);
+      for (const column of COLUMNS) {
+        const now = valuesOf(db, column);
+        expect(`${column} ${now.length > 0}`).toBe(`${column} true`);
+        for (const { row, value } of now) {
+          expect(isV1(value)).toBe(true);
+          v1.open(column, row, value);
+        }
+      }
+      expect(db.query("SELECT count(*) AS n FROM bac_model_history WHERE dose_factor IS NOT NULL OR elimination_rate IS NOT NULL OR model_version IS NOT NULL").get()).toEqual({ n: 0 });
+      expect(db.query("SELECT count(*) AS n FROM bac_model_history WHERE params_enc IS NULL").get()).toEqual({ n: 1 }); // the default model's
+      expect(read(under(db, v1), old.people)).toEqual(before);
+      expect(read(under(db, v0), old.people)).toEqual(before);
+      db.close();
+      const file = readFileSync(path).toString("latin1");
+      expect(values.filter((v) => file.includes(v))).toEqual([]);
+    });
+  });
+
+  test("the lengths no longer tell sex or weight", () => {
+    const { db, services } = app(1);
+    [["mies", 85], ["mies", 105], ["nainen", 60], ["nainen", 100]].forEach(([gender, weight], i) =>
+      services.accounts.register(tg(i + 1), { name: "x".repeat(i + 1), weight: weight as number, height: 170, gender: gender as "mies" }),
+    );
+    expect(db.query("SELECT DISTINCT length(body_enc) AS body, length(name_enc) AS name FROM users").all()).toHaveLength(1);
+  });
+
+  test("a value that doesn't open stays as it was, and is told of without being shown", () => {
+    inFile((path) => {
+      const { db, people } = before58(path);
+      const broken = v0.seal("mixes.name_enc", people.alice, "Booli").slice(0, -4);
+      db.query("UPDATE mixes SET name_enc = ? WHERE user_id = ?").run(broken, people.alice);
+      db.close();
+      const warn = spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const after = openDatabase(path, v1);
+        expect(after.query("SELECT name_enc AS v FROM mixes WHERE user_id = ?").get(people.alice)).toEqual({ v: broken });
+        expect(isV1(valuesOf(after, "mixes.parts_enc")[0]!.value)).toBe(true);
+        after.close();
+        expect(warn.mock.calls).toEqual([["Migration 58: 1 of 2 value(s) of mixes.name_enc don't open, left as they were"]]);
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 });
 

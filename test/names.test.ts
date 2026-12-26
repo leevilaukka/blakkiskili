@@ -15,15 +15,16 @@ describe("migration 43: the account's name apart from its logins'", () => {
     const db = new Database(":memory:", { strict: true });
     migrate(db, { to: 42, crypto });
     const enc = (v: string | null) => (v === null ? null : crypto.encrypt(v));
-    db.query("INSERT INTO users (id, name_enc, full_name_enc, body_enc, created_at, last_active_at) VALUES ('u', ?, ?, 'b', 1, 1)").run(enc(user[0]), enc(user[1]));
+    db.query("INSERT INTO users (id, name_enc, full_name_enc, body_enc, created_at, last_active_at) VALUES ('u', ?, ?, ?, 1, 1)").run(enc(user[0]), enc(user[1]), enc("{}"));
     logins.forEach(([platform, names], i) =>
       db.query("INSERT INTO identities (id, account_id, platform, name_enc, full_name_enc, created_at) VALUES (?, 'u', ?, ?, ?, ?)").run(platform, platform, enc(names?.[0] ?? null), enc(names?.[1] ?? null), i),
     );
     migrate(db, { crypto });
-    const dec = (r: any): Names => (r.name_enc === null ? null : [crypto.decrypt(r.name_enc), r.full_name_enc === null ? null : crypto.decrypt(r.full_name_enc)]);
+    const dec = (table: "users" | "identities", r: any): Names =>
+      r.name_enc === null ? null : [crypto.open(`${table}.name_enc`, r.id, r.name_enc), r.full_name_enc === null ? null : crypto.open(`${table}.full_name_enc`, r.id, r.full_name_enc)];
     const u = db.query("SELECT * FROM users").get() as any;
-    const of = (platform: string) => dec((db.query("SELECT * FROM identities WHERE platform = ?").get(platform) as any) ?? { name_enc: null });
-    return { follows: u.name_follows, user: dec(u), telegram: of("telegram"), discord: of("discord") };
+    const of = (platform: string) => dec("identities", (db.query("SELECT * FROM identities WHERE platform = ?").get(platform) as any) ?? { name_enc: null });
+    return { follows: u.name_follows, user: dec("users", u), telegram: of("telegram"), discord: of("discord") };
   }
 
   test("a Telegram account keeps its names, now its login's too", () => {

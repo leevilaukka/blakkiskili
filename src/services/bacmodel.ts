@@ -60,7 +60,7 @@ export function modelHistories({ db, crypto }: Store, userIds: readonly string[]
 
 /** Starts a segment at `from` (replacing one that starts at the same moment). */
 export function startSegment({ db, crypto }: Store, userId: string, from: number, params: PersonalParams | null, version: string) {
-  // With format 0 as before it, in columns of their own.
+  // With format 0 (tests only: the release before migration 58) in columns of their own.
   const plain = crypto.writes === 0 ? params : null;
   const sealed = params && !plain ? crypto.seal(COLUMN, rowKey(userId, from), JSON.stringify({ doseFactor: params.doseFactor, eliminationRate: params.eliminationRate, version })) : null;
   db.query(

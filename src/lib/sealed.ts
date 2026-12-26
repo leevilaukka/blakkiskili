@@ -11,8 +11,11 @@
 //
 //   format 0:  <iv>.<tag>.<body>                the first one, under one key for every column
 //
-// Both can be read. Which one is written is WRITES_FORMAT: a release that writes format 1 may only
-// follow one that reads it, or that release couldn't be rolled back.
+// Format 1 is written, and migration 58 sealed what was there again in it. Format 0 can still be
+// read: old migrations write it, and so does the release before that one, if we go back to it.
+// (Forward again after that: append a migration that runs resealAll once more.) A new format needs
+// two releases too, one that reads it and then one that writes it (WRITES_FORMAT), or the second
+// couldn't be rolled back.
 
 /** What a key is for. */
 export type Purpose = "names" | "body" | "notes" | "contact" | "groups" | "push" | "pending";
@@ -62,7 +65,7 @@ export type SealedColumn = keyof typeof SEALED;
 export type SealFormat = 0 | 1;
 
 /** What this release writes. */
-export const WRITES_FORMAT: SealFormat = 0;
+export const WRITES_FORMAT: SealFormat = 1;
 
 export const VERSION_1 = "v1";
 
