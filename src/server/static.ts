@@ -7,7 +7,7 @@
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
-import { MUSIC_META } from "../../shared/music.ts";
+import { COVER_HOSTS, MUSIC_META } from "../../shared/music.ts";
 
 const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 
@@ -88,10 +88,10 @@ export const CAST_POLICIES: Record<string, { script: string; connect?: string; a
 /**
  * The Spotify test's page (MUSIC_PATH), for its testers only: Spotify's player is a script that
  * makes one frame, both from sdk.scdn.co (the music plays in the frame, under its own policy), and
- * the page itself asks accounts.spotify.com for its tokens and shows the covers from i.scdn.co.
+ * the page itself asks accounts.spotify.com for its tokens and api.spotify.com for songs and playlists, and shows the covers (COVER_HOSTS).
  * Spotify's scripts can't be self-hosted.
  */
-export const SPOTIFY_POLICY = { script: "https://sdk.scdn.co", frame: "https://sdk.scdn.co", connect: "https://accounts.spotify.com", img: "https://i.scdn.co" };
+export const SPOTIFY_POLICY = { script: "https://sdk.scdn.co", frame: "https://sdk.scdn.co", connect: "https://accounts.spotify.com https://api.spotify.com", img: COVER_HOSTS.join(" ") };
 
 const BASE_HEADERS: Record<string, string> = {
   // HTTPS only, for a year, on this host (not its subdomains). Browsers ignore it over plain

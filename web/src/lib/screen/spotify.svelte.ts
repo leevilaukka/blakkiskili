@@ -5,12 +5,14 @@
 // (sessionStorage) and go to nobody but Spotify.
 
 import { MUSIC_META } from "#shared/music.ts";
-import { authorizeUrl, coverUrl, jamUrl, newPending, parseKept, playedMs, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Pending, type Place, type Tokens } from "./spotify-core.ts";
+import { authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, newPending, parseKept, playedMs, PLAYLISTS_PAGE, playlistsIn, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Found, type Pending, type Place, type Playlist, type Tokens } from "./spotify-core.ts";
 
 /** The name in the Spotify app's list of devices. */
 export const DEVICE = "Bläkkiskili";
 const SDK = "https://sdk.scdn.co/spotify-player.js";
-const TOKENS_KEY = "kili-spotify";
+/** Its number goes up with SCOPES: tokens from before lack the new permission. */
+const TOKENS_KEY = "kili-spotify-3";
+const OLD_TOKENS_KEY = "kili-spotify";
 const PENDING_KEY = "kili-spotify-pending";
 const JAM_KEY = "kili-spotify-jam";
 const VOLUME_KEY = "kili-spotify-volume";
@@ -59,10 +61,14 @@ const song = (t: SdkTrack): Song => ({ name: t.name, artists: t.artists.map((a) 
 /** The shown time moves on by itself; this often it is set right by the player (a song that stopped to load). */
 const TICK_MS = 500;
 const CHECK_TICKS = 10;
+/** How long a song put in the queue may take to show as the next one. */
+const QUEUED_MS = 3000;
+/** The playlists are asked for again after this: the addresses of their covers end within a day. */
+const PLAYLISTS_MS = 3_600_000;
 
 type SdkWindow = Window & { Spotify?: Sdk; onSpotifyWebPlaybackSDKReady?: () => void };
 
-export type Problem = "denied" | "failed" | "load" | "browser" | "auth" | "premium" | "playback" | "offline";
+export type Problem = "denied" | "failed" | "load" | "browser" | "auth" | "premium" | "playback" | "nothing" | "offline";
 
 /** The Spotify app's client id the server put in this page for a tester; null on every other page and for everyone else. */
 export const spotifyClientId = (): string | null =>
@@ -121,11 +127,15 @@ export class Music {
   /** How far the song is, and its length (ms). */
   played = $state(0);
   duration = $state(0);
+  /** The account's playlists, once asked for; `more`: there are others after these. */
+  playlists = $state.raw<{ list: Playlist[]; more: boolean; asked: number; at: number } | null>(null);
   /** The invite link of the host's Jam, pasted by them: shown as a QR code until taken off, as nothing tells when a Jam ends. */
   jam = $state<string | null>(jamUrl(kept<{ url: string }>(JAM_KEY, ["url"])?.url ?? ""));
 
   #clientId: string;
   #player: SdkPlayer | null = null;
+  /** This page's id among the account's devices. */
+  #device = "";
   #tokens: Tokens | null = null;
   #renewing: Promise<string | null> | null = null;
   #closed = false;
@@ -142,6 +152,7 @@ export class Music {
 
   /** On opening the page: back from Spotify, or reloaded while signed in. */
   async open() {
+    keep(OLD_TOKENS_KEY, null);
     const pending = kept<Pending>(PENDING_KEY, ["state", "verifier"]);
     const back = readReturn(location.search, pending);
     if (back) {
@@ -184,14 +195,15 @@ export class Music {
     }
     if (this.#closed) return;
     const player = new Player({ name: DEVICE, getOAuthToken: (give) => void this.#token().then((t) => t && give(t)), volume: this.volume });
-    player.addListener("ready", () => {
+    player.addListener("ready", ({ device_id }) => {
+      this.#device = device_id;
       this.phase = "on";
       this.problem = null;
     });
     player.addListener("not_ready", () => (this.problem = "offline"));
     player.addListener("player_state_changed", (s) => {
       this.#show(s);
-      if (this.problem === "playback") this.problem = null;
+      if (this.problem === "playback" || (s && this.problem === "nothing")) this.problem = null;
     });
     player.addListener("autoplay_failed", () => (this.paused = true)); // the play button is the tap it wants
     player.addListener("initialization_error", () => this.#end("browser"));
@@ -262,6 +274,68 @@ export class Music {
     void player.nextTrack().catch(() => (this.problem = "playback"));
   }
 
+  async #api(...request: Parameters<typeof callApi> extends [string, ...infer R] ? R : never): Promise<Response> {
+    const token = await this.#token();
+    if (!token) throw new Error("spotify: signed out");
+    return callApi(token, ...request);
+  }
+
+  async search(text: string): Promise<Found[]> {
+    return foundSongs(await (await this.#api("GET", "search", { q: text, type: "track", limit: "10" })).json());
+  }
+
+  /** The playlists for the popup: kept for a while, as Spotify counts every request. `more` adds the next ones. */
+  async loadPlaylists(more = false) {
+    const had = this.playlists && performance.now() - this.playlists.at < PLAYLISTS_MS ? this.playlists : null;
+    if (had && !more) return;
+    const tokens = this.#tokens;
+    const offset = had?.asked ?? 0;
+    const got = playlistsIn(await (await this.#api("GET", "me/playlists", { limit: String(PLAYLISTS_PAGE), offset: String(offset) })).json());
+    if (!tokens || !this.#tokens) return; // disconnected meanwhile
+    const known = new Set(had?.list.map((p) => p.uri));
+    this.playlists = { list: [...(had?.list ?? []), ...got.list.filter((p) => !known.has(p.uri))], more: got.more, asked: offset + PLAYLISTS_PAGE, at: had?.at ?? performance.now() };
+  }
+
+  /** From its start, or as the account's shuffle has it. */
+  async playPlaylist(uri: string) {
+    void this.#player?.activateElement(); // first, and not awaited: the tap must still count
+    await this.#api("PUT", "me/player/play", { device_id: this.#device }, { context_uri: uri });
+  }
+
+  async enqueue(uri: string) {
+    await this.#api("POST", "me/player/queue", { uri, device_id: this.#device });
+  }
+
+  /**
+   * Plays the song now. Starting it outright ends the playlist that plays, so while something does,
+   * it goes to the queue and the player skips to it. Songs queued before it would come first: then,
+   * and with nothing playing, it is started outright.
+   */
+  async playNow(wanted: Found) {
+    const player = this.#player;
+    if (!player) return;
+    void player.activateElement(); // first, and not awaited: the tap must still count
+    if (this.track) {
+      const isNext = async () => {
+        const t = (await player.getCurrentState())?.track_window.next_tracks?.[0];
+        // Spotify may play the same song by another uri
+        return !!t && (t.uri === wanted.uri || (t.name === wanted.name && song(t).artists === wanted.artists));
+      };
+      if (!(await isNext())) await this.enqueue(wanted.uri);
+      for (const end = performance.now() + QUEUED_MS; performance.now() < end; await new Promise((r) => setTimeout(r, 200))) {
+        if (await isNext()) return player.nextTrack();
+      }
+    }
+    await this.#api("PUT", "me/player/play", { device_id: this.#device }, { uris: [wanted.uri] });
+  }
+
+  /** Goes on here with what the account played last, on whichever device. */
+  continueHere() {
+    void this.#player?.activateElement();
+    this.problem = null;
+    void this.#api("PUT", "me/player", {}, { device_ids: [this.#device], play: true }).catch(() => (this.problem = "nothing"));
+  }
+
   setVolume(volume: number) {
     this.volume = volume;
     keep(VOLUME_KEY, { volume });
@@ -309,6 +383,7 @@ export class Music {
     this.#player?.disconnect();
     this.#player = null;
     this.#keepTokens(null);
+    this.playlists = null; // the next to connect may be someone else
     this.#show(null);
     this.phase = "off";
     this.problem = problem;

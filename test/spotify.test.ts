@@ -10,7 +10,7 @@ import { loadConfig } from "../src/config.ts";
 import { createWebApp } from "../src/server/app.ts";
 import { serveWebApp } from "../src/server/server.ts";
 import { StaticSite } from "../src/server/static.ts";
-import { authorizeUrl, coverUrl, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playedMs, playTime, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
+import { ApiError, authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playedMs, playlistsIn, playTime, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
 import { setup, testConfig, tg } from "./helpers.ts";
 
 const CLIENT = "0123456789abcdef0123456789abcdef";
@@ -53,8 +53,8 @@ describe("who has it", () => {
     const csp = res.headers.get("content-security-policy")!;
     expect(csp).toMatch(/script-src 'self' 'sha256-[^;]* https:\/\/sdk\.scdn\.co;/);
     expect(csp).toContain("frame-src https://sdk.scdn.co;");
-    expect(csp).toContain("img-src 'self' data: https://i.scdn.co;");
-    expect(csp).toContain("connect-src 'self' https://accounts.spotify.com;");
+    expect(csp).toContain("img-src 'self' data: https://i.scdn.co https://mosaic.scdn.co https://image-cdn-ak.spotifycdn.com https://image-cdn-fa.spotifycdn.com;");
+    expect(csp).toContain("connect-src 'self' https://accounts.spotify.com https://api.spotify.com;");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.text()).toContain(`<meta name="kili-music" content="${CLIENT}" />`);
@@ -198,6 +198,7 @@ describe("signing in to Spotify", () => {
 
 describe("links", () => {
   test("a track's page on Spotify", () => {
+    expect(trackUrl("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")).toBe("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M");
     expect(trackUrl("spotify:track:4uLU6hMCjMI75M1A2tKUQC")).toBe("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC");
     for (const uri of ["spotify:local:a:b:c:10", "javascript:alert(1)", "spotify:track:../x"]) expect(trackUrl(uri)).toBeNull();
   });
@@ -235,5 +236,41 @@ describe("what is playing", () => {
     expect(coverUrl([at(64)])).toBe(at(64).url);
     expect(coverUrl([at(null)])).toBe(at(null).url);
     for (const none of [undefined, [], [{ url: "https://evil.test/image/300", width: 300 }]]) expect(coverUrl(none)).toBeNull();
+  });
+});
+
+describe("finding songs", () => {
+  test("the playable tracks of an answer, each once, and nothing from a broken one", () => {
+    const uri = "spotify:track:4uLU6hMCjMI75M1A2tKUQC";
+    const track = { uri, name: "Song", duration_ms: 61_000, artists: [{ name: "A" }, { name: "B" }], album: { images: [{ url: "https://i.scdn.co/image/300", width: 300 }, { url: "https://i.scdn.co/image/64", width: 64 }] } };
+    const other = { ...track, uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQD" };
+    expect(foundSongs({ tracks: { items: [track, null, track, { ...other, is_playable: false }, { ...other, uri: "spotify:local:a:b:c:1" }, {}] } })).toEqual([
+      { uri, name: "Song", artists: "A, B", cover: "https://i.scdn.co/image/300", duration: 61_000 },
+    ]);
+    for (const broken of [null, {}, { tracks: null }, { tracks: { items: "x" } }]) expect(foundSongs(broken)).toEqual([]);
+  });
+
+  test("the account's playlists, with covers from Spotify's servers only", () => {
+    const uri = "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M";
+    const at = (url: string) => [{ url, width: null, height: null }];
+    const answer = { next: "https://api.spotify.com/v1/me/playlists?offset=50", items: [{ uri, name: "Sauna", images: at("https://mosaic.scdn.co/300/x"), items: { total: 12 } }, null, { uri: "javascript:x", name: "X" }, { uri, name: "", images: at("https://evil.test/x") }, { uri, name: "Tyhjä", images: null }] };
+    expect(playlistsIn(answer)).toEqual({
+      list: [{ uri, name: "Sauna", cover: "https://mosaic.scdn.co/300/x", songs: 12 }, { uri, name: "–", cover: null, songs: 0 }, { uri, name: "Tyhjä", cover: null, songs: 0 }],
+      more: true,
+    });
+    expect(playlistsIn({ items: [], next: null })).toEqual({ list: [], more: false });
+    for (const broken of [null, {}, { items: "x" }]) expect(playlistsIn(broken)).toEqual({ list: [], more: false });
+  });
+
+  test("a request goes once to Spotify's API with the token in its header only, and a refusal tells its status", async () => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    const answer = (status: number) => (async (url: string, init: RequestInit) => (sent.push({ url, init }), new Response(null, { status }))) as unknown as typeof fetch;
+    await callApi("secret", "PUT", "me/player/play", { device_id: "d" }, { uris: ["u"] }, answer(204));
+    expect(sent[0]!.url).toBe("https://api.spotify.com/v1/me/player/play?device_id=d");
+    expect(sent[0]!.init).toMatchObject({ method: "PUT", body: '{"uris":["u"]}', credentials: "omit", headers: { authorization: "Bearer secret", "content-type": "application/json" } });
+    const refused = await callApi("secret", "POST", "me/player/queue", { uri: "u" }, undefined, answer(429)).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(ApiError);
+    expect((refused as ApiError).status).toBe(429);
+    expect(sent).toHaveLength(2);
   });
 });

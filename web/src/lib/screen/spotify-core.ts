@@ -2,10 +2,13 @@
 // ours in between), for the Spotify test's screen (routes/screen/music). Kept apart from the
 // browser's own APIs so test/spotify.test.ts can check it; the player is spotify.svelte.ts.
 
+import { COVER_HOSTS } from "#shared/music.ts";
+
 const AUTHORIZE = "https://accounts.spotify.com/authorize";
 const TOKEN = "https://accounts.spotify.com/api/token";
-/** What Spotify's player asks for. The page reads neither the email address nor the subscription. */
-export const SCOPES = "streaming user-read-email user-read-private";
+const API = "https://api.spotify.com/v1/";
+/** What Spotify's player asks for, the queue's (user-modify-playback-state) and the playlists'. The page reads neither the email address nor the subscription. */
+export const SCOPES = "streaming user-read-email user-read-private user-modify-playback-state playlist-read-private playlist-read-collaborative";
 /** Tokens are renewed this long before they end. */
 const RENEW_MS = 60_000;
 
@@ -97,9 +100,9 @@ export function parseKept<T>(raw: string | null, fields: readonly (keyof T & str
   }
 }
 
-/** A track's page on Spotify; null for what has none (a file of the listener's own). */
+/** A track's or a playlist's page on Spotify; null for what has none (a file of the listener's own). */
 export function trackUrl(uri: string): string | null {
-  const m = /^spotify:(track|episode):([A-Za-z0-9]{10,40})$/.exec(uri);
+  const m = /^spotify:(track|episode|playlist):([A-Za-z0-9]{10,40})$/.exec(uri);
   return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : null;
 }
 
@@ -147,8 +150,70 @@ export function playTime(ms: number): string {
   return h ? `${h}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
 }
 
-/** The cover to show small, sharp on a TV too: the smallest of at least 200 px, else the largest. Only from where the page's policy lets pictures come. */
-export function coverUrl(images: readonly { url: string; width?: number | null }[] | undefined): string | null {
-  const own = (images ?? []).filter((i) => i.url.startsWith("https://i.scdn.co/")).sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
-  return (own.find((i) => (i.width ?? 0) >= 200) ?? own.at(-1))?.url ?? null;
+/** The cover to show small, sharp on a TV too: the smallest of at least `atLeast` px, else the largest. Only from where the page's policy lets pictures come. */
+export function coverUrl(images: readonly { url: string; width?: number | null }[] | undefined, atLeast = 200): string | null {
+  const own = (images ?? []).filter((i) => COVER_HOSTS.some((host) => i.url.startsWith(`${host}/`))).sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
+  return (own.find((i) => (i.width ?? 0) >= atLeast) ?? own.at(-1))?.url ?? null;
+}
+
+// ---------- Finding songs, the queue ----------
+
+/** Spotify's Web API said no; 429: too many requests, of all testers together. */
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`spotify api: ${status}`);
+  }
+}
+
+/** One request, never repeated by itself: a repeated one could queue a song twice, and 429 may last long. */
+export async function callApi(token: string, method: "GET" | "POST" | "PUT", path: string, query: Record<string, string>, body?: unknown, fetcher: typeof fetch = fetch): Promise<Response> {
+  const res = await fetcher(`${API}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: "omit",
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  return res;
+}
+
+/** A song a search found. */
+export interface Found {
+  uri: string;
+  name: string;
+  artists: string;
+  cover: string | null;
+  duration: number;
+}
+
+/** The songs in a search's answer; what isn't a playable track is left out. */
+export function foundSongs(answer: unknown): Found[] {
+  const items = (answer as { tracks?: { items?: unknown } } | null)?.tracks?.items;
+  if (!Array.isArray(items)) return [];
+  const seen = new Set<string>();
+  return (items as (null | { uri?: string; name?: string; duration_ms?: number; is_playable?: boolean; artists?: { name: string }[]; album?: { images?: { url: string; width?: number | null }[] } })[]).flatMap((t) => {
+    if (!t?.uri || !t.name || t.is_playable === false || !trackUrl(t.uri) || seen.has(t.uri)) return [];
+    seen.add(t.uri);
+    return [{ uri: t.uri, name: t.name, artists: (t.artists ?? []).map((a) => a.name).join(", "), cover: coverUrl(t.album?.images, 88), duration: t.duration_ms ?? 0 }];
+  });
+}
+
+/** One of the account's own or followed playlists. */
+export interface Playlist {
+  uri: string;
+  name: string;
+  cover: string | null;
+  songs: number;
+}
+/** How many are asked for at a time: the most Spotify gives. */
+export const PLAYLISTS_PAGE = 50;
+
+/** The playlists in an answer, and whether there are more after them. */
+export function playlistsIn(answer: unknown): { list: Playlist[]; more: boolean } {
+  const { items, next } = (answer ?? {}) as { items?: unknown; next?: unknown };
+  if (!Array.isArray(items)) return { list: [], more: false };
+  const list = (items as (null | { uri?: string; name?: string; images?: { url: string; width?: number | null }[] | null; items?: { total?: number } })[]).flatMap((p) =>
+    p?.uri && trackUrl(p.uri) ? [{ uri: p.uri, name: p.name || "–", cover: coverUrl(p.images ?? undefined, 88), songs: p.items?.total ?? 0 }] : [],
+  );
+  return { list, more: typeof next === "string" };
 }

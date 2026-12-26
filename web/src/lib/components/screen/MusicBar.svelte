@@ -3,6 +3,7 @@
   // what is playing. Songs are picked in the person's own Spotify app. The song and its artist are
   // shown as Spotify gives them, with Spotify's logo and a link there, as its design rules ask.
   import { onMount } from "svelte";
+  import SongSearch from "#lib/components/screen/SongSearch.svelte";
   import VolumeButton from "#lib/components/screen/VolumeButton.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { fill, T } from "#lib/i18n.svelte.ts";
@@ -21,6 +22,7 @@
   // A Jam's QR code: Spotify doesn't tell apps about a Jam, so the host pastes its invite link.
   // The code itself is in the screen's footer (JamCode), as here it would take its height from the chart.
   let jamOpen = $state(false);
+  let searchOpen = $state(false);
   let jamText = $state("");
   let jamWrong = $state(false);
   function showJam(e: SubmitEvent) {
@@ -80,7 +82,7 @@
       </span>
     </span>
   {:else}
-    <span class="min-w-0 text-secondary" role="status">{fill(T.screen.music.waiting, { device: DEVICE })}</span>
+    <span class="min-w-0 flex-[1_1_12rem] leading-tight text-secondary" role="status">{fill(T.screen.music.waiting, { device: DEVICE })}</span>
   {/if}
   {#if music.problem}<span class="min-w-0" role="alert">{T.screen.music.problems[music.problem]}</span>{/if}
   <!-- invisible rather than removed, so nothing moves when they come and go. Two quick presses here
@@ -93,6 +95,14 @@
       !controls && "invisible opacity-0",
     ]}
   >
+    {#if music.phase === "on" && !music.track}
+      <button class="btn" onclick={() => music.continueHere()}><Icon name="play" /> {T.screen.music.continue_here}</button>
+    {/if}
+    {#if music.phase === "on"}
+      <button class={["btn", music.track && "btn-icon"]} onclick={() => (searchOpen = true)} title={T.screen.music.add} aria-label={T.screen.music.add} aria-haspopup="dialog">
+        <Icon name="plus" />{#if !music.track}{T.screen.music.add}{/if}
+      </button>
+    {/if}
     {#if music.phase === "on" && music.track}
       <button class="btn btn-icon" onclick={() => music.toggle()} title={playLabel} aria-label={playLabel}>
         <Icon name={music.paused ? "play" : "pause"} />
@@ -126,3 +136,8 @@
     </form>
   {/if}
 </section>
+<!-- its double clicks aren't the one that ends the full screen either -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="contents" ondblclick={(e) => e.stopPropagation()}>
+  <SongSearch open={searchOpen && music.phase === "on"} {music} ondismiss={() => (searchOpen = false)} />
+</div>
