@@ -44,9 +44,11 @@ export async function notifyAdmins(api: Api, adminIds: readonly number[], html: 
 
 /**
  * The admins' message about a new "Ilmoita virheestä" report (no reporter: admins don't see who it
- * was). In Finnish, as the admins' other messages, whatever the reporter's language.
+ * was). What they wrote is read on the admin page (`origin`: the website's), where it goes away once
+ * handled; in the admins' chats it would stay. Only without the website is it in the message.
+ * In Finnish, as the admins' other messages, whatever the reporter's language.
  */
-export function productReportNotice(p: CustomProduct, message: string): string {
+export function productReportNotice(p: CustomProduct, message: string, origin?: string): string {
   return withLocale(DEFAULT_LOCALE, () =>
     fmt(S.custom.report_admin, {
       name: p.name,
@@ -54,7 +56,7 @@ export function productReportNotice(p: CustomProduct, message: string): string {
       size: cl(p.sizeL),
       abv: num(p.abv),
       ean: p.ean,
-      message,
+      rest: raw(origin ? fmt(S.custom.report_admin_page, { link: `${origin}/admin` }) : fmt(S.custom.report_admin_message, { message })),
     }),
   );
 }

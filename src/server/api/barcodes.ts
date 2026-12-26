@@ -135,7 +135,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     }
     if (r.created) {
       console.log(`Custom barcode product reported (web): ${r.product.ean} ${JSON.stringify(r.product.name)}`);
-      void opts.notifyAdmins?.(productReportNotice(r.product, r.message));
+      void opts.notifyAdmins?.(productReportNotice(r.product, r.message, opts.origin));
     }
     return json({ ok: true });
   }

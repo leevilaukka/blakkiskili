@@ -15,7 +15,9 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { LOGIN_LINK_TTL_MS, SESSION_MAX_MS, SESSION_TTL_MS } from "../src/services/websessions.ts";
 import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
-import { PRODUCTS_PER_ACCOUNT } from "../src/services/customproducts.ts";
+import { privacyHtml } from "../src/bot/context.ts";
+import { withLocale } from "../src/i18n.ts";
+import { PRODUCTS_PER_ACCOUNT, REPORT_KEEP_DAYS } from "../src/services/customproducts.ts";
 import { ADDERS_SHOWN_FROM } from "../src/server/api/admin.ts";
 import { ProductPhotos } from "../src/server/photos.ts";
 import { DOWNLOAD_TTL_MS } from "../src/server/downloads.ts";
@@ -1447,7 +1449,8 @@ describe("API: barcodes", () => {
 
     expect((await report(w.bob, "Prosentti on <5,5>")).status).toBe(200);
     expect(w.notices.length).toBe(1);
-    expect(w.notices[0]).toContain("Prosentti on &lt;5,5&gt;");
+    expect(w.notices[0]).toContain(`${ORIGIN}/admin`); // where what they wrote is read
+    expect(w.notices[0]).not.toContain("5,5");
     expect(w.notices[0]).toContain("Kaupan Olut");
     expect(w.notices[0]).not.toContain("bob");
     expect((await report(w.bob, "Ja koko on 50 cl")).status).toBe(200); // replaces; no second notice
@@ -1469,6 +1472,21 @@ describe("API: barcodes", () => {
     await report(w.bob, "Taas väärin");
     expect((await w.call("DELETE", `/api/barcodes/${UNKNOWN_EAN}/product`, { cookie: w.alice })).status).toBe(200);
     expect(w.services.customProducts.reported()).toEqual([]);
+  });
+
+  test("a report nobody handles is deleted after the time the privacy text gives", () => {
+    const w = barcodeWorld();
+    const products = w.services.customProducts;
+    expect(products.save({ ...beer, ean: UNKNOWN_EAN } as Parameters<typeof products.save>[0], w.aliceId, false).ok).toBe(true);
+    products.report(UNKNOWN_EAN, w.bobId, "Vanha");
+    w.clock.now += DAY_MS;
+    products.report(UNKNOWN_EAN, w.aliceId, "Uudempi");
+    w.clock.now += (REPORT_KEEP_DAYS - 1) * DAY_MS;
+    expect(products.pruneReports()).toBe(1);
+    expect(products.reported().flatMap((p) => p.reports.map((r) => r.message))).toEqual(["Uudempi"]);
+    for (const [locale, days] of [["fi", "käsittelee sen, enintään # päivää"], ["en", "handles it, for at most # days"], ["sv", "behandlar den, högst # dagar"]] as const) {
+      expect(withLocale(locale, () => privacyHtml(testConfig()))).toContain(days.replace("#", String(REPORT_KEEP_DAYS)));
+    }
   });
 
   test("one account can't flood the admins with reports", () => {

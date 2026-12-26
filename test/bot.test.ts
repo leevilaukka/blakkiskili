@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Update } from "grammy/types";
 import { ALLOWED_UPDATES, createBot } from "../src/bot/index.ts";
 import { privacyHtml } from "../src/bot/context.ts";
+import { productReportNotice } from "../src/bot/admin.ts";
 import { RateLimiter } from "../src/bot/ratelimit.ts";
 import { PersonalMenus } from "../src/bot/personalmenus.ts";
 import { commandMenus } from "../src/bot/commands.ts";
@@ -1184,7 +1185,9 @@ describe("barcodes", () => {
     await Bun.sleep(0);
     const toAdmin = h.calls.slice(before).filter((c) => c.method === "sendMessage" && c.payload.chat_id === ADMIN);
     expect(toAdmin.length).toBe(1);
-    expect(toAdmin[0]!.payload.text).toContain("Prosentti on &lt;5,5&gt; eikä 4,5");
+    // What they wrote is read on the admin page: it would stay in this chat.
+    expect(toAdmin[0]!.payload.text).toContain("https://kili.test/admin");
+    expect(toAdmin[0]!.payload.text).not.toContain("5,5");
     expect(toAdmin[0]!.payload.text).toContain(UNKNOWN_EAN);
     expect(toAdmin[0]!.payload.text).not.toContain("user6402");
 
@@ -1202,6 +1205,14 @@ describe("barcodes", () => {
     expect(h.services.importer.import(csv, 6402, "x")).toEqual({ ok: false, reason: "reports" });
     h.services.accounts.delete(h.account(6402));
     expect(h.services.customProducts.reported()).toEqual([]);
+  });
+
+  test("without the website, which has the admin page, a report's message is in the notice", () => {
+    const product = { ean: UNKNOWN_EAN, kind: "olut", name: "Kauppa & kalja", sizeL: 0.33, abv: 4.5, kcal100: null } as Parameters<typeof productReportNotice>[0];
+    const notice = productReportNotice(product, "Prosentti on <5,5> eikä 4,5");
+    expect(notice).toContain("Prosentti on &lt;5,5&gt; eikä 4,5");
+    expect(notice).toContain("Kauppa &amp; kalja");
+    expect(notice).not.toContain("/admin");
   });
 
   test("barcodes Alko knows can't be given a custom product", async () => {

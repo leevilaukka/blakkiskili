@@ -235,7 +235,7 @@ export async function flowStep(ctx: MenuCtx, state: PendingState, text: string):
       }
       if (r.created) {
         console.log(`Custom barcode product reported: ${product.ean} ${JSON.stringify(product.name)}`);
-        void ctx.kili.platform.notifyAdmins(productReportNotice(r.product, message));
+        void ctx.kili.platform.notifyAdmins(productReportNotice(r.product, message, ctx.kili.config.web.enabled ? ctx.kili.config.web.origin : undefined));
       }
       return go(productView(ctx, customDrinkId(product.ean), S.custom.report_sent), null);
     }

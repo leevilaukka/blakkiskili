@@ -181,6 +181,15 @@ jobs.push({
     if (n > 0) console.log(`Removed ${n} ended account restriction(s)`);
   },
 });
+jobs.push({
+  name: "product report cleanup",
+  everyMs: 6 * 3600_000,
+  firstDelayMs: 90_000,
+  run: () => {
+    const n = services.customProducts.pruneReports();
+    if (n > 0) console.log(`Removed ${n} product report(s) nobody had handled in time`);
+  },
+});
 // Hourly, so that what someone typed before giving up on registering is gone about a day later, as
 // the privacy text says.
 jobs.push({

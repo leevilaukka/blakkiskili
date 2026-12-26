@@ -840,6 +840,8 @@ describe("Discord: admins and notifications", () => {
     await h.register("54");
     await h.submit("54", "f:br:4006381333948", { message: "Väärä vahvuus" });
     expect(h.adminNotes.join("\n")).toContain("Pienpanimo IPA");
+    expect(h.adminNotes.join("\n")).toContain("https://kili.test/admin");
+    expect(h.adminNotes.join("\n")).not.toContain("Väärä vahvuus");
   });
 
   test("warnings reach a Discord-only account by DM; closed DMs are undeliverable", async () => {

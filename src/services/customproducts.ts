@@ -5,6 +5,7 @@
 
 import { normalizeEan } from "../lib/ean.ts";
 import { customCatalogDrink, isCustomKind, type CatalogDrink, type CustomKind, type CustomProductData } from "../lib/servings.ts";
+import { DAY_MS } from "../lib/units.ts";
 import type { AdminActions } from "./adminactions.ts";
 import type { Deps } from "./index.ts";
 import type { Barcodes } from "./barcodes.ts";
@@ -56,6 +57,8 @@ export function cleanProductName(input: string): string | null {
 export const REPORT_MAX = 300;
 /** Open reports one account may have at a time, so nobody can flood the admins. */
 export const REPORTS_PER_ACCOUNT = 20;
+/** A report nobody has handled is deleted after this; the privacy text says so. */
+export const REPORT_KEEP_DAYS = 90;
 
 /** Like a name, but longer; null if empty or too long. */
 export function cleanReportMessage(input: string): string | null {
@@ -329,6 +332,11 @@ export class CustomProducts {
     const ean = normalizeEan(input);
     if (!ean) return 0;
     return this.deps.db.query("DELETE FROM custom_product_reports WHERE ean = ?").run(ean).changes;
+  }
+
+  /** Deletes the reports nobody has handled in REPORT_KEEP_DAYS. Returns how many. */
+  pruneReports(): number {
+    return this.deps.db.query("DELETE FROM custom_product_reports WHERE created_at <= ?").run(this.deps.now() - REPORT_KEEP_DAYS * DAY_MS).changes;
   }
 
   /** The products an account has added (for /data). */
