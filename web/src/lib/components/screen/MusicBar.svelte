@@ -3,6 +3,7 @@
   // what is playing. Songs are picked in the person's own Spotify app. The song and its artist are
   // shown as Spotify gives them, with Spotify's logo and a link there, as its design rules ask.
   import { onMount } from "svelte";
+  import DevicePicker from "#lib/components/screen/DevicePicker.svelte";
   import SongSearch from "#lib/components/screen/SongSearch.svelte";
   import VolumeButton from "#lib/components/screen/VolumeButton.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -24,6 +25,7 @@
   // The code itself is in the screen's footer (JamCode), as here it would take its height from the chart.
   let jamOpen = $state(false);
   let searchOpen = $state(false);
+  let devicesOpen = $state(false);
   let jamText = $state("");
   let jamWrong = $state(false);
   function showJam(e: SubmitEvent) {
@@ -79,6 +81,11 @@
       <!-- one line always, so the chart above keeps its height when the next song comes to it -->
       <span class="mt-0.5 flex min-w-0 gap-[0.6em] text-[0.85em] text-secondary">
         <span class="flex-none tabular-nums">{playTime(music.played)} / {playTime(music.duration)}{#if music.paused}{" · "}{T.screen.music.paused}{/if}</span>
+        {#if music.remote}
+          <span class="flex min-w-0 items-center gap-[0.35em]" title={fill(T.screen.music.playing_on, { name: music.remote.name })}>
+            <Icon name="devices" /><span class="sr-only">{fill(T.screen.music.playing_on, { name: music.remote.name })}</span><span class="truncate" aria-hidden="true">{music.remote.name}</span>
+          </span>
+        {/if}
         {#if next}<span class="min-w-0 animate-fade-in truncate">{fill(T.screen.music.next, { name: next.name, artists: next.artists })}</span>{/if}
       </span>
     </span>
@@ -92,7 +99,7 @@
   <span
     ondblclick={(e) => e.stopPropagation()}
     class={[
-      "ml-auto flex flex-wrap items-center justify-end gap-2 transition-[opacity,visibility] duration-300 motion-reduce:transition-none",
+      "ml-auto flex flex-wrap items-center justify-end gap-1 min-[40rem]:gap-2 transition-[opacity,visibility] duration-300 motion-reduce:transition-none",
       !controls && "invisible opacity-0",
     ]}
   >
@@ -105,12 +112,15 @@
       </button>
     {/if}
     {#if music.phase === "on" && music.track}
-      <button class="btn btn-icon" onclick={() => music.toggle()} title={playLabel} aria-label={playLabel}>
+      <button class="btn btn-icon" onclick={() => music.toggle()} disabled={!music.canControl} title={playLabel} aria-label={playLabel}>
         <Icon name={music.paused ? "play" : "pause"} />
       </button>
       <button class="btn btn-icon" onclick={() => music.skip()} disabled={!music.canSkip} title={T.screen.music.skip} aria-label={T.screen.music.skip}><Icon name="skip" /></button>
       <button class="btn btn-icon aria-expanded:bg-surface-2" onclick={onqueue} title={queueLabel} aria-label={queueLabel} aria-expanded={queueOpen} aria-controls="side"><Icon name="queue" /></button>
       <VolumeButton volume={music.volume} shown={controls} onchange={(v) => music.setVolume(v)} />
+    {/if}
+    {#if music.phase === "on"}
+      <button class="btn btn-icon" onclick={() => (devicesOpen = true)} title={T.screen.music.devices} aria-label={T.screen.music.devices} aria-haspopup="dialog"><Icon name="devices" /></button>
     {/if}
     {#if music.jam}
       <button class="btn btn-ghost btn-icon" onclick={() => music.setJam("")} title={T.screen.music.jam_hide} aria-label={T.screen.music.jam_hide}><Icon name="qr-off" /></button>
@@ -142,4 +152,5 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="contents" ondblclick={(e) => e.stopPropagation()}>
   <SongSearch open={searchOpen && music.phase === "on"} {music} ondismiss={() => (searchOpen = false)} />
+  <DevicePicker open={devicesOpen && music.phase === "on"} {music} ondismiss={() => (devicesOpen = false)} />
 </div>

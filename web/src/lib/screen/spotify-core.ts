@@ -244,3 +244,65 @@ export function playlistsIn(answer: unknown): { list: Playlist[]; more: boolean 
   );
   return { list, more: typeof next === "string" };
 }
+
+// ---------- Other devices ----------
+
+/** One of the account's devices. */
+export interface Device {
+  id: string;
+  name: string;
+  /** Spotify's word: "Computer", "Smartphone", "Speaker"… */
+  type: string;
+  /** 0 to 1; null if it can't be set. */
+  volume: number | null;
+  /** It takes no commands from apps like this. */
+  restricted: boolean;
+}
+interface ApiDevice {
+  id?: string | null;
+  name?: string;
+  type?: string;
+  is_restricted?: boolean;
+  is_private_session?: boolean;
+  volume_percent?: number | null;
+  supports_volume?: boolean;
+}
+const deviceOf = (d: ApiDevice): Device => ({
+  id: d.id ?? "",
+  name: d.name || "–",
+  type: d.type ?? "",
+  volume: typeof d.volume_percent === "number" && d.supports_volume !== false ? d.volume_percent / 100 : null,
+  restricted: d.is_restricted === true || !d.id,
+});
+
+/** The devices one can play on; one without an id can't be named in a request. */
+export function devicesIn(answer: unknown): Device[] {
+  const devices = (answer as { devices?: unknown } | null)?.devices;
+  return Array.isArray(devices) ? (devices as (ApiDevice | null)[]).flatMap((d) => (d?.id ? [deviceOf(d)] : [])) : [];
+}
+
+/** What the account plays, on whichever device. */
+export interface Playback {
+  device: Device;
+  song: Found;
+  playing: boolean;
+  position: number;
+  canSkip: boolean;
+  /** The same song over and over. */
+  repeatsSong: boolean;
+}
+
+/** Null when there is no song to tell of: nothing, an advertisement, or a private session, which isn't for a screen others see. */
+export function playbackIn(answer: unknown): Playback | null {
+  const a = answer as { device?: ApiDevice | null; item?: ApiSong | null; is_playing?: boolean; progress_ms?: number | null; repeat_state?: string; actions?: { disallows?: { skipping_next?: boolean } } } | null;
+  if (!a?.device || a.device.is_private_session || !a.item?.uri || !a.item.name) return null;
+  const device = deviceOf(a.device);
+  return {
+    device,
+    song: found(a.item, a.item.uri, a.item.name),
+    playing: a.is_playing === true,
+    position: a.progress_ms ?? 0,
+    canSkip: !device.restricted && !a.actions?.disallows?.skipping_next,
+    repeatsSong: a.repeat_state === "track",
+  };
+}

@@ -4,14 +4,14 @@
   import Icon from "#lib/components/ui/Icon.svelte";
   import { T } from "#lib/i18n.svelte.ts";
 
-  /** `volume` is 0 to 1. `shown`: the buttons show; the popup doesn't come back with them. */
-  let { volume, shown, onchange }: { volume: number; shown: boolean; onchange: (volume: number) => void } = $props();
-  const percent = $derived(Math.round(volume * 100));
+  /** `volume` is 0 to 1; null: the device's can't be set. `shown`: the buttons show; the popup doesn't come back with them. */
+  let { volume, shown, onchange }: { volume: number | null; shown: boolean; onchange: (volume: number) => void } = $props();
+  const percent = $derived(Math.round((volume ?? 1) * 100));
 
   let root = $state<HTMLElement>();
   let hovered = $state(false);
   let pinned = $state(false);
-  const open = $derived(shown && (hovered || pinned));
+  const open = $derived(shown && volume !== null && (hovered || pinned));
   $effect(() => {
     if (!shown) pinned = false;
   });
@@ -38,7 +38,7 @@
   onpointerleave={(e) => !e.buttons && (hovered = false)}
   onfocusout={(e) => e.relatedTarget && !inside(e.relatedTarget) && (pinned = false)}
 >
-  <button class="btn btn-icon" aria-label={T.screen.music.volume} aria-expanded={open} aria-controls="music-volume" onclick={() => (pinned = !pinned)}>
+  <button class="btn btn-icon" disabled={volume === null} aria-label={T.screen.music.volume} aria-expanded={open} aria-controls="music-volume" onclick={() => (pinned = !pinned)}>
     <Icon name={percent ? "volume" : "volume-off"} />
   </button>
   <!-- the padding below joins it to the button, so the mouse doesn't leave on its way up -->

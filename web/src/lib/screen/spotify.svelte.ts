@@ -5,7 +5,7 @@
 // (sessionStorage) and go to nobody but Spotify.
 
 import { MUSIC_META } from "#shared/music.ts";
-import { authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, newPending, parseKept, playedMs, PLAYLISTS_PAGE, playlistsIn, queueIn, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Found, type Pending, type Place, type Playlist, type Tokens } from "./spotify-core.ts";
+import { ApiError, authorizeUrl, callApi, coverUrl, devicesIn, foundSongs, jamUrl, nearEnd, newPending, parseKept, playbackIn, playedMs, PLAYLISTS_PAGE, playlistsIn, queueIn, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Device, type Found, type Pending, type Playback, type Place, type Playlist, type Tokens } from "./spotify-core.ts";
 
 /** The name in the Spotify app's list of devices. */
 export const DEVICE = "Bläkkiskili";
@@ -63,6 +63,16 @@ const TICK_MS = 500;
 const CHECK_TICKS = 10;
 /** How long a song put in the queue may take to show as the next one. */
 const QUEUED_MS = 3000;
+/**
+ * How often to ask what plays on another device: Spotify tells this page only of its own playing,
+ * and counts the requests of all testers together. Asked at once after a button and at a song's end.
+ */
+const WATCH_PLAYING_MS = 15_000;
+const WATCH_IDLE_MS = 60_000;
+/** After "too many requests", twice as long each time up to this. */
+const WATCH_BUSY_MAX_MS = 900_000;
+/** Spotify's servers know of a command a moment after it. */
+const COMMAND_MS = 700;
 /** The playlists are asked for again after this: the addresses of their covers end within a day. */
 const PLAYLISTS_MS = 3_600_000;
 
@@ -115,15 +125,17 @@ export class Music {
    */
   phase = $state<"off" | "loading" | "ready" | "on">("off");
   problem = $state<Problem | null>(null);
-  /** What plays here; null until the Spotify app picks this device. */
+  /** What plays, here or on the device in `remote`; null when nothing does. */
   track = $state<(Song & { uri: string; cover: string | null }) | null>(null);
+  /** The other device that plays it; null when it plays here. */
+  remote = $state.raw<Device | null>(null);
   /** The song after it; null at the end of the queue and when one song repeats. */
   next = $state<Song | null>(null);
   paused = $state(true);
   /** Spotify lets the song be skipped now. */
   canSkip = $state(false);
-  /** 0 to 1, the same as this device's in the Spotify app. */
-  volume = $state(kept<{ volume: number }>(VOLUME_KEY, [])?.volume ?? 0.8);
+  /** This page's own, 0 to 1, the same as this device's in the Spotify app. */
+  #volume = $state(kept<{ volume: number }>(VOLUME_KEY, [])?.volume ?? 0.8);
   /** How far the song is, and its length (ms). */
   played = $state(0);
   duration = $state(0);
@@ -148,9 +160,34 @@ export class Music {
   #place: Place | null = null;
   #ticker: ReturnType<typeof setInterval> | undefined;
 
+  /** The device followed even while paused: the one that played last or was chosen here. */
+  #follow: string | null = null;
+  #watcher: ReturnType<typeof setTimeout> | undefined;
+  #looks = 0;
+  #lookAgain = false;
+  #busy = 0;
+  #nextFor = "";
+  #volumeTimer: ReturnType<typeof setTimeout> | undefined;
+  #volumeSet = -Infinity;
+
   constructor(clientId: string) {
     this.#clientId = clientId;
   }
+
+  /** The volume of the device that plays; null if it can't be set. */
+  get volume(): number | null {
+    return this.remote ? (this.remote.restricted ? null : this.remote.volume) : this.#volume;
+  }
+  /** It can be paused and played from here. */
+  get canControl() {
+    return !this.remote?.restricted;
+  }
+  /** Where songs chosen here play. */
+  get #target() {
+    return this.remote?.id || this.#device;
+  }
+  isHere = (id: string) => id === this.#device;
+  isPlayingOn = (id: string) => this.track !== null && id === this.#target;
 
   get #redirectUri() {
     return location.origin + location.pathname;
@@ -159,6 +196,7 @@ export class Music {
   /** On opening the page: back from Spotify, or reloaded while signed in. */
   async open() {
     keep(OLD_TOKENS_KEY, null);
+    document.addEventListener("visibilitychange", this.#seen);
     const pending = kept<Pending>(PENDING_KEY, ["state", "verifier"]);
     const back = readReturn(location.search, pending);
     if (back) {
@@ -200,11 +238,12 @@ export class Music {
       return;
     }
     if (this.#closed) return;
-    const player = new Player({ name: DEVICE, getOAuthToken: (give) => void this.#token().then((t) => t && give(t)), volume: this.volume });
+    const player = new Player({ name: DEVICE, getOAuthToken: (give) => void this.#token().then((t) => t && give(t)), volume: this.#volume });
     player.addListener("ready", ({ device_id }) => {
       this.#device = device_id;
       this.phase = "on";
       this.problem = null;
+      this.#watch(0);
     });
     player.addListener("not_ready", () => (this.problem = "offline"));
     player.addListener("player_state_changed", (s) => {
@@ -235,42 +274,146 @@ export class Music {
     });
   }
 
+  /** What this page's own player tells. */
   #show(s: SdkState | null) {
     const t = s?.track_window.current_track;
-    clearInterval(this.#ticker);
-    if (t) this.#readVolume();
-    this.#noteQueue(s);
     if (!s || !t) {
-      this.queue = null;
-      this.track = this.next = this.#place = null;
-      this.paused = true;
-      this.canSkip = false;
+      if (this.remote) return; // known already
+      this.#clear();
+      this.#lookSoon(); // it may have moved to another device
       return;
     }
-    // the same song keeps its object, so its cover isn't drawn anew at every update
-    if (this.track?.uri !== t.uri) this.track = { ...song(t), uri: t.uri, cover: coverUrl(t.album?.images) };
+    this.remote = null;
+    this.#follow = null;
+    clearTimeout(this.#watcher);
+    this.#readVolume();
+    this.#noteQueue([t, ...(s.track_window.next_tracks ?? [])].map((x) => x?.uri).join());
     const next = s.track_window.next_tracks?.[0];
     this.next = next && s.repeat_mode !== 2 ? song(next) : null;
-    this.paused = s.paused;
     this.canSkip = !s.disallows?.skipping_next;
-    this.duration = s.duration;
-    this.#place = { position: s.position, duration: s.duration, paused: s.paused, at: performance.now() };
-    this.played = s.position;
-    if (s.paused) return;
+    this.#put({ ...song(t), uri: t.uri, cover: coverUrl(t.album?.images) }, s.position, s.duration, s.paused);
+  }
+
+  /** What Spotify's servers told of another device. */
+  #showRemote(now: Playback) {
+    // the slider was just moved: the servers may still tell the old volume
+    const moved = this.remote?.id === now.device.id && performance.now() - this.#volumeSet < 3000;
+    this.remote = moved ? { ...now.device, volume: this.remote!.volume } : now.device;
+    this.#follow = now.device.id;
+    if (this.problem === "nothing") this.problem = null;
+    if (this.track?.uri !== now.song.uri) {
+      this.next = null;
+      this.#nextFor = "";
+    }
+    if (now.repeatsSong) this.next = null;
+    this.#repeats = now.repeatsSong;
+    this.canSkip = now.canSkip;
+    this.#noteQueue(now.song.uri);
+    this.#put(now.song, now.position, now.song.duration, !now.playing);
+  }
+  #repeats = false;
+
+  #clear() {
+    clearInterval(this.#ticker);
+    this.track = this.next = this.queue = this.#place = this.remote = null;
+    this.paused = true;
+    this.canSkip = false;
+    this.#nextFor = "";
+    this.#noteQueue("");
+  }
+
+  #put(t: Song & { uri: string; cover: string | null }, position: number, duration: number, paused: boolean) {
+    clearInterval(this.#ticker);
+    // the same song keeps its object, so its cover isn't drawn anew at every update
+    if (this.track?.uri !== t.uri) this.track = { uri: t.uri, name: t.name, artists: t.artists, cover: t.cover };
+    this.paused = paused;
+    this.duration = duration;
+    this.#place = { position, duration, paused, at: performance.now() };
+    this.played = position;
+    if (paused) return;
     let ticks = 0;
     this.#ticker = setInterval(() => {
       if (this.#place) this.played = playedMs(this.#place, performance.now());
+      if (this.remote) return this.#askNext(t.uri);
       const player = this.#player;
       if (++ticks % CHECK_TICKS || !player) return;
       // nothing to say (null) isn't news: the event tells when playing moves elsewhere
-      void player.getCurrentState().then((now) => now && this.#player === player && this.#show(now)).catch(() => {});
+      void player.getCurrentState().then((now) => now && this.#player === player && !this.remote && this.#show(now)).catch(() => {});
     }, TICK_MS);
   }
 
+  /** Another device's next song is only in the queue: asked for once, as the song ends. */
+  #askNext(uri: string) {
+    if (this.#repeats || this.#nextFor === uri || !nearEnd(this.played, this.duration)) return;
+    this.#nextFor = uri;
+    void this.loadQueue().then(() => this.remote && this.track?.uri === uri && (this.next = this.queue?.[0] ?? null)).catch(() => {});
+  }
+
+  #seen = () => {
+    if (!document.hidden) this.#watch(0);
+  };
+
+  #watch(ms: number) {
+    clearTimeout(this.#watcher);
+    this.#watcher = setTimeout(() => void this.#look(), ms);
+  }
+  /** After a command: once it should have reached the servers, and once more in case it hadn't. */
+  #lookSoon() {
+    this.#lookAgain = true;
+    this.#watch(COMMAND_MS);
+  }
+
+  /** Asks what plays elsewhere, unless something plays here. */
+  async #look() {
+    const here = () => this.track !== null && !this.remote;
+    if (this.#closed || this.phase !== "on" || here() || document.hidden) return; // #show and #seen start it again
+    const asked = ++this.#looks;
+    let wait = WATCH_IDLE_MS;
+    try {
+      const res = await this.#api("GET", "me/player", { additional_types: "track,episode" });
+      const now = res.status === 204 ? null : playbackIn(await res.json());
+      if (this.#closed || this.phase !== "on" || asked !== this.#looks || here()) return;
+      this.#busy = 0;
+      // paused, it is shown only if it was playing: a phone paused yesterday doesn't take the place of starting here
+      if (now && now.device.id !== this.#device && (now.playing || now.device.id === this.#follow)) {
+        this.#showRemote(now);
+        if (now.playing) wait = Math.min(WATCH_PLAYING_MS, Math.max(0, now.song.duration - now.position) + 1000);
+      } else if (this.remote) this.#clear();
+      if (this.#lookAgain) wait = Math.min(wait, 2000);
+      this.#lookAgain = false;
+    } catch (e) {
+      if (asked !== this.#looks) return;
+      if (e instanceof ApiError && e.status === 429) wait = Math.min(WATCH_IDLE_MS * 2 ** this.#busy++, WATCH_BUSY_MAX_MS);
+    }
+    this.#watch(wait);
+  }
+
+  /** The account's devices, this page first. */
+  async devices(): Promise<Device[]> {
+    const all = devicesIn(await (await this.#api("GET", "me/player/devices", {})).json());
+    const here = all.find((d) => d.id === this.#device) ?? { id: this.#device, name: DEVICE, type: "Computer", volume: this.#volume, restricted: false };
+    return [here, ...all.filter((d) => d !== here)];
+  }
+
+  /** Moves the playing to a device, going on if it was. */
+  async playOn(id: string) {
+    if (id === this.#device) void this.#player?.activateElement(); // first, and not awaited: the tap must still count
+    this.problem = null;
+    await this.#api("PUT", "me/player", {}, { device_ids: [id], ...(this.track && !this.paused ? { play: true } : {}) });
+    this.#follow = id;
+    this.#lookSoon();
+  }
+
+  /** A command to the other device; what came of it is then asked. */
+  #command(request: Promise<unknown>) {
+    this.problem = null;
+    void request.catch(() => (this.problem = "playback")).then(() => this.#lookSoon());
+  }
+
   #upcoming = "";
-  #noteQueue(s: SdkState | null) {
-    this.#upcoming = s ? [s.track_window.current_track, ...(s.track_window.next_tracks ?? [])].map((t) => t?.uri).join() : "";
-    this.queueKey = `${this.#added} ${this.#upcoming}`;
+  #noteQueue(upcoming: string) {
+    this.#upcoming = upcoming;
+    this.queueKey = `${this.#added} ${upcoming}`;
   }
 
   async loadQueue() {
@@ -280,6 +423,12 @@ export class Music {
   }
 
   toggle() {
+    if (this.remote) {
+      const { id } = this.remote;
+      const pause = !this.paused;
+      if (this.track) this.#put(this.track, this.played, this.duration, pause); // at once; the servers' word follows
+      return this.#command(this.#api("PUT", pause ? "me/player/pause" : "me/player/play", { device_id: id }));
+    }
     const player = this.#player;
     if (!player) return;
     void player.activateElement();
@@ -288,6 +437,7 @@ export class Music {
 
   /** To the next song; the player then tells what plays. */
   skip() {
+    if (this.remote) return this.#command(this.#api("POST", "me/player/next", { device_id: this.remote.id }));
     const player = this.#player;
     if (!player) return;
     void player.activateElement();
@@ -318,12 +468,13 @@ export class Music {
 
   /** From its start, or as the account's shuffle has it. */
   async playPlaylist(uri: string) {
-    void this.#player?.activateElement(); // first, and not awaited: the tap must still count
-    await this.#api("PUT", "me/player/play", { device_id: this.#device }, { context_uri: uri });
+    if (!this.remote) void this.#player?.activateElement(); // first, and not awaited: the tap must still count
+    await this.#api("PUT", "me/player/play", { device_id: this.#target }, { context_uri: uri });
+    this.#lookSoon();
   }
 
   async enqueue(uri: string) {
-    await this.#api("POST", "me/player/queue", { uri, device_id: this.#device });
+    await this.#api("POST", "me/player/queue", { uri, device_id: this.#target });
     this.#added++;
     this.queueKey = `${this.#added} ${this.#upcoming}`;
   }
@@ -335,20 +486,33 @@ export class Music {
    */
   async playNow(wanted: Found) {
     const player = this.#player;
+    const remote = this.remote;
     if (!player) return;
-    void player.activateElement(); // first, and not awaited: the tap must still count
+    if (!remote) void player.activateElement(); // first, and not awaited: the tap must still count
+    const device_id = this.#target;
     if (this.track) {
-      const isNext = async () => {
+      const comes = async (): Promise<(Song & { uri: string }) | undefined> => {
+        if (remote) return queueIn(await (await this.#api("GET", "me/player/queue", {})).json())[0];
         const t = (await player.getCurrentState())?.track_window.next_tracks?.[0];
+        return t && { ...song(t), uri: t.uri };
+      };
+      const isNext = async () => {
+        const t = await comes();
         // Spotify may play the same song by another uri
-        return !!t && (t.uri === wanted.uri || (t.name === wanted.name && song(t).artists === wanted.artists));
+        return !!t && (t.uri === wanted.uri || (t.name === wanted.name && t.artists === wanted.artists));
       };
       if (!(await isNext())) await this.enqueue(wanted.uri);
-      for (const end = performance.now() + QUEUED_MS; performance.now() < end; await new Promise((r) => setTimeout(r, 200))) {
-        if (await isNext()) return player.nextTrack();
+      // another device's queue is asked from the servers, so fewer times
+      const wait = remote ? COMMAND_MS : 200;
+      for (const end = performance.now() + QUEUED_MS; performance.now() < end; await new Promise((r) => setTimeout(r, wait))) {
+        if (!(await isNext())) continue;
+        if (!remote) return player.nextTrack();
+        await this.#api("POST", "me/player/next", { device_id });
+        return this.#lookSoon();
       }
     }
-    await this.#api("PUT", "me/player/play", { device_id: this.#device }, { uris: [wanted.uri] });
+    await this.#api("PUT", "me/player/play", { device_id }, { uris: [wanted.uri] });
+    this.#lookSoon();
   }
 
   /** Goes on here with what the account played last, on whichever device. */
@@ -359,7 +523,16 @@ export class Music {
   }
 
   setVolume(volume: number) {
-    this.volume = volume;
+    if (this.remote) {
+      this.remote = { ...this.remote, volume };
+      this.#volumeSet = performance.now();
+      const { id } = this.remote;
+      // one request once the slider rests, not one for every step
+      clearTimeout(this.#volumeTimer);
+      this.#volumeTimer = setTimeout(() => void this.#api("PUT", "me/player/volume", { volume_percent: String(Math.round(volume * 100)), device_id: id }).catch(() => (this.problem = "playback")), 300);
+      return;
+    }
+    this.#volume = volume;
     keep(VOLUME_KEY, { volume });
     void this.#player?.setVolume(volume).catch(() => {});
   }
@@ -367,13 +540,13 @@ export class Music {
   /** It is changed in the Spotify app too, which no event tells. */
   #readVolume() {
     const player = this.#player;
-    const shown = this.volume;
+    const shown = this.#volume;
     void player
       ?.getVolume()
       .then((v) => {
         // an answer from before the slider moved is old
-        if (typeof v !== "number" || this.#player !== player || this.volume !== shown || v === shown) return;
-        this.volume = v;
+        if (typeof v !== "number" || this.#player !== player || this.#volume !== shown || v === shown) return;
+        this.#volume = v;
         keep(VOLUME_KEY, { volume: v });
       })
       .catch(() => {});
@@ -396,7 +569,9 @@ export class Music {
   /** The page closes: the player goes, the tokens stay for a reload. */
   close() {
     this.#closed = true;
+    document.removeEventListener("visibilitychange", this.#seen);
     clearInterval(this.#ticker);
+    clearTimeout(this.#watcher);
     this.#player?.disconnect();
     this.#player = null;
   }
@@ -406,7 +581,9 @@ export class Music {
     this.#player = null;
     this.#keepTokens(null);
     this.playlists = null; // the next to connect may be someone else
-    this.#show(null);
+    clearTimeout(this.#watcher);
+    this.#follow = null;
+    this.#clear();
     this.phase = "off";
     this.problem = problem;
   }

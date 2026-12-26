@@ -10,7 +10,7 @@ import { loadConfig } from "../src/config.ts";
 import { createWebApp } from "../src/server/app.ts";
 import { serveWebApp } from "../src/server/server.ts";
 import { StaticSite } from "../src/server/static.ts";
-import { ApiError, authorizeUrl, callApi, coverUrl, foundSongs, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playedMs, playlistsIn, playTime, queueIn, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
+import { ApiError, authorizeUrl, callApi, coverUrl, devicesIn, foundSongs, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playbackIn, playedMs, playlistsIn, playTime, queueIn, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
 import { setup, testConfig, tg } from "./helpers.ts";
 
 const CLIENT = "0123456789abcdef0123456789abcdef";
@@ -286,5 +286,36 @@ describe("finding songs", () => {
     expect(refused).toBeInstanceOf(ApiError);
     expect((refused as ApiError).status).toBe(429);
     expect(sent).toHaveLength(2);
+  });
+});
+
+describe("other devices", () => {
+  const phone = { id: "p", name: "Puhelin", type: "Smartphone", is_active: true, is_restricted: false, is_private_session: false, volume_percent: 40, supports_volume: true };
+  const uri = "spotify:track:4uLU6hMCjMI75M1A2tKUQC";
+  const state = { device: phone, is_playing: true, progress_ms: 5000, repeat_state: "off", item: { uri, name: "Song", duration_ms: 60_000, artists: [{ name: "A" }] }, actions: { disallows: {} } };
+
+  test("the list: without an id it can't be played on, and some volumes can't be set", () => {
+    expect(devicesIn({ devices: [phone, null, { ...phone, id: null }, { ...phone, id: "s", supports_volume: false, is_restricted: true }] })).toEqual([
+      { id: "p", name: "Puhelin", type: "Smartphone", volume: 0.4, restricted: false },
+      { id: "s", name: "Puhelin", type: "Smartphone", volume: null, restricted: true },
+    ]);
+    for (const broken of [null, {}, { devices: 1 }]) expect(devicesIn(broken)).toEqual([]);
+  });
+
+  test("what plays elsewhere", () => {
+    expect(playbackIn(state)).toEqual({
+      device: { id: "p", name: "Puhelin", type: "Smartphone", volume: 0.4, restricted: false },
+      song: { uri, name: "Song", artists: "A", cover: null, duration: 60_000 },
+      playing: true,
+      position: 5000,
+      canSkip: true,
+      repeatsSong: false,
+    });
+    expect(playbackIn({ ...state, actions: { disallows: { skipping_next: true } } })!.canSkip).toBe(false);
+    expect(playbackIn({ ...state, device: { ...phone, is_restricted: true } })!.canSkip).toBe(false);
+  });
+
+  test("a private session, an advertisement and nothing aren't shown", () => {
+    for (const none of [null, {}, { ...state, item: null }, { ...state, device: null }, { ...state, device: { ...phone, is_private_session: true } }]) expect(playbackIn(none)).toBeNull();
   });
 });
