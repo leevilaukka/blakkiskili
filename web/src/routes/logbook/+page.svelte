@@ -20,6 +20,7 @@
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { dayAndTime } from "#lib/fidate.ts";
   import Chart from "#lib/components/Chart.svelte";
+  import ContextMenu, { type MenuItem, type MenuPoint } from "#lib/components/ContextMenu.svelte";
   import { favoriteOf } from "#lib/favorites.ts";
   import { haptic } from "#lib/miniapp.ts";
   import { REORDER_MS, reducedMotion } from "#lib/motion.ts";
@@ -275,11 +276,30 @@
   let removing = $state<number | null>(null);
   const foldMs = (id?: number) => (reducedMotion() || removing === null || (id !== undefined && id !== removing) ? 0 : REORDER_MS);
 
-  // A row's menu (held, or a right click: SwipeRow's onmenu), as in a phone's own lists: the same
-  // drink again now, its star, deleting it. Still drawn while the sheet slides away.
+  // A row's menu: the same drink again now, its time, its star, deleting it. A sheet when the row is
+  // held or its ⋯ tapped, as in a phone's own lists (still drawn while it slides away); a right
+  // click opens the same rows at the cursor, and a mouse or a key on ⋯ under it (`context`).
   let menu = $state<DrinkItem | null>(null);
   let menuLast: DrinkItem | null = null;
   const menuDrink = $derived(menu ? (menuLast = menu) : menuLast);
+  let context = $state.raw<{ drink: DrinkItem; at: MenuPoint } | null>(null);
+  function openMore(e: MouseEvent & { currentTarget: HTMLElement }, d: DrinkItem) {
+    const anchor = e.currentTarget;
+    // Not every browser's click says what made it: then the device's main pointer decides.
+    const by = (e as Partial<PointerEvent>).pointerType || (matchMedia("(pointer: coarse)").matches ? "touch" : "mouse");
+    if (by !== "mouse") menu = d;
+    else if (context?.at.anchor === anchor) context = null;
+    else context = { drink: d, at: { x: e.clientX, y: e.clientY, keyboard: e.detail === 0, anchor } };
+  }
+  function menuItems(d: DrinkItem): MenuItem[] {
+    const pinned = !!favoriteOf(d, favorites);
+    return [
+      { icon: "repeat", label: T.logbook.again, run: () => void again(d) },
+      { icon: "edit", label: T.logbook.move, run: () => startMove(d) },
+      { icon: pinned ? "star-filled" : "star", iconClass: pinned ? "text-star" : undefined, label: pinned ? T.logbook.unpin : T.logbook.pin, run: () => void toggleFavorite(d, rowOf(d)) },
+      { icon: "trash", label: T.logbook.delete, danger: true, run: () => void remove(d) },
+    ];
+  }
   const rowOf = (d: DrinkItem) => document.querySelector(`[data-drink="${d.id}"]`) ?? document.body;
 
   /** The same drink again, now (LogDrinkRequest "again"); the note above the tab bar has its Kumoa. */
@@ -570,7 +590,7 @@
               {@const pinned = favoriteOf(d, favorites)}
               <!-- edge to edge of the card, so what a swipe uncovers fills the width -->
               <li class="-mx-4" animate:flip={{ duration: foldMs() }} out:slide={{ duration: foldMs(d.id) }}>
-                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel={fill(T.logbook.delete_drink, { drink: d.description })} onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)} onmenu={() => (menu = d)}>
+                <SwipeRow starred={!!pinned} disabled={busy} deleteLabel={fill(T.logbook.delete_drink, { drink: d.description })} onstar={(row) => toggleFavorite(d, row)} ondelete={() => remove(d, true)} onmenu={(at) => (at ? (context = { drink: d, at }) : (menu = d))} lit={context?.drink.id === d.id}>
                 <div data-drink={d.id} class="flex items-center gap-2.5 border-t border-line-soft py-1.5">
                 <span class="w-12 shrink-0 whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                 <span class="min-w-0 flex-1 wrap-anywhere"
@@ -592,7 +612,7 @@
                 <button class="btn btn-ghost btn-sm btn-icon pointer-coarse:hidden" disabled={busy} onclick={() => remove(d)} aria-label={fill(T.logbook.delete_drink, { drink: d.description })} title={T.logbook.delete}>
                   <Icon name="trash" />
                 </button>
-                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => (menu = d)} aria-haspopup="dialog" aria-label={fill(T.logbook.more_drink, { drink: d.description })} title={T.logbook.more}>
+                <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={(e) => openMore(e, d)} aria-haspopup="menu" aria-expanded={context?.drink.id === d.id || menu?.id === d.id} aria-label={fill(T.logbook.more_drink, { drink: d.description })} title={T.logbook.more}>
                   <Icon name="more" />
                 </button>
                 </div>
@@ -664,37 +684,28 @@
   </div>
 </main>
 
+<ContextMenu at={context?.at ?? null} items={context ? menuItems(context.drink) : []} label={context ? fill(T.logbook.more_drink, { drink: context.drink.description }) : ""} onclose={() => (context = null)} />
+
 <Sheet open={menu !== null} ondismiss={() => (menu = null)} labelledby="drink-menu-title">
   {#if menuDrink}
     {@const d = menuDrink}
-    {@const pinned = favoriteOf(d, favorites)}
     <div class="px-5 pt-3 pb-5 min-[40rem]:pt-5">
       <p id="drink-menu-title" class="m-0 text-lg font-bold wrap-anywhere">{d.description}</p>
       <p class="m-0 text-secondary">{whenLabel(d.createdAt)} · {fill(T.logbook.std_long, { n: decimal1(d.standardDrinks) })}</p>
       <!-- full-width rows on phones, as the systems' own action sheets; Peruuta last -->
       <div class="mt-4 grid gap-2">
-        <button class="btn btn-primary justify-start" disabled={busy} onclick={() => again(d)}><Icon name="repeat" /> {T.logbook.again}</button>
-        <button class="btn justify-start" disabled={busy} onclick={() => startMove(d)}><Icon name="edit" /> {T.logbook.move}</button>
-        <button
-          class="btn justify-start"
-          disabled={busy}
-          onclick={() => {
-            menu = null;
-            void toggleFavorite(d, rowOf(d));
-          }}
-        >
-          {#if pinned}<Icon name="star-filled" class="text-star" /> {T.logbook.unpin}{:else}<Icon name="star" /> {T.logbook.pin}{/if}
-        </button>
-        <button
-          class="btn btn-danger justify-start"
-          disabled={busy}
-          onclick={() => {
-            menu = null;
-            void remove(d);
-          }}
-        >
-          <Icon name="trash" /> {T.logbook.delete}
-        </button>
+        {#each menuItems(d) as item, i (item.label)}
+          <button
+            class={["btn justify-start", i === 0 && "btn-primary", item.danger && "btn-danger"]}
+            disabled={busy}
+            onclick={() => {
+              menu = null;
+              item.run();
+            }}
+          >
+            <Icon name={item.icon} class={item.iconClass} /> {item.label}
+          </button>
+        {/each}
         <button class="btn" onclick={() => (menu = null)}>{T.parts.cancel}</button>
       </div>
     </div>

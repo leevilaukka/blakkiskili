@@ -9,11 +9,13 @@
   // Only touch and pen swipe: a mouse has the row's own buttons, which stay for everyone (and for
   // screen readers, so the panes under the row are hidden from them). A vertical move is left to
   // the page's scroll (touch-action: pan-y), and a tap after a swipe presses nothing.
-  // Holding the row still (HOLD_MS, or the browser's own long press, or a right click) opens its
-  // menu (`onmenu`), as a phone's own lists do; the row then shows no text selection or callout.
+  // Holding the row still (HOLD_MS, or the browser's own long press) opens its menu (`onmenu`), as a
+  // phone's own lists do; the row then shows no text selection or callout. A right click or the menu
+  // key opens it too, with the place for a ContextMenu.
   import type { Snippet } from "svelte";
   import { T } from "#lib/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
+  import type { MenuPoint } from "./ContextMenu.svelte";
   import { haptic } from "#lib/miniapp.ts";
 
   interface Props {
@@ -26,10 +28,12 @@
     /** Gets the row, to find what to animate in it. */
     onstar: (row: HTMLElement) => void;
     ondelete: () => void;
-    /** Opens the row's menu (held, or a right click). */
-    onmenu?: () => void;
+    /** Opens the row's menu: held by a finger, or at a point (a right click, the menu key). */
+    onmenu?: (at?: MenuPoint) => void;
+    /** Its menu is open at the cursor: the row stays lit, to show whose it is. */
+    lit?: boolean;
   }
-  let { children, starred, disabled = false, deleteLabel, onstar, ondelete, onmenu }: Props = $props();
+  let { children, starred, disabled = false, deleteLabel, onstar, ondelete, onmenu, lit = false }: Props = $props();
 
   /** How far right (px) a swipe must go to toggle the star when let go. */
   const STAR_AT = 80;
@@ -52,6 +56,7 @@
   let swallowClick = false;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   let menuShown = false; // by this touch: the browser's own long press (contextmenu) mustn't open it again
+  let pressedWith = ""; // the pointer now or last down on the row; "" once its click or menu came
 
   function stopHold() {
     clearTimeout(holdTimer);
@@ -80,6 +85,7 @@
   }
 
   function down(e: PointerEvent) {
+    pressedWith = e.pointerType;
     swallowClick = false;
     menuShown = false;
     stopHold();
@@ -95,7 +101,15 @@
     if (!onmenu) return;
     e.preventDefault(); // Android's long press and a right click: ours instead of the browser's
     if (dragging) return;
-    openMenu();
+    // The press before it says what made it: not every browser's contextmenu does, and Chromium calls
+    // the menu key a mouse.
+    const by = pressedWith || ((e as Partial<PointerEvent>).pointerType ?? "");
+    if (by === "touch" || by === "pen") return openMenu();
+    const keyboard = pressedWith === "";
+    pressedWith = "";
+    if (disabled) return;
+    if (open) rows.open = null;
+    onmenu({ x: e.clientX, y: e.clientY, keyboard });
   }
 
   function move(e: PointerEvent) {
@@ -148,6 +162,7 @@
   }
 
   function onClickCapture(e: MouseEvent) {
+    pressedWith = "";
     if (!swallowClick) return;
     swallowClick = false;
     e.preventDefault();
@@ -187,7 +202,7 @@
     {/if}
   </div>
   <!-- a row that has a menu darkens while held (`press`), not while it slides -->
-  <div class={["relative translate-x-(--x) bg-surface-1 px-4", !dragging && "transition-[translate] duration-[450ms] ease-spring", onmenu && !dragging && offset === 0 && "press"]}>
+  <div class={["relative translate-x-(--x) px-4", lit ? "bg-surface-2" : "bg-surface-1", !dragging && "transition-[translate] duration-[450ms] ease-spring", onmenu && !dragging && offset === 0 && "press"]}>
     {@render children()}
   </div>
 </div>
