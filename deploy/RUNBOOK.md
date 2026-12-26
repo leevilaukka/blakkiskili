@@ -400,3 +400,17 @@ The website opens inside Telegram from the bot, already signed in. Telegram open
 **Someone without an account** gets the sign-up form (weight, height, gender, terms), named from Telegram as the bot would, and lands on the page the link was for. If they never started the bot, Telegram then asks whether the bot may message them. If the webview was signed in as someone else (a Telegram app with several accounts shares it), that session is ended.
 
 **Roll back**: in BotFather turn the Mini App off (and the menu button back to commands, `/setmenubutton` → *Default*). The route stays, harmlessly: it only accepts launch data signed with our bot token.
+
+
+## 13. Spotify test
+
+A private test: a Spotify player on the event screen, at `/screen/music`, for the people you name. Everyone else gets "page not found".
+
+1. At <https://developer.spotify.com/dashboard> (your account needs Premium): *Create app*, the **Web Playback SDK** ticked, redirect URI `https://blakkiskili.party/screen/music`. Note the client id; the secret isn't used.
+2. In the app's *User Management*, add each tester's Spotify account (at most five besides you). They need Premium too.
+3. In `.env`: `SPOTIFY_CLIENT_ID=<client id>` and `SPOTIFY_TESTERS=<Telegram user ids and discord:<id> entries, separated by commas>`, yourself included, then `docker compose up -d`.
+4. Check: signed in as a tester, a group's page shows **Näyttö ja Spotify**, and `curl -sI https://blakkiskili.party/screen/music` (signed out) shows no `scdn.co`.
+
+**Trying it from a development machine**: Spotify refuses `localhost`. The demo site needs no bot or `.env` (its user is Telegram id 1): add the redirect URI `http://127.0.0.1:8082/screen/music` in the dashboard, then `bun run web:build` and `SPOTIFY_CLIENT_ID=<client id> SPOTIFY_TESTERS=1 DEMO_HOST=127.0.0.1 bun run web:demo`. With the real bot, use an https address (a tunnel), or `WEB_ORIGIN=http://127.0.0.1:<port>` with the redirect URI `http://127.0.0.1:<port>/screen/music`.
+
+**Roll back**: remove both variables and restart.

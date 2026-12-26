@@ -4,8 +4,9 @@
 
 import type { DocBlock, DocPage, Inline } from "../../../shared/api.ts";
 import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from "../../i18n.ts";
+import { STRINGS } from "../../strings.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Routes } from "./context.ts";
+import type { Api, Ctx, Routes } from "./context.ts";
 
 const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const URL_RE = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g;
@@ -64,19 +65,27 @@ export function docBlocks(html: string): DocBlock[] {
   return blocks;
 }
 
-export function docsRoutes({ opts }: Api): Routes {
+export function docsRoutes({ opts, cookies, services, spotifyFor }: Api): Routes {
   const pages = Object.fromEntries(
     LOCALES.map((l) => [l, Object.fromEntries(Object.entries(opts.docs?.[l] ?? {}).map(([name, html]) => [name, docBlocks(html)]))]),
   ) as Record<Locale, Record<string, DocBlock[]>>;
+  /** Signed in as someone in the Spotify test, whose privacy text has a part of its own. */
+  const inSpotifyTest = (c: Ctx) => {
+    const token = opts.spotify && c.req.cookies.get(cookies.session);
+    const session = token ? services.webSessions.authenticate(token) : null;
+    return !!session && spotifyFor(session.accountId) !== null;
+  };
   return {
     // Public: people should be able to read these before they sign in. ?lang=en for English.
     "/api/docs/:page": {
       GET: (c) => {
         const page = c.param("page", /^[a-z]{1,16}$/) as DocPage | null;
         const lang = c.url.searchParams.get("lang");
-        const inLang = pages[isLocale(lang) ? lang : DEFAULT_LOCALE];
+        const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+        const inLang = pages[locale];
         const blocks = page && Object.hasOwn(inLang, page) ? inLang[page] : undefined;
-        return blocks ? json({ blocks }) : fail(404, "not_found");
+        if (!blocks) return fail(404, "not_found");
+        return json({ blocks: page === "privacy" && inSpotifyTest(c) ? [...blocks, ...docBlocks(STRINGS[locale].privacy_spotify_test)] : blocks });
       },
     },
   };

@@ -14,6 +14,7 @@
   import { backOut } from "svelte/easing";
   import { fly } from "svelte/transition";
   import type { AssignableRole, BoardRow, GroupJoinPreview, GroupRole, GroupSummary, GroupView, ScreenPresence } from "#shared/api.ts";
+  import { MUSIC_PATH } from "#shared/music.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, forget, keep } from "#lib/cache.ts";
   import { canCast, castPage } from "#lib/screen/cast.ts";
@@ -203,6 +204,12 @@
     run(async () => {
       const r = await api.createGroupScreen(id, { hours: Number(hours), cast: true, invite: shownJam });
       location.assign(castPage(r.token, { once: true, qr: !!shownJam })); // a full page load: only that page may load Google's SDK
+    });
+  /** The Spotify test: makes a screen link and opens it with the player. A full page load, which brings that page's own policy. */
+  const musicNow = () =>
+    run(async () => {
+      const r = await api.createGroupScreen(id, { hours: Number(hours), invite: shownJam });
+      location.assign(`${MUSIC_PATH}#t=${r.token}`);
     });
   /** Changes the QR code of a screen, also one that is on. */
   const setScreenInvite = (ref: string, invite: string | null) => run(async () => (view = await api.setScreenInvite(id, ref, invite)));
@@ -427,6 +434,9 @@
                 <button class="btn" disabled={busy} onclick={castNow} title={T.group.cast_title}>
                   <Icon name="cast" /> {T.group.cast}
                 </button>
+                {/if}
+                {#if session.me?.music}
+                  <button class="btn" disabled={busy} onclick={musicNow}><Icon name="volume" /> {T.group.screen_music}</button>
                 {/if}
               </div>
               <!-- rarely changed: said on one line, which opens to the choices -->

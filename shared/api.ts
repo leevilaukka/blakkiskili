@@ -65,6 +65,8 @@ export interface Me {
    * local account, which gets no messages.
    */
   announcementMessages?: boolean;
+  /** The account is in the Spotify test (SPOTIFY_TESTERS). Left out for everyone else. */
+  music?: true;
 }
 
 /** The languages of the bots and the site. */

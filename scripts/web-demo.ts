@@ -17,7 +17,8 @@ import { startWebServer } from "../src/server/server.ts";
 import { loadConfig, type Config } from "../src/config.ts";
 
 const port = Number(process.env.DEMO_PORT ?? 8082);
-const origin = `http://localhost:${port}`;
+// DEMO_HOST=127.0.0.1 for the Spotify test (RUNBOOK §13): Spotify doesn't send people back to localhost.
+const origin = `http://${process.env.DEMO_HOST ?? "localhost"}:${port}`;
 // The demo needs no .env: the required variables get placeholders (the bot itself isn't started).
 process.env.BOT_TOKEN ??= "0:demo";
 process.env.APP_SECRET ??= "demo-secret-demo-secret-demo-secret-1";
@@ -27,7 +28,7 @@ const config: Config = {
   botToken: "0:demo",
   // the demo user, so /admin can be tried; DEMO_ADMIN=0 for an ordinary user (scripts/pwa-screenshots.ts)
   adminIds: process.env.DEMO_ADMIN === "0" ? [] : [1],
-  web: { enabled: true, origin, port, distDir: process.env.WEB_DIST ?? "./web/build", castAppId: loaded.web.castAppId },
+  web: { enabled: true, origin, port, distDir: process.env.WEB_DIST ?? "./web/build", castAppId: loaded.web.castAppId, spotify: loaded.web.spotify },
 };
 
 const products = new Products({ url: process.env.ALKOMETRIIKKA_URL ?? "https://alkometriikka.fi/data.minimal.json" });

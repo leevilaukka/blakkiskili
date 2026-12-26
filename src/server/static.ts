@@ -7,6 +7,7 @@
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
+import { MUSIC_META } from "../../shared/music.ts";
 
 const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 
@@ -83,6 +84,13 @@ export const CAST_POLICIES: Record<string, { script: string; connect?: string; a
     ancestors: "'self'",
   },
 };
+
+/**
+ * The Spotify test's page (MUSIC_PATH), for its testers only: Spotify's player is a script that
+ * makes one frame, both from sdk.scdn.co (the music plays in the frame, under its own policy), and
+ * the page itself asks accounts.spotify.com for its tokens. Spotify's scripts can't be self-hosted.
+ */
+export const SPOTIFY_POLICY = { script: "https://sdk.scdn.co", frame: "https://sdk.scdn.co", connect: "https://accounts.spotify.com" };
 
 const BASE_HEADERS: Record<string, string> = {
   // HTTPS only, for a year, on this host (not its subdomains). Browsers ignore it over plain
@@ -197,7 +205,8 @@ export class StaticSite {
     return existsSync(join(this.root, "index.html"));
   }
 
-  async serve(pathname: string, search = ""): Promise<Response> {
+  /** `spotify`: the request is a tester's for the Spotify test's page, and this is the client id for it. */
+  async serve(pathname: string, search = "", spotify: string | null = null): Promise<Response> {
     if (!this.available) return withSecurityHeaders(new Response("The website has not been built (bun run web:build).", { status: 503 }));
     // Discord starts an Activity at the root of its URL mapping, with its launch parameters
     // (frame_id, instance_id…) in the query, which the Embedded App SDK reads: same query, our page.
@@ -236,10 +245,10 @@ export class StaticSite {
       );
     }
     // Routes of the single-page app all get index.html.
-    return this.page(join(this.root, "index.html"), pathname, search);
+    return this.page(join(this.root, "index.html"), pathname, search, spotify);
   }
 
-  private async page(file: string, pathname: string, search: string): Promise<Response> {
+  private async page(file: string, pathname: string, search: string, spotify: string | null = null): Promise<Response> {
     let cached = this.htmlCache.get(file);
     const modified = Bun.file(file).lastModified; // a rebuild during development is picked up
     if (!cached || cached.modified !== modified) {
@@ -261,7 +270,13 @@ export class StaticSite {
       const policy = CAST_POLICIES[pathname]!;
       csp = contentSecurityPolicy(cached.hashes, policy.ancestors, policy);
     }
-    return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } }), csp);
+    if (shell && spotify) {
+      // Without this the app has no such page (web/src/routes/screen/music).
+      html = html.replace("</head>", `    <meta name="${MUSIC_META}" content="${attr(spotify)}" />\n  </head>`);
+      csp = contentSecurityPolicy(cached.hashes, "'none'", SPOTIFY_POLICY);
+    }
+    // a tester's page is theirs alone: no cache on the way may hand it to someone else
+    return withSecurityHeaders(new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": spotify ? "private, no-store" : "no-cache" } }), csp);
   }
 }
 

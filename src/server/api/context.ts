@@ -98,6 +98,8 @@ export interface WebAppOptions {
   pushPublicKey?: string;
   /** The Google Cast receiver's application id (Config.web.castAppId); undefined when casting is off. */
   castAppId?: string;
+  /** The Spotify test (Config.web.spotify): who has it and its client id; undefined when off. */
+  spotify?: Config["web"]["spotify"];
   /** The build's commit (Config.version), shown on the site; undefined when the build didn't say. */
   version?: { commit: string; url?: string };
   /**
@@ -194,6 +196,8 @@ export interface Api {
   isAdmin: (s: WebSession) => boolean;
   /** The account has a login in ADMIN_IDS (admins can't be restricted). */
   isAdminAccount: (accountId: string) => boolean;
+  /** The Spotify app's client id for an account in the Spotify test, null for everyone else. */
+  spotifyFor: (accountId: string) => string | null;
   limits: {
     /** Per client address. */
     signIn: RateLimiter;

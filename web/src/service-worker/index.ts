@@ -16,7 +16,7 @@ import { dequeue, queued } from "../lib/drinks/outbox-store.ts";
 
 const CACHE = `kili-${version}`;
 const SHELL = "/";
-const OWN_POLICY = ["/discord", "/cast", "/cast/send"];
+const OWN_POLICY = ["/discord", "/cast", "/cast/send", "/screen/music"];
 // The barcode decoder (~1 MB) is cached when first used, not on install.
 // The manifest's paths are relative to the base path, which is the site root here.
 // og-background.jpg is only for the server's link preview cards, the manifest's screenshots and
@@ -61,7 +61,7 @@ async function page(request: Request): Promise<Response> {
       // Every route answers with the same index.html: keep the newest as the shell.
       // (A redirected response can't answer a later navigation.)
       // Not the Discord Activity's or Google Cast's pages: their policies let Discord frame them, or
-      // let Google's scripts run.
+      // let Google's scripts run; nor the Spotify test's, which is its testers' alone.
       if (res.ok && !res.redirected && !OWN_POLICY.includes(new URL(request.url).pathname) && res.headers.get("content-type")?.startsWith("text/html")) {
         await cache.put(SHELL, res.clone());
       }
@@ -175,7 +175,7 @@ self.addEventListener("push", (event) => {
 });
 
 // Pages a notification mustn't take over: a screen on a TV, the Cast receiver, the Discord Activity.
-const NOT_TAKEN = ["/screen", "/cast", "/cast/send", "/discord"];
+const NOT_TAKEN = ["/screen", "/screen/music", "/cast", "/cast/send", "/discord"];
 
 self.addEventListener("notificationclick", (event) => {
   const click = event as NotificationEvent;

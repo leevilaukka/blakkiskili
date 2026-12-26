@@ -7,13 +7,15 @@ import type { Api, Routes } from "./context.ts";
 import { user, whileSuspended } from "./guards.ts";
 import { toMe } from "./views.ts";
 
-export function meRoutes({ services, views, live, opts }: Api): Routes {
+export function meRoutes({ services, views, live, opts, spotifyFor }: Api): Routes {
   const hasTelegram = (accountId: string) => services.identities.find(accountId, "telegram") !== null;
   const restrictions = (accountId: string) => services.restrictions.forAccount(accountId);
+  /** In the Spotify test: the group page then offers its screen. Left out for everyone else. */
+  const extras = (accountId: string) => (spotifyFor(accountId) ? { music: true as const } : {});
   return {
     "/api/me": {
       // Also when suspended: it tells the site so.
-      GET: user(whileSuspended((c) => json(toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id), services.identities.followable(c.user.id))))),
+      GET: user(whileSuspended((c) => json({ ...toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id), services.identities.followable(c.user.id)), ...extras(c.user.id) }))),
 
       PATCH: user(async (c) => {
         const data = await c.body();
@@ -51,7 +53,7 @@ export function meRoutes({ services, views, live, opts }: Api): Routes {
         // The bot's "/" menu in the person's chat follows (in the background; checked at their next message).
         const contact = isLocale(data.locale) ? services.identities.contacts(id).find((x) => x.platform === "telegram") : undefined;
         if (contact && isLocale(data.locale)) void opts.telegramMenu?.(Number(contact.address), data.locale);
-        return json(toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id), services.identities.followable(id)));
+        return json({ ...toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id), services.identities.followable(id)), ...extras(id) });
       }),
     },
 

@@ -41,6 +41,11 @@ export interface Config {
     /** CAST_APP_ID: the Google Cast receiver registered as <origin>/cast; casting is off without. */
     castAppId?: string;
     /**
+     * SPOTIFY_CLIENT_ID and SPOTIFY_TESTERS: a private test of a Spotify player on the event screen
+     * (/screen/music), there only for the accounts with one of these logins.
+     */
+    spotify?: SpotifyTest;
+    /**
      * WEB_APP_LABEL: added to the installed app's name ("Kili DEV"), so a development server's app
      * can be told from production's on the home screen and in app lists. "DEV" unless
      * NODE_ENV=production; set it empty to leave the name alone.
@@ -89,6 +94,12 @@ export interface DiscordBotConfig {
   userInstall: boolean;
 }
 
+export interface SpotifyTest {
+  /** The Spotify app's client id. Public by nature (PKCE): there is no secret. */
+  clientId: string;
+  testers: { telegram: number[]; discord: string[] };
+}
+
 export interface OAuthClient {
   clientId: string;
   clientSecret: string;
@@ -124,6 +135,21 @@ function castAppId(): string | undefined {
   if (!id) return undefined;
   if (!/^[0-9A-F]{8}$/.test(id)) throw new Error("CAST_APP_ID must be the Cast console's application id (8 characters, 0-9 and A-F)");
   return id;
+}
+
+/** The Spotify test: both of its variables, or neither. */
+function spotifyTest(): SpotifyTest | undefined {
+  const clientId = (process.env.SPOTIFY_CLIENT_ID ?? "").trim().toLowerCase();
+  const raw = (process.env.SPOTIFY_TESTERS ?? "").trim();
+  if (!clientId && !raw) return undefined;
+  if (!clientId || !raw) throw new Error("SPOTIFY_CLIENT_ID and SPOTIFY_TESTERS must be set together (or neither)");
+  if (!/^[0-9a-f]{32}$/.test(clientId)) throw new Error("SPOTIFY_CLIENT_ID must be the Spotify app's client id (32 characters, 0-9 and a-f)");
+  const testers = parseAdminIds(raw);
+  // an entry that isn't an id is a typo: say so rather than leave someone out
+  if (testers.telegram.length + testers.discord.length !== raw.split(",").filter((s) => s.trim()).length) {
+    throw new Error("SPOTIFY_TESTERS must be Telegram user ids and discord:<id> entries, separated by commas");
+  }
+  return { clientId, testers };
 }
 
 function required(name: string): string {
@@ -277,6 +303,7 @@ export function loadConfig(): Config {
       distDir: process.env.WEB_DIST || "./web/build",
       push: vapidKeys(),
       castAppId: castAppId(),
+      spotify: spotifyTest(),
       appLabel: (process.env.WEB_APP_LABEL ?? (process.env.NODE_ENV === "production" ? "" : "DEV")).trim() || undefined,
     },
     auth: {

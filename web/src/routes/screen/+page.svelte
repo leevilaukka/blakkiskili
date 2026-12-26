@@ -11,7 +11,7 @@
   //   qr=1              a QR code to the group's page (always shown outside embed)
   //   bg=transparent    transparent background, for an overlay
   //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/screen/cast.ts";
@@ -36,6 +36,10 @@
   import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { follow, type Live } from "#lib/live.ts";
   import { applyTheme as applySiteTheme } from "#lib/ui/theme.ts";
+
+  // Only routes/screen/music gives `music`: its row under the chart. This page's own sounds are then
+  // off, as Spotify doesn't let its music be mixed with others'.
+  let { music }: { music?: Snippet } = $props();
 
   type Theme = "auto" | "dark" | "light";
 
@@ -310,7 +314,7 @@
     } catch {}
     if (params.has("scroll")) autoScroll = params.get("scroll") === "1";
     try {
-      if (embed ? params.get("sound") === "1" : localStorage.getItem("kili-screen-sound") === "on") setSound(true);
+      if (!music && (embed ? params.get("sound") === "1" : localStorage.getItem("kili-screen-sound") === "on")) setSound(true);
     } catch {}
     const fixed = params.get("theme");
     if (fixed === "dark" || fixed === "light") applyTheme(fixed, false);
@@ -584,6 +588,8 @@
     {#if view.note && !bare}<p class="m-0 flex-none line-clamp-3 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 <NoteText text={view.note} flat /></p>{/if}
   {/if}
 
+  {@render music?.()}
+
   {#if !embed}
     {#if panelOpen && !presenting}
       <section class="card card-panel grid gap-2.5 px-5 py-4" id="embed-panel" aria-labelledby="embed-title">
@@ -664,7 +670,7 @@
         {#if showBoard}
           <button class={themeButton} aria-pressed={autoScroll} onclick={toggleAutoScroll} title={T.screen.scroll_title}>{T.screen.scroll}</button>
         {/if}
-        {#if view}
+        {#if view && !music}
           <button class={[themeButton, "flex items-center gap-1.5"]} data-sound aria-pressed={soundOn} onclick={toggleSound} title={T.screen.sound_title}>
             <Icon name={soundOn && !soundBlocked ? "volume" : "volume-off"} /> {soundOn && soundBlocked ? T.screen.sound_blocked : T.screen.sound}
           </button>

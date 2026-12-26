@@ -55,6 +55,39 @@ const fi = {
   sound_blocked: "Salli äänet napauttamalla",
   theme: "Teema",
 
+  // The Spotify test (/screen/music, MusicBar.svelte): only its testers see these.
+  music: {
+    label: "Spotify-soitin",
+    connect: "Yhdistä Spotify",
+    connect_text: "Vaatii Spotify Premiumin. Soitin ladataan Spotifysta vasta, kun yhdistät.",
+    start: "Käynnistä soitin",
+    start_text: "Selain sallii äänen vasta napautuksesta.",
+    loading: "Ladataan Spotifyn soitinta…",
+    waiting: "Valitse Spotify-sovelluksessa soittolaitteeksi {device}.",
+    paused: "Tauolla",
+    play: "Toista",
+    pause: "Tauko",
+    open: "Avaa Spotifyssa",
+    disconnect: "Katkaise yhteys",
+    jam: "Liity Jamiin",
+    jam_label: "QR-koodi Spotify Jamiin liittymiseen",
+    jam_show: "Näytä Jam-koodi",
+    jam_hide: "Piilota Jam-koodi",
+    jam_paste: "Liitä Jamin kutsulinkki (Spotifyssa: Kutsu → Kopioi linkki)",
+    jam_ok: "Näytä",
+    jam_wrong: "Tämä ei ole Spotifyn linkki.",
+    problems: {
+      denied: "Spotifyn lupaa ei annettu.",
+      failed: "Spotifyyn kirjautuminen ei onnistunut. Yritä uudelleen.",
+      load: "Spotifyn soitinta ei saatu ladattua. Tarkista yhteys ja mainosten esto.",
+      browser: "Tämä selain ei tue Spotifyn soitinta.",
+      auth: "Spotify ei hyväksynyt kirjautumista. Tarkista, että Spotify-tilisi on lisätty testiin.",
+      premium: "Soittimeen tarvitaan Spotify Premium.",
+      playback: "Kappaletta ei voitu toistaa.",
+      offline: "Yhteys Spotifyyn katkesi, yritetään uudelleen…",
+    },
+  },
+
   activity: {
     problems: {
       no_group: {
@@ -177,6 +210,38 @@ const en: typeof fi = {
   sound_blocked: "Tap to allow sounds",
   theme: "Theme",
 
+  music: {
+    label: "Spotify player",
+    connect: "Connect Spotify",
+    connect_text: "Needs Spotify Premium. The player is loaded from Spotify only once you connect.",
+    start: "Start the player",
+    start_text: "The browser allows sound only after a tap.",
+    loading: "Loading Spotify's player…",
+    waiting: "In the Spotify app, choose {device} as the device to play on.",
+    paused: "Paused",
+    play: "Play",
+    pause: "Pause",
+    open: "Open in Spotify",
+    disconnect: "Disconnect",
+    jam: "Join the Jam",
+    jam_label: "QR code for joining the Spotify Jam",
+    jam_show: "Show a Jam code",
+    jam_hide: "Hide the Jam code",
+    jam_paste: "Paste the Jam's invite link (in Spotify: Invite → Copy link)",
+    jam_ok: "Show",
+    jam_wrong: "That isn't a Spotify link.",
+    problems: {
+      denied: "Permission to Spotify wasn't given.",
+      failed: "Signing in to Spotify didn't work. Try again.",
+      load: "Spotify's player couldn't be loaded. Check the connection and any ad blocker.",
+      browser: "This browser doesn't support Spotify's player.",
+      auth: "Spotify didn't accept the sign-in. Check that your Spotify account has been added to the test.",
+      premium: "The player needs Spotify Premium.",
+      playback: "The track couldn't be played.",
+      offline: "The connection to Spotify was lost, trying again…",
+    },
+  },
+
   activity: {
     problems: {
       no_group: {
@@ -298,6 +363,38 @@ const sv: typeof fi = {
   sound_title: "Ett klirr när någon loggar en dryck, och ljud till nedräkningar.",
   sound_blocked: "Tryck för att tillåta ljud",
   theme: "Tema",
+
+  music: {
+    label: "Spotify-spelare",
+    connect: "Anslut Spotify",
+    connect_text: "Kräver Spotify Premium. Spelaren laddas från Spotify först när du ansluter.",
+    start: "Starta spelaren",
+    start_text: "Webbläsaren tillåter ljud först efter ett tryck.",
+    loading: "Laddar Spotifys spelare…",
+    waiting: "Välj {device} som uppspelningsenhet i Spotify-appen.",
+    paused: "Pausad",
+    play: "Spela",
+    pause: "Pausa",
+    open: "Öppna i Spotify",
+    disconnect: "Koppla från",
+    jam: "Gå med i Jam",
+    jam_label: "QR-kod för att gå med i Spotify Jam",
+    jam_show: "Visa Jam-kod",
+    jam_hide: "Dölj Jam-koden",
+    jam_paste: "Klistra in Jam-inbjudan (i Spotify: Bjud in → Kopiera länk)",
+    jam_ok: "Visa",
+    jam_wrong: "Det här är inte en Spotify-länk.",
+    problems: {
+      denied: "Spotify fick inget tillstånd.",
+      failed: "Det gick inte att logga in på Spotify. Försök igen.",
+      load: "Spotifys spelare kunde inte laddas. Kontrollera anslutningen och annonsblockeraren.",
+      browser: "Den här webbläsaren stöder inte Spotifys spelare.",
+      auth: "Spotify godkände inte inloggningen. Kontrollera att ditt Spotify-konto har lagts till i testet.",
+      premium: "Spelaren kräver Spotify Premium.",
+      playback: "Låten kunde inte spelas.",
+      offline: "Anslutningen till Spotify bröts, försöker igen…",
+    },
+  },
 
   activity: {
     problems: {

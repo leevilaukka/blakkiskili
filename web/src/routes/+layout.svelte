@@ -16,9 +16,11 @@
   import NavMenu from "#lib/components/layout/NavMenu.svelte";
   import GroupsTab from "#lib/components/layout/GroupsTab.svelte";
   import { noteCast } from "#lib/screen/cast.ts";
+  import { spotifyClientId } from "#lib/screen/spotify.svelte.ts";
   import { forgetRecentGroups, noteGroup } from "#lib/groups/recentgroups.ts";
   import DrinkNote from "#lib/components/layout/DrinkNote.svelte";
   import JuoTab from "#lib/components/layout/JuoTab.svelte";
+  import { MUSIC_PATH } from "#shared/music.ts";
   import { FRAME_KEY, rememberReturn, session } from "#lib/session.svelte.ts";
   import { takeVisit } from "#lib/auth/signupsource.ts";
   import { logout } from "#lib/auth/logout.ts";
@@ -63,7 +65,9 @@
   // Event screens are opened by a link and need no account; so is the Discord Activity's screen,
   // matched by route: inside Discord the address is / with launch parameters (src/hooks.ts).
   // Telegram Web's frame of the Mini App only offers a browser (routes/tg): no session reaches it.
-  const onScreen = $derived(["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord" || (page.route.id === "/tg" && framed));
+  // The Spotify test's screen is one for its testers only; to anyone else it is an unknown address.
+  const onMusic = $derived(page.url.pathname === MUSIC_PATH && spotifyClientId() !== null);
+  const onScreen = $derived(onMusic || ["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord" || (page.route.id === "/tg" && framed));
   // The help, terms and privacy texts can be read before signing in.
   const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
 
@@ -150,7 +154,7 @@
     const root = document.documentElement;
     const path = page.url.pathname;
     // the event screen, but not as a transparent overlay (OBS), which keeps the plain colours
-    const screen = path === "/screen" && page.url.searchParams.get("bg") !== "transparent";
+    const screen = (path === "/screen" || onMusic) && page.url.searchParams.get("bg") !== "transparent";
     root.toggleAttribute("data-site", !onScreen);
     root.toggleAttribute("data-screen", screen);
     if (path === "/cast" || path === "/cast/send") root.setAttribute("data-cast", path === "/cast" ? "tv" : "send");

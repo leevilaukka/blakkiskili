@@ -13,6 +13,7 @@ import { SourceMaps } from "./sourcemaps.ts";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
 import { createWebApp, type WebApp, type WebAppOptions } from "./app.ts";
+import { MUSIC_PATH } from "../../shared/music.ts";
 import { StaticSite, withSecurityHeaders } from "./static.ts";
 
 export interface WebServerOptions {
@@ -65,7 +66,7 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
       if (req.method !== "GET" && req.method !== "HEAD") return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       if (!site) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       const url = new URL(req.url);
-      return site.serve(url.pathname, url.search);
+      return site.serve(url.pathname, url.search, url.pathname === MUSIC_PATH ? app.spotify(req) : null);
     },
     error(e) {
       // Handlers' errors are caught and reported in app.ts; this is the rest (static files).
@@ -112,6 +113,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     indexable: !config.web.appLabel,
     pushPublicKey,
     castAppId: config.web.castAppId,
+    spotify: config.web.spotify,
     version: config.version,
     live,
   });

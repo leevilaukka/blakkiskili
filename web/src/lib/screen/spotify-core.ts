@@ -1,0 +1,121 @@
+// Signing in to Spotify from the browser (Authorization Code with PKCE: no secret, no server of
+// ours in between), for the Spotify test's screen (routes/screen/music). Kept apart from the
+// browser's own APIs so test/spotify.test.ts can check it; the player is spotify.svelte.ts.
+
+const AUTHORIZE = "https://accounts.spotify.com/authorize";
+const TOKEN = "https://accounts.spotify.com/api/token";
+/** What Spotify's player asks for. The page reads neither the email address nor the subscription. */
+export const SCOPES = "streaming user-read-email user-read-private";
+/** Tokens are renewed this long before they end. */
+const RENEW_MS = 60_000;
+
+export interface Tokens {
+  access: string;
+  refresh: string;
+  expiresAt: number;
+}
+
+/** A sign-in on its way: made before leaving for Spotify, needed on the way back. */
+export interface Pending {
+  state: string;
+  verifier: string;
+}
+
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const random = (n: number) => base64url(crypto.getRandomValues(new Uint8Array(n)));
+
+export const newPending = (): Pending => ({ state: random(24), verifier: random(48) }); // 64 characters: PKCE wants 43-128
+
+export async function authorizeUrl(clientId: string, redirectUri: string, pending: Pending): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pending.verifier));
+  return `${AUTHORIZE}?${new URLSearchParams({
+    client_id: clientId,
+    response_type: "code",
+    redirect_uri: redirectUri,
+    scope: SCOPES,
+    state: pending.state,
+    code_challenge_method: "S256",
+    code_challenge: base64url(new Uint8Array(digest)),
+  })}`;
+}
+
+/**
+ * What Spotify sent the browser back with; null when the address isn't a return from it. A code
+ * counts only with the state this tab left with, or a link made by someone else could sign the
+ * screen in to their Spotify.
+ */
+export function readReturn(search: string, pending: Pending | null): { code: string } | { problem: "denied" | "failed" } | null {
+  const q = new URLSearchParams(search);
+  const code = q.get("code");
+  const error = q.get("error");
+  if (!q.has("state") || (!code && !error)) return null;
+  if (!pending || q.get("state") !== pending.state) return { problem: "failed" };
+  if (error || !code) return { problem: error === "access_denied" ? "denied" : "failed" };
+  return { code };
+}
+
+/** The address without what Spotify added to it. */
+export function withoutReturn(search: string): string {
+  const q = new URLSearchParams(search);
+  for (const name of ["code", "state", "error"]) q.delete(name);
+  const rest = q.toString();
+  return rest ? `?${rest}` : "";
+}
+
+/** Spotify refused for good (a used code, a permission taken back): sign in again. Anything else is worth another try. */
+export class SignInAgain extends Error {}
+
+async function ask(body: Record<string, string>, oldRefresh: string, now: () => number, fetcher: typeof fetch): Promise<Tokens> {
+  const res = await fetcher(TOKEN, { method: "POST", body: new URLSearchParams(body), credentials: "omit" });
+  if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new SignInAgain(`spotify: ${res.status}`);
+  if (!res.ok) throw new Error(`spotify: ${res.status}`);
+  const data = (await res.json()) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
+  if (typeof data.access_token !== "string" || typeof data.expires_in !== "number") throw new Error("spotify: no token");
+  return {
+    access: data.access_token,
+    // a new one replaces the old, which then stops working; without a new one the old goes on
+    refresh: typeof data.refresh_token === "string" ? data.refresh_token : oldRefresh,
+    expiresAt: now() + data.expires_in * 1000,
+  };
+}
+
+export const tokensForCode = (clientId: string, redirectUri: string, code: string, verifier: string, now: () => number, fetcher: typeof fetch = fetch) =>
+  ask({ grant_type: "authorization_code", client_id: clientId, redirect_uri: redirectUri, code, code_verifier: verifier }, "", now, fetcher);
+
+export const renewed = (clientId: string, tokens: Tokens, now: () => number, fetcher: typeof fetch = fetch) =>
+  ask({ grant_type: "refresh_token", client_id: clientId, refresh_token: tokens.refresh }, tokens.refresh, now, fetcher);
+
+export const stillGood = (tokens: Tokens, now: number) => tokens.expiresAt - now > RENEW_MS;
+
+/** Something kept in sessionStorage as JSON, if it has the text fields it should. */
+export function parseKept<T>(raw: string | null, fields: readonly (keyof T & string)[]): T | null {
+  try {
+    const v = JSON.parse(raw ?? "null") as Record<string, unknown> | null;
+    return v && fields.every((f) => typeof v[f] === "string") ? (v as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A track's page on Spotify; null for what has none (a file of the listener's own). */
+export function trackUrl(uri: string): string | null {
+  const m = /^spotify:(track|episode):([A-Za-z0-9]{10,40})$/.exec(uri);
+  return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : null;
+}
+
+const JAM_HOSTS = /^(?:open\.spotify\.com|spotify\.link|spotify\.app\.link)$/;
+
+/**
+ * The invite link in what the host pasted (Spotify's share text may have words around it), or null.
+ * Spotify tells no app about a Jam, so this is the only way to its code. Spotify's own addresses
+ * only: the guests scan what the screen shows.
+ */
+export function jamUrl(pasted: string): string | null {
+  const found = /https:\/\/[^\s<>"]{4,400}/.exec(pasted)?.[0];
+  try {
+    const url = new URL(found ?? "");
+    return JAM_HOSTS.test(url.host) && !url.username && url.pathname.length > 1 ? url.href : null;
+  } catch {
+    return null;
+  }
+}

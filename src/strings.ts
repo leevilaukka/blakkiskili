@@ -642,6 +642,11 @@ const FI = {
   privacy_cast:
     "\n\n<b>Näytölle lähettäminen (Google Cast)</b>\nKun avaat sivun, jolta näyttölinkki lähetetään tv:hen tai muulle näytölle, tai käynnissä olevan lähetyksen asetukset, selaimesi lataa Googlen Cast-ohjelmiston Googlen palvelimilta, ja samoin tekee näyttö. Google näkee silloin esimerkiksi IP-osoitteesi ja laitteen tiedot ja käsittelee niitä omien ehtojensa mukaan.\n\nNäyttölinkin avain ja näytölle valitsemasi asetukset (kieli, tekstin koko, QR-koodi, nimien piilotus, äänet ja OLED-suojaus) välitetään näytölle Cast-yhteyden kautta, ja näyttö kertoo samaa kautta asetuksensa sekä näyttämänsä ryhmän ja näyttölinkin tunnisteet.\n\nRyhmän sivulta aloitettua lähetystä varten tehty näyttölinkki perutaan, kun lähetys päättyy, viimeistään noin 15 minuuttia sen jälkeen. Muilla sivuston sivuilla Googlen ohjelmistoa ei ladata.",
 
+  // The end of the website's privacy text for the accounts in the Spotify test only (SPOTIFY_TESTERS,
+  // src/server/api/docs.ts; web/src/routes/screen/music).
+  privacy_spotify_test:
+    "<b>Spotify-testi</b>\nOlet mukana kokeilussa, jossa ryhmän näytöllä voi soittaa musiikkia Spotifysta. Tämä kohta näkyy vain kokeilijoille. Palvelimen asetuksissa on tätä varten Telegram- tai Discord-tunnuksesi numero, kunnes kokeilu tai osallistumisesi päättyy.\n\nKun yhdistät Spotifyn, kirjaudut Spotifyn sivulla, ja selaimesi lataa soittimen Spotifyn palvelimilta. Spotify näkee silloin esimerkiksi IP-osoitteesi, laitteen tiedot ja kuuntelemasi musiikin ja käsittelee niitä omien ehtojensa mukaan. Ryhmän nimiä, juomia tai promilleja ei lähetetä Spotifylle.\n\nSpotifyn antamat avaimet säilyvät vain selaimesi avoimessa välilehdessä, kunnes suljet sen tai katkaiset yhteyden, eikä niitä lähetetä Bläkkiskilin palvelimelle. Sama koskee näytölle liittämääsi Jam-kutsua. Soitin vaatii luvan myös Spotify-tilisi sähköpostiosoitteeseen ja tilaustietoihin, mutta Bläkkiskili ei hae niitä. Luvan voit perua Spotify-tilisi asetuksista.",
+
   // The privacy text's paragraph on Calibrate (breathalyzer measurements: /mittaus and the website's
   // Kalibrointi page) and the research opt-in. Before the website paragraph. Keep it in step with
   // services/calibration.ts and services/research.ts.

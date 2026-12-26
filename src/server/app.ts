@@ -80,6 +80,10 @@ export function createWebApp(opts: WebAppOptions) {
     ...(opts.adminIds ?? []).map((id) => services.identities.key({ platform: "telegram", platformUserId: id })),
     ...(opts.adminDiscordIds ?? []).map((id) => services.identities.key({ platform: "discord", platformUserId: id })),
   ]);
+  const spotifyTesters = new Set([
+    ...(opts.spotify?.testers.telegram ?? []).map((id) => services.identities.key({ platform: "telegram", platformUserId: id })),
+    ...(opts.spotify?.testers.discord ?? []).map((id) => services.identities.key({ platform: "discord", platformUserId: id })),
+  ]);
   const api: Api = {
     services,
     opts,
@@ -110,6 +114,10 @@ export function createWebApp(opts: WebAppOptions) {
       services.identities.accountOf(s.identityId) === s.accountId &&
       services.identities.list(s.accountId).some((identity) => adminIdentities.has(identity.id)),
     isAdminAccount: (accountId: string) => services.identities.list(accountId).some((identity) => adminIdentities.has(identity.id)),
+    spotifyFor: (accountId: string) =>
+      opts.spotify && services.identities.list(accountId).some((identity) => spotifyTesters.has(identity.id)) && !services.restrictions.blocking(accountId, "all")
+        ? opts.spotify.clientId
+        : null,
     limits: {
       signIn: new RateLimiter(60, 60_000, now),
       signUp: new RateLimiter(60, 60 * 60_000, now),
@@ -167,7 +175,15 @@ export function createWebApp(opts: WebAppOptions) {
   // Unknown paths and methods (Bun falls through to here when a route lacks the method).
   routes["/api/*"] = async () => withSecurityHeaders(fail(404, "not_found"));
 
-  return { routes, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled() };
+  /** A page request (outside /api, so without the guards): the Spotify client id if a tester's session sent it. */
+  const spotify = (req: Request): string | null => {
+    if (!opts.spotify) return null;
+    const token = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(api.cookies.session);
+    const session = token ? services.webSessions.authenticate(token) : null;
+    return session ? api.spotifyFor(session.accountId) : null;
+  };
+
+  return { routes, spotify, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled() };
 }
 
 export type WebApp = ReturnType<typeof createWebApp>;

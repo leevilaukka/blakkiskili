@@ -22,6 +22,7 @@ Each area's details are in `.claude/rules/`. A rule file loads by itself when yo
 | `discord-activity.md` | the Discord Activity (voice-channel screen) |
 | `telegram-miniapp.md` | the Telegram Mini App and `startapp` links |
 | `cast.md` | Google Cast receiver and sender |
+| `spotify-test.md` | the private Spotify player on `/screen/music`: testers only, no hints to others |
 | `groups.md` | web group roles, pikakutsu (jam), joining from the site, membership, screen links |
 | `products-barcodes.md` | Alko catalogue, barcodes, user-added products |
 | `calibration.md` | Calibrate, the personal model, `estimateFor`, research opt-in |
