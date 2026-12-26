@@ -119,3 +119,36 @@ export function jamUrl(pasted: string): string | null {
     return null;
   }
 }
+
+// ---------- What is playing ----------
+
+/** How long before a song ends the next one is told. */
+export const NEXT_MS = 20_000;
+
+/** Where a song was when Spotify last told, on the page's own clock (`at`). */
+export interface Place {
+  position: number;
+  duration: number;
+  paused: boolean;
+  at: number;
+}
+
+/** How far the song is now: Spotify tells only when something changes, so the time since is added. */
+export const playedMs = (p: Place, now: number) => Math.max(0, Math.min(p.duration, p.position + (p.paused ? 0 : now - p.at)));
+
+/** The song is about to end, so the next one is shown. */
+export const nearEnd = (played: number, duration: number) => duration > 0 && duration - played <= NEXT_MS;
+
+/** 83000 → "1:23", an hour and more → "1:02:03". */
+export function playTime(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(s / 3600);
+  return h ? `${h}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+
+/** The cover to show small, sharp on a TV too: the smallest of at least 200 px, else the largest. Only from where the page's policy lets pictures come. */
+export function coverUrl(images: readonly { url: string; width?: number | null }[] | undefined): string | null {
+  const own = (images ?? []).filter((i) => i.url.startsWith("https://i.scdn.co/")).sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
+  return (own.find((i) => (i.width ?? 0) >= 200) ?? own.at(-1))?.url ?? null;
+}

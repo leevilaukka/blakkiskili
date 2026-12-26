@@ -30,7 +30,7 @@ const ANNOUNCER_STYLE = "'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='";
 export function contentSecurityPolicy(
   scriptHashes: readonly string[],
   frameAncestors = "'none'",
-  extra: { script?: string; connect?: string; frame?: string } = {},
+  extra: { script?: string; connect?: string; frame?: string; img?: string } = {},
 ): string {
   return [
     "default-src 'self'",
@@ -38,7 +38,7 @@ export function contentSecurityPolicy(
     // here); it does not allow eval() or any other JavaScript from strings.
     `script-src 'self' ${scriptHashes.join(" ")} 'wasm-unsafe-eval' ${extra.script ?? ""}`.trim().replace(/ +/g, " "),
     `style-src 'self' 'unsafe-hashes' ${ANNOUNCER_STYLE}`.replace(/ +/g, " "),
-    "img-src 'self' data:", // Alko's photos come through our own /api (see photos.ts)
+    `img-src 'self' data: ${extra.img ?? ""}`.trim(), // Alko's photos come through our own /api (see photos.ts)
     `connect-src 'self' ${extra.connect ?? ""}`.trim(),
     `frame-src ${extra.frame ?? "'none'"}`,
     "object-src 'none'",
@@ -88,9 +88,10 @@ export const CAST_POLICIES: Record<string, { script: string; connect?: string; a
 /**
  * The Spotify test's page (MUSIC_PATH), for its testers only: Spotify's player is a script that
  * makes one frame, both from sdk.scdn.co (the music plays in the frame, under its own policy), and
- * the page itself asks accounts.spotify.com for its tokens. Spotify's scripts can't be self-hosted.
+ * the page itself asks accounts.spotify.com for its tokens and shows the covers from i.scdn.co.
+ * Spotify's scripts can't be self-hosted.
  */
-export const SPOTIFY_POLICY = { script: "https://sdk.scdn.co", frame: "https://sdk.scdn.co", connect: "https://accounts.spotify.com" };
+export const SPOTIFY_POLICY = { script: "https://sdk.scdn.co", frame: "https://sdk.scdn.co", connect: "https://accounts.spotify.com", img: "https://i.scdn.co" };
 
 const BASE_HEADERS: Record<string, string> = {
   // HTTPS only, for a year, on this host (not its subdomains). Browsers ignore it over plain

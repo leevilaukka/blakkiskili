@@ -5,7 +5,7 @@
 // (sessionStorage) and go to nobody but Spotify.
 
 import { MUSIC_META } from "#shared/music.ts";
-import { authorizeUrl, jamUrl, newPending, parseKept, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Pending, type Tokens } from "./spotify-core.ts";
+import { authorizeUrl, coverUrl, jamUrl, newPending, parseKept, playedMs, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Pending, type Place, type Tokens } from "./spotify-core.ts";
 
 /** The name in the Spotify app's list of devices. */
 export const DEVICE = "Bläkkiskili";
@@ -15,14 +15,25 @@ const PENDING_KEY = "kili-spotify-pending";
 const JAM_KEY = "kili-spotify-jam";
 
 /** The parts of Spotify's SDK used here. */
+interface SdkTrack {
+  uri: string;
+  name: string;
+  artists: { name: string }[];
+  album?: { images?: { url: string; width?: number | null }[] };
+}
 interface SdkState {
   paused: boolean;
-  track_window: { current_track: { uri: string; name: string; artists: { name: string }[] } | null };
+  position: number;
+  duration: number;
+  /** 2: the same song over and over. */
+  repeat_mode: number;
+  track_window: { current_track: SdkTrack | null; next_tracks?: SdkTrack[] };
 }
 interface SdkPlayer {
   connect(): Promise<boolean>;
   disconnect(): void;
   activateElement(): Promise<void>;
+  getCurrentState(): Promise<SdkState | null>;
   resume(): Promise<void>;
   pause(): Promise<void>;
   addListener(event: "ready" | "not_ready", f: (e: { device_id: string }) => void): void;
@@ -33,6 +44,16 @@ interface SdkPlayer {
 interface Sdk {
   Player: new (options: { name: string; getOAuthToken: (give: (token: string) => void) => void; volume?: number }) => SdkPlayer;
 }
+/** A song as it is shown. */
+interface Song {
+  name: string;
+  artists: string;
+}
+const song = (t: SdkTrack): Song => ({ name: t.name, artists: t.artists.map((a) => a.name).join(", ") });
+/** The shown time moves on by itself; this often it is set right by the player (a song that stopped to load). */
+const TICK_MS = 500;
+const CHECK_TICKS = 10;
+
 type SdkWindow = Window & { Spotify?: Sdk; onSpotifyWebPlaybackSDKReady?: () => void };
 
 export type Problem = "denied" | "failed" | "load" | "browser" | "auth" | "premium" | "playback" | "offline";
@@ -83,8 +104,13 @@ export class Music {
   phase = $state<"off" | "loading" | "ready" | "on">("off");
   problem = $state<Problem | null>(null);
   /** What plays here; null until the Spotify app picks this device. */
-  track = $state<{ name: string; artists: string; uri: string } | null>(null);
+  track = $state<(Song & { uri: string; cover: string | null }) | null>(null);
+  /** The song after it; null at the end of the queue and when one song repeats. */
+  next = $state<Song | null>(null);
   paused = $state(true);
+  /** How far the song is, and its length (ms). */
+  played = $state(0);
+  duration = $state(0);
   /** The invite link of the host's Jam, pasted by them: shown as a QR code until taken off, as nothing tells when a Jam ends. */
   jam = $state<string | null>(jamUrl(kept<{ url: string }>(JAM_KEY, ["url"])?.url ?? ""));
 
@@ -93,6 +119,8 @@ export class Music {
   #tokens: Tokens | null = null;
   #renewing: Promise<string | null> | null = null;
   #closed = false;
+  #place: Place | null = null;
+  #ticker: ReturnType<typeof setInterval> | undefined;
 
   constructor(clientId: string) {
     this.#clientId = clientId;
@@ -152,9 +180,7 @@ export class Music {
     });
     player.addListener("not_ready", () => (this.problem = "offline"));
     player.addListener("player_state_changed", (s) => {
-      const t = s?.track_window.current_track;
-      this.track = t ? { name: t.name, artists: t.artists.map((a) => a.name).join(", "), uri: t.uri } : null;
-      this.paused = s?.paused ?? true;
+      this.#show(s);
       if (this.problem === "playback") this.problem = null;
     });
     player.addListener("autoplay_failed", () => (this.paused = true)); // the play button is the tap it wants
@@ -181,6 +207,33 @@ export class Music {
     });
   }
 
+  #show(s: SdkState | null) {
+    const t = s?.track_window.current_track;
+    clearInterval(this.#ticker);
+    if (!s || !t) {
+      this.track = this.next = this.#place = null;
+      this.paused = true;
+      return;
+    }
+    // the same song keeps its object, so its cover isn't drawn anew at every update
+    if (this.track?.uri !== t.uri) this.track = { ...song(t), uri: t.uri, cover: coverUrl(t.album?.images) };
+    const next = s.track_window.next_tracks?.[0];
+    this.next = next && s.repeat_mode !== 2 ? song(next) : null;
+    this.paused = s.paused;
+    this.duration = s.duration;
+    this.#place = { position: s.position, duration: s.duration, paused: s.paused, at: performance.now() };
+    this.played = s.position;
+    if (s.paused) return;
+    let ticks = 0;
+    this.#ticker = setInterval(() => {
+      if (this.#place) this.played = playedMs(this.#place, performance.now());
+      const player = this.#player;
+      if (++ticks % CHECK_TICKS || !player) return;
+      // nothing to say (null) isn't news: the event tells when playing moves elsewhere
+      void player.getCurrentState().then((now) => now && this.#player === player && this.#show(now)).catch(() => {});
+    }, TICK_MS);
+  }
+
   toggle() {
     const player = this.#player;
     if (!player) return;
@@ -205,6 +258,7 @@ export class Music {
   /** The page closes: the player goes, the tokens stay for a reload. */
   close() {
     this.#closed = true;
+    clearInterval(this.#ticker);
     this.#player?.disconnect();
     this.#player = null;
   }
@@ -213,8 +267,7 @@ export class Music {
     this.#player?.disconnect();
     this.#player = null;
     this.#keepTokens(null);
-    this.track = null;
-    this.paused = true;
+    this.#show(null);
     this.phase = "off";
     this.problem = problem;
   }

@@ -10,7 +10,7 @@ import { loadConfig } from "../src/config.ts";
 import { createWebApp } from "../src/server/app.ts";
 import { serveWebApp } from "../src/server/server.ts";
 import { StaticSite } from "../src/server/static.ts";
-import { authorizeUrl, jamUrl, newPending, parseKept, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
+import { authorizeUrl, coverUrl, jamUrl, nearEnd, newPending, NEXT_MS, parseKept, playedMs, playTime, readReturn, renewed, SCOPES, SignInAgain, stillGood, tokensForCode, trackUrl, withoutReturn, type Tokens } from "../web/src/lib/screen/spotify-core.ts";
 import { setup, testConfig, tg } from "./helpers.ts";
 
 const CLIENT = "0123456789abcdef0123456789abcdef";
@@ -53,6 +53,7 @@ describe("who has it", () => {
     const csp = res.headers.get("content-security-policy")!;
     expect(csp).toMatch(/script-src 'self' 'sha256-[^;]* https:\/\/sdk\.scdn\.co;/);
     expect(csp).toContain("frame-src https://sdk.scdn.co;");
+    expect(csp).toContain("img-src 'self' data: https://i.scdn.co;");
     expect(csp).toContain("connect-src 'self' https://accounts.spotify.com;");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -206,5 +207,33 @@ describe("links", () => {
     expect(jamUrl("https://open.spotify.com/socialsession/abc?si=1")).toBe("https://open.spotify.com/socialsession/abc?si=1");
     for (const bad of ["", "spotify.link/x", "http://spotify.link/x", "https://spotify.link", "https://evil.test/spotify.link/x", "https://spotify.link.evil.test/x", "https://spotify.link@evil.test/x", "https://u@spotify.link/x"])
       expect(jamUrl(bad), bad).toBeNull();
+  });
+});
+
+describe("what is playing", () => {
+  test("the time runs from where Spotify last said, stops when paused and at the end", () => {
+    const place = { position: 60_000, duration: 200_000, paused: false, at: 1000 };
+    expect(playedMs(place, 1000)).toBe(60_000);
+    expect(playedMs(place, 6000)).toBe(65_000);
+    expect(playedMs(place, 999_999)).toBe(200_000);
+    expect(playedMs({ ...place, paused: true }, 6000)).toBe(60_000);
+  });
+
+  test("times", () => {
+    expect([0, 999, 9_000, 83_000, 600_000, 3_723_000].map(playTime)).toEqual(["0:00", "0:00", "0:09", "1:23", "10:00", "1:02:03"]);
+  });
+
+  test("the next song is told near the end only, and not before a length is known", () => {
+    expect(nearEnd(200_000 - NEXT_MS - 1, 200_000)).toBe(false);
+    expect(nearEnd(200_000 - NEXT_MS, 200_000)).toBe(true);
+    expect(nearEnd(0, 0)).toBe(false);
+  });
+
+  test("the cover: small but sharp, from Spotify's picture server only", () => {
+    const at = (width: number | null) => ({ url: `https://i.scdn.co/image/${width}`, width });
+    expect(coverUrl([at(300), at(64), at(640)])).toBe(at(300).url);
+    expect(coverUrl([at(64)])).toBe(at(64).url);
+    expect(coverUrl([at(null)])).toBe(at(null).url);
+    for (const none of [undefined, [], [{ url: "https://evil.test/image/300", width: 300 }]]) expect(coverUrl(none)).toBeNull();
   });
 });

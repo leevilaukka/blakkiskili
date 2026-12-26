@@ -37,9 +37,9 @@
   import { follow, type Live } from "#lib/live.ts";
   import { applyTheme as applySiteTheme } from "#lib/ui/theme.ts";
 
-  // Only routes/screen/music gives `music`: its row under the chart. This page's own sounds are then
-  // off, as Spotify doesn't let its music be mixed with others'.
-  let { music }: { music?: Snippet } = $props();
+  // Only routes/screen/music gives `music`: its row under the chart, told whether buttons show now, and `corner`, a QR code at the
+  // footer's right. This page's own sounds are then off, as Spotify doesn't let its music be mixed with others'.
+  let { music, corner }: { music?: Snippet<[boolean]>; corner?: Snippet } = $props();
 
   type Theme = "auto" | "dark" | "light";
 
@@ -588,7 +588,7 @@
     {#if view.note && !bare}<p class="m-0 flex-none line-clamp-3 text-[calc(1.35rem*var(--k,1))] leading-snug wrap-anywhere">📌 <NoteText text={view.note} flat /></p>{/if}
   {/if}
 
-  {@render music?.()}
+  {@render music?.(!presenting || cursorShown)}
 
   {#if !embed}
     {#if panelOpen && !presenting}
@@ -652,7 +652,7 @@
         {/if}
       </div>
       {#if !embed}
-      <div class={presenting ? "hidden" : "flex flex-none flex-wrap items-center gap-3 max-[40rem]:flex-initial"}>
+      <div class={presenting ? "hidden" : ["flex flex-none flex-wrap items-center gap-3 max-[40rem]:flex-initial", corner && "min-[40rem]:ml-auto"]}>
         {#if view?.groupId && view.ref}
           <!-- only for someone signed in here who may invite -->
           <ScreenQr
@@ -682,6 +682,7 @@
         </span>
       </div>
       {/if}
+      {@render corner?.()}
     </footer>
   {/if}
 </main>
