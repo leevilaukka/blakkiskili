@@ -5,7 +5,7 @@
 // proxy holds the stream back, the page polls instead.
 
 import type { ActivityDrinkRequest, ActivityDrinks, ActivityLogged, ActivitySession, ScreenView } from "#shared/api.ts";
-import { readView } from "#shared/chartwire.ts";
+import { LiveReader } from "#shared/livewire.ts";
 import { ApiError, responseError } from "../api.ts";
 
 /** Exchanges the Embedded App SDK's authorize code for a screen token (src/server/api/discord.ts). */
@@ -91,13 +91,14 @@ export function watchScreen(token: string, on: WatchHandlers): () => void {
     };
     try {
       silence();
-      const res = await fetch("/api/screen/events?chart=packed", { credentials: "omit", headers, signal: attempt.signal, cache: "no-store" });
+      const res = await fetch("/api/screen/events?chart=changes", { credentials: "omit", headers, signal: attempt.signal, cache: "no-store" });
       if (!res.ok) {
         const e = await responseError(res);
         return gone(e) ? "end" : "nothing";
       }
       if (!res.body) return "nothing";
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      const views = new LiveReader<ScreenView>();
       let buffer = "";
       for (;;) {
         const { value, done } = await reader.read();
@@ -115,7 +116,9 @@ export function watchScreen(token: string, on: WatchHandlers): () => void {
           }
           if (event === "end") return "end";
           if (event === "update" && data.length) {
-            on.update(readView<ScreenView>(data.join("\n")));
+            const view = views.read(data.join("\n"));
+            if (!view) return "nothing"; // it doesn't follow from the one before: begin again
+            on.update(view);
             on.status("live");
             delivered = true;
           }

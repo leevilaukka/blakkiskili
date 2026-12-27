@@ -109,8 +109,39 @@ interface Point {
   v: number;
 }
 
-function sample(s: ChartSeries, from: number, to: number, now: number): Point[] {
-  return chartTimes({ from, to, now }).map((t) => ({ t, v: estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles }));
+const valueAt = (s: ChartSeries, t: number) => estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles;
+
+function sample(s: ChartSeries, from: number, to: number, now: number, curves?: Curves): Point[] {
+  const times = chartTimes({ from, to, now });
+  if (!curves) return times.map((t) => ({ t, v: valueAt(s, t) }));
+  const curve = curves.of(s, from, to);
+  return times.map((t) => ({ t, v: curve.get(t) ?? valueAt(s, t) }));
+}
+
+/**
+ * People's curves at the chart's quarter hours, kept between charts: a watched group's is drawn again
+ * and again, and until someone drinks only "now" has moved. Known by all that a curve is worked out
+ * from (the body with its model, the drinks, the window), so a kept one is never out of date.
+ */
+export class Curves {
+  private fresh = new Map<string, Map<number, number>>();
+  private old = new Map<string, Map<number, number>>();
+
+  /** Keeps at least the `keep` used last, and at most twice as many. */
+  constructor(private readonly keep = 3000) {}
+
+  of(s: ChartSeries, from: number, to: number): Map<number, number> {
+    const key = `${from} ${to} ${JSON.stringify(s.body)} ${s.drinks.map((d) => `${d.alcoholMg}@${d.createdAt}`).join()}`;
+    let curve = this.fresh.get(key);
+    if (curve) return curve;
+    curve = this.old.get(key) ?? new Map(chartTimes({ from, to, now: from }).map((t) => [t, valueAt(s, t)]));
+    if (this.fresh.size >= this.keep) {
+      this.old = this.fresh;
+      this.fresh = new Map();
+    }
+    this.fresh.set(key, curve);
+    return curve;
+  }
 }
 
 /**
@@ -149,15 +180,15 @@ export function assignColors(keys: readonly string[]): Map<string, number> {
 
 /**
  * The same numbers buildPermilleChart draws (same window, step and colours), as JSON. Used by
- * the website so its chart and the bot's picture agree.
+ * the website so its chart and the bot's picture agree. `curves`: for a chart built often.
  */
-export function buildChartData(series: readonly ChartSeries[], now: number, history?: { from: number; to: number }): ChartData {
+export function buildChartData(series: readonly ChartSeries[], now: number, history?: { from: number; to: number }, curves?: Curves): ChartData {
   const from = history ? floorHour(history.from) : floorHour(now - PAST_MS);
   const to = history ? ceilHour(history.to) : ceilHour(now + FORECAST_MS);
   if (history) now = to;
   const drawn = series
     .map((s) => {
-      const points = sample(s, from, to, now);
+      const points = sample(s, from, to, now, curves);
       return {
         key: s.colorKey ?? s.id,
         id: s.id,

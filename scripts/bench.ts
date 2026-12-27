@@ -5,7 +5,8 @@
 // Synthetic data in memory, never a real database. Queries are counted, times are medians on this
 // machine (production has one slower CPU and the database on disk, so read them as proportions).
 // `live` runs the site in a process of its own, with real connections: `--groups 10 --members 50
-// --viewers 40 --screens 1 --seconds 20 --per-minute 60` (each per group, the drinks in all).
+// --viewers 40 --screens 1 --seconds 20 --per-minute 60` (each per group, the drinks in all);
+// `--packed`: everything on every push, as pages opened before ?chart=changes ask for it.
 
 import { sealBody } from "../src/db/body.ts";
 import { sealReading } from "../src/db/reading.ts";
@@ -101,10 +102,11 @@ interface LivePlan {
   members: number;
   viewers: number;
   screens: number;
+  form: "changes" | "packed";
 }
 
 /** The site with its groups and drinks; answers how to watch it and then logs drinks as told. */
-function liveServer({ groups, members, viewers, screens }: LivePlan) {
+function liveServer({ groups, members, viewers, screens, form }: LivePlan) {
   const w = setup(Date.now());
   w.services.deps.now = () => Date.now();
   const watch: { path: string; cookie?: string; bearer?: string }[] = [];
@@ -122,11 +124,11 @@ function liveServer({ groups, members, viewers, screens }: LivePlan) {
     everyone.push(...ids);
     const groupId = w.services.groups.groupIdsOf(ids[0]!)[0]!;
     for (const id of ids.slice(0, viewers)) {
-      watch.push({ path: `/api/groups/${groupId}/events?chart=packed`, cookie: `__Host-kili=${w.services.webSessions.createSession(id, null).sessionToken}` });
+      watch.push({ path: `/api/groups/${groupId}/events?chart=${form}`, cookie: `__Host-kili=${w.services.webSessions.createSession(id, null).sessionToken}` });
     }
     for (let s = 0; s < screens; s += 1) {
       const made = w.services.screens.create({ groupId }, ids[0]!);
-      if (made !== "limit") watch.push({ path: "/api/screen/events?chart=packed", bearer: made.token });
+      if (made !== "limit") watch.push({ path: `/api/screen/events?chart=${form}`, bearer: made.token });
     }
   }
   let renders = 0;
@@ -158,7 +160,7 @@ function liveServer({ groups, members, viewers, screens }: LivePlan) {
 }
 
 async function live() {
-  const plan: LivePlan = { groups: option("groups", 10), members: option("members", 50), viewers: option("viewers", 40), screens: option("screens", 1) };
+  const plan: LivePlan = { groups: option("groups", 10), members: option("members", 50), viewers: option("viewers", 40), screens: option("screens", 1), form: args.includes("--packed") ? "packed" : "changes" };
   const seconds = option("seconds", 20);
   const perMinute = option("per-minute", 60);
   const { promise: ready, resolve } = Promise.withResolvers<{ port: number; watch: { path: string; cookie?: string; bearer?: string }[] }>();

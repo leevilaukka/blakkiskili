@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { assignColors, buildChartData, buildPermilleChart, type ChartSeries } from "../src/lib/chart.ts";
+import { assignColors, buildChartData, buildPermilleChart, Curves, type ChartSeries } from "../src/lib/chart.ts";
 import { FIXED_COLORS, seriesColor } from "../shared/colors.ts";
 import { svgToPng } from "../src/lib/render.ts";
 import { HOUR_MS } from "../src/lib/units.ts";
@@ -165,6 +165,24 @@ describe("sha256Hex (colour slots, also run in the browser)", () => {
     const { sha256Hex } = await import("../src/lib/sha256.ts");
     for (const s of ["", "abc", "local", "ä€😀", "x".repeat(55), "x".repeat(56), "y".repeat(64), "z".repeat(200)]) {
       expect(sha256Hex(s)).toBe(createHash("sha256").update(s).digest("hex"));
+    }
+  });
+});
+
+describe("kept curves", () => {
+  test("give the same chart as working it all out, whatever changes between two of them", () => {
+    const curves = new Curves(3); // few, so that some are thrown away
+    const at = Date.UTC(2026, 11, 26, 18, 7, 31);
+    const body = (weight: number) => ({ weight, height: 175, gender: "mies" }) as ChartSeries["body"];
+    const people = Array.from({ length: 5 }, (_, i): ChartSeries => ({ id: `p${i}`, name: `p${i}`, body: body(60 + i), drinks: [{ alcoholMg: 14_000, createdAt: at - i * HOUR_MS - 1 }] }));
+    for (let i = 0; i < 40; i += 1) {
+      const now = i % 9 === 8 ? at + i * 5 * 60_000 - ((at + i * 5 * 60_000) % (15 * 60_000)) : at + i * 5 * 60_000; // on a quarter hour too
+      const one = people[i % 5]!;
+      if (i % 3 === 0) one.drinks = [...one.drinks, { alcoholMg: 9000 + i, createdAt: now }];
+      if (i % 7 === 0) one.body = body(55 + i);
+      if (i % 11 === 10) one.drinks = one.drinks.slice(1);
+      expect(buildChartData(people, now, undefined, curves)).toEqual(buildChartData(people, now));
+      expect(buildChartData(people, now, undefined, curves)).toEqual(buildChartData(people, now));
     }
   });
 });

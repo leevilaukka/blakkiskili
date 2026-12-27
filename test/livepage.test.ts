@@ -103,6 +103,17 @@ describe("a page's live stream", () => {
     expect(open()).toBeLessThanOrEqual(1);
   });
 
+  test("changes that don't follow from what the page has: it connects again and gets the whole", async () => {
+    const { seen, log } = start();
+    await sleep(5);
+    streams[0]!.on.update(JSON.stringify({ live: "changes", now: 1, t: 1, p: [1] }));
+    expect(streams[0]!.open).toBe(false);
+    await sleep(40);
+    expect(open()).toBe(1);
+    expect(log).toEqual(["ask"]);
+    expect(seen).toEqual([1, 100, 1]);
+  });
+
   test("stops when the account or link is gone, but not when the server has trouble", async () => {
     refuse = true;
     let status = 500;

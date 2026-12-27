@@ -8,8 +8,9 @@ import { packChart } from "../../../shared/chartwire.ts";
 import type { Services } from "../../services/index.ts";
 import { fail } from "../http.ts";
 import { Hub, type HubOptions, type Subscription } from "../sse.ts";
+import { changesJson, type BoardView, type Sent } from "../livewire.ts";
 import type { Ctx } from "./context.ts";
-import type { Views } from "./views.ts";
+import { wholeView, type Views } from "./views.ts";
 
 // A group's chart is the same object for everyone watching it (views.ts builds a board once and
 // shares it), and nearly all of what is sent: it is written out once, not once per viewer.
@@ -34,7 +35,12 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
       const session = services.webSessions.byHash(hash);
       return !!session && !services.restrictions.blocking(session.accountId, "all");
     },
-    encode: (view, packed) => viewJson(view as { chart: ChartData }, packed),
+    encode(data, form, sent) {
+      const view = data as BoardView | { chart: ChartData };
+      if (!("board" in view)) return { text: viewJson(view, form !== "plain") };
+      if (form === "changes") return changesJson(view, sent as Sent | undefined);
+      return { text: viewJson(wholeView(view), form === "packed") };
+    },
     channelsFor(change, watched) {
       const groupIds = new Set<string>(change.groupId ? [change.groupId] : []);
       if (change.accountId && watched.some((w) => !w.startsWith("u:"))) for (const g of services.groups.groupIdsOf(change.accountId)) groupIds.add(g);
@@ -64,12 +70,12 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
       if (channel.startsWith("g:")) {
         const [, groupId, accountId] = channel.split(":");
         const p = accountId ? services.accounts.get(accountId) : null;
-        return p && groupId ? views.groupView(p, groupId) : null;
+        return p && groupId ? views.groupBoardView(p, groupId) : null;
       }
       if (channel.startsWith("s:")) {
         const access = services.screens.byHash(channel.slice(2));
         if (access) services.screens.castSeen(access.hash); // rendered at every tick while someone watches
-        return access ? views.screenView(access) : null;
+        return access ? views.screenBoardView(access) : null;
       }
       return null;
     },
@@ -77,12 +83,14 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
 
   /**
    * An event stream of `channel`; `owner` (an account or a screen) has a limit on open streams.
-   * With ?chart=packed the charts come in their small form (shared/chartwire.ts).
+   * With ?chart=changes a group comes as what changed since the last message (shared/livewire.ts),
+   * and with ?chart=packed charts come in their small form (shared/chartwire.ts).
    * A signed-in request's stream is bound to its session and ends when that session does.
    */
   function stream(c: Ctx, channel: string, owner: string): Response {
     const session = c.sessionToken ? services.webSessions.tokenHash(c.sessionToken) : undefined;
-    const packed = c.url.searchParams.get("chart") === "packed";
+    const asked = c.url.searchParams.get("chart");
+    const form = asked === "changes" || asked === "packed" ? asked : "plain";
     if (!hub.hasRoom(owner)) return fail(429, "too_many_streams");
     // Streams stay open for hours; Bun would close them after its idle timeout.
     c.server.timeout(c.req, 0);
@@ -100,7 +108,7 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
           },
           () => controller.close(),
           session,
-          packed,
+          form,
         );
       },
       // Called when what was sent has gone out.

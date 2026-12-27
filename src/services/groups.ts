@@ -28,9 +28,9 @@ export interface GroupMemberStatus {
 
 export const MAX_WEB_GROUPS_PER_OWNER = 10;
 /**
- * Everyone's chart line goes to every open page of the group on each change, so the cost grows with
- * members times viewers: with 15% watching a push is about 4 MB at 250, 16 MB at 500 and 63 MB at
- * 1000 (deploy/RUNBOOK.md, Capacity). Telegram and Discord groups have no limit here (the chat decides who
+ * Everyone's line and number are worked out again on each change while anyone watches, and every page
+ * that opens gets all of them (after that only what changed, src/server/livewire.ts): see
+ * deploy/RUNBOOK.md, Capacity. Telegram and Discord groups have no limit here (the chat decides who
  * is in it); src/server/sse.ts slows the pushes of a very big group instead.
  */
 export const MAX_WEB_GROUP_MEMBERS = 250;

@@ -8,7 +8,7 @@
 // A page left in the background gives its stream back after a while (the server has room for a
 // limited number), and has a new one as soon as it is seen again.
 
-import { readView } from "#shared/chartwire.ts";
+import { LiveReader } from "#shared/livewire.ts";
 import type { ChartData } from "#shared/api.ts";
 
 export interface LiveHandlers<T> {
@@ -95,13 +95,16 @@ export function followWith<T extends { chart: ChartData }>(env: LiveEnv, url: st
     close();
     opened = Date.now();
     listen();
+    const reader = new LiveReader<T>();
     const s = (source = env.connect(url, {
       update(json) {
         if (s !== source) return;
+        const view = reader.read(json);
+        if (!view) return failed(); // it doesn't follow from the one before: begin again
         failures = 0;
         lastUpdate = Date.now();
         listen();
-        on.update(readView<T>(json));
+        on.update(view);
       },
       end() {
         if (s !== source) return;

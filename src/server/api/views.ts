@@ -2,7 +2,7 @@
 // updates (live.ts), which push the same views.
 
 import { estimateFor, paramsAt } from "../../lib/bac.ts";
-import { buildChartData } from "../../lib/chart.ts";
+import { buildChartData, Curves } from "../../lib/chart.ts";
 import { CLOSING_MS, COUNTDOWN_MS, eventRecap } from "../../lib/eventrecap.ts";
 import { emojiFor, isAlkoProductId, type CatalogDrink } from "../../lib/servings.ts";
 import { HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
@@ -15,6 +15,7 @@ import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
 import { buildBoard, memberRef, type Board } from "../boards.ts";
+import type { BoardView } from "../livewire.ts";
 import type { Restriction } from "../../services/restrictions.ts";
 
 export const toBody = (p: Profile): Omit<Me, "admin" | "telegram" | "restrictions"> => ({
@@ -77,6 +78,16 @@ function calibrationNow(p: Profile, t: number): Pick<Dashboard, "calibration"> {
   return { calibration: { ...params, since } };
 }
 
+/** The view as the JSON routes give it. */
+export function wholeView({ now, board, me, rest }: BoardView): GroupView | ScreenView {
+  // How someone appears on screens is theirs to know (only in their own group.screen): telling the
+  // others would point out which line on a screen is whose.
+  const members = board.screen
+    ? board.rows.map(({ name, permille, standardDrinks12h }) => ({ name, permille, standardDrinks12h }))
+    : board.rows.map((r) => ({ ...r, isMe: r.ref === me, role: board.roles.get(r.ref) ?? "member" }));
+  return { ...rest, now, chart: board.chart, members } as GroupView | ScreenView;
+}
+
 /** `isTelegramAdmin`: by what is already known, without asking Telegram (see GroupAdmins.wasAdmin). */
 export function createViews(services: Services, now: () => number, hasPicture: (groupId: string) => boolean, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
   function dashboard(p: Profile): Dashboard {
@@ -103,12 +114,13 @@ export function createViews(services: Services, now: () => number, hasPicture: (
   // The same board is shown to everyone watching a group, so it is built once for a moment and
   // shared; any change announced on the bus drops it.
   const boards = new Map<string, { at: number; board: Board }>();
+  const curves = new Curves();
   services.bus.subscribe(() => boards.clear());
   function board(key: string, groupId: string, members: () => Member[], screen: boolean): Board {
     const t = now();
     const hit = boards.get(key);
     if (hit && Math.abs(t - hit.at) < 2000) return hit.board;
-    const built = buildBoard(services, groupId, members(), t, { screen });
+    const built = buildBoard(services, groupId, members(), t, { screen, curves });
     boards.set(key, { at: t, board: built });
     return built;
   }
@@ -140,6 +152,12 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     }));
 
   function groupView(p: Profile, groupId: string): GroupView | null {
+    const v = groupBoardView(p, groupId);
+    return v && (wholeView(v) as GroupView);
+  }
+
+  /** A group's page as its live stream takes it (livewire.ts): what everyone shares apart from the viewer's own. */
+  function groupBoardView(p: Profile, groupId: string): BoardView | null {
     const info = services.groups.get(groupId);
     const mine = services.groups.listFor(p.id).find((g) => g.id === groupId);
     if (!info || !mine) return null;
@@ -148,13 +166,8 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     const role = services.groups.roleOf(groupId, p.id) ?? "member";
     // A member who may not invite doesn't see the link either: they could pass it on.
     const jams = info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [];
-    return {
-      now: now(),
+    const rest: Omit<GroupView, "now" | "chart" | "members"> = {
       group: summary(info, p, mine.screen, role),
-      chart: b.chart,
-      // How someone appears on screens is theirs to know (only in their own group.screen): telling
-      // the others would point out which line on a screen is whose.
-      members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: b.roles.get(r.ref) ?? "member" })),
       inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
       jams,
       memberLimit: info.memberLimit,
@@ -168,6 +181,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       ...services.groups.extras(groupId),
       events: services.groups.eventsOn && info.kind === "web",
     };
+    return { now: now(), board: b, me, rest };
   }
 
   function jamInfos(groupId: string, accountId: string, role: GroupRole): JamInfo[] {
@@ -203,16 +217,19 @@ export function createViews(services: Services, now: () => number, hasPicture: (
   }
 
   function screenView(access: ScreenAccess): ScreenView | null {
+    const v = screenBoardView(access);
+    return v && "board" in v ? (wholeView(v) as ScreenView) : v;
+  }
+
+  /** As groupBoardView, for a screen; a person's own has no board to share and comes whole. */
+  function screenBoardView(access: ScreenAccess): BoardView | ScreenView | null {
     if (access.groupId) {
       const info = services.groups.get(access.groupId);
       if (!info) return null;
       const b = board(`s:${access.groupId}`, access.groupId, () => services.groups.members(access.groupId!), true);
-      return {
-        now: now(),
+      const rest: Omit<ScreenView, "now" | "chart" | "members"> = {
         title: info.name ?? "Ryhmä",
         kind: "group",
-        chart: b.chart,
-        members: b.rows.map(({ name, permille, standardDrinks12h }) => ({ name, permille, standardDrinks12h })),
         expiresAt: access.expiresAt,
         photo: hasPicture(access.groupId),
         groupId: access.groupId,
@@ -220,6 +237,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         invite: access.jamHash && services.groups.jamCode(access.jamHash),
         ...screenExtras(access.groupId),
       };
+      return { now: now(), board: b, rest };
     }
     const p = access.accountId ? services.accounts.get(access.accountId) : null;
     if (!p) return null;
@@ -227,7 +245,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null, note: null, startsAt: null, closing: null };
   }
 
-  return { dashboard, summary, screenItems, groupView, screenView };
+  return { dashboard, summary, screenItems, groupView, groupBoardView, screenView, screenBoardView };
 }
 
 export type Views = ReturnType<typeof createViews>;

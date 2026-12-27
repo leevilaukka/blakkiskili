@@ -3,7 +3,7 @@
 // for it and leave out those who chose not to appear at all.
 
 import { estimateFor } from "../lib/bac.ts";
-import { buildChartData, type ChartSeries } from "../lib/chart.ts";
+import { buildChartData, type ChartSeries, type Curves } from "../lib/chart.ts";
 import { chartLabel } from "../services/accounts.ts";
 import type { GroupRole, Member } from "../services/groups.ts";
 import type { Services } from "../services/index.ts";
@@ -14,11 +14,18 @@ import type { BoardRow, ChartData } from "../../shared/api.ts";
 export type SharedRow = Omit<BoardRow, "isMe" | "role">;
 
 export interface Board {
+  /** As a screen shows it. */
+  screen: boolean;
   chart: ChartData;
+  /** Highest first, and those with the same ‰ by name. */
   rows: SharedRow[];
+  /** The same rows by name: an order that stays while the ‰ change (livewire.ts). */
+  byName: SharedRow[];
   /** Each member's role by their ref; empty on a screen. */
   roles: Map<string, GroupRole>;
 }
+
+const FINNISH = new Intl.Collator("fi");
 
 /** A stable opaque handle for a member inside one group; reveals nothing about the account. */
 export const memberRef = (services: Services, groupId: string, accountId: string) =>
@@ -38,7 +45,7 @@ export function buildBoard(
   groupId: string,
   all: readonly Member[],
   now: number,
-  opts: { screen: boolean },
+  opts: { screen: boolean; curves?: Curves },
 ): Board {
   // On a screen, those who chose to stay off it aren't there at all: no line, no row.
   const members = opts.screen ? all.filter((m) => m.screen !== "absent") : all;
@@ -76,6 +83,9 @@ export function buildBoard(
       standardDrinks12h: grams12h / STANDARD_DRINK_GRAMS,
     };
   });
-  rows.sort((a, b) => b.permille - a.permille || a.name.localeCompare(b.name, "fi"));
-  return { chart: buildChartData(series, now), rows, roles };
+  const byName = rows.sort((a, b) => FINNISH.compare(a.name, b.name));
+  const chart = buildChartData(series, now, undefined, opts.curves);
+  // Those with the same peak by their id, which the stream has them by (livewire.ts).
+  chart.lines.sort((a, b) => b.peak - a.peak || (a.id < b.id ? -1 : 1));
+  return { screen: opts.screen, chart, rows: byName.toSorted((a, b) => b.permille - a.permille), byName, roles };
 }

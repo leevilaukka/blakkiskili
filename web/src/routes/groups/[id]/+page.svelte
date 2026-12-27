@@ -96,7 +96,7 @@
 
   function connect() {
     live?.stop();
-    live = follow<GroupView>(`/api/groups/${id}/events?chart=packed`, {
+    live = follow<GroupView>(`/api/groups/${id}/events?chart=changes`, {
       ask: () => api.group(id),
       update(next) {
         view = next;

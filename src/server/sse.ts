@@ -1,8 +1,9 @@
 // Server-sent events: pushes fresh data to open pages without them asking.
 //
 // A channel is one thing people watch (see api/live.ts). Each channel is rendered once per push and
-// written out once per format its viewers asked for, and the same text goes to all of them, so the
-// cost grows with the number of watched channels, not viewers (the VPS has one CPU).
+// written out once per format its viewers asked for (and per what they were sent last, for the format
+// that sends only changes), and the same text goes to all of them, so the cost grows with the number
+// of watched channels, not viewers (the VPS has one CPU).
 //
 // A push happens (a) when the ChangeBus says something in the channel changed, at most once per
 // `minGapMs` (less often when the pushes are big, see notify), and (b) every `tickMs` while anyone is watching, because the estimate falls with
@@ -16,8 +17,12 @@ export interface HubOptions {
   bus: ChangeBus;
   /** The data to send for a channel; null when it no longer exists (viewers are told to stop). */
   render: (channel: string) => unknown | null;
-  /** The data as JSON, in the form the viewer asked for; plain JSON by default. */
-  encode?: (data: unknown, packed: boolean) => string;
+  /**
+   * The data as JSON, in the form the viewer asked for; plain JSON by default. `sent`: what this gave
+   * with the last message that went to the viewer, for a form that builds on it (undefined: nothing to
+   * build on, send all of it).
+   */
+  encode?: (data: unknown, form: Form, sent: unknown) => Encoded;
   /** Which of the channels people are watching right now a change affects. */
   channelsFor: (change: Change, watched: readonly string[]) => string[];
   tickMs?: number;
@@ -34,6 +39,16 @@ export interface HubOptions {
    * stream ends within `tickMs` of its session expiring or being revoked anywhere.
    */
   sessionAlive?: (session: string) => boolean;
+}
+
+/** How a viewer wants its data: as the JSON routes give it, with small charts, or only what changed (api/live.ts). */
+export type Form = "plain" | "packed" | "changes";
+
+interface Encoded {
+  text: string;
+  sent?: unknown;
+  /** For the wait before the next push: how much it stands for in characters, when that isn't the text's length. */
+  weight?: number;
 }
 
 /**
@@ -54,8 +69,9 @@ interface Viewer {
   owner: string;
   /** The sign-in session the stream belongs to (an account's page; not event screens). */
   session?: string;
-  /** Wants the small form of the data (HubOptions.encode). */
-  packed: boolean;
+  form: Form;
+  /** What its last message left it with (HubOptions.encode). */
+  sent?: unknown;
   send: Send;
   /** Since when pushes have been skipped because the one before hasn't left yet (0: none have); the newest data goes when it has. */
   behindSince: number;
@@ -65,13 +81,16 @@ interface Viewer {
 interface Channel {
   viewers: Set<Viewer>;
   lastPush: number;
-  /** How long the last push was, in characters: the next change waits longer after a big one. */
+  /** How long the last push was, in characters (or its weight): the next change waits longer after a big one. */
   size: number;
   timer?: ReturnType<typeof setTimeout>;
 }
 
-/** 100 kB (a group page of about 190 people) a second: smaller pages keep to minGapMs. */
+/** 100 kB a second: smaller pushes keep to minGapMs. A group's changes count as more than they are (livewire.ts, WORK). */
 const GAP_MS_PER_CHAR = 1000 / 100_000;
+
+/** A viewer this far behind no longer has its place kept: what it has would take memory, so it gets everything when it catches up. */
+const KEEP_SENT_MS = 30_000;
 
 /** How long a tick's pushes go on before other work gets a turn. */
 const SLICE_MS = 10;
@@ -124,9 +143,9 @@ export class Hub {
    * Starts sending to `send`, beginning with the current data. `close` ends the response (used by
    * endOwner and endSession). Returns how to stop, or null when full.
    */
-  subscribe(channel: string, owner: string, send: Send, close?: () => void, session?: string, packed = false): Subscription | null {
+  subscribe(channel: string, owner: string, send: Send, close?: () => void, session?: string, form: Form = "plain"): Subscription | null {
     if (!this.hasRoom(owner)) return null;
-    const viewer: Viewer = { owner, session, packed, send, close, behindSince: 0 };
+    const viewer: Viewer = { owner, session, form, send, close, behindSince: 0 };
     let ch = this.channels.get(channel);
     if (!ch) this.channels.set(channel, (ch = { viewers: new Set(), lastPush: 0, size: 0 }));
     ch.viewers.add(viewer);
@@ -208,8 +227,8 @@ export class Hub {
     }
   }
 
-  /** What to send for the channel now, by format, each written out when first asked for; null when the channel is gone. */
-  private message(channel: string): ((packed: boolean) => string) | null {
+  /** What to send for the channel now, by format and by what was sent last, each written out when first asked for; null when the channel is gone. */
+  private message(channel: string): ((v: Viewer) => Encoded) | null {
     const failed = (e: unknown) => {
       console.error("SSE render failed:", describeError(e), ...stackFrames(e));
       return ": render failed\n\n"; // keeps the connection alive; the next push tries again
@@ -219,30 +238,33 @@ export class Hub {
       data = this.opts.render(channel);
     } catch (e) {
       const text = failed(e);
-      return () => text;
+      return ({ sent }) => ({ text, sent });
     }
     if (data === null) return null; // account deleted, left the group, screen link revoked
-    const encode = this.opts.encode ?? ((d: unknown) => JSON.stringify(d));
-    const texts = new Map<boolean, string>();
-    return (packed) => {
-      let text = texts.get(packed);
-      if (text === undefined) {
+    const encode = this.opts.encode ?? ((d: unknown): Encoded => ({ text: JSON.stringify(d) }));
+    const written = new Map<Form, Map<unknown, Encoded>>();
+    return ({ form, sent }) => {
+      let bySent = written.get(form);
+      if (!bySent) written.set(form, (bySent = new Map()));
+      let message = bySent.get(sent);
+      if (!message) {
         try {
-          text = `event: update\ndata: ${encode(data, packed)}\n\n`;
+          const made = encode(data, form, sent);
+          message = { text: `event: update\ndata: ${made.text}\n\n`, sent: made.sent, weight: made.weight };
         } catch (e) {
-          text = failed(e);
+          message = { text: failed(e), sent };
         }
-        texts.set(packed, text);
+        bySent.set(sent, message);
       }
-      return text;
+      return message;
     };
   }
 
   private deliver(channel: string, only?: Viewer) {
     const ch = this.channels.get(channel);
     if (!ch) return;
-    const textFor = this.message(channel);
-    if (!textFor) {
+    const messageFor = this.message(channel);
+    if (!messageFor) {
       for (const v of only ? [only] : [...ch.viewers]) this.end(channel, v);
       return;
     }
@@ -250,9 +272,15 @@ export class Hub {
     ch.size = 0;
     for (const v of only ? [only] : [...ch.viewers]) {
       try {
-        const text = textFor(v.packed);
-        ch.size = Math.max(ch.size, text.length);
-        v.behindSince = v.send(text) === false ? v.behindSince || Date.now() : 0;
+        const { text, sent, weight = text.length } = messageFor(v);
+        ch.size = Math.max(ch.size, weight);
+        if (v.send(text) === false) {
+          v.behindSince ||= Date.now();
+          if (Date.now() - v.behindSince > KEEP_SENT_MS) v.sent = undefined;
+        } else {
+          v.behindSince = 0;
+          v.sent = sent;
+        }
       } catch {
         this.remove(channel, v); // the connection is already closed
       }

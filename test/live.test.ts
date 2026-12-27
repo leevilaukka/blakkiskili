@@ -117,19 +117,19 @@ describe("Hub", () => {
 
   test("viewers of one channel get the form each asked for, from one render", async () => {
     let renders = 0;
-    const encoded: boolean[] = [];
-    const { bus, h } = hub({ render: () => ({ n: ++renders }), encode: (d, packed) => (encoded.push(packed), JSON.stringify({ ...(d as object), packed })) });
+    const encoded: string[] = [];
+    const { bus, h } = hub({ render: () => ({ n: ++renders }), encode: (d, form) => (encoded.push(form), { text: JSON.stringify({ ...(d as object), form }) }) });
     const got: Record<string, string[]> = { plain: [], small: [], small2: [] };
     h.subscribe("u:1", "1", (t) => got.plain!.push(t));
-    h.subscribe("u:1", "2", (t) => got.small!.push(t), undefined, undefined, true);
-    h.subscribe("u:1", "3", (t) => got.small2!.push(t), undefined, undefined, true);
+    h.subscribe("u:1", "2", (t) => got.small!.push(t), undefined, undefined, "packed");
+    h.subscribe("u:1", "3", (t) => got.small2!.push(t), undefined, undefined, "packed");
     encoded.length = 0;
     bus.emit({ accountId: "1" });
     await sleep(60);
     expect(renders).toBe(4); // three newcomers, one push
-    expect(encoded.sort()).toEqual([false, true]);
-    expect(parse(got.plain!.at(-1)!).data).toEqual({ n: 4, packed: false });
-    expect(parse(got.small!.at(-1)!).data).toEqual({ n: 4, packed: true });
+    expect(encoded.sort()).toEqual(["packed", "plain"]);
+    expect(parse(got.plain!.at(-1)!).data).toEqual({ n: 4, form: "plain" });
+    expect(parse(got.small!.at(-1)!).data).toEqual({ n: 4, form: "packed" });
     expect(got.small2!.at(-1)).toBe(got.small!.at(-1)!);
     h.close();
   });
@@ -164,6 +164,40 @@ describe("Hub", () => {
     bus.emit({ accountId: "1" });
     sub.drained(); // gone: nothing more
     expect(slow).toHaveLength(3);
+    h.close();
+  });
+
+  test("what is written builds on what went to that viewer last, never on what it wasn't sent", async () => {
+    let n = 0;
+    let fail = false;
+    const { bus, h } = hub({
+      render: () => ({ n: ++n }),
+      encode: (d, _form, sent) => {
+        if (fail) throw new Error("boom");
+        return { text: JSON.stringify([(sent as number | undefined) ?? null, (d as { n: number }).n]), sent: (d as { n: number }).n };
+      },
+    });
+    const got: Record<"steady" | "slow", string[]> = { steady: [], slow: [] };
+    let stalled = false;
+    const push = async () => (bus.emit({ accountId: "1" }), await sleep(40));
+    h.subscribe("u:1", "1", (t) => void got.steady.push(t), undefined, undefined, "changes");
+    const slow = h.subscribe("u:1", "2", (t) => (stalled ? false : void got.slow.push(t)), undefined, undefined, "changes")!;
+    await push();
+    stalled = true;
+    await push();
+    await push();
+    stalled = false;
+    slow.drained();
+    const log = console.error;
+    console.error = () => {};
+    fail = true;
+    await push();
+    console.error = log;
+    fail = false;
+    await push();
+    const read = (list: string[]) => list.filter((t) => t.startsWith("event")).map((t) => parse(t).data);
+    expect(read(got.steady)).toEqual([[null, 1], [1, 3], [3, 4], [4, 5], [5, 8]]);
+    expect(read(got.slow)).toEqual([[null, 2], [2, 3], [3, 6], [6, 8]]);
     h.close();
   });
 
