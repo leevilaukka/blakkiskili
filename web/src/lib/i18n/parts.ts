@@ -13,6 +13,9 @@ export default messages(
       name: "Nimi",
       current: "Nyt",
       peak: "Huippu",
+      others: "+ {n} muuta",
+      show_all: "Näytä kaikki ({n})",
+      show_less: "Näytä vähemmän",
     },
     share: {
       nothing: "Kuvaajassa ei ole nyt mitään jaettavaa.",
@@ -98,6 +101,9 @@ export default messages(
       name: "Name",
       current: "Now",
       peak: "Peak",
+      others: "+ {n} others",
+      show_all: "Show all ({n})",
+      show_less: "Show less",
     },
     share: {
       nothing: "There's nothing on the chart to share right now.",
@@ -183,6 +189,9 @@ export default messages(
       name: "Namn",
       current: "Nu",
       peak: "Topp",
+      others: "+ {n} andra",
+      show_all: "Visa alla ({n})",
+      show_less: "Visa färre",
     },
     share: {
       nothing: "Diagrammet har just nu inget att dela.",

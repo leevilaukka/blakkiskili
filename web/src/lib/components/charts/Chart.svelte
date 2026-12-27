@@ -3,7 +3,8 @@
   // /kuvaaja picture). Past solid, forecast dashed on a light wash, a "nyt" marker, hairline grid
   // and one y axis. Identity is never colour alone: everyone is in the legend with their current
   // value, and when at most four people are still above zero, they also get direct labels at the
-  // "now" dot (those back at zero don't, so their names don't crowd the axis).
+  // "now" dot (those back at zero don't, so their names don't crowd the axis). In a big group every
+  // line is drawn, but only the first names and one's own are listed (#lib/ui/shortlist.ts).
   //
   // Colours: each line's slot gives a light and a dark colour (shared/colors.ts, the same ones
   // /kuvaaja draws with), set as --c-light and --c-dark from script (CSSOM, which the page's
@@ -17,7 +18,8 @@
   import { seriesColor } from "#shared/colors.ts";
   import { clock, permille } from "#lib/format.ts";
   import { haptic } from "#lib/app/miniapp.ts";
-  import { GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { GLIDE_MAX, GLIDE_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { PEOPLE_SHOWN, shortlist } from "#lib/ui/shortlist.ts";
 
   let {
     data,
@@ -28,6 +30,7 @@
     mouseIdle = false,
     animate = false,
     onCard = false,
+    mine,
   }: {
     data: ChartData;
     big?: boolean;
@@ -43,6 +46,8 @@
     animate?: boolean;
     /** Drawn on the event screen's or Cast's card: its dark line colours (shared/colors.ts). */
     onCard?: boolean;
+    /** The viewer's own line (its id), listed also when it is far from the top of a big group. */
+    mine?: string;
   } = $props();
 
   const HOUR = 3_600_000;
@@ -94,8 +99,11 @@
   // the time axis and the top of the scale slide to where they belong. Someone new rises from zero;
   // someone gone just goes. Plain numbers on requestAnimationFrame, so the Chromecast's old Chromium
   // manages it too. Reduced motion, and the first data, are drawn as they are.
+  // A big group's new data is drawn at once: with that many lines a frame takes too long to glide.
+  // Raw state: a deep $state would wrap every point of every line in a proxy, on every frame.
   type Frame = { data: ChartData; view: View; yMax: number };
-  let frame = $state<Frame | null>(null);
+  const glides = $derived(animate && data.lines.length <= GLIDE_MAX);
+  let frame = $state.raw<Frame | null>(null);
   let settled: Frame | null = null; // what was on screen when no glide was running
 
   const lerp = (a: number, b: number, e: number) => a + (b - a) * e;
@@ -145,7 +153,7 @@
     // From wherever the picture is now: mid-glide, from the frame on screen.
     const from = untrack(() => frame) ?? settled;
     settled = target;
-    if (!animate || !from || from.data === data || !!data.history !== !!from.data.history || reducedMotion()) {
+    if (!glides || !from || from.data === data || !!data.history !== !!from.data.history || reducedMotion()) {
       frame = null;
       return;
     }
@@ -173,7 +181,13 @@
   const reorderMs = $derived(animate && !reducedMotion() ? REORDER_MS : 0);
   // The legend's list follows the data, not each frame of the glide: a list rebuilt every frame
   // would restart (so cancel) the entries' slide. Only the values are read from the frame.
-  const legendItems = $derived(data.lines.map((l) => ({ id: l.id, name: l.name, light: seriesColor(l.slot, "light"), dark: seriesColor(l.slot, onCard ? "card" : "dark") })));
+  // A display has no button for the rest, and room for more names.
+  const SHOWN_BIG = 30;
+  let allNames = $state(false);
+  const isMine = (l: { id: string }) => l.id === mine;
+  const listed = $derived(allNames ? data.lines : shortlist(data.lines, isMine, big ? SHOWN_BIG : PEOPLE_SHOWN));
+  const unlisted = $derived(data.lines.length - listed.length);
+  const legendItems = $derived(listed.map((l) => ({ id: l.id, name: l.name, light: seriesColor(l.slot, "light"), dark: seriesColor(l.slot, onCard ? "card" : "dark") })));
   const shownCurrent = $derived(new Map(lines.map((l) => [l.id, l.current])));
   // In one row, an entry moving forward passes through the others: on a live screen it passes over
   // them on the page's colour (none in a transparent embed). Only it gets the colour: on every entry,
@@ -209,22 +223,35 @@
     while (inView[last]![1] <= EPS) last -= 1;
     return inView.slice(Math.max(0, first - 1), Math.min(inView.length, last + 2));
   }
-  const path = (pts: [number, number][]) => pts.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
 
-  const drawn = $derived(
-    lines.map((l) => {
+  const drawn = $derived.by(() => {
+    // The scales once, as plain numbers: x() and y() read the state behind them for every point.
+    const x0 = x(view.start);
+    const xPerMs = (x(view.end) - x0) / (view.end - view.start);
+    const y0 = y(0);
+    const yPer = y(1) - y0;
+    const tenth = (n: number) => Math.round(n * 10) / 10;
+    const path = (pts: [number, number][]) => {
+      let d = "";
+      for (const [t, v] of pts) d += `${d ? " L" : "M"}${tenth(x0 + (t - view.start) * xPerMs)},${tenth(y0 + v * yPer)}`;
+      return d;
+    };
+    const now = shown.now;
+    return lines.map((l) => {
       const pts = trimmed(l.points);
+      const past = pts.filter((p) => p[0] <= now);
+      const future = pts.filter((p) => p[0] >= now);
       return {
         line: l,
         light: seriesColor(l.slot, "light"),
         dark: seriesColor(l.slot, onCard ? "card" : "dark"),
-        past: path(pts.filter((p) => p[0] <= shown.now)),
-        future: path(pts.filter((p) => p[0] >= shown.now)),
-        hasPast: pts.filter((p) => p[0] <= shown.now).length > 1,
-        hasFuture: pts.filter((p) => p[0] >= shown.now).length > 1,
+        past: path(past),
+        future: path(future),
+        hasPast: past.length > 1,
+        hasFuture: future.length > 1,
       };
-    }),
-  );
+    });
+  });
 
   // Direct labels at the "now" dot (up to four people above zero), pushed apart with leader lines.
   // Someone back at zero keeps their line, dot and legend entry, but not a label.
@@ -312,8 +339,21 @@
     e.preventDefault();
   }
   const tipLeft = $derived(cursorT === null ? 0 : Math.min(Math.max(x(cursorT), 90), W - 90));
-  const valueAt = (l: (typeof lines)[number], t: number) => l.points.find((p) => p[0] === t)?.[1] ?? 0;
-  const summary = $derived(data.lines.map((l) => (data.history ? fillIn(T.parts.chart.line_peak, { name: l.name, value: permille(l.peak) }) : fillIn(T.parts.chart.line_now, { name: l.name, value: permille(l.current) }))).join(", "));
+  /** Everyone at the picked moment, in the chart's order (the dots), and the names its box lists, highest first. */
+  const picked = $derived.by(() => {
+    const t = cursorT;
+    return t === null ? [] : drawn.map((d) => ({ ...d, value: d.line.points.find((p) => p[0] === t)?.[1] ?? 0 }));
+  });
+  const pickedNames = $derived(shortlist([...picked].sort((a, b) => b.value - a.value), (d) => isMine(d.line)));
+  /** "+ 988 others", when some aren't listed. */
+  const others = (n: number) => fillIn(T.parts.chart.others, { n });
+  let tableOpen = $state(false);
+  const summary = $derived.by(() => {
+    const names = shortlist(data.lines, isMine);
+    const said = names.map((l) => (data.history ? fillIn(T.parts.chart.line_peak, { name: l.name, value: permille(l.peak) }) : fillIn(T.parts.chart.line_now, { name: l.name, value: permille(l.current) })));
+    if (names.length < data.lines.length) said.push(others(data.lines.length - names.length));
+    return said.join(", ");
+  });
 </script>
 
 <svelte:window bind:innerHeight={viewportHeight} onpointerdown={onWindowDown} />
@@ -353,6 +393,15 @@
           <span class="text-secondary">{permille(shownCurrent.get(d.id) ?? 0)}‰</span>
         </li>
       {/each}
+      {#if !big && !fill && (unlisted > 0 || allNames)}
+        <li>
+          <button class="btn btn-ghost btn-sm" onclick={() => (allNames = !allNames)} aria-expanded={allNames}>
+            {allNames ? T.parts.chart.show_less : fillIn(T.parts.chart.show_all, { n: data.lines.length })}
+          </button>
+        </li>
+      {:else if unlisted > 0}
+        <li class="text-secondary">{others(unlisted)}</li>
+      {/if}
     </ul>
   {/if}
 
@@ -400,8 +449,8 @@
 
       {#if cursorT !== null}
         <line class="stroke-secondary stroke-1" x1={x(cursorT)} x2={x(cursorT)} y1={M.top} y2={H - M.bottom} />
-        {#each drawn as d (d.line.id)}
-          <circle class={[dotClass, "series"]} style:--c-light={d.light} style:--c-dark={d.dark} cx={x(cursorT)} cy={y(valueAt(d.line, cursorT))} r={4.5 * k} />
+        {#each picked as d (d.line.id)}
+          <circle class={[dotClass, "series"]} style:--c-light={d.light} style:--c-dark={d.dark} cx={x(cursorT)} cy={y(d.value)} r={4.5 * k} />
         {/each}
       {:else if !data.history}
         {#each drawn as d (d.line.id)}
@@ -438,26 +487,28 @@
         role="status"
       >
         <div class="text-[0.78rem] text-secondary">{clock(cursorT)}{cursorT > data.now ? ` · ${T.parts.chart.forecast}` : ""}</div>
-        {#each [...drawn].sort((a, b) => valueAt(b.line, cursorT!) - valueAt(a.line, cursorT!)) as d (d.line.id)}
+        {#each pickedNames as d (d.line.id)}
           <div class="flex items-center gap-1.5">
             <svg class="block flex-none series" style:--c-light={d.light} style:--c-dark={d.dark} width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"
               ><line class="stroke-(--c) stroke-2 [stroke-linecap:round]" x1="0" x2="14" y1="4" y2="4" /></svg
             >
-            <strong>{permille(valueAt(d.line, cursorT))}‰</strong>
+            <strong>{permille(d.value)}‰</strong>
             {#if lines.length > 1}<span class="text-secondary">{d.line.name}</span>{/if}
           </div>
         {/each}
+        {#if picked.length > pickedNames.length}<div class="text-secondary">{others(picked.length - pickedNames.length)}</div>{/if}
       </div>
     {/if}
   </div>
 
   {#if !big}
-    <details class="mt-2 text-[0.9rem] text-secondary">
+    <details class="mt-2 text-[0.9rem] text-secondary" bind:open={tableOpen}>
       <summary>{T.parts.chart.table}</summary>
       <table class="mt-1.5 w-full border-collapse [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:py-1 [&_:is(th,td)]:pr-2 [&_:is(th,td)]:text-left">
         <thead><tr><th>{T.parts.chart.name}</th>{#if !data.history}<th>{T.parts.chart.current}</th>{/if}<th>{T.parts.chart.peak}</th></tr></thead>
         <tbody>
-          {#each lines as l (l.id)}
+          <!-- its rows only while open: closed, a big group's thousand would be kept up to date unseen -->
+          {#each tableOpen ? lines : [] as l (l.id)}
             <tr><td>{l.name}</td>{#if !data.history}<td>{permille(l.current)}‰</td>{/if}<td>{permille(l.peak)}‰</td></tr>
           {/each}
         </tbody>

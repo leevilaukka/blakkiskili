@@ -9,6 +9,8 @@ paths:
   - "web/src/lib/components/charts/SeriesKey.svelte"
   - "web/src/lib/components/ui/CountTo.svelte"
   - "web/src/lib/ui/motion.ts"
+  - "web/src/lib/ui/shortlist.ts"
+  - "web/src/lib/screen/rowkeys.ts"
   - "test/chart.test.ts"
   - "test/recap.test.ts"
 ---
@@ -33,6 +35,9 @@ paths:
 - `Chart`'s `animate` (screen, discord, cast) glides new data in on `requestAnimationFrame` with plain numbers, so the Chromecast keeps up. Lines reshape in place, and each frame gets a point at its own "now", so the dot stays on its line.
 - The server keeps people's curves between two charts of a watched group (`Curves` in `src/lib/chart.ts`), known by everything they are worked out from: a new input of `estimateFor` that isn't in the body or the drinks must go into the key.
 - Its legend list follows `data`, not the frame: a list rebuilt every frame would restart, and so cancel, the entries' flip, so only the values come from the frame.
+- Big groups: every line is drawn, but the name list, the box of a picked moment and the spoken label have only the first ones and one's own (`mine`, `#lib/ui/shortlist.ts`, as the group page's members), and nothing glides or counts above `GLIDE_MAX` people (`still` on `CountTo`). When a page of 1,000 members is slow, look for work or elements per member before the drawing: the lines themselves take about 40 ms a frame.
+- A page's live view and the chart's frame are `$state.raw`: they are only replaced whole, and a deep `$state` wraps every point of every line in a proxy (at 1,000 members a drink froze the page for 2.6 s, now 50 ms). So never change a part of them in place.
+- A screen's rows have no handle, only a name that two people may share: key them with `rowKeys` (`#lib/screen/rowkeys.ts`), as a key used twice takes down the page.
 - `#lib/components/ui/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/components/charts/SeriesKey.svelte` is a line's colour key.
 - While the board has rows it is the legend: each row shows its SeriesKey (matched by name, so a name two people share gets none and the chart keeps its legend), and the chart's `legend` is off.
 - A finger scrubbing the web chart ticks (`haptic("selection")`) at each full hour and at "now", not at every 15-minute point; never for a mouse.

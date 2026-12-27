@@ -21,7 +21,8 @@
   import CountTo from "#lib/components/ui/CountTo.svelte";
   import SeriesKey, { slotsByName } from "#lib/components/charts/SeriesKey.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
-  import { BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { rowKeys } from "#lib/screen/rowkeys.ts";
+  import { GLIDE_MAX, BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
   import EventClosing from "#lib/components/screen/EventClosing.svelte";
   import NewYear from "#lib/components/screen/NewYear.svelte";
   import { ScreenSound } from "#lib/screen/screensound.ts";
@@ -45,7 +46,7 @@
 
   type Theme = "auto" | "dark" | "light";
 
-  let view = $state<ScreenView | null>(null);
+  let view = $state.raw<ScreenView | null>(null); // raw: a big group's chart is too much to wrap in proxies
   /** New Year's Eve, by the server's clock; not on an overlay over a video. */
   const newYear = new NewYearClock();
   const eventClock = new EventClock();
@@ -98,10 +99,13 @@
   /** The board lists only people above zero. */
   const boardRows = $derived(view?.members.filter((m) => m.permille > 0.005) ?? []);
   // Rows slide to a new rank and their numbers count to the new values, in step with the chart.
-  const reorderMs = reducedMotion() ? 0 : REORDER_MS;
+  // Not in a big group, where the chart doesn't glide either.
+  const still = $derived((view?.members.length ?? 0) > GLIDE_MAX);
+  const reorderMs = $derived(still || reducedMotion() ? 0 : REORDER_MS);
   // A row that moves up passes over the others, on the page's colour (none in a transparent embed).
   const watchRanks = rankWatcher();
-  const risers = $derived(watchRanks(boardRows.map((m) => m.name)));
+  const keys = $derived(rowKeys(boardRows.map((m) => m.name)));
+  const risers = $derived(watchRanks(keys));
   // Someone taking the top spot from someone else: their row glows once (not the first leader, nor
   // the board coming back with the same one on top).
   let leader: string | null = null;
@@ -571,10 +575,10 @@
             </p>
           {:else}
             <ol bind:this={boardEl} class={["grid gap-1", fit && "min-h-0 overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:thin]"]} id="board" aria-label={T.screen.board}>
-              {#each boardRows as m, i (m.name)}
+              {#each boardRows as m, i (keys[i])}
                 <li
                   class="grid grid-cols-[2ch_1fr_auto] items-center gap-3 border-b border-line-soft last:border-transparent py-2.25 text-[clamp(1.1rem,2vw,calc(1.7rem*var(--k,1)))] relative bg-surface-1 [:root[data-bg=transparent]_&]:bg-transparent"
-                  class:z-10={risers.has(m.name)}
+                  class:z-10={risers.has(keys[i]!)}
                   class:animate-crown={crowned === m.name && i === 0}
                   animate:flip={{ duration: reorderMs }}
                   in:fade={{ duration: reorderMs }}
@@ -583,8 +587,8 @@
                   <!-- the key beside the name, and the portions under the value, leave the name room -->
                   <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} onCard={!bare} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
                   <span class="grid justify-items-end leading-tight">
-                    <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
-                    <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} /> {T.screen.std}</span>
+                    <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} {still} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
+                    <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} {still} /> {T.screen.std}</span>
                   </span>
                 </li>
               {/each}

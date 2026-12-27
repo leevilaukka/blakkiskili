@@ -32,7 +32,8 @@
   import NightCard from "#lib/components/groups/NightCard.svelte";
   import NoteCard from "#lib/components/groups/NoteCard.svelte";
   import { dayClock, decimal1, permille } from "#lib/format.ts";
-  import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { GLIDE_MAX, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { PEOPLE_SHOWN, shortlist } from "#lib/ui/shortlist.ts";
   import { session } from "#lib/session.svelte.ts";
   import { homeCardYear } from "#lib/year/year.ts";
   import { canSendPrepared } from "#lib/app/miniapp.ts";
@@ -42,13 +43,14 @@
   // Back on the page: the group as last seen at once, until the stream's first update replaces it.
   const viewKey = `group:${id}`;
   const kept = cached<GroupView>(viewKey);
-  let view = $state<GroupView | null>(kept ?? null);
+  // Raw: it is only ever replaced whole, and a deep $state would wrap every point of a big group's chart.
+  let view = $state.raw<GroupView | null>(kept ?? null);
   // A first visit from the groups list draws the header (picture, name) at once from the list's own
   // answer, so it glides there from the list (morphKey in +layout.svelte) and only the rest waits.
   const listed = kept ? undefined : cached<GroupSummary[]>("groups")?.find((g) => g.id === id);
   // (A first visit fades the page in when it arrives; a kept one is there from the start.)
   $effect(() => {
-    if (view) keep(viewKey, $state.snapshot(view));
+    if (view) keep(viewKey, view);
   });
   let error = $state("");
   let busy = $state(false);
@@ -58,20 +60,19 @@
   let fresh = $state<{ kind: "invite" | "screen"; url: string } | null>(null);
   let copied = $state(false);
   /** Large groups: only the top of the list until asked, and a name filter. */
-  const MEMBERS_SHOWN = 12;
   let allMembers = $state(false);
   let query = $state("");
   const shownMembers = $derived.by(() => {
     const all = view?.members ?? [];
     const q = query.trim().toLocaleLowerCase("fi");
     if (q) return all.filter((m) => m.name.toLocaleLowerCase("fi").includes(q));
-    if (allMembers || all.length <= MEMBERS_SHOWN + 2) return all;
-    return all.filter((m, i) => i < MEMBERS_SHOWN || m.isMe);
+    return allMembers ? all : shortlist(all, (m) => m.isMe);
   });
 
   // Someone joining (a pikakutsu, the stream says so) drops into the list with a bounce and the
   // rows slide to their places; a search just filters, at once.
-  const rowMs = () => (reducedMotion() || query.trim() ? 0 : REORDER_MS);
+  const manyRows = $derived(shownMembers.length > GLIDE_MAX);
+  const rowMs = () => (manyRows || reducedMotion() || query.trim() ? 0 : REORDER_MS);
 
   const tag = "ml-1.5 inline-block rounded-sm border border-line px-1.5 text-xs whitespace-nowrap text-secondary";
 
@@ -337,7 +338,7 @@
       <div class="grid min-w-0 gap-4 min-[62rem]:col-start-1 min-[62rem]:row-span-2 min-[62rem]:row-start-1">
         <section class="card" aria-label={T.group.chart}>
           {#if view.chart.lines.length}
-            <Chart data={view.chart} animate />
+            <Chart data={view.chart} animate mine={view.members.find((m) => m.isMe)?.ref} />
             {#if !session.miniApp || canSendPrepared()}
               <div class="mt-1 flex flex-wrap justify-end gap-1">
                 {#if !session.miniApp}<FloatChart data={view.chart} title={view.group.name} />{/if}
@@ -351,7 +352,7 @@
 
         <section class="card">
           <h2>{T.group.members}</h2>
-          {#if view.members.length > MEMBERS_SHOWN + 2}
+          {#if view.members.length > PEOPLE_SHOWN + 2}
             <input class="mb-2" type="search" bind:value={query} placeholder={T.group.search_member} aria-label={T.group.search_member} />
           {/if}
           <ul>
@@ -367,7 +368,7 @@
                   >{m.name}{#if m.isMe} <span class={tag}>{T.group.you}</span>{/if}{#if ROLE_TAGS[m.role]} <span class={tag}>{ROLE_TAGS[m.role]}</span>{/if}{#if m.isMe && SCREEN_TAGS[view.group.screen]}
                     <span class={tag}>{SCREEN_TAGS[view.group.screen]}</span>{/if}</span
                 >
-                <span class="text-right font-bold whitespace-nowrap tabular-nums"><CountTo value={m.permille} format={permille} />‰</span>
+                <span class="text-right font-bold whitespace-nowrap tabular-nums"><CountTo value={m.permille} format={permille} still={manyRows} />‰</span>
                 <span class="text-right whitespace-nowrap text-secondary tabular-nums">{fill(T.group.std_12h, { n: decimal1(m.standardDrinks12h) })}</span>
                 {#if canEdit(m)}
                   <button
@@ -397,7 +398,7 @@
           {#if query.trim() && !shownMembers.length}
             <p class="text-secondary">{T.group.no_matches}</p>
           {/if}
-          {#if !query.trim() && view.members.length > MEMBERS_SHOWN + 2}
+          {#if !query.trim() && view.members.length > PEOPLE_SHOWN + 2}
             <button class="btn btn-ghost btn-sm mt-2" onclick={() => (allMembers = !allMembers)}>
               {allMembers ? T.group.show_less : fill(T.group.show_all, { n: view.members.length })}
             </button>

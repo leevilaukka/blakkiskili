@@ -1,6 +1,9 @@
 /** How long the live screens' chart, legend and scoreboard take to glide to new numbers. */
 export const GLIDE_MS = 700;
 
+/** With more people than this, new numbers are drawn at once: gliding a big group's lines and rows froze the page. */
+export const GLIDE_MAX = 100;
+
 /** Rows of the legend and scoreboard that change places slide there in this time. */
 export const REORDER_MS = 450;
 

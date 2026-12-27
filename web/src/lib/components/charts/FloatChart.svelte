@@ -9,7 +9,7 @@
   // live data (the page's own stream; the page keeps it), e.g. on a laptop at a party while it is
   // used for something else. Only where the browser can (Chromium on computers); it closes with
   // the page, whose data it shows.
-  import { mount, onDestroy, unmount, untrack } from "svelte";
+  import { mount, onDestroy, unmount } from "svelte";
   import { T } from "#lib/i18n.svelte.ts";
   import type { ChartData } from "#shared/api.ts";
   import FloatView from "./FloatView.svelte";
@@ -20,10 +20,15 @@
   const supported = typeof window !== "undefined" && pipApi() !== undefined;
   let win = $state<Window | null>(null);
   // The window's component reads these, so it follows the page's data and the group's name.
-  const shown = $state(untrack(() => ({ data, title })));
+  const shown = {
+    get data() {
+      return data;
+    },
+    get title() {
+      return title;
+    },
+  };
   $effect(() => {
-    shown.data = data;
-    shown.title = title;
     if (win) win.document.title = title;
   });
 

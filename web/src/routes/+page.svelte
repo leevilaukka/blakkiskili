@@ -34,7 +34,7 @@
 
   // Back on the page: the last dashboard at once, until the fresh one replaces it.
   const kept = cached<Dashboard>("dashboard");
-  let dash = $state<Dashboard | null>(kept ?? null);
+  let dash = $state.raw<Dashboard | null>(kept ?? null);
   // (A first visit fades the page in when it arrives; a kept one is there from the start.)
   let error = $state("");
   let busy = $state(false);

@@ -35,7 +35,7 @@
 
   /** The anonymity note, with the site's address put in as text. */
   const anonymous = $derived(around(T.screen.cast_receiver.anonymous_html, "host"));
-  let view = $state<ScreenView | null>(null);
+  let view = $state.raw<ScreenView | null>(null); // raw: a big group's chart is too much to wrap in proxies
   /** New Year's Eve, by the server's clock: a TV's own may be off. */
   const newYear = new NewYearClock();
   const eventClock = new EventClock();
