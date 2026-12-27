@@ -28,7 +28,7 @@ export const toBody = (p: Profile): Omit<Me, "admin" | "telegram" | "restriction
   gender: p.gender,
 });
 
-export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions: Restriction[], loginNames: NonNullable<Me["loginNames"]>): Me => ({
+export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions: Restriction[], loginNames: NonNullable<Me["loginNames"]>, deleteOldMonths: Me["deleteOldMonths"]): Me => ({
   ...toBody(p),
   loginNames,
   admin,
@@ -37,6 +37,7 @@ export const toMe = (p: Profile, admin: boolean, telegram: boolean, restrictions
   outboxTag: outboxTag(p.id),
   locale: p.locale ?? DEFAULT_LOCALE,
   announcementMessages: p.announcementMessages,
+  deleteOldMonths,
 });
 
 /** Me.outboxTag: the account's id is itself derived from APP_SECRET, so its labelled hash tells nothing more. */

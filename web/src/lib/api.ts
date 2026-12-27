@@ -144,6 +144,8 @@ const server = {
   importZip: (file: Blob) => postFile<ImportZipOutcome>("/api/account/import-zip", file),
   deleteAccount: () => call("DELETE /api/account", { body: { confirm: true } }),
   me: () => call("GET /api/me"),
+  oldDrinks: () => call("GET /api/account/old-drinks"),
+  setOldDrinks: (months: Endpoints["PUT /api/account/old-drinks"]["body"]["months"]) => call("PUT /api/account/old-drinks", { body: { months } }),
   patchMe: (body: Endpoints["PATCH /api/me"]["body"]) => call("PATCH /api/me", { body }),
   dashboard: () => call("GET /api/dashboard"),
   /** The year review (routes/year). */

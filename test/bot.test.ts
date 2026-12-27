@@ -410,6 +410,23 @@ describe("bot end-to-end", () => {
     expect(h.services.accounts.get(uid)!.announcementMessages).toBe(false);
     await h.press(A, "m:ai:1");
     expect(h.services.accounts.get(uid)!.announcementMessages).toBe(true);
+    // Vanhat juomat: an age is asked about before anything goes; a bad one changes nothing
+    const oldBeer = h.services.drinks.add(uid, 12_000, "Vanha olut", { at: h.clock.now - 800 * 86_400_000 });
+    const old = await h.press(A, "m:ao");
+    expect(textOf(old)).toContain("Vanhojen juomien poisto: <b>pois</b>");
+    expect(buttonsOf(old).map((b) => b.callback_data)).toEqual(["m:ao:14", "m:ao:24", "m:ao:36", "m:ao:60", "m:a"]);
+    const sure = await h.press(A, "m:ao:24");
+    expect(textOf(sure)).toContain("yli 2 vuotta vanhat");
+    expect(textOf(sure)).toContain("juomia 1, mittauksia 0");
+    expect(buttonsOf(sure).map((b) => b.callback_data)).toEqual(["m:aoy:24", "m:ao"]);
+    await h.press(A, "m:aoy:1");
+    expect(h.services.oldDrinks.get(uid)).toBeNull();
+    expect(h.services.drinks.get(uid, oldBeer.id)).not.toBeNull();
+    expect(textOf(await h.press(A, "m:aoy:24"))).toContain("Poistettiin: juomia 1");
+    expect(h.services.drinks.get(uid, oldBeer.id)).toBeNull();
+    expect(h.services.oldDrinks.get(uid)).toBe(24);
+    expect(textOf(await h.press(A, "m:ao:0"))).toContain("ei enää poisteta");
+    expect(h.services.oldDrinks.get(uid)).toBeNull();
 
     // Groups (let the drinks absorb for a while first)
     h.clock.now += 45 * 60_000;

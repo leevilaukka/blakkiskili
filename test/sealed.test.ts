@@ -149,7 +149,10 @@ describe("migration 58", () => {
   test("seals everything again: the same data for this release and the one before, and nothing of the old values left in the file", () => {
     inFile((path) => {
       const old = before58(path);
+      // This release's code also reads a column that came after (migration 59).
+      old.db.run("ALTER TABLE users ADD COLUMN delete_old_months INTEGER");
       const before = read(old.services, old.people);
+      old.db.run("ALTER TABLE users DROP COLUMN delete_old_months");
       const values = COLUMNS.flatMap((c) => valuesOf(old.db, c)).map((v) => v.value);
       expect(values.length).toBeGreaterThan(COLUMNS.length);
       expect(values.some(isV1)).toBe(false);

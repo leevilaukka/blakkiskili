@@ -36,7 +36,7 @@ Each area's details are in `.claude/rules/`. A rule file loads by itself when yo
 | `privacy-texts.md` | privacy, help and terms texts and what must stay in step with them |
 | `restrictions.md` | suspensions, restriction scopes, flood cooldowns |
 | `ops.md` | error reporting, crashes, log redaction |
-| `data-io.md` | CSV import, export, account deletion |
+| `data-io.md` | CSV import, export, account deletion, old drinks deleted automatically |
 
 ## Conventions that apply everywhere
 

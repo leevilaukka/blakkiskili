@@ -930,6 +930,7 @@ describe("confirming again", () => {
     ["POST", "/api/account/gdpr-export", {}],
     ["GET", "/api/account/export"],
     ["POST", "/api/account/export", {}],
+    ["PUT", "/api/account/old-drinks", { months: 24 }],
     ["DELETE", "/api/account", { confirm: true }],
     ["POST", "/api/auth/google/link", {}],
     ["POST", "/api/auth/telegram/link/start", {}],

@@ -29,6 +29,7 @@ import { Screens } from "./screens.ts";
 import { Passkeys } from "./passkeys.ts";
 import { PushSubscriptions } from "./push.ts";
 import { Calibration } from "./calibration.ts";
+import { OldDrinks } from "./olddrinks.ts";
 import { Research } from "./research.ts";
 import { Restrictions } from "./restrictions.ts";
 
@@ -73,8 +74,9 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const passkeys = new Passkeys(deps, identities);
   const push = new PushSubscriptions(deps);
   const calibration = new Calibration(deps, bus);
+  const oldDrinks = new OldDrinks(deps, bus);
   const research = new Research(deps);
-  return { passkeys, identities, accounts, adminActions, exports, drinks, favorites, mixes, hangovers, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, calibration, research, restrictions, bus, deps };
+  return { passkeys, identities, accounts, adminActions, exports, drinks, favorites, mixes, hangovers, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, screens, push, calibration, oldDrinks, research, restrictions, bus, deps };
 }
 
 export type Services = ReturnType<typeof createServices>;

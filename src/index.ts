@@ -190,6 +190,15 @@ jobs.push({
     if (n > 0) console.log(`Removed ${n} product report(s) nobody had handled in time`);
   },
 });
+jobs.push({
+  name: "old drinks cleanup",
+  everyMs: 6 * 3600_000,
+  firstDelayMs: 105_000,
+  run: () => {
+    const n = services.oldDrinks.purge();
+    if (n.accounts > 0) console.log("Old drinks deleted, as their owners chose:", n);
+  },
+});
 // Hourly, so that what someone typed before giving up on registering is gone about a day later, as
 // the privacy text says.
 jobs.push({

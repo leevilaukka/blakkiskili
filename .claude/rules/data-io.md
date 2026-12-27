@@ -5,6 +5,8 @@ paths:
   - "web/src/routes/settings/+page.svelte"
   - "src/server/api/account.ts"
   - "src/services/exports.ts"
+  - "src/services/olddrinks.ts"
+  - "shared/olddrinks.ts"
   - "src/bot/ui.ts"
   - "test/csv.test.ts"
   - "test/importer.test.ts"
@@ -23,3 +25,4 @@ paths:
 - Imported `groups.csv` memberships are adopted only after Telegram confirms them (`groups.md`).
 - A suspended account must still be able to export and delete (`restrictions.md`).
 - In the Telegram Mini App the exports download through Telegram: a POST to the same route answers a short-lived link (`asDownloadLink`, `telegram-miniapp.md`). The site saves them with `saveFile` from `#lib/app/download.ts`, in Asetukset and on the suspended page alike.
+- Old drinks can be deleted automatically (`src/services/olddrinks.ts`, `users.delete_old_months`, off unless chosen; Asetukset on the site and node `ao` in the bots, not for local accounts). Choosing an age deletes at once what is older, so both show the counts and ask first, and the site wants a confirmed session (`confirmed`); turning it off needs none. A job deletes the rest as it ages. The readings and mornings' ratings of the same time go too, and the drinks `DRINKS_LATER_MS` after them: what is kept must still have every drink its numbers are worked out from (a test compares them). The ages (`shared/olddrinks.ts`) are in the privacy text, and none is short enough to cut the year review offered in January.

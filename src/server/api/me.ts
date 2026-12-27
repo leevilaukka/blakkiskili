@@ -15,7 +15,7 @@ export function meRoutes({ services, views, live, opts, spotifyFor }: Api): Rout
   return {
     "/api/me": {
       // Also when suspended: it tells the site so.
-      GET: user(whileSuspended((c) => json({ ...toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id), services.identities.followable(c.user.id)), ...extras(c.user.id) }))),
+      GET: user(whileSuspended((c) => json({ ...toMe(c.user, c.admin, hasTelegram(c.user.id), restrictions(c.user.id), services.identities.followable(c.user.id), services.oldDrinks.get(c.user.id)), ...extras(c.user.id) }))),
 
       PATCH: user(async (c) => {
         const data = await c.body();
@@ -53,7 +53,7 @@ export function meRoutes({ services, views, live, opts, spotifyFor }: Api): Rout
         // The bot's "/" menu in the person's chat follows (in the background; checked at their next message).
         const contact = isLocale(data.locale) ? services.identities.contacts(id).find((x) => x.platform === "telegram") : undefined;
         if (contact && isLocale(data.locale)) void opts.telegramMenu?.(Number(contact.address), data.locale);
-        return json({ ...toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id), services.identities.followable(id)), ...extras(id) });
+        return json({ ...toMe(services.accounts.get(id)!, c.admin, telegram, restrictions(id), services.identities.followable(id), services.oldDrinks.get(id)), ...extras(id) });
       }),
     },
 

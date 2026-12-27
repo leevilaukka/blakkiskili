@@ -812,6 +812,12 @@ export const MIGRATIONS: Migration[] = [
   `,
 
   /* 58: every encrypted value sealed for its column and row, and padded; the personal model's parameters encrypted */ resealAll,
+
+  /* 59: old drinks deleted automatically, for those who choose it */ `
+  -- The age in months after which the account's drinks, readings and mornings' ratings are deleted
+  -- (services/olddrinks.ts); null: never.
+  ALTER TABLE users ADD COLUMN delete_old_months INTEGER CHECK (delete_old_months >= 12);
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

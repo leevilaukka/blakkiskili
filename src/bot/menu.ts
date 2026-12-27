@@ -46,6 +46,7 @@ import { limitNotice } from "./admin.ts";
 import { SCREEN_PRESENCES, type SignupSource } from "../../shared/api.ts";
 import { restrictionText } from "./restricted.ts";
 import { groupListingText } from "./grouplisting.ts";
+import { isOldDrinksMonths, OLD_DRINKS_MONTHS, type OldDrinksCounts, type OldDrinksMonths } from "../../shared/olddrinks.ts";
 
 type Handler = (ctx: MenuCtx, arg: string | undefined) => View | Promise<View>;
 
@@ -619,6 +620,7 @@ function settingsView(ctx: MenuCtx, notice = ""): View {
       ...(ctx.kili.config.web.enabled ? [[btn(S.asetukset.nimettomyys.button, "an")]] : []),
       ...(ctx.kili.config.accountLinking ? [[btn(S.asetukset.linkit.button, "al")]] : []),
       [btn(S.asetukset.data.button, "ax")],
+      [btn(S.asetukset.vanhat.button, "ao")],
       [btn(S.asetukset.poista.button, "ad")],
       back("s"),
     ],
@@ -639,6 +641,23 @@ export function anonymityView(ctx: MenuCtx, p: Profile): View {
     keyboard: [
       // Button labels are plain text, not HTML: the name goes in as is (fmt would escape it).
       ...groups.map((g) => [btn(({ name: t.shown, anonymous: t.hidden, absent: t.absent } as const)[g.screen].replace("{name}", g.name ?? t.unnamed), `ant:${g.id.slice(0, 16)}`)]),
+      back("a"),
+    ],
+  };
+}
+
+const ageText = (months: OldDrinksMonths) =>
+  months % 12 ? fmt(S.asetukset.vanhat.months, { n: months }) : fmt(S.asetukset.vanhat.years, { n: months / 12 });
+const oldDrinksText = (n: OldDrinksCounts) => fmt(S.asetukset.vanhat.counts, { ...n });
+
+function oldDrinksView(ctx: MenuCtx, p: Profile, notice = ""): View {
+  const t = S.asetukset.vanhat;
+  const now = ctx.kili.services.oldDrinks.get(p.id);
+  return {
+    text: header(S.asetukset.title) + (notice ? notice + "\n\n" : "") + fmt(t.on_select, { now: now ? fmt(t.older, { age: ageText(now) }) : t.off }),
+    keyboard: [
+      ...OLD_DRINKS_MONTHS.filter((m) => m !== now).map((m) => [btn(fmt(t.choose, { age: ageText(m) }), `ao:${m}`)]),
+      ...(now ? [[btn(t.turn_off, "ao:0")]] : []),
       back("a"),
     ],
   };
@@ -995,6 +1014,26 @@ const NODES: Record<string, Handler> = {
       text: header(S.asetukset.title) + notice + fmt(t.on_select, { now: on ? t.on : t.off }),
       keyboard: [[btn(on ? t.turn_off : t.turn_on, on ? "ai:0" : "ai:1")], back("a")],
     };
+  }),
+  // Old drinks deleted automatically: an age is asked about first, as it deletes at once.
+  ao: withProfile((ctx, p, arg) => {
+    const { oldDrinks } = ctx.kili.services;
+    const t = S.asetukset.vanhat;
+    if (arg === "0") oldDrinks.set(p.id, null);
+    const months = Number(arg);
+    if (isOldDrinksMonths(months)) {
+      return {
+        text: header(S.asetukset.title) + fmt(t.confirm, { age: ageText(months), counts: raw(oldDrinksText(oldDrinks.due(p.id, months))) }),
+        keyboard: [[btn(S.yes, `aoy:${months}`), btn(S.no, "ao")]],
+      };
+    }
+    return oldDrinksView(ctx, p, arg === "0" ? t.turned_off : "");
+  }),
+  aoy: withProfile((ctx, p, arg) => {
+    const months = Number(arg);
+    if (!isOldDrinksMonths(months)) return oldDrinksView(ctx, p);
+    const deleted = ctx.kili.services.oldDrinks.set(p.id, months);
+    return oldDrinksView(ctx, p, fmt(S.asetukset.vanhat.turned_on, { counts: raw(oldDrinksText(deleted)) }));
   }),
   ax: withProfile(async (ctx) => {
     await ctx.kili.platform.sendLegacyExport();

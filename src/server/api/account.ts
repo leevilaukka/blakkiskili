@@ -2,7 +2,7 @@
 
 import { importResultText } from "../../bot/context.ts";
 import { checkMix, MAX_MIXES } from "../../lib/mix.ts";
-import type { ImportOutcome, ImportZipOutcome, LocalDrink, LocalImportResult } from "../../../shared/api.ts";
+import type { ImportOutcome, ImportZipOutcome, LocalDrink, LocalImportResult, OldDrinksResult, OldDrinksView } from "../../../shared/api.ts";
 import { isAlkoProductId } from "../../lib/servings.ts";
 import { readBytes, readText } from "../../lib/readbody.ts";
 import { S } from "../../strings.ts";
@@ -11,7 +11,8 @@ import { fail, json } from "../http.ts";
 import type { Api, Handler, Routes } from "./context.ts";
 import { asDownloadLink } from "./downloads.ts";
 import { confirmed, limitByAccount, user, whileSuspended } from "./guards.ts";
-import { confirmRequest } from "../schemas.ts";
+import { OLD_DRINKS_MONTHS } from "../../../shared/olddrinks.ts";
+import { confirmRequest, oldDrinksRequest } from "../schemas.ts";
 
 /** Telegram's import limit in the bot; the same here. */
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -157,6 +158,22 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
           favorites,
           mixes,
         } satisfies LocalImportResult);
+      }),
+    },
+
+    // Old drinks deleted automatically (services/olddrinks.ts). Choosing an age deletes at once what
+    // is older, so it needs a confirmation as the other deletions do; turning it off doesn't.
+    "/api/account/old-drinks": {
+      GET: user((c) => {
+        const due = OLD_DRINKS_MONTHS.map((months) => ({ months, ...services.oldDrinks.due(c.user.id, months) }));
+        return json({ months: services.oldDrinks.get(c.user.id), due } satisfies OldDrinksView);
+      }),
+      PUT: user(async (c) => {
+        const data = await c.parse(oldDrinksRequest);
+        if (!data) return fail(400, "bad_request");
+        const { months } = data;
+        const set: Handler = () => json({ months, deleted: services.oldDrinks.set(c.user.id, months) } satisfies OldDrinksResult);
+        return (months === null ? set : confirmed(set))(c);
       }),
     },
 

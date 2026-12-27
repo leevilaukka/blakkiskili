@@ -304,6 +304,8 @@ const ROUTES: Record<string, Access> = {
   "POST /api/account/import": own((w) => ({ body: w.services.accounts.exportCsv(w.alice.id, 1)!.find((f) => f.filename.startsWith("drinks"))!.csv })),
   "POST /api/account/import-zip": own(async (w) => ({ body: (await w.services.accounts.exportCsvZip(w.alice.id, 1))!.data })),
   "POST /api/account/local-import": own({ body: { drinks: [{ alcoholMg: 12_000, description: "Olut", createdAt: START - HOUR_MS }] } }),
+  "GET /api/account/old-drinks": own(),
+  "PUT /api/account/old-drinks": own({ body: { months: 14 } }),
   "DELETE /api/account": own({ body: { confirm: true } }),
   "GET /api/announcements": own(),
   "POST /api/announcements/seen": own(),

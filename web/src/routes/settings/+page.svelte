@@ -6,6 +6,7 @@
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { ChartName, Config, Gender, LoginPlatform, LoginProvider, LoginsView, TelegramReturn } from "#shared/api.ts";
+  import { OLD_DRINKS_MONTHS, type OldDrinksMonths } from "#shared/olddrinks.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { saveBlob, saveFile } from "#lib/app/download.ts";
   import { cached, keep } from "#lib/cache.ts";
@@ -297,6 +298,30 @@
       outError = errorText(err);
       outBusy = false;
     }
+  }
+
+  // Old drinks deleted automatically. Choosing an age deletes at once, so it says how much and asks.
+  let oldBusy = $state(false);
+  let oldError = $state("");
+  let oldDone = $state("");
+  const ageLabel = (m: OldDrinksMonths) => (m % 12 ? T.settings.old_drinks_months(m) : T.settings.old_drinks_years(m / 12));
+  const countValues = (n: { drinks: number; readings: number; mornings: number }) => ({ drinks: String(n.drinks), readings: String(n.readings), mornings: String(n.mornings) });
+  async function chooseOldDrinks(select: HTMLSelectElement) {
+    const months = OLD_DRINKS_MONTHS.find((m) => String(m) === select.value) ?? null;
+    oldBusy = true;
+    oldError = oldDone = "";
+    try {
+      const due = months && (await api.oldDrinks()).due.find((d) => d.months === months);
+      if (!due || (await ask({ text: fill(T.settings.old_drinks_ask, { age: ageLabel(due.months), ...countValues(due) }), ok: T.settings.old_drinks_ok, danger: true }))) {
+        const { deleted } = await api.setOldDrinks(months);
+        if (session.me) session.me = { ...session.me, deleteOldMonths: months };
+        oldDone = months ? fill(T.settings.old_drinks_done, countValues(deleted)) : T.settings.old_drinks_stopped;
+      }
+    } catch (err) {
+      oldError = errorText(err);
+    }
+    select.value = String(session.me?.deleteOldMonths ?? ""); // cancelled or refused: the choice goes back
+    oldBusy = false;
   }
 
   // Download, import and delete the account's data.
@@ -684,6 +709,14 @@
           </span>
           <Icon name="chevron-right" class="shrink-0 text-muted" />
         </a>
+        <SettingRow label title={T.settings.old_drinks} hint={T.settings.old_drinks_text}>
+          <select class="w-auto" value={String(session.me?.deleteOldMonths ?? "")} disabled={oldBusy} onchange={(e) => chooseOldDrinks(e.currentTarget)}>
+            <option value="">{T.settings.old_drinks_off}</option>
+            {#each OLD_DRINKS_MONTHS as m (m)}<option value={String(m)}>{ageLabel(m)}</option>{/each}
+          </select>
+        </SettingRow>
+        {#if oldDone}<p class="m-0 px-4 py-2 text-sm text-secondary" role="status">{oldDone}</p>{/if}
+        {#if oldError}<div class="px-4 py-2"><ErrorToast message={oldError} /></div>{/if}
         <details class="group px-4 py-3">
           <summary class="cursor-pointer font-medium">{T.settings.legacy}</summary>
           <p class="text-sm text-secondary">{T.settings.legacy_text}</p>

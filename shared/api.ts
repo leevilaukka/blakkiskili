@@ -1,6 +1,8 @@
 // Shapes the website's API returns. Imported by the server (src/server) and the SvelteKit app
 // (web/), so the two can't drift apart. Types only: no runtime code, no dependencies.
 
+import type { OldDrinksCounts, OldDrinksMonths } from "./olddrinks.ts";
+
 /** One person's line as data, for the website's chart (which draws it itself). */
 export interface ChartLine {
   id: string;
@@ -65,6 +67,11 @@ export interface Me {
    * local account, which gets no messages.
    */
   announcementMessages?: boolean;
+  /**
+   * The age in months after which the account's old drinks are deleted automatically, or null
+   * (PUT /api/account/old-drinks sets it). None for a local account.
+   */
+  deleteOldMonths?: OldDrinksMonths | null;
   /** The account is in the Spotify test (SPOTIFY_TESTERS). Left out for everyone else. */
   music?: true;
 }
@@ -1419,4 +1426,16 @@ export interface ClientErrorReport {
   frames: string[];
   /** SvelteKit's route id ("/groups/[id]"), not the address. */
   route: string | null;
+}
+
+/** GET /api/account/old-drinks: what each age would delete now. */
+export interface OldDrinksView {
+  months: OldDrinksMonths | null;
+  due: (OldDrinksCounts & { months: OldDrinksMonths })[];
+}
+
+/** PUT /api/account/old-drinks: the age chosen, and what it deleted at once. */
+export interface OldDrinksResult {
+  months: OldDrinksMonths | null;
+  deleted: OldDrinksCounts;
 }

@@ -47,6 +47,8 @@ import type {
   LoginsView,
   LogDrinkRequest,
   Me,
+  OldDrinksResult,
+  OldDrinksView,
   MoveDrinkRequest,
   MixRequest,
   Mixes,
@@ -72,6 +74,7 @@ import type {
   YearReview,
   YearReviewEvent,
 } from "./api.ts";
+import type { OldDrinksMonths } from "./olddrinks.ts";
 
 type Ok = { ok: true };
 type Id = string | number;
@@ -119,6 +122,8 @@ export interface Endpoints {
   "POST /api/barcodes/:ean/report": { body: { message: string }; res: Ok };
 
   // Account
+  "GET /api/account/old-drinks": { res: OldDrinksView };
+  "PUT /api/account/old-drinks": { body: { months: OldDrinksMonths | null }; res: OldDrinksResult };
   "DELETE /api/account": { body: { confirm: true }; res: Ok };
   "POST /api/account/local-import": { body: LocalImportRequest; res: LocalImportResult };
 
