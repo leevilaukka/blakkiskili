@@ -10,7 +10,7 @@ import { DEFAULT_LOCALE } from "../../i18n.ts";
 import { S } from "../../strings.ts";
 import { chartLabel, type Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
-import { canInvite, canMakeScreens, canManage, MAX_WEB_GROUP_MEMBERS, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
+import { canInvite, canMakeScreens, canManage, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
@@ -157,7 +157,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
       members: b.rows.map((r) => ({ ...r, isMe: r.ref === me, role: b.roles.get(r.ref) ?? "member" })),
       inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
       jams,
-      memberLimit: info.kind === "web" ? MAX_WEB_GROUP_MEMBERS : null,
+      memberLimit: info.memberLimit,
       canInvite: info.kind === "web" && canInvite(role),
       canMakeScreens: canMakeScreens(info.kind, role),
       isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),

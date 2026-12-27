@@ -10,6 +10,9 @@ export type AdminAction =
   | { kind: "restrict"; scope: RestrictionScope; until: number | null }
   | { kind: "lift"; scope: RestrictionScope }
   | { kind: "verify" | "unverify" }
+  /** Looked a group up by its link, or changed how many members it takes; never which group. */
+  | { kind: "find_group"; found: boolean }
+  | { kind: "group_limit"; limit: number }
   /** Someone else's barcode product; an admin's own needs no rights. */
   | { kind: "product_edit" | "product_delete" | "reports_cleared"; name: string; ean: string };
 

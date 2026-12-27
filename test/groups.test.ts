@@ -83,6 +83,37 @@ describe("web groups", () => {
     expect(services.groups.redeemInvite(code, user(999, "late").id)).toEqual({ ok: false, reason: "full" });
   });
 
+  test("an admin's bigger limit: more fit, and a lower one again removes nobody", () => {
+    const { services, db, alice, user } = world();
+    const g = services.groups.createWeb(alice.id, "Appro") as { id: string };
+    const { code } = services.groups.createInvite(g.id, alice.id);
+    expect(services.groups.get(g.id)!.memberLimit).toBe(MAX_WEB_GROUP_MEMBERS);
+    expect(services.groups.bigGroups()).toEqual([]);
+
+    // A small one stands in for BIG_GROUP_LIMITS, so that it can be filled.
+    expect(services.groups.setMemberLimit(g.id, 3)).toBe(true);
+    expect(services.groups.setMemberLimit(g.id, 3)).toBe(false); // so already
+    expect(services.groups.bigGroups()).toMatchObject([{ id: g.id, name: "Appro", memberCount: 1, memberLimit: 3 }]);
+    for (const id of [100, 101]) expect(services.groups.redeemInvite(code, user(id, `u${id}`).id).ok).toBe(true);
+    expect(services.groups.redeemInvite(code, user(102, "late").id)).toEqual({ ok: false, reason: "full" });
+    services.groups.setMemberLimit(g.id, 4);
+    expect(services.groups.redeemInvite(code, user(102, "late").id).ok).toBe(true);
+
+    services.groups.setMemberLimit(g.id, 2);
+    expect(services.groups.get(g.id)).toMatchObject({ memberCount: 4, memberLimit: 2 });
+    expect(services.groups.hasRoom(g.id)).toBe(false);
+    expect(services.groups.setMemberLimit(g.id, null)).toBe(true);
+    expect(services.groups.get(g.id)!.memberLimit).toBe(MAX_WEB_GROUP_MEMBERS);
+    expect(services.groups.bigGroups()).toEqual([]);
+
+    // Only a web group's: the chat decides who is in a Telegram group.
+    services.groups.join(alice.id, -100, "Chatti");
+    const chat = services.groups.listFor(alice.id).find((x) => x.kind === "telegram")!;
+    expect(chat.memberLimit).toBeNull();
+    expect(services.groups.setMemberLimit(chat.id, 500)).toBe(false);
+    expect(db.query("SELECT count(*) AS n FROM groups WHERE member_limit IS NOT NULL").get()).toEqual({ n: 0 });
+  });
+
   test("leaving: the owner role moves to the earliest member; the last one out deletes the group", () => {
     const { services, clock, alice, bob, carol } = world();
     const g = services.groups.createWeb(alice.id, "Porukka") as { id: string };

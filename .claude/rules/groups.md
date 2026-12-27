@@ -74,6 +74,12 @@ paths:
 - *Miten ryhmät toimivat?* in `/groups`' create sheet opens `GroupsHelp.svelte`, which compares web groups with Telegram and Discord ones (`T.groups.how`): starting, joining, roles, names, who makes screen links, size. A change to any of those updates it too.
 - The privacy text (website part) says who can do what; keep it in step.
 
+## Bigger groups for events
+
+- A web group takes `MAX_WEB_GROUP_MEMBERS` (250). A site admin can raise one group's limit on `/admin` (*Isot ryhmät*, `groups.member_limit`, `Groups.setMemberLimit`) to one of `BIG_GROUP_LIMITS`; load test (`scripts/bench.ts live`) before adding a bigger one. Read the limit from `GroupInfo.memberLimit` or `Groups.memberLimit`, never the constant.
+- Lowering it removes nobody. `limitSignUp` lets as many sign up behind one address as the group takes.
+- The admin finds the group by a link its people sent (`POST /api/admin/groups/find`: its page or a pikakutsu) and sees only its name, size and limit, as the privacy text says; both actions are told to all admins without naming the group (`restrictions.md`).
+
 ## Web groups in the bots
 
 - *Web → Ryhmät* in both bots' private menu (node `g` under `w`, `groupsView` in `src/bot/menu.ts`): the account's web groups, each with its `/promillet` listing (`src/bot/grouplisting.ts`) and a button to its page. It stays out of the start view (the user's choice, 2026-12-25). Telegram and Discord groups are left out: they have their listings in the chat, and the platform says who still belongs there. The bots never send anything about a web group unasked.

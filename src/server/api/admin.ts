@@ -1,22 +1,24 @@
 // The admin page: statistics, moderating user-added barcode products (fixing or removing them),
-// verifying the people who add good ones (no limit on adding), and restricting accounts that
-// misbehave (src/services/restrictions.ts).
+// verifying the people who add good ones (no limit on adding), restricting accounts that misbehave
+// (src/services/restrictions.ts), and letting a web group grow bigger for an event.
 
 import { withLocale } from "../../i18n.ts";
 import { PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../../services/customproducts.ts";
+import { BIG_GROUP_LIMITS, MAX_WEB_GROUP_MEMBERS, type GroupInfo } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
 import { isRestrictionScope, RESTRICTION_MAX_MS } from "../../services/restrictions.ts";
 import { restrictionText } from "../../bot/restricted.ts";
+import { invitePathFromUrl } from "../../lib/sharetarget.ts";
 import { DAY_MS } from "../../lib/units.ts";
 import { TOP_DRINK_MIN_ACCOUNTS } from "../../services/stats.ts";
-import type { AdminAccount, AdminAdder, AdminProduct, AdminView } from "../../../shared/api.ts";
+import type { AdminAccount, AdminAdder, AdminGroup, AdminProduct, AdminView } from "../../../shared/api.ts";
 import { S } from "../../strings.ts";
 import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
 import { productInput } from "./barcodes.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { admin } from "./guards.ts";
-import { trustAdderRequest } from "../schemas.ts";
+import { adminFindGroupRequest, adminGroupLimitRequest, trustAdderRequest } from "../schemas.ts";
 
 /** Adders show up on the admin page from this many products (80 % of the limit), to be verified. */
 export const ADDERS_SHOWN_FROM = Math.ceil(PRODUCTS_PER_ACCOUNT * 0.8);
@@ -39,10 +41,17 @@ const toAdminProduct = (services: Services, names: Map<string, string>, c: Custo
   updatedAt: c.updatedAt,
 });
 
+const toAdminGroup = (g: GroupInfo): AdminGroup => ({
+  id: g.id,
+  name: g.name ?? "?",
+  memberCount: g.memberCount,
+  limit: g.memberLimit ?? MAX_WEB_GROUP_MEMBERS,
+});
+
 const ean = (c: Ctx) => c.param("ean", /^\d{8,14}$/);
 
 export function adminRoutes({ services, live, now, opts, limits, isAdminAccount }: Api): Routes {
-  const { customProducts, restrictions, adminActions } = services;
+  const { customProducts, restrictions, adminActions, groups } = services;
 
   /** The account behind a handle: any account, so every id is tried (admins only, and rarely). */
   const accountByRef = (ref: string | null): string | null => {
@@ -101,6 +110,40 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
         const message = withLocale(services.accounts.localeOf(adder.accountId), () => S.custom.verified_user);
         const notified = changed && trusted ? ((await opts.messageAccount?.(adder.accountId, message)) ?? false) : false;
         return json({ ok: true, notified });
+      }),
+    },
+
+    // A web group by a link its people sent, to its page or a pikakutsu: an admin needn't be in it,
+    // and sees only its name and size. Told and limited as looking up an account is.
+    "/api/admin/groups/find": {
+      POST: admin(async (c) => {
+        const data = await c.parse(adminFindGroupRequest);
+        if (!data) return fail(400, "bad_request");
+        const [, page, id] = /^\/(groups|liity)\/([^/]+)$/.exec(invitePathFromUrl(data.link.trim(), opts.origin) ?? "") ?? [];
+        if (!id) return fail(422, "invalid_group_link");
+        if (limits.adminFind.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
+        const found = groups.get(page === "groups" ? id : (groups.jamByCode(id)?.groupId ?? ""));
+        adminActions.record(c.user.id, { kind: "find_group", found: found !== null });
+        if (!found) return fail(404, "not_found");
+        return found.kind === "web" ? json(toAdminGroup(found)) : fail(422, "no_group_limit");
+      }),
+    },
+
+    // How many members a web group takes (an event's group may need more than usual).
+    "/api/admin/groups/:group/limit": {
+      PUT: admin(async (c) => {
+        const id = c.param("group", /^[0-9a-f]{32}$/);
+        const data = await c.parse(adminGroupLimitRequest);
+        if (!data) return fail(400, "bad_request");
+        const { limit } = data;
+        if (limit !== null && !BIG_GROUP_LIMITS.includes(limit)) return fail(422, "bad_request");
+        const group = id ? groups.get(id) : null;
+        if (group?.kind !== "web") return fail(404, "not_found");
+        if (groups.setMemberLimit(group.id, limit)) {
+          console.log(`Admin set a web group's member limit: ${limit ?? "the ordinary"}`);
+          adminActions.record(c.user.id, { kind: "group_limit", limit: limit ?? MAX_WEB_GROUP_MEMBERS });
+        }
+        return json(toAdminGroup(groups.get(group.id)!));
       }),
     },
 
@@ -261,6 +304,7 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
           }),
         ),
       },
+      bigGroups: { ordinary: MAX_WEB_GROUP_MEMBERS, limits: [...BIG_GROUP_LIMITS], items: groups.bigGroups().map(toAdminGroup) },
       restricted: [...new Set(restrictions.list().map((r) => r.accountId))].flatMap((id) => toAdminAccount(id) ?? []),
     };
     return json(view);

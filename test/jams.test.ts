@@ -294,6 +294,15 @@ describe("jams", () => {
     expect((await shown()).invite).toBeNull();
   });
 
+  test("a bigger group lets as many more sign up behind one address", async () => {
+    const w = world();
+    const { code } = await w.start(w.alice);
+    w.services.groups.setMemberLimit(w.group.id, 500);
+    const signUp = async () => (await w.call("POST", "/api/auth/signup", { ip: "9.9.9.9", body: { name: "Kalle", weight: 80, height: 180, gender: "mies", acceptTerms: true, invite: code } })).status;
+    for (let i = 0; i < 60 + 500; i++) expect(await signUp()).toBe(401);
+    expect(await signUp()).toBe(429);
+  });
+
   test("an event behind one address: more sign-ups for those with an invite that goes", async () => {
     const w = world();
     const { code } = await w.start(w.alice);

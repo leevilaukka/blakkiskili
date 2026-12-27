@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -62,6 +62,8 @@ export const groupNoteRequest = z.object({ text: z.string().max(2000), onScreen:
 export const groupEventRequest = z.object({ from: z.number(), to: z.number(), onInvites: z.boolean().default(false) }) satisfies z.ZodType<GroupEvent>;
 export const confirmRequest = z.object({ confirm: z.literal(true) });
 export const trustAdderRequest = z.object({ trusted: z.boolean() });
+export const adminFindGroupRequest = z.object({ link: z.string().max(500) }) satisfies z.ZodType<AdminFindGroupRequest>;
+export const adminGroupLimitRequest = z.object({ limit: z.number().nullable() }) satisfies z.ZodType<AdminGroupLimitRequest>;
 export const unsubscribeRequest = z.object({ endpoint: z.string().max(2000) });
 export const subscribeRequest = z.object({
   endpoint: z.string().max(2000).refine(isPushEndpoint), // only a browser's own push service

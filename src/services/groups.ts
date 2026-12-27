@@ -29,11 +29,13 @@ export interface GroupMemberStatus {
 export const MAX_WEB_GROUPS_PER_OWNER = 10;
 /**
  * Everyone's chart line goes to every open page of the group on each change, so the cost grows with
- * members times viewers: with 15% watching a push is about 5 MB at 250 and 20 MB at 500
- * (deploy/RUNBOOK.md, Capacity). Telegram and Discord groups have no limit here (the chat decides who
+ * members times viewers: with 15% watching a push is about 4 MB at 250, 16 MB at 500 and 63 MB at
+ * 1000 (deploy/RUNBOOK.md, Capacity). Telegram and Discord groups have no limit here (the chat decides who
  * is in it); src/server/sse.ts slows the pushes of a very big group instead.
  */
 export const MAX_WEB_GROUP_MEMBERS = 250;
+/** What an admin can raise one group's limit to, for a big event (groups.member_limit). Load test before adding a bigger one. */
+export const BIG_GROUP_LIMITS: readonly number[] = [500, 1000];
 export const GROUP_NAME_MAX = 40;
 export const INVITE_TTL_MS = 7 * DAY_MS;
 /** How long a jam with an end may last: from half an hour (a bar stop) to a year (on an event's printed map). */
@@ -94,6 +96,8 @@ export interface GroupInfo {
   kind: GroupKind;
   createdAt: number;
   memberCount: number;
+  /** How many members fit; null for Telegram groups and Discord servers. */
+  memberLimit: number | null;
 }
 
 export interface MemberHistory {
@@ -268,20 +272,21 @@ export class Groups {
     return !!this.deps.db.query("SELECT 1 FROM group_members WHERE user_id = ? AND group_id = ?").get(accountId, groupId);
   }
 
-  private info(row: { id: string; name_enc: string | null; kind: GroupKind; created_at: number; members: number }): GroupInfo {
+  private info(row: { id: string; name_enc: string | null; kind: GroupKind; created_at: number; members: number; member_limit: number | null }): GroupInfo {
     return {
       id: row.id,
       name: this.deps.crypto.open("groups.name_enc", row.id, row.name_enc),
       kind: row.kind,
       createdAt: row.created_at,
       memberCount: row.members,
+      memberLimit: row.kind === "web" ? (row.member_limit ?? MAX_WEB_GROUP_MEMBERS) : null,
     };
   }
 
   get(groupId: string): GroupInfo | null {
     const row = this.deps.db
       .query(
-        `SELECT g.id, g.name_enc, g.kind, g.created_at, (SELECT count(*) FROM group_members WHERE group_id = g.id) AS members
+        `SELECT g.id, g.name_enc, g.kind, g.created_at, g.member_limit, (SELECT count(*) FROM group_members WHERE group_id = g.id) AS members
          FROM groups g WHERE g.id = ?`,
       )
       .get(groupId) as Parameters<Groups["info"]>[0] | null;
@@ -292,7 +297,7 @@ export class Groups {
   listFor(accountId: string): (GroupInfo & { screen: ScreenPresence; position: number | null })[] {
     const rows = this.deps.db
       .query(
-        `SELECT g.id, g.name_enc, g.kind, g.created_at, m.on_screen, m.position,
+        `SELECT g.id, g.name_enc, g.kind, g.created_at, g.member_limit, m.on_screen, m.position,
                 (SELECT count(*) FROM group_members WHERE group_id = g.id) AS members
          FROM group_members m JOIN groups g ON g.id = m.group_id
          WHERE m.user_id = ? ORDER BY m.joined_at DESC, g.id`,
@@ -545,7 +550,35 @@ export class Groups {
   /** Whether the web group has room for one more. */
   hasRoom(groupId: string): boolean {
     const count = this.deps.db.query("SELECT count(*) AS n FROM group_members WHERE group_id = ?").get(groupId) as { n: number };
-    return count.n < MAX_WEB_GROUP_MEMBERS;
+    return count.n < this.memberLimit(groupId);
+  }
+
+  /** How many members the web group takes. */
+  memberLimit(groupId: string): number {
+    const row = this.deps.db.query("SELECT member_limit FROM groups WHERE id = ?").get(groupId) as { member_limit: number | null } | null;
+    return row?.member_limit ?? MAX_WEB_GROUP_MEMBERS;
+  }
+
+  /**
+   * An admin's decision on how many members the web group takes; null: the ordinary limit again.
+   * Nobody is removed by a lower one: the group only takes no more. False when it already was so,
+   * or there is no such web group.
+   */
+  setMemberLimit(groupId: string, limit: number | null): boolean {
+    const changed = this.deps.db.query("UPDATE groups SET member_limit = ?1 WHERE id = ?2 AND kind = 'web' AND member_limit IS NOT ?1").run(limit, groupId).changes > 0;
+    if (changed) this.bus.emit({ groupId });
+    return changed;
+  }
+
+  /** The groups whose limit an admin has raised, the biggest first. */
+  bigGroups(): GroupInfo[] {
+    const rows = this.deps.db
+      .query(
+        `SELECT g.id, g.name_enc, g.kind, g.created_at, g.member_limit, (SELECT count(*) FROM group_members WHERE group_id = g.id) AS members
+         FROM groups g WHERE g.kind = 'web' AND g.member_limit IS NOT NULL ORDER BY members DESC, g.id`,
+      )
+      .all() as Parameters<Groups["info"]>[0][];
+    return rows.map((r) => this.info(r));
   }
 
   private addMember(accountId: string, groupId: string): JoinResult {

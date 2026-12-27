@@ -64,7 +64,8 @@ export const PASSKEY_BODY_MAX = 16 * 1024;
 /**
  * New accounts, per client address. A whole event may sign up behind one address (the venue's
  * Wi-Fi), so past the usual limit those on their way to a pikakutsu (`invite` in the body) have
- * a larger one, while that invite goes and its group has room. `prefix` as in limitByIp.
+ * a larger one, as many as the group takes, while that invite goes and there is room. `prefix` as in
+ * limitByIp.
  */
 export const limitSignUp =
   (prefix = ""): Guard =>
@@ -74,7 +75,7 @@ export const limitSignUp =
     if (limits.signUp.hit(prefix + c.ip) === "ok") return h(c);
     const invite = (await c.body(PASSKEY_BODY_MAX))?.invite;
     const jam = typeof invite === "string" && invite.length <= 64 ? services.groups.jamByCode(invite) : null;
-    return jam && services.groups.hasRoom(jam.groupId) && limits.signUpInvited.hit(prefix + c.ip) === "ok" ? h(c) : fail(429, "rate_limited");
+    return jam && services.groups.hasRoom(jam.groupId) && limits.signUpInvited.hit(prefix + c.ip, services.groups.memberLimit(jam.groupId)) === "ok" ? h(c) : fail(429, "rate_limited");
   };
 
 /** Per account; inside signedIn. */

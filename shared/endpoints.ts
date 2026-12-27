@@ -8,6 +8,9 @@
 import type {
   AdminAccount,
   AdminFindAccountRequest,
+  AdminFindGroupRequest,
+  AdminGroup,
+  AdminGroupLimitRequest,
   AdminRestrictRequest,
   AdminView,
   AnnouncementsView,
@@ -163,6 +166,8 @@ export interface Endpoints {
   "DELETE /api/admin/products/:ean": { res: Ok };
   "DELETE /api/admin/products/:ean/reports": { res: Ok };
   "PUT /api/admin/adders/:ref": { body: { trusted: boolean }; res: Ok & { notified: boolean } };
+  "POST /api/admin/groups/find": { body: AdminFindGroupRequest; res: AdminGroup };
+  "PUT /api/admin/groups/:group/limit": { body: AdminGroupLimitRequest; res: AdminGroup };
   "POST /api/admin/accounts/find": { body: AdminFindAccountRequest; res: AdminAccount };
   "PUT /api/admin/accounts/:ref/restrictions": { body: AdminRestrictRequest; res: Ok & { notified: boolean; account: AdminAccount } };
   "DELETE /api/admin/accounts/:ref/restrictions/:scope": { res: Ok & { account: AdminAccount } };

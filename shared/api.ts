@@ -1213,6 +1213,28 @@ export interface AdminAccount {
   restrictions: AdminRestriction[];
 }
 
+/** A web group on the admin page: found by a link, or one whose limit has been raised. Nothing of its members. */
+export interface AdminGroup {
+  id: string;
+  name: string;
+  memberCount: number;
+  /** How many members it takes. */
+  limit: number;
+}
+
+/**
+ * POST /api/admin/groups/find: a link to the group's page or a pikakutsu. Errors: 422
+ * invalid_group_link, 422 no_group_limit (a Telegram group or Discord server), 404 not_found.
+ */
+export interface AdminFindGroupRequest {
+  link: string;
+}
+
+/** PUT /api/admin/groups/:group/limit: one of AdminView.bigGroups.limits, or null for the ordinary. */
+export interface AdminGroupLimitRequest {
+  limit: number | null;
+}
+
 /** POST /api/admin/accounts/find: a Telegram user id ("123456789"), or "discord:<user id>". Errors: 422 invalid_login, 404 not_found. */
 export interface AdminFindAccountRequest {
   login: string;
@@ -1377,6 +1399,8 @@ export interface AdminView {
   adders: { limit: number; shownFrom: number; items: AdminAdder[] };
   /** Accounts with restrictions in force, the most recently restricted first. */
   restricted: AdminAccount[];
+  /** Web groups whose member limit has been raised, what it can be raised to, and the ordinary one. */
+  bigGroups: { ordinary: number; limits: number[]; items: AdminGroup[] };
 }
 
 export interface ApiError {

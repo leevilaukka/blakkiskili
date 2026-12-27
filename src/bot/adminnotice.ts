@@ -1,5 +1,5 @@
 // Tells every admin what an admin did with their rights (src/services/adminactions.ts): who did it
-// and what, never whose account it was about.
+// and what, never whose account or which group it was about.
 //
 // The first is sent at once and what follows within a minute together, so tidying up twenty
 // products is two messages, and Telegram's limits don't drop any.
@@ -84,6 +84,10 @@ function actionLine(a: AdminAction): string {
     case "verify":
     case "unverify":
       return T[a.kind];
+    case "find_group":
+      return a.found ? T.find_group : T.find_group_none;
+    case "group_limit":
+      return fmt(T.group_limit, { limit: a.limit });
     default:
       return fmt(T[a.kind], { name: a.name, ean: a.ean });
   }

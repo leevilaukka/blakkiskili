@@ -58,7 +58,8 @@ export class RateLimiter {
     private readonly escalation: Escalation | null = null,
   ) {}
 
-  hit(key: string | number): Verdict {
+  /** Counts one more for the key. `limit`: its own limit this time, in place of the usual. */
+  hit(key: string | number, limit = this.limit): Verdict {
     const t = this.now();
     if (this.cooldownLeft(key) > 0) return "drop";
     let w = this.windows.get(key);
@@ -68,8 +69,8 @@ export class RateLimiter {
       this.windows.set(key, w);
     }
     w.count += 1;
-    if (w.count <= this.limit) return "ok";
-    if (w.count > this.limit + 1) return "drop";
+    if (w.count <= limit) return "ok";
+    if (w.count > limit + 1) return "drop";
     return this.strike(key, t) ? "cooldown" : "warn";
   }
 

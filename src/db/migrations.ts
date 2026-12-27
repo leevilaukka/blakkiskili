@@ -803,6 +803,12 @@ export const MIGRATIONS: Migration[] = [
   -- set, the three columns are NULL and this counts. Read already; written with format 1.
   ALTER TABLE bac_model_history ADD COLUMN params_enc TEXT;
   `,
+
+  /* 57: a bigger web group, by an admin's decision */ `
+  -- How many members a web group takes; null: the ordinary limit (MAX_WEB_GROUP_MEMBERS). Set on
+  -- /admin (BIG_GROUP_LIMITS), for a big event.
+  ALTER TABLE groups ADD COLUMN member_limit INTEGER CHECK (member_limit > 0);
+  `,
 ];
 
 /**

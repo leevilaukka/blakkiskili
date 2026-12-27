@@ -203,7 +203,7 @@ export interface Api {
     signIn: RateLimiter;
     /** New accounts, per client address. */
     signUp: RateLimiter;
-    /** More of them, per client address, for those joining a group with a pikakutsu (guards.ts limitSignUp). */
+    /** More of them, per client address, for those joining a group with a pikakutsu: as many as the group takes (guards.ts limitSignUp). */
     signUpInvited: RateLimiter;
     /** Per account (or per address for event screens). */
     api: RateLimiter;
@@ -221,7 +221,7 @@ export interface Api {
     loginChange: RateLimiter;
     /** Imported files (up to 10 MiB each to read through), per account. */
     dataImport: RateLimiter;
-    /** Looking accounts up on /admin, per admin. */
+    /** Looking accounts and groups up on /admin, per admin. */
     adminFind: RateLimiter;
   };
 }

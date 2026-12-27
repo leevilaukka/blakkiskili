@@ -8,6 +8,7 @@ import { HOUR_MS } from "../src/lib/units.ts";
 import { UsedLogins } from "../src/server/usedlogins.ts";
 import type { AdminAction } from "../src/services/adminactions.ts";
 import { EXPORT_ALERT_ACCOUNTS, EXPORTS_PER_HOUR } from "../src/services/exports.ts";
+import type { AdminView, GroupView } from "../shared/api.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
@@ -159,6 +160,51 @@ describe("what admins do is told to the admins", () => {
     w.services.customProducts.save({ ean: EAN, ...beer, abv: 6 } as never, w.admin.id, true);
     w.services.customProducts.delete(EAN, w.admin.id, true);
     expect(said()).toEqual([]);
+  });
+
+  test("a web group's member limit, by a link from its people", async () => {
+    const w = world();
+    const seen: AdminAction[] = [];
+    w.services.adminActions.on = (_, a) => void seen.push(a);
+    const [admin, bob] = [w.cookie(w.admin.id, 1), w.cookie(w.bob.id, 2)];
+    const group = w.services.groups.createWeb(w.bob.id, "Appro 2027");
+    if (group === "limit") throw new Error("limit");
+    const jam = w.services.groups.startJam(group.id, w.bob.id, null);
+    if (jam === "limit") throw new Error("limit");
+    w.services.groups.join(w.bob.id, -100, "Chatti");
+    const chat = w.services.groups.listFor(w.bob.id).find((g) => g.kind === "telegram")!;
+    const find = async (link: string, cookie = admin) => {
+      const res = await w.call("POST", "/api/admin/groups/find", cookie, { link });
+      return [res.status, await res.json()];
+    };
+    const found = { id: group.id, name: "Appro 2027", memberCount: 1, limit: 250 };
+
+    expect((await find(`${ORIGIN}/groups/${group.id}`, bob))[0]).toBe(404); // its owner isn't a site admin
+    for (const link of ["Appro", "https://example.com/groups/" + group.id, `${ORIGIN}/settings`, `${ORIGIN}/join#c=${"x".repeat(22)}`])
+      expect(await find(link)).toEqual([422, { error: "invalid_group_link" }]);
+    expect(seen).toEqual([]);
+    expect(await find(` ${ORIGIN}/groups/${group.id} `)).toEqual([200, found]); // the admin isn't a member
+    expect(await find(`${ORIGIN}/liity/${jam.code}`)).toEqual([200, found]);
+    expect(await find(`${ORIGIN}/groups/${chat.id}`)).toEqual([422, { error: "no_group_limit" }]);
+    expect(await find(`${ORIGIN}/groups/${"0".repeat(32)}`)).toEqual([404, { error: "not_found" }]);
+    expect(await find(`${ORIGIN}/liity/${"x".repeat(22)}`)).toEqual([404, { error: "not_found" }]);
+    expect(seen.splice(0)).toEqual([true, true, true, false, false].map((f) => ({ kind: "find_group", found: f })));
+
+    const set = async (limit: unknown, id = group.id, cookie = admin) => (await w.call("PUT", `/api/admin/groups/${id}/limit`, cookie, { limit })).status;
+    expect(await set(1000, group.id, bob)).toBe(404);
+    for (const limit of [0, -1, 999, 250, 1_000_000]) expect(await set(limit)).toBe(422);
+    for (const limit of ["500", undefined]) expect(await set(limit)).toBe(400);
+    expect(await set(500, chat.id)).toBe(404);
+    expect(seen).toEqual([]);
+    const big = async () => ((await (await w.call("GET", "/api/admin", admin)).json()) as AdminView).bigGroups;
+    expect(await big()).toEqual({ ordinary: 250, limits: [500, 1000], items: [] });
+    for (const limit of [1000, 1000]) expect(await set(limit)).toBe(200); // the second changes nothing
+    expect((await big()).items).toEqual([{ ...found, limit: 1000 }]);
+    // Its own people see the new size.
+    expect(((await (await w.call("GET", `/api/groups/${group.id}`, bob)).json()) as GroupView).memberLimit).toBe(1000);
+    expect(await set(null)).toBe(200);
+    expect((await big()).items).toEqual([]);
+    expect(seen).toEqual([{ kind: "group_limit", limit: 1000 }, { kind: "group_limit", limit: 250 }]);
   });
 
   test("only so many lookups an hour", async () => {

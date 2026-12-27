@@ -4,7 +4,7 @@
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { AdminAccount, AdminAdder, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
+  import type { AdminAccount, AdminAdder, AdminGroup, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock, date } from "#lib/format.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
@@ -16,8 +16,8 @@
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 
-  type AdminTab = "overview" | "usage" | "features" | "analytics" | "products" | "adders" | "restrictions";
-  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "products", "adders", "restrictions"];
+  type AdminTab = "overview" | "usage" | "features" | "analytics" | "products" | "adders" | "groups" | "restrictions";
+  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "products", "adders", "groups", "restrictions"];
   let view = $state<AdminView | null>(null);
   let error = $state("");
   let busy = $state(false);
@@ -250,6 +250,49 @@
     try {
       await api.adminLift(a.ref, s);
       notice = fill(T.admin.restrictions.lifted, { name: a.name });
+      await load();
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---------- big groups ----------
+
+  let groupLink = $state("");
+  /** The group the limit form is for: found by a link, or picked from the list. */
+  let group = $state<AdminGroup | null>(null);
+  /** What is chosen in the form; null: the ordinary limit. */
+  let groupLimit = $state<number | null>(null);
+
+  function pickGroup(g: AdminGroup) {
+    group = g;
+    groupLimit = g.limit === view?.bigGroups.ordinary ? null : g.limit;
+  }
+
+  async function findGroup(e: SubmitEvent) {
+    e.preventDefault();
+    busy = true;
+    error = notice = "";
+    try {
+      pickGroup(await api.adminFindGroup(groupLink.trim()));
+    } catch (err) {
+      group = null;
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveGroupLimit(g: AdminGroup) {
+    busy = true;
+    error = "";
+    try {
+      const saved = await api.adminGroupLimit(g.id, groupLimit);
+      notice = fill(T.admin.big_groups.saved, { name: saved.name, limit: n.format(saved.limit) });
+      group = null;
+      groupLink = "";
       await load();
     } catch (err) {
       error = errorText(err);
@@ -664,6 +707,58 @@
                       <button class="btn btn-primary btn-sm" disabled={busy} onclick={() => setTrusted(a, true)}><Icon name="check" /> {t.verify}</button>
                     {/if}
                   </span>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="text-secondary">{t.none}</p>
+          {/if}
+        </section>
+      </div>
+    {:else if activeTab === "groups"}
+      {@const t = T.admin.big_groups}
+      {@const big = view.bigGroups}
+      {@const size = (g: AdminGroup) => fill(t.size, { members: n.format(g.memberCount), limit: n.format(g.limit) })}
+      <div id="admin-panel-groups" role="tabpanel" aria-labelledby="admin-tab-groups" tabindex="0" class="grid gap-4">
+        <section class="card">
+          <h2>{t.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{fill(t.text, { ordinary: n.format(big.ordinary) })}</p>
+          {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+          <form class="flex flex-wrap items-end gap-2" onsubmit={findGroup}>
+            <label class="grid min-w-0 flex-1 basis-60 gap-1.25">{t.link}
+              <input type="text" inputmode="url" bind:value={groupLink} placeholder="{location.origin}/groups/…" autocomplete="off" />
+            </label>
+            <button class="btn" type="submit" disabled={busy || !groupLink.trim()}>{t.find}</button>
+          </form>
+          {#if group}
+            {@const g = group}
+            <div class="mt-4 grid gap-3 border-t border-line-soft pt-3">
+              <p class="m-0 wrap-anywhere"><strong>{g.name}</strong>{" · "}<span class="text-[0.9rem] text-secondary">{size(g)}</span></p>
+              <div class="flex flex-wrap items-end gap-2">
+                <label class="grid gap-1.25">{t.limit}
+                  <select bind:value={groupLimit}>
+                    <option value={null}>{fill(t.ordinary, { n: n.format(big.ordinary) })}</option>
+                    {#each big.limits as l (l)}<option value={l}>{n.format(l)}</option>{/each}
+                  </select>
+                </label>
+                <button class="btn btn-primary" disabled={busy || (groupLimit ?? big.ordinary) === g.limit} onclick={() => saveGroupLimit(g)}>{t.save}</button>
+                <button class="btn btn-ghost" disabled={busy} onclick={() => (group = null)}>{t.cancel}</button>
+              </div>
+            </div>
+          {/if}
+        </section>
+
+        <section class="card">
+          <h2 class="flex items-center gap-2">{t.list_title} <span class={count}>{n.format(big.items.length)}</span></h2>
+          {#if big.items.length}
+            <ul>
+              {#each big.items as g (g.id)}
+                <li class={[productRow, "items-center"]}>
+                  <span class="grid min-w-0 gap-0.5 wrap-anywhere">
+                    <strong>{g.name}</strong>
+                    <span class="text-[0.9rem] text-secondary">{size(g)}</span>
+                  </span>
+                  <button class="btn btn-sm flex-none" disabled={busy} onclick={() => ((notice = ""), pickGroup(g))}>{t.change}</button>
                 </li>
               {/each}
             </ul>
