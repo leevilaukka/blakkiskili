@@ -24,7 +24,7 @@ Turn on **2FA** for:
 - the password manager,
 - the **Telegram account that owns the bot** in BotFather: Telegram → Settings → Privacy → Two-Step Verification.
 
-Never put `APP_SECRET` in the same place as the backups. Backups are only safe because they're useless without it.
+Never put `APP_SECRET` in the same place as the backups: with it, the names, body data and everything else encrypted in them can be read. They aren't harmless without it either: whoever has the storage key and `RESTIC_PASSWORD` can read the drinks with their times, the favourites and who is in which group (by account ids). Guard those two as carefully.
 
 ## 1. Server
 
