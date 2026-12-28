@@ -136,6 +136,7 @@ export function createWebApp(opts: WebAppOptions) {
       chartImage: new RateLimiter(20, 60_000, now),
       loginChange: new RateLimiter(20, HOUR_MS, now),
       dataImport: new RateLimiter(30, HOUR_MS, now),
+      tokenProducts: new RateLimiter(20, 24 * HOUR_MS, now),
       adminFind: new RateLimiter(30, HOUR_MS, now),
     },
   };

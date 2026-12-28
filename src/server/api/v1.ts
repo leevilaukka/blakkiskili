@@ -5,25 +5,27 @@
 // Its answers are a promise to scripts we can't see: add fields freely, but never rename, remove or
 // change one. So they are written out here, not the site's own views. Only the account's own data:
 // nothing about its groups, which is other people's too. A token may be for the estimate alone; one
-// made for it may log drinks and take them back, or add and remove favourites; nothing here changes
-// or deletes anything else.
+// made for it may log drinks and take them back, add and remove favourites, or add products for
+// barcodes nobody knows, which everyone sees; nothing here changes or deletes anything else.
 
+import type { z } from "zod";
 import { chartTimes } from "../../../shared/chartwire.ts";
 import { buildChartData } from "../../lib/chart.ts";
 import { normalizeEan } from "../../lib/ean.ts";
 import { PERIODS, periodTotals, type Period } from "../../lib/periods.ts";
-import { customCatalogDrink, scannedServing } from "../../lib/servings.ts";
+import { customCatalogDrink, scannedServing, type CustomKind } from "../../lib/servings.ts";
 import { DAY_MS, HOUR_MS, toStandardDrinks } from "../../lib/units.ts";
 import { EBAC_WINDOW_MS, type Drink, type DrinkCursor } from "../../services/drinks.ts";
 import { MAX_FAVORITES, type Favorite } from "../../services/favorites.ts";
+import { alkoKnows, cleanProductName, type CustomProduct } from "../../services/customproducts.ts";
 import type { ServingDrink } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
 import { cleanText } from "../../lib/mix.ts";
-import { v1DrinkRequest, v1FavoriteRequest } from "../schemas.ts";
+import { v1DrinkRequest, v1FavoriteRequest, v1ProductRequest } from "../schemas.ts";
 import { addCustom, addDrink, customDrink, logOnce } from "./drinks.ts";
-import { matchEan } from "./barcodes.ts";
-import { apiToken, favoritesApiToken, loggingApiToken, readingApiToken } from "./guards.ts";
+import { matchEan, notSaved, productInput } from "./barcodes.ts";
+import { apiToken, favoritesApiToken, loggingApiToken, productsApiToken, readingApiToken } from "./guards.ts";
 import { asLogged } from "./products.ts";
 
 const PAGE = 100;
@@ -51,6 +53,11 @@ const toFavorite = (f: Favorite) => ({
   standardDrinks: toStandardDrinks(f.alcoholMg / 1000),
   kcal: f.kcal,
 });
+
+type V1Kind = z.output<typeof v1ProductRequest>["kind"];
+const KINDS: Record<V1Kind, CustomKind> = { beer: "olut", wine: "viini", sparkling: "kuohu", spirits: "vakeva", other: "muu" };
+
+const toProduct = (p: CustomProduct, kind: V1Kind) => ({ ean: p.ean, kind, name: p.name, cl: Math.round(p.sizeL * 10_000) / 100, percent: p.abv, kcal100: p.kcal100 });
 
 /** An ISO 8601 time with its zone, in epoch ms; null when it isn't one. */
 function readTime(given: string): number | null {
@@ -166,6 +173,43 @@ export function v1Routes({ services, now, limits }: Api): Routes {
         const drink = drinks.byKey(c.user.id, key);
         if (drink && drink.createdAt < now() - TAKE_BACK_MS) return fail(409, "too_old");
         return json({ ok: true, deleted: drinks.deleteByKey(c.user.id, key) });
+      }),
+    },
+
+    // { ean, kind, name, cl, percent, kcal100? }: 201 and the product, or 200 when this account has
+    // added just this already. Only for codes nobody knows, as on the site (barcodes.ts), but adding
+    // alone: a change could spoil what others use. Not even an admin's token has an admin's rights.
+    "/api/v1/products": {
+      POST: productsApiToken(async (c) => {
+        const data = await c.parse(v1ProductRequest);
+        if (!data) return fail(400, "bad_request");
+        const ean = normalizeEan(data.ean);
+        if (!ean) return fail(422, "invalid_barcode");
+        const input = productInput({ kind: KINDS[data.kind], name: data.name, sizeL: Math.round(data.cl * 100) / 10_000, abv: data.percent, kcal100: data.kcal100 });
+        if (input instanceof Response) return input;
+        const { customProducts, products, barcodes } = services;
+        const id = c.user.id;
+        /** The answer when somebody has added the code. */
+        const added = () => {
+          const p = customProducts.get(ean);
+          if (!p) return null;
+          const same = p.addedBy === id && p.name === cleanProductName(input.name) && p.kind === input.kind && p.sizeL === input.sizeL && p.abv === input.abv && p.kcal100 === input.kcal100;
+          return same ? json(toProduct(p, data.kind)) : fail(409, "product_exists");
+        };
+        const before = added();
+        if (before) return before;
+        if (limits.barcode.hit(id) !== "ok") return fail(429, "rate_limited");
+        const known = await alkoKnows(ean, products, barcodes);
+        if (known === "unavailable") return fail(503, "barcode_unavailable");
+        if (known === "yes") return fail(409, "product_exists");
+        // Again: someone may have added it meanwhile, and saving over one's own would change it.
+        const meanwhile = added();
+        if (meanwhile) return meanwhile;
+        if (limits.tokenProducts.hit(id) !== "ok") return fail(429, "too_many_today");
+        const r = customProducts.save({ ean, ...input }, id, false);
+        if (!r.ok) return notSaved(c, r.reason);
+        console.log(`Custom barcode product added (API token): ${r.product.ean} ${JSON.stringify(r.product.name)}`);
+        return json(toProduct(r.product, data.kind), 201);
       }),
     },
 

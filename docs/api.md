@@ -7,11 +7,11 @@ curl -H "Authorization: Bearer kili_…" https://<site>/api/v1/estimate
 ```
 
 - When making a token you choose what it sees: your estimate, drinks, favourites and mixed drinks, or only the estimate (`/estimate` and `/curve`). A display on a wall needs only that.
-- It logs drinks and takes back those it logged, or adds and removes favourites, only if you allowed that when making it; the two are allowed separately. It can't change or delete anything else, and it shows nothing about your groups.
+- It logs drinks and takes back those it logged, adds and removes favourites, or adds products for barcodes, only if you allowed that when making it; each is allowed separately. It can't change or delete anything else, and it shows nothing about your groups.
 - It expires in 30, 90 or 365 days. Deleting it in Settings, or signing out everywhere, ends it at once.
 - An account can have 10, and they share 120 requests a minute.
 - There are no CORS headers: call it from a program, not from another website's page.
-- Reading with a token doesn't count as using the account, so it doesn't keep an unused account from being deleted. Logging a drink does; changing favourites doesn't.
+- Reading with a token doesn't count as using the account, so it doesn't keep an unused account from being deleted. Logging a drink does; changing favourites or adding products doesn't.
 
 New fields may be added to the answers. Those listed here won't be renamed or removed within `/api/v1`. Times are ISO 8601 in UTC.
 
@@ -110,6 +110,27 @@ Takes back the drink you logged with this `key`, for example after a mis-press. 
 
 It answers `{ "ok": true, "deleted": true }`. `deleted` is false when there was no such drink, and that isn't an error: if the drink is still on its way, it won't be logged any more. A key taken back can't be used again. A drink from more than 8 days ago can't be taken back; other drinks are deleted on the website or in the bots.
 
+## `POST /api/v1/products`
+
+Adds a product for a barcode nobody knows, for example when logging one answered `unknown_barcode`. The token must be allowed to. **Everyone who uses the site and the bots sees the product**, and it stays even if you delete your account, so check the size and the strength on the label.
+
+```
+curl -H "Authorization: Bearer kili_…" -H "Content-Type: application/json" \
+  -d '{ "ean": "4006381333931", "kind": "beer", "name": "Kotiolut", "cl": 33, "percent": 5 }' \
+  https://<site>/api/v1/products
+```
+
+| Field | |
+| --- | --- |
+| `ean` | The barcode's digits as text: EAN-13, EAN-8 or UPC-A |
+| `kind` | `beer` (ciders and long drinks too), `wine`, `sparkling`, `spirits` or `other` |
+| `name` | At most 60 characters |
+| `cl` | The size of one can or bottle, 1-500 |
+| `percent` | Alcohol by volume, 1-99 |
+| `kcal100` | Optional: kcal in 100 ml, less than 1000 |
+
+It answers 201 and the product, or 200 when you have already added just the same. A product there already, Alko's or a user's, isn't changed: fix or delete yours on the website or in the bots. You can add 20 a day with tokens, and an account has a limit in all, which an admin can lift. Admins' tokens have the same limits.
+
 ## `GET /api/v1/mixes`
 
 The mixed drinks you have made on the website.
@@ -154,15 +175,20 @@ Removes a favourite and answers `{ "ok": true }`. The token must be allowed to. 
 | 401 | `unauthorized` | The token is missing, wrong, expired or deleted |
 | 403 | `suspended` | The account is suspended |
 | 403 | `estimate_only` | The token sees only the estimate |
-| 403 | `read_only` | The token isn't allowed to do this: log drinks, or change favourites |
+| 403 | `read_only` | The token isn't allowed to do this: log drinks, change favourites or add products |
+| 403 | `products_restricted` | An admin has stopped you from adding products |
 | 404 | `not_found` | You have no such drink, favourite or mixed drink |
 | 404 | `unknown_barcode` | The product isn't known, or Alko has stopped selling it |
 | 409 | `favorites_full` | You already have as many favourites as you can: remove one first |
+| 409 | `product_exists` | The barcode has a product already: log it with its `ean` |
+| 409 | `too_many_products`, `products_full` | You have added as many products as you can, or there is no room for more |
 | 409 | `too_old` | The drink is too old to be taken back |
 | 410 | `taken_back` | The drink with this `key` has been deleted |
 | 422 | `invalid_amount`, `too_much` | The size or the strength isn't allowed, or there is too much alcohol for one drink |
 | 422 | `invalid_name`, `invalid_time` | The name or the time isn't allowed |
 | 422 | `invalid_barcode`, `alcohol_free` | The digits aren't a barcode, or the product has no alcohol |
+| 422 | `invalid_product_name`, `invalid_size`, `invalid_abv`, `invalid_kcal`, `no_serving` | The new product's name, size, strength or energy isn't allowed, or one drink of it would have too much alcohol |
 | 422 | `size_needed` | The package isn't one drink: send `cl` too |
 | 429 | `rate_limited`, `barcode_rate_limited` | Too many requests: wait a minute |
+| 429 | `too_many_today` | You have added 20 products today |
 | 503 | `barcode_unavailable` | The barcode couldn't be looked up now: try again later |

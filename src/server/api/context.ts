@@ -228,6 +228,8 @@ export interface Api {
     loginChange: RateLimiter;
     /** Imported files (up to 10 MiB each to read through), per account. */
     dataImport: RateLimiter;
+    /** Products added with API tokens, per account: a script must not fill what everyone sees. */
+    tokenProducts: RateLimiter;
     /** Looking accounts and groups up on /admin, per admin. */
     adminFind: RateLimiter;
   };

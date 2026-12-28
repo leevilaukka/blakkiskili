@@ -158,6 +158,9 @@ export const readingApiToken: Guard = (h) => withApiToken(h, "canReadDrinks");
 /** As `loggingApiToken`, for adding and removing favourites. */
 export const favoritesApiToken: Guard = (h) => external(withApiToken(h, "canEditFavorites"));
 
+/** As `loggingApiToken`, for adding products everyone sees. */
+export const productsApiToken: Guard = (h) => external(withApiToken(h, "canAddProducts"));
+
 const withApiToken = (h: Handler, needs?: keyof ApiTokenRights): Handler => (c) => {
   const bearer = /^Bearer +(\S{1,200})$/i.exec(c.req.headers.get("authorization") ?? "")?.[1];
   const access = bearer ? c.api.services.apiTokens.authenticate(bearer) : null;

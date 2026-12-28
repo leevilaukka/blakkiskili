@@ -629,9 +629,9 @@ export class Accounts {
 
     const apiTokens = (
       this.deps.db
-        .query("SELECT token_hash, name_enc, can_read_drinks, can_log, can_edit_favorites, created_at, expires_at, last_used_at FROM api_tokens WHERE account_id = ? ORDER BY created_at, rowid")
-        .all(userId) as { token_hash: string; name_enc: string; can_read_drinks: number; can_log: number; can_edit_favorites: number; created_at: number; expires_at: number; last_used_at: number | null }[]
-    ).map((t) => ({ name: this.deps.crypto.open("api_tokens.name_enc", t.token_hash, t.name_enc), canReadDrinks: t.can_read_drinks === 1, canLogDrinks: t.can_log === 1, canEditFavorites: t.can_edit_favorites === 1, createdAt: iso(t.created_at), expiresAt: iso(t.expires_at), lastUsedAt: iso(t.last_used_at) }));
+        .query("SELECT token_hash, name_enc, can_read_drinks, can_log, can_edit_favorites, can_add_products, created_at, expires_at, last_used_at FROM api_tokens WHERE account_id = ? ORDER BY created_at, rowid")
+        .all(userId) as { token_hash: string; name_enc: string; can_read_drinks: number; can_log: number; can_edit_favorites: number; can_add_products: number; created_at: number; expires_at: number; last_used_at: number | null }[]
+    ).map((t) => ({ name: this.deps.crypto.open("api_tokens.name_enc", t.token_hash, t.name_enc), canReadDrinks: t.can_read_drinks === 1, canLogDrinks: t.can_log === 1, canEditFavorites: t.can_edit_favorites === 1, canAddProducts: t.can_add_products === 1, createdAt: iso(t.created_at), expiresAt: iso(t.expires_at), lastUsedAt: iso(t.last_used_at) }));
 
     const linkCodes = (
       this.deps.db.query("SELECT expires_at FROM link_codes WHERE account_id = ?").all(userId) as { expires_at: number }[]

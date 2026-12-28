@@ -877,6 +877,10 @@ export const MIGRATIONS: Migration[] = [
   ALTER TABLE mixes_new RENAME TO mixes;
   CREATE INDEX mixes_user ON mixes (user_id, created_at);
   `,
+
+  /* 64: a personal API token may add products for barcodes nobody knows, if its maker said so */ `
+  ALTER TABLE api_tokens ADD COLUMN can_add_products INTEGER NOT NULL DEFAULT 0 CHECK (can_add_products IN (0, 1));
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

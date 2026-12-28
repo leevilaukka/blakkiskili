@@ -61,7 +61,7 @@ describe("making and deleting tokens", () => {
     expect(made.status).toBe(201);
     const { token, item } = made.data as { token: string; item: ApiTokenItem };
     expect(token).toMatch(/^kili_[\w-]{43}$/);
-    expect(item).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "Koti näyttö", canReadDrinks: true, canLog: false, canEditFavorites: false, createdAt: w.clock.now, expiresAt: w.clock.now + 90 * DAY_MS, lastUsedAt: null });
+    expect(item).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "Koti näyttö", canReadDrinks: true, canLog: false, canEditFavorites: false, canAddProducts: false, createdAt: w.clock.now, expiresAt: w.clock.now + 90 * DAY_MS, lastUsedAt: null });
     const listed = await site("GET", "/api/account/tokens");
     expect(listed.data).toEqual({ tokens: [item] });
     const row = JSON.stringify(w.db.query("SELECT * FROM api_tokens").all());
@@ -118,26 +118,26 @@ describe("making and deleting tokens", () => {
     const seen: unknown[] = [];
     w.services.apiTokens.onCreate = (c) => seen.push(c);
     await w.browser(w.alice.id)("POST", "/api/account/tokens", { name: "<b>Koti", days: 30, canLog: false });
-    expect(seen).toEqual([{ accountId: w.alice.id, canReadDrinks: true, name: "<b>Koti", canLog: false, canEditFavorites: false }]);
+    expect(seen).toEqual([{ accountId: w.alice.id, canReadDrinks: true, name: "<b>Koti", canLog: false, canEditFavorites: false, canAddProducts: false }]);
     const sent: string[] = [];
     const api = { sendMessage: async (to: number, text: string) => void sent.push(`${to} ${text}`) } as never;
-    expect(await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "<b>Koti", canLog: false, canEditFavorites: false })).toBe(1);
+    expect(await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "<b>Koti", canLog: false, canEditFavorites: false, canAddProducts: false })).toBe(1);
     expect(sent[0]).toStartWith("1 🔑 Tunnukseesi luotiin API-avain: <b>&lt;b&gt;Koti</b>.");
     expect(sent[0]).not.toContain("kirjata juomia");
-    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "Nappi", canLog: true, canEditFavorites: false });
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "Nappi", canLog: true, canEditFavorites: false, canAddProducts: false });
     expect(sent[1]).toContain("kirjata juomia");
     expect(sent[1]).not.toContain("lisätä ja poistaa suosikkeja");
-    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "Suosikit", canLog: false, canEditFavorites: true });
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "Suosikit", canLog: false, canEditFavorites: true, canAddProducts: false });
     expect(sent[2]).toContain("kirjautumatta. Sillä voi myös lisätä ja poistaa suosikkeja. Jos teit");
-    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: false, name: "Näyttö", canLog: false, canEditFavorites: false });
-    expect(sent[3]).toContain("mutta ei juomiasi. Jos teit");
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: false, name: "Näyttö", canLog: false, canEditFavorites: false, canAddProducts: true });
+    expect(sent[3]).toContain("mutta ei juomiasi. Sillä voi myös lisätä uusia tuotteita kaikkien käyttöön. Jos teit");
   });
 
   test("the personal-data export lists them without the token", () => {
     const w = world();
     const token = w.token(w.alice.id);
     const logins = w.services.accounts.exportGdpr(w.alice.id)!["logins.json"] as { apiTokens: unknown[] };
-    expect(logins.apiTokens).toEqual([{ name: "Skripti", canReadDrinks: true, canLogDrinks: false, canEditFavorites: false, createdAt: new Date(w.clock.now).toISOString(), expiresAt: new Date(w.clock.now + 30 * DAY_MS).toISOString(), lastUsedAt: null }]);
+    expect(logins.apiTokens).toEqual([{ name: "Skripti", canReadDrinks: true, canLogDrinks: false, canEditFavorites: false, canAddProducts: false, createdAt: new Date(w.clock.now).toISOString(), expiresAt: new Date(w.clock.now + 30 * DAY_MS).toISOString(), lastUsedAt: null }]);
     expect(JSON.stringify(logins)).not.toContain(w.crypto.webTokenKey(token));
   });
 });
@@ -645,5 +645,96 @@ describe("logging mixes and barcodes", () => {
     expect(db.query("SELECT * FROM mixes").all()).toEqual(before);
     expect(db.query("SELECT can_read_drinks, can_log, can_edit_favorites FROM api_tokens").all()).toEqual([{ can_read_drinks: 1, can_log: 1, can_edit_favorites: 0 }]);
     db.close();
+  });
+});
+
+describe("adding products with a token", () => {
+  const PATH = "/api/v1/products";
+  const EAN = "6410405060457";
+  const BEER = { ean: EAN, kind: "beer", name: "Kotiolut", cl: 33, percent: 5 };
+  /** Made-up EAN-13 codes that pass the checksum. */
+  const ean = (n: number) => {
+    const digits = `20${String(n).padStart(10, "0")}`;
+    const sum = [...digits].reduce((s, d, i) => s + Number(d) * (i % 2 ? 3 : 1), 0);
+    return digits + ((10 - (sum % 10)) % 10);
+  };
+  function adding() {
+    const w = world();
+    const maker = (accountId: string, canAddProducts = true) => {
+      const made = w.services.apiTokens.create(accountId, "Skanneri", 30, { canLog: true, canAddProducts });
+      if (made === "limit") throw new Error("limit");
+      return made.token;
+    };
+    const token = maker(w.alice.id);
+    const add = async (more: object = {}, t = token) => {
+      const { status, data } = await w.send("POST", PATH, t, { ...BEER, ...more });
+      return { status, data, said: `${status} ${data.error}` };
+    };
+    return { ...w, maker, token, add };
+  }
+
+  test("one nobody knows is everyone's to log; only a token made for it may", async () => {
+    const w = adding();
+    expect((await w.add({}, w.maker(w.alice.id, false))).said).toBe("403 read_only");
+    expect((await w.log(w.token, { ean: EAN })).data.error).toBe("unknown_barcode");
+    expect(await w.add()).toMatchObject({ status: 201, data: { ...BEER, kcal100: null } });
+    expect(w.services.customProducts.get(EAN)).toMatchObject({ kind: "olut", name: "Kotiolut", sizeL: 0.33, abv: 5, addedBy: w.alice.id });
+    expect((await w.log(w.maker(w.bob.id), { ean: EAN })).data.description).toContain("Kotiolut (33 cl)");
+  });
+
+  test("the right is chosen in Settings, off for a page that doesn't say", async () => {
+    const w = adding();
+    const make = async (more: object) => (await w.browser(w.bob.id)("POST", "/api/account/tokens", { name: "x", days: 30, canLog: false, ...more })).data;
+    expect((await make({})).item.canAddProducts).toBe(false);
+    const { token, item } = await make({ canAddProducts: true, canReadDrinks: false });
+    expect(item).toMatchObject({ canAddProducts: true, canReadDrinks: false });
+    expect((await w.add({}, token)).status).toBe(201);
+  });
+
+  test("never changes one there is, one's own or as an admin", async () => {
+    const w = adding();
+    await w.add();
+    expect((await w.add()).status).toBe(200); // sent again
+    expect((await w.add({ percent: 9 })).said).toBe("409 product_exists");
+    expect((await w.add({}, w.maker(w.bob.id))).said).toBe("409 product_exists");
+    expect(w.services.customProducts.get(EAN)!.abv).toBe(5);
+    expect((await w.add({ ean: "4006381333931" })).said).toBe("409 product_exists"); // the catalogue's
+    Object.assign(w.worker, { status: 200, id: "700010" });
+    expect((await w.add({ ean: ean(1) })).said).toBe("409 product_exists"); // Alko's, by the Worker
+    w.worker.status = 500;
+    expect((await w.add({ ean: ean(2) })).said).toBe("503 barcode_unavailable");
+    expect(w.services.customProducts.get(ean(2))).toBeNull();
+  });
+
+  test("two at the same time: the later changes nothing", async () => {
+    const w = adding();
+    const both = await Promise.all([w.add(), w.add({ name: "Toinen", percent: 9 })]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(w.services.customProducts.get(EAN)!.name).toBe(both.find((r) => r.status === 201)!.data.name);
+  });
+
+  test("what is refused", async () => {
+    const w = adding();
+    for (const [more, said] of [
+      [{ ean: "123" }, "422 invalid_barcode"],
+      [{ kind: "olut" }, "400 bad_request"],
+      [{ cl: "33" }, "400 bad_request"],
+      [{ name: " " }, "422 invalid_product_name"],
+      [{ cl: 0.5 }, "422 invalid_size"],
+      [{ percent: 0.5 }, "422 invalid_abv"],
+      [{ kcal100: 1000 }, "422 invalid_kcal"],
+    ] as const) expect((await w.add(more)).said).toBe(said);
+    w.services.restrictions.set(w.alice.id, "products", null);
+    expect((await w.add()).said).toBe("403 products_restricted");
+  });
+
+  test("20 a day, and the account's own limit", async () => {
+    const w = adding();
+    for (let i = 0; i < 20; i += 1) expect((await w.add({ ean: ean(i) })).status).toBe(201);
+    expect((await w.add({ ean: ean(20) })).said).toBe("429 too_many_today");
+    w.clock.now += DAY_MS;
+    for (let i = 20; i < 30; i += 1) expect((await w.add({ ean: ean(i) })).status).toBe(201);
+    w.clock.now += MINUTE_MS;
+    expect((await w.add({ ean: ean(30) })).said).toBe("409 too_many_products");
   });
 });

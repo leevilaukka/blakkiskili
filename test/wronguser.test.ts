@@ -102,7 +102,7 @@ function world() {
     s.passkeys.add(id, { id: `cGFzc2tleS${mark}`, publicKey: new Uint8Array([1]), counter: 0 });
     s.push.upsert(id, { endpoint: `https://fcm.googleapis.com/fcm/send/${mark}`, p256dh: "p", auth: "a" });
     s.screens.create({ accountId: id }, id);
-    const { token, item } = made(s.apiTokens.create(id, `Näyttö ${mark}`, 90, { canLog: true, canEditFavorites: true }));
+    const { token, item } = made(s.apiTokens.create(id, `Näyttö ${mark}`, 90, { canLog: true, canEditFavorites: true, canAddProducts: true }));
     return {
       apiToken: token,
       apiTokenRef: item.ref,
@@ -429,6 +429,7 @@ const ROUTES: Record<string, Access> = {
   "GET /api/v1/estimate": { for: "token", holder: (w) => w.his.apiToken },
   "GET /api/v1/curve": { for: "token", holder: (w) => w.his.apiToken },
   "GET /api/v1/totals": { for: "token", holder: (w) => w.his.apiToken },
+  "POST /api/v1/products": { for: "token", holder: (w) => w.his.apiToken, send: { body: { ean: FREE_EAN, kind: "beer", name: "Uusi", cl: 33, percent: 5 } } },
   "GET /api/v1/mixes": { for: "token", holder: (w) => w.his.apiToken },
   "DELETE /api/v1/drinks/key/:key": { for: "token", holder: (w) => w.his.apiToken, send: { params: { key: "client-key-nobodys" } } },
   "GET /api/v1/drinks": { for: "token", holder: (w) => w.his.apiToken },

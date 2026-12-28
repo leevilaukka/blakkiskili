@@ -131,6 +131,8 @@ export interface ApiTokenItem {
   canLog: boolean;
   /** It may add and remove favourites. */
   canEditFavorites: boolean;
+  /** It may add products for barcodes nobody knows, which everyone sees. */
+  canAddProducts: boolean;
   createdAt: number;
   expiresAt: number;
   /** To within a few minutes; null: never used. */
@@ -146,6 +148,8 @@ export interface CreateApiTokenRequest {
   canEditFavorites?: boolean;
   /** Not sent by older pages either: yes, as every token could then. Without it, no `canEditFavorites`. */
   canReadDrinks?: boolean;
+  /** Nor this: no. */
+  canAddProducts?: boolean;
 }
 
 /** GET /api/auth/logins: the account's logins, for Settings. */

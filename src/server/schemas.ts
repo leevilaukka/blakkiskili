@@ -99,6 +99,7 @@ export const createApiTokenRequest = z.object({
   canLog: z.boolean(),
   canEditFavorites: z.boolean().optional(),
   canReadDrinks: z.boolean().optional(),
+  canAddProducts: z.boolean().optional(),
 }).refine((r) => r.canReadDrinks !== false || !r.canEditFavorites) satisfies z.ZodType<CreateApiTokenRequest>;
 
 const v1Amount = { cl: z.number(), percent: z.number(), name: z.string().optional() };
@@ -118,6 +119,9 @@ export const v1DrinkRequest = z.union([
   z.object({ ...v1NoAmount, ...v1DrinkExtras, favoriteId: absent, mixId: v1Id, ean: absent }),
   z.object({ ...v1NoAmount, ...v1DrinkExtras, favoriteId: absent, mixId: absent, ean: z.string().max(40), cl: z.number().optional() }),
 ]);
+
+/** A product for a barcode nobody knows, from someone's own script. The values' limits are the route's 422s. */
+export const v1ProductRequest = z.object({ ean: z.string().max(40), kind: z.enum(["beer", "wine", "sparkling", "spirits", "other"]), name: z.string(), cl: z.number(), percent: z.number(), kcal100: z.number().nullish() });
 
 /** A favourite from someone's own script: a drink of theirs, or an amount. */
 export const v1FavoriteRequest = z.union([pinFavoriteRequest.strict(), z.object(v1Amount).strict()]);

@@ -4,7 +4,7 @@
 
 import { normalizeEan } from "../../lib/ean.ts";
 import { customCatalogDrink, isCustomKind, type CatalogDrink } from "../../lib/servings.ts";
-import { ABV_MAX, ABV_MIN, alkoKnows, cleanProductName, SIZE_MAX_L, SIZE_MIN_L, type CustomProduct } from "../../services/customproducts.ts";
+import { ABV_MAX, ABV_MIN, alkoKnows, cleanProductName, SIZE_MAX_L, SIZE_MIN_L, type CustomProduct, type SaveResult } from "../../services/customproducts.ts";
 import type { Services } from "../../services/index.ts";
 import { limitNotice, productReportNotice } from "../../bot/admin.ts";
 import type { BarcodeResult, CustomProductRequest } from "../../../shared/api.ts";
@@ -56,6 +56,18 @@ export async function matchEan({ products, barcodes, customProducts }: Services,
   if (drink) return { status: "found", productId, drink, from: listed !== undefined ? "catalogue" : "alko" };
   const skipped = products.notDrinkable(productId);
   return skipped ? { status: "alcohol_free", name: skipped.name } : { status: "gone" };
+}
+
+/** The answer when a product couldn't be saved; the admins hear of a limit reached. */
+export function notSaved({ api: { services, opts }, user }: Ctx, reason: Extract<SaveResult, { ok: false }>["reason"]): Response {
+  if (reason === "restricted") return fail(403, "products_restricted");
+  if (reason === "not_allowed") return fail(403, "not_allowed");
+  if (reason === "too_many" || reason === "full") {
+    const notice = limitNotice(services, user.id, reason, opts.origin);
+    if (notice) void opts.notifyAdmins?.(notice);
+    return fail(409, reason === "full" ? "products_full" : "too_many_products");
+  }
+  return fail(422, "no_serving");
 }
 
 export function barcodeRoutes({ services, opts, limits }: Api): Routes {
@@ -128,16 +140,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
       if (known === "yes") return fail(409, "in_catalogue");
     }
     const r = customProducts.save({ ean, ...input }, c.user.id, c.admin);
-    if (!r.ok) {
-      if (r.reason === "restricted") return fail(403, "products_restricted");
-      if (r.reason === "not_allowed") return fail(403, "not_allowed");
-      if (r.reason === "too_many" || r.reason === "full") {
-        const notice = limitNotice(services, c.user.id, r.reason, opts.origin);
-        if (notice) void opts.notifyAdmins?.(notice);
-        return fail(409, r.reason === "full" ? "products_full" : "too_many_products");
-      }
-      return fail(422, "no_serving");
-    }
+    if (!r.ok) return notSaved(c, r.reason);
     if (r.created) console.log(`Custom barcode product added (web): ${r.product.ean} ${JSON.stringify(r.product.name)}`);
     return json(foundCustom(r.product, c), r.created ? 201 : 200);
   }

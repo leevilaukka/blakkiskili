@@ -31,6 +31,7 @@
   let canReadDrinks = $state(true);
   let canLog = $state(false);
   let canEditFavorites = $state(false);
+  let canAddProducts = $state(false);
   let made = $state(""); // the new token, while the sheet shows it
   let copied = $state(false);
   let sheetError = $state(""); // in the sheet: toasts are under it
@@ -48,7 +49,7 @@
     name = made = sheetError = "";
     days = 90;
     canReadDrinks = true;
-    copied = canLog = canEditFavorites = false;
+    copied = canLog = canEditFavorites = canAddProducts = false;
     open = true;
   }
 
@@ -57,7 +58,7 @@
     busy = true;
     sheetError = "";
     try {
-      const { token, item } = await api.createApiToken({ name, days, canReadDrinks, canLog, canEditFavorites: canReadDrinks && canEditFavorites });
+      const { token, item } = await api.createApiToken({ name, days, canReadDrinks, canLog, canEditFavorites: canReadDrinks && canEditFavorites, canAddProducts });
       made = token;
       show([...tokens, item]);
     } catch (err) {
@@ -114,7 +115,7 @@
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
         <strong class="min-w-0 break-words">{t.name}</strong>
         <span class="text-sm text-secondary">
-          {t.canReadDrinks ? "" : T.settings.token_only_estimate}{t.canLog ? T.settings.token_logs : ""}{t.canEditFavorites ? T.settings.token_edits_favorites : ""}{fill(T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
+          {t.canReadDrinks ? "" : T.settings.token_only_estimate}{t.canLog ? T.settings.token_logs : ""}{t.canEditFavorites ? T.settings.token_edits_favorites : ""}{t.canAddProducts ? T.settings.token_adds_products : ""}{fill(T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
         </span>
         <button class="btn btn-ghost btn-sm ml-auto" disabled={busy} onclick={() => remove(t)} aria-label={`${T.settings.remove}: ${t.name}`}><Icon name="trash" /> {T.settings.remove}</button>
       </div>
@@ -170,9 +171,10 @@
           </select>
         </label>
         <div class="grid gap-2.5">
-          <label class="flex cursor-pointer items-center gap-2.5"><input type="checkbox" bind:checked={canLog} /> {T.settings.token_can_log}</label>
+          <label class="flex cursor-pointer items-center gap-2.5"><input class="shrink-0" type="checkbox" bind:checked={canLog} /> {T.settings.token_can_log}</label>
           <!-- changing the favourites shows them -->
-          {#if canReadDrinks}<label class="flex cursor-pointer items-center gap-2.5"><input type="checkbox" bind:checked={canEditFavorites} /> {T.settings.token_can_edit_favorites}</label>{/if}
+          {#if canReadDrinks}<label class="flex cursor-pointer items-center gap-2.5"><input class="shrink-0" type="checkbox" bind:checked={canEditFavorites} /> {T.settings.token_can_edit_favorites}</label>{/if}
+          <label class="flex cursor-pointer items-center gap-2.5"><input class="shrink-0" type="checkbox" bind:checked={canAddProducts} /> {T.settings.token_can_add_products}</label>
         </div>
         {#if sheetError}<p class="m-0 text-danger" role="alert">{sheetError}</p>{/if}
         <div class="flex flex-wrap justify-end gap-2">
