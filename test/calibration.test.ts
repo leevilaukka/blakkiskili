@@ -758,7 +758,7 @@ describe("the personal model, in the service", () => {
     expect(profile(alice.id).model.at(-1)!.params).not.toBeNull();
   });
 
-  test("refitted after a drinks import too", () => {
+  test("refitted after a drinks import too", async () => {
     const { services, alice, read, profile, clock } = modelWorld();
     read(alice.id);
     services.calibration.setModel(alice.id, "calibrated");
@@ -767,7 +767,7 @@ describe("the personal model, in the service", () => {
     const csv = toCsv(["id", "userid", "alcohol", "description", "created"], [
       { id: 1, userid: legacyHash(1), alcohol: 5000, description: "Unohtunut", created: new Date(T0 + 30 * MINUTE_MS) },
     ]);
-    expect(services.importer.import(csv, 1, "alice")).toMatchObject({ ok: true, kind: "drinks", inserted: 1 });
+    expect(await services.importer.import(csv, 1, "alice")).toMatchObject({ ok: true, kind: "drinks", inserted: 1 });
     const model = profile(alice.id).model;
     expect(model).toHaveLength(2);
     expect(model[1]).toMatchObject({ from: clock.now });

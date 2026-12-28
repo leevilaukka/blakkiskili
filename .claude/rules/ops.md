@@ -32,7 +32,7 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
 
 ## Performance check
 
-- `scripts/bench.ts` measures the parts whose cost grows (histories, big groups, live streams, pictures, the outbox) with synthetic data; run it before and after a change to one of them, on the same machine. `countQueries` in `test/helpers.ts` keeps their queries and rows in check in the tests.
+- `scripts/bench.ts` measures the parts whose cost grows (histories, big groups, live streams, pictures, imports, the outbox) with synthetic data; run it before and after a change to one of them, on the same machine with nothing else running (beside the test suite the times were four times too long). `countQueries` in `test/helpers.ts` keeps their queries and rows in check in the tests.
 - `deploy/perfcheck.sh` (host) and `src/ops/perfcheck.ts` (inside the container, which has only `src/`) check the server's and the bot's speed; RUNBOOK §6 "Sluggish or not answering". Both change nothing: the live database is opened read-only, the disk test uses a scratch file it deletes, and nothing personal is read or printed. A new check that needs a token goes through `describeError` like the rest.
 
 ## Counts (`src/ops/traffic.ts`, RUNBOOK §6)

@@ -3,8 +3,9 @@
 // which proves the export belongs to the person sending it.
 
 import { isGender, isValidHeight, isValidWeight, type Accounts } from "./accounts.ts";
-import { CsvLimitError, parseCsv, parseCsvHeader, unescapeFormulaGuard, type CsvRow } from "../lib/csv.ts";
+import { CsvLimitError, parseCsvHeader, readCsv, unescapeFormulaGuard, type CsvRow } from "../lib/csv.ts";
 import { legacyHash } from "../lib/ids.ts";
+import { inSlices } from "../lib/slices.ts";
 import { SINGLE_DRINK_ALCOHOL_LIMIT_MG } from "../lib/units.ts";
 import type { Deps } from "./index.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
@@ -74,6 +75,15 @@ export function detectKind(columns: readonly string[]): CsvKind | null {
   return null;
 }
 
+/** A file read and checked, before anything is written. */
+type ReadFile =
+  | Extract<ImportResult, { ok: false }>
+  | { ok: true; kind: "user"; row: CsvRow }
+  | { ok: true; kind: "drinks"; drinks: DrinkValues[]; invalid: number }
+  | { ok: true; kind: "groups"; keys: string[] };
+
+type DrinkValues = [alcoholMg: number, description: string, createdAt: number, productId: string | null, kcal: number | null];
+
 /** Old exports have timestamps like 2024-05-01T18:30:00.000Z; be lenient with other ISO forms. */
 function parseTime(s: string | undefined): number {
   if (!s) return NaN;
@@ -81,6 +91,9 @@ function parseTime(s: string | undefined): number {
 }
 
 export class Importer {
+  /** The import under way, or the last one: the next waits for it. */
+  private latest: Promise<unknown> = Promise.resolve();
+
   constructor(
     private readonly deps: Deps,
     private readonly accounts: Accounts,
@@ -97,31 +110,50 @@ export class Importer {
     }
   }
 
-  /** Imports into the account of the sender's Telegram login (user.csv creates it if needed). */
-  import(text: string, telegramUserId: number, fallbackName: string): ImportResult {
+  /**
+   * Imports into the account of the sender's Telegram login (user.csv creates it if needed). A big
+   * file is read in slices, so the bots and the site answer meanwhile, and written in one
+   * transaction at the end: all of it is imported or nothing. One file at a time, as a read one can
+   * take tens of megabytes.
+   */
+  import(text: string, telegramUserId: number, fallbackName: string): Promise<ImportResult> {
+    const result = this.latest.then(() => this.importNow(text, telegramUserId, fallbackName));
+    this.latest = result.catch(() => {});
+    return result;
+  }
+
+  private async importNow(text: string, telegramUserId: number, fallbackName: string): Promise<ImportResult> {
+    const file = await inSlices(this.read(text, legacyHash(telegramUserId)));
+    if (!file.ok) return file;
+    const ref: IdentityRef = { platform: "telegram", platformUserId: telegramUserId };
+    if (file.kind === "user") return this.importUser(file.row, ref, fallbackName);
+    // Looked up only now: the account may have been deleted while the file was read.
+    const accountId = this.identities.accountOf(this.identities.key(ref));
+    if (!accountId) return { ok: false, reason: "no_account" };
+    return file.kind === "drinks" ? this.importDrinks(file.drinks, file.invalid, accountId) : this.importGroups(file.keys, accountId);
+  }
+
+  private *read(text: string, expected: string): Generator<void, ReadFile> {
     let parsed: { columns: string[]; rows: CsvRow[] };
     try {
-      parsed = parseCsv(text);
+      parsed = yield* readCsv(text);
     } catch (e) {
       return { ok: false, reason: e instanceof CsvLimitError ? "too_big" : "parse_error" };
     }
-    const kind = detectKind(parsed.columns);
+    const { columns, rows } = parsed;
+    const kind = detectKind(columns);
     // barcodes.csv from our /data: those products are shared and still in the bot.
-    if (!kind && parsed.columns.includes("ean") && parsed.columns.includes("abv")) return { ok: false, reason: "barcodes" };
-    if (!kind && parsed.columns.includes("ean") && parsed.columns.includes("message")) return { ok: false, reason: "reports" };
+    if (!kind && columns.includes("ean") && columns.includes("abv")) return { ok: false, reason: "barcodes" };
+    if (!kind && columns.includes("ean") && columns.includes("message")) return { ok: false, reason: "reports" };
     if (!kind) return { ok: false, reason: "unknown_format" };
-    if (parsed.rows.length === 0) return { ok: false, reason: "empty" };
+    if (rows.length === 0) return { ok: false, reason: "empty" };
 
-    const expected = legacyHash(telegramUserId);
-    if (!parsed.rows.every((r) => r.userid?.trim().toLowerCase() === expected)) {
-      return { ok: false, reason: "not_yours" };
+    for (const r of rows) {
+      if (r.userid?.trim().toLowerCase() !== expected) return { ok: false, reason: "not_yours" };
+      yield;
     }
-
-    const ref: IdentityRef = { platform: "telegram", platformUserId: telegramUserId };
-    if (kind === "user") return this.importUser(parsed.rows[0]!, ref, fallbackName);
-    const accountId = this.identities.accountOf(this.identities.key(ref));
-    if (!accountId) return { ok: false, reason: "no_account" };
-    return kind === "drinks" ? this.importDrinks(parsed.rows, accountId) : this.importGroups(parsed.rows, accountId);
+    if (kind === "user") return { ok: true, kind, row: rows[0]! };
+    return kind === "drinks" ? yield* this.readDrinks(rows) : yield* this.readGroups(rows);
   }
 
   /**
@@ -156,7 +188,7 @@ export class Importer {
     csvs.sort((a, b) => order[a.kind] - order[b.kind]);
     const files: { name: string; result: ImportResult }[] = [];
     for (const c of csvs) {
-      const result = this.import(c.text, telegramUserId, fallbackName);
+      const result = await this.import(c.text, telegramUserId, fallbackName);
       // The export always has groups.csv, often with no rows: nothing to say about it.
       if (!result.ok && result.reason === "empty") continue;
       files.push({ name: c.name, result });
@@ -183,46 +215,58 @@ export class Importer {
     return { ok: true, kind: "user", created: isNew };
   }
 
-  private importDrinks(rows: CsvRow[], userId: string): ImportResult {
+  private *readDrinks(rows: readonly CsvRow[]): Generator<void, ReadFile> {
+    const drinks: DrinkValues[] = [];
+    let invalid = 0;
+    const now = this.deps.now();
+    for (const r of rows) {
+      yield;
+      const mg = Number(r.alcohol);
+      const at = parseTime(r.created);
+      if (!Number.isInteger(mg) || mg < 0 || mg > SINGLE_DRINK_ALCOHOL_LIMIT_MG * 2 || !Number.isFinite(at) || at > now + 60_000) {
+        invalid += 1;
+        continue;
+      }
+      const description = unescapeFormulaGuard(r.description ?? "").slice(0, 200);
+      // Only exports from this bot have product_id; the original bot's don't.
+      const productId = /^\d{1,10}$/.test(r.product_id ?? "") ? r.product_id! : null;
+      const kcal = /^\d{1,5}$/.test(r.kcal ?? "") ? Number(r.kcal) : null; // likewise kcal
+      drinks.push([mg, description, at, productId, kcal]);
+    }
+    return { ok: true, kind: "drinks", drinks, invalid };
+  }
+
+  private importDrinks(drinks: readonly DrinkValues[], invalid: number, userId: string): ImportResult {
     const insert = this.deps.db.query(
       "INSERT OR IGNORE INTO drinks (user_id, alcohol_mg, description, created_at, product_id, kcal) VALUES (?, ?, ?, ?, ?, ?)",
     );
     let inserted = 0;
-    let duplicates = 0;
-    let invalid = 0;
-    const now = this.deps.now();
     this.deps.db.transaction(() => {
-      for (const r of rows) {
-        const mg = Number(r.alcohol);
-        const at = parseTime(r.created);
-        if (!Number.isInteger(mg) || mg < 0 || mg > SINGLE_DRINK_ALCOHOL_LIMIT_MG * 2 || !Number.isFinite(at) || at > now + 60_000) {
-          invalid += 1;
-          continue;
-        }
-        const description = unescapeFormulaGuard(r.description ?? "").slice(0, 200);
-        // Only exports from this bot have product_id; the original bot's don't.
-        const productId = /^\d{1,10}$/.test(r.product_id ?? "") ? r.product_id! : null;
-        const kcal = /^\d{1,5}$/.test(r.kcal ?? "") ? Number(r.kcal) : null; // likewise kcal
-        if (insert.run(userId, mg, description, at, productId, kcal).changes > 0) inserted += 1;
-        else duplicates += 1;
-      }
+      for (const d of drinks) if (insert.run(userId, ...d).changes > 0) inserted += 1;
     })();
     // Live views redraw, and a personal model is refitted on the imported drinks.
     if (inserted > 0) this.bus.emit({ accountId: userId });
-    return { ok: true, kind: "drinks", inserted, duplicates, invalid };
+    return { ok: true, kind: "drinks", inserted, duplicates: drinks.length - inserted, invalid };
   }
 
-  private importGroups(rows: CsvRow[], userId: string): ImportResult {
+  private *readGroups(rows: readonly CsvRow[]): Generator<void, ReadFile> {
+    const keys: string[] = [];
+    for (const r of rows) {
+      yield;
+      const gid = (r.groupid ?? "").trim().toLowerCase();
+      // Only the original bot's sha256 format can be matched to a chat later.
+      if (/^[0-9a-f]{64}$/.test(gid)) keys.push(this.deps.crypto.legacyGroupKey(gid));
+    }
+    return { ok: true, kind: "groups", keys };
+  }
+
+  private importGroups(keys: readonly string[], userId: string): ImportResult {
     const insert = this.deps.db.query(
       "INSERT OR IGNORE INTO legacy_group_memberships (user_id, legacy_group_id) VALUES (?, ?)",
     );
     let groups = 0;
     this.deps.db.transaction(() => {
-      for (const r of rows) {
-        const gid = (r.groupid ?? "").trim().toLowerCase();
-        // Only the original bot's sha256 format can be matched to a chat later.
-        if (/^[0-9a-f]{64}$/.test(gid) && insert.run(userId, this.deps.crypto.legacyGroupKey(gid)).changes > 0) groups += 1;
-      }
+      for (const key of keys) if (insert.run(userId, key).changes > 0) groups += 1;
     })();
     return { ok: true, kind: "groups", groups };
   }

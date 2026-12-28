@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/lib/csv.ts"
+  - "src/lib/slices.ts"
   - "src/services/importer.ts"
   - "web/src/routes/settings/+page.svelte"
   - "src/server/api/account.ts"
@@ -15,6 +16,7 @@ paths:
 # Import, export, account deletion
 
 - CSV parsing (`src/lib/csv.ts`) enforces `CSV_LIMITS` while reading (columns, rows × columns, cell length); `Importer.peek` reads only the header.
+- `Importer.import` reads and checks a file in slices of about 10 ms (`inSlices`), so the bots and the site answer meanwhile, and writes it in one transaction at the end: all or nothing. Never `yield` or `await` inside a transaction: the database connection is shared, so others' writes would be part of it and go with its rollback. What can change while a file is read (the account may be deleted) is looked up after it. One import at a time, as a big file takes tens of megabytes. `bun run scripts/bench.ts imports` measures it.
 - The installed app on a computer opens `.csv` files at `/settings` (the manifest's `file_handlers`, `pwa.md`) and imports them as the file picker would.
 - On the website, data export (zips), import (one raw CSV per request; `Bun.serve`'s body limit is 10 MiB for imports) and account deletion are in `api/account.ts`.
 - The personal-data export (`/tiedot` on both bots, Asetukset → Lataa kaikki tiedot) is view-only: `accounts.exportGdpr` gives one JSON document per file (`account.json` lists them all), and `exportGdprZip` packs them with `Bun.Archive` (`format: "zip"`). Anything new stored about an account goes into one of the files, or a new one. The CSV export (`/data` and Asetukset) is zipped the same way (`accounts.exportCsvZip`).

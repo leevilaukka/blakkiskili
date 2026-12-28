@@ -102,7 +102,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         if (text === null) return fail(413, "too_big");
         const id = telegramId(c.user.id);
         if (id === null) return fail(409, "no_telegram");
-        const result = services.importer.import(text, id, c.user.name);
+        const result = await services.importer.import(text, id, c.user.name);
         // Importing user.csv may change the name or body data; the open pages follow.
         return json({ ok: result.ok, message: importResultText(result) } satisfies ImportOutcome);
       })),

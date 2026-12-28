@@ -1167,7 +1167,7 @@ describe("barcodes", () => {
     const files = h.services.accounts.exportCsv(h.account(6201), 6201)!;
     const csv = files.find((f) => f.filename === "barcodes.csv")!.csv;
     expect(csv).toContain(`${UNKNOWN_EAN},kuohu,Kotikuohu,75,11,,`);
-    expect(h.services.importer.import(csv, 6201, "x")).toEqual({ ok: false, reason: "barcodes" });
+    expect(await h.services.importer.import(csv, 6201, "x")).toEqual({ ok: false, reason: "barcodes" });
     expect(h.services.accounts.exportCsv(h.account(6202), 6202)!.some((f) => f.filename === "barcodes.csv")).toBe(false);
 
     // When the adder's account goes, the product stays; an admin can still delete it.
@@ -1219,7 +1219,7 @@ describe("barcodes", () => {
     // /data lists it, and it goes with the account.
     const csv = h.services.accounts.exportCsv(h.account(6402), 6402)!.find((f) => f.filename === "product_reports.csv")!.csv;
     expect(csv).toContain(`${UNKNOWN_EAN},Ja koko on 50 cl,`);
-    expect(h.services.importer.import(csv, 6402, "x")).toEqual({ ok: false, reason: "reports" });
+    expect(await h.services.importer.import(csv, 6402, "x")).toEqual({ ok: false, reason: "reports" });
     h.services.accounts.delete(h.account(6402));
     expect(h.services.customProducts.reported()).toEqual([]);
   });

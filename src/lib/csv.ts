@@ -19,7 +19,7 @@ export function toCsv(columns: readonly string[], rows: readonly Record<string, 
 }
 
 /**
- * Limits on what parseCsv builds, checked while reading, so a small hostile file can't make it
+ * Limits on what readCsv builds, checked while reading, so a small hostile file can't make it
  * allocate far more than its size (a wide header turned every one-character row into an object
  * with thousands of keys). Exports have at most 8 columns and cells of a few hundred characters.
  */
@@ -37,8 +37,8 @@ export const CSV_LIMITS: CsvLimits = { maxColumns: 32, maxRows: 100_000, maxCell
 /** The file is over CsvLimits. */
 export class CsvLimitError extends Error {}
 
-/** Yields the records (arrays of cells) of CSV text one by one. Throws on unterminated quotes. */
-function* readRecords(text: string, limits: CsvLimits): Generator<string[]> {
+/** Yields the records (arrays of cells) of CSV text one by one, null for an empty line. Throws on unterminated quotes. */
+function* readRecords(text: string, limits: CsvLimits): Generator<string[] | null> {
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   let record: string[] = [];
   let cell = "";
@@ -49,7 +49,7 @@ function* readRecords(text: string, limits: CsvLimits): Generator<string[]> {
     record.push(cell);
     cell = "";
   };
-  // An empty line is one empty cell: skipped.
+  // An empty line is one empty cell.
   const finished = () => {
     const done = record;
     record = [];
@@ -80,8 +80,7 @@ function* readRecords(text: string, limits: CsvLimits): Generator<string[]> {
     } else if (ch === "\r" || ch === "\n") {
       if (ch === "\r" && text[i + 1] === "\n") i += 1;
       endCell();
-      const done = finished();
-      if (done) yield done;
+      yield finished();
     } else {
       cell += ch;
     }
@@ -90,8 +89,7 @@ function* readRecords(text: string, limits: CsvLimits): Generator<string[]> {
   if (inQuotes) throw new Error("CSV: unterminated quoted field");
   if (cell !== "" || record.length > 0) {
     endCell();
-    const done = finished();
-    if (done) yield done;
+    yield finished();
   }
 }
 
@@ -99,19 +97,21 @@ const toColumns = (header: string[]) => header.map((c) => c.trim().toLowerCase()
 
 /** Just the column names (lower-cased): reads only the first record. */
 export function parseCsvHeader(text: string, limits = CSV_LIMITS): string[] {
-  for (const header of readRecords(text, limits)) return toColumns(header);
+  for (const header of readRecords(text, limits)) if (header) return toColumns(header);
   return [];
 }
 
 /**
  * Parses CSV text into header + records. Throws on unterminated quotes, and CsvLimitError when
- * the file is over `limits`.
+ * the file is over `limits`. Yields after each line, so that a big file can be read `inSlices`.
  */
-export function parseCsv(text: string, limits = CSV_LIMITS): { columns: string[]; rows: CsvRow[] } {
+export function* readCsv(text: string, limits = CSV_LIMITS): Generator<void, { columns: string[]; rows: CsvRow[] }> {
   let columns: string[] | null = null;
   const rows: CsvRow[] = [];
   let cells = 0;
   for (const cellsOfRecord of readRecords(text, limits)) {
+    yield;
+    if (!cellsOfRecord) continue;
     if (!columns) {
       columns = toColumns(cellsOfRecord);
       continue;

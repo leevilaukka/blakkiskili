@@ -281,7 +281,7 @@ async function importCommand(ctx: DiscordCtx, p: Profile, input: CommandInput): 
     return text(S.error);
   }
   if (isZip(bytes)) return text(zipImportText(await services.importer.importZip(bytes, telegramId, p.name)));
-  return text(importResultText(services.importer.import(new TextDecoder().decode(bytes), telegramId, p.name)));
+  return text(importResultText(await services.importer.import(new TextDecoder().decode(bytes), telegramId, p.name)));
 }
 
 /** The /yhdista texts say "Telegram-tili"; here it is this Discord account. */

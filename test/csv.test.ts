@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { CsvLimitError, parseCsv, parseCsvHeader, toCsv, unescapeFormulaGuard } from "../src/lib/csv.ts";
+import { CsvLimitError, parseCsvHeader, readCsv, toCsv, unescapeFormulaGuard } from "../src/lib/csv.ts";
+
+/** readCsv in one go. */
+function parseCsv(...args: Parameters<typeof readCsv>) {
+  const reading = readCsv(...args);
+  for (;;) {
+    const step = reading.next();
+    if (step.done) return step.value;
+  }
+}
 
 // Exactly what the original bot's utils.toCsv produced (BOM, CRLF, quoting, formula guard).
 const OLD_DRINKS_CSV =
@@ -11,6 +20,14 @@ const OLD_DRINKS_CSV =
   "5,abc,1000,,2024-05-01T20:30:00.000Z\r\n";
 
 describe("csv", () => {
+  test("empty lines are passed over, before the header too, and a pause can come at each", () => {
+    expect(parseCsvHeader("\n\r\na,b\n1,2")).toEqual(["a", "b"]);
+    const text = "\n\na,b\n\n1,2\r\n\r\n\n3,4";
+    expect(parseCsv(text)).toEqual({ columns: ["a", "b"], rows: [{ a: "1", b: "2" }, { a: "3", b: "4" }] });
+    expect([...readCsv(text)]).toHaveLength(8);
+    expect(parseCsv("\n\n")).toEqual({ columns: [], rows: [] });
+  });
+
   test("parses the original export format", () => {
     const { columns, rows } = parseCsv(OLD_DRINKS_CSV);
     expect(columns).toEqual(["id", "userid", "alcohol", "description", "created"]);

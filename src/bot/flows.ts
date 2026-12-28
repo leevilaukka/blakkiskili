@@ -299,7 +299,7 @@ export async function handleImportDocument(ctx: BotContext) {
     return;
   }
 
-  const result = services.importer.import(text, ctx.from.id, name);
+  const result = await services.importer.import(text, ctx.from.id, name);
   await sendHtml(ctx, importResultText(result));
   if (result.ok && result.kind === "user") await importWaiting(ctx, userId);
 }
@@ -312,7 +312,7 @@ async function importWaiting(ctx: BotContext, userId: string) {
   if (waiting?.kind !== "import" || !waiting.waitingDrinkFiles?.length) return;
   services.pending.set(userId, { kind: "import", step: "files" });
   for (const fileId of waiting.waitingDrinkFiles) {
-    const r = services.importer.import(decodeText(await downloadBytes(ctx, fileId)), ctx.from!.id, displayName(ctx.from!));
+    const r = await services.importer.import(decodeText(await downloadBytes(ctx, fileId)), ctx.from!.id, displayName(ctx.from!));
     await sendHtml(ctx, importResultText(r));
   }
 }

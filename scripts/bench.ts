@@ -1,19 +1,24 @@
 // Measures the parts whose cost grows with an account's history or with how many are watching:
 //
-//   bun run scripts/bench.ts [calibrate|mornings|logbook|boards|dashboard|pictures|outbox|live] …     (all by default)
+//   bun run scripts/bench.ts [calibrate|mornings|logbook|boards|dashboard|pictures|imports|outbox|live] …     (all by default)
 //
 // Synthetic data in memory, never a real database, and the same on every run (`--seed 1`). Queries
 // are counted, times are medians on this machine (production has one slower CPU and the database on
 // disk, so read them as proportions). `--out results.json` also writes the tables to a file, to
 // compare two versions of the code; run nothing else meanwhile.
-// `logbook`: `--drinks 100,1000,10000,100000`. `boards`: `--sizes 50,100,250,500,1000` members.
+// `logbook` and `imports`: `--drinks 100,1000,10000,100000`. `boards`: `--sizes 50,100,250,500,1000` members.
 // `live` runs the site in a process of its own, with real connections: `--groups 10 --members 50
 // --viewers 40 --screens 1 --seconds 20 --per-minute 60` (each per group, the drinks in all);
 // `--packed`: everything on every push, as pages opened before ?chart=changes asked for it.
 
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openDatabase } from "../src/db/index.ts";
 import { sealBody } from "../src/db/body.ts";
 import { sealReading } from "../src/db/reading.ts";
+import { createCrypto, legacyHash } from "../src/lib/ids.ts";
+import { createServices } from "../src/services/index.ts";
 import { nightOf, type HangoverRating } from "../src/lib/hangover.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { buildPermilleChart, Curves, type ChartSeries } from "../src/lib/chart.ts";
@@ -283,6 +288,46 @@ async function pictures() {
   show("pictures", "Pictures: the SVG (on the main thread) and the PNGs (off it, one at a time; some are refused when too many wait)", rows);
 }
 
+/** Importing drinks.csv, into a database on disk; the delay is how long the others' work waited. */
+async function imports() {
+  const now = Date.parse("2026-12-20T10:00:00Z");
+  const dir = mkdtempSync(join(tmpdir(), "kili-bench-"));
+  const rows = [];
+  for (const n of list("drinks", [100, 1000, 10_000, 100_000])) {
+    const crypto = createCrypto("bench-secret-bench-secret-bench-secret");
+    const db = openDatabase(join(dir, `${n}.sqlite`), crypto);
+    const services = createServices({ db, crypto, now: () => now });
+    services.accounts.register(tg(1), { name: "Testaaja", weight: 80, height: 180, gender: "mies" });
+    const lines = (from: number) => Array.from({ length: n }, (_, i) => `${legacyHash(1)},12000,Olut ${i % 30},${new Date(from - i * 30 * MINUTE_MS).toISOString()}`);
+    const file = (from: number) => `userid,alcohol,description,created\r\n${lines(from).join("\r\n")}\r\n`;
+    const runs: { ms: number; worst: number }[] = [];
+    for (let run = 0; run < 3; run += 1) {
+      const csv = file(now - run * n * 30 * MINUTE_MS);
+      Bun.gc(true);
+      let worst = 0;
+      let last = performance.now();
+      const look = () => {
+        worst = Math.max(worst, performance.now() - last);
+        last = performance.now();
+      };
+      const watch = setInterval(look, 1);
+      await Bun.sleep(5);
+      const start = performance.now();
+      await services.importer.import(csv, 1, "Testaaja");
+      const ms = performance.now() - start;
+      await Bun.sleep(5);
+      look();
+      clearInterval(watch);
+      runs.push({ ms, worst });
+    }
+    const median = (of: "ms" | "worst") => Math.round(runs.map((r) => r[of]).sort((a, b) => a - b)[1]!);
+    rows.push({ drinks: n, "ms in all": median("ms"), "worst delay ms": median("worst") });
+    db.close();
+  }
+  rmSync(dir, { recursive: true });
+  show("imports", "Importing a drinks.csv: how long it takes and how long others wait at most", rows);
+}
+
 /**
  * How long a phone's waiting drinks take to go when the connection is back: the real courier and the
  * server's real limit of 120 requests a minute, on a clock of their own, with `--rtt 80` ms an answer.
@@ -482,6 +527,7 @@ else if (chosen("live") && !process.env.BUN_CONFIG_MAX_HTTP_REQUESTS) {
   if (chosen("boards")) boards();
   if (chosen("dashboard")) dashboard();
   if (chosen("pictures")) await pictures();
+  if (chosen("imports")) await imports();
   if (chosen("outbox")) await outbox();
   if (chosen("live")) await live();
   if (args.includes("--out")) writeFileSync(args[args.indexOf("--out") + 1]!, JSON.stringify(results, null, 2));
