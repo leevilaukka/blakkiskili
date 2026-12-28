@@ -837,6 +837,25 @@ export const MIGRATIONS: Migration[] = [
   /* 61: a personal API token may change the favourites, if its maker said so */ `
   ALTER TABLE api_tokens ADD COLUMN can_edit_favorites INTEGER NOT NULL DEFAULT 0 CHECK (can_edit_favorites IN (0, 1));
   `,
+
+  /* 62: a removed favourite's id is never given to another */ `
+  -- Scripts keep these ids (/api/v1): without AUTOINCREMENT, the newest one's id went to the next
+  -- favourite added, and a button would have logged a drink it wasn't made for.
+  CREATE TABLE favorites_new (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    alcohol_mg  INTEGER NOT NULL,
+    product_id  TEXT,
+    kcal        INTEGER,
+    created_at  INTEGER NOT NULL,
+    UNIQUE (user_id, description, alcohol_mg)
+  ) STRICT;
+  INSERT INTO favorites_new (id, user_id, description, alcohol_mg, product_id, kcal, created_at)
+    SELECT id, user_id, description, alcohol_mg, product_id, kcal, created_at FROM favorites;
+  DROP TABLE favorites;
+  ALTER TABLE favorites_new RENAME TO favorites;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

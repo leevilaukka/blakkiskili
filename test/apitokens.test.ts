@@ -1,11 +1,14 @@
 // Personal API tokens: making and deleting them (Settings), and what they read (/api/v1).
 
+import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
 import type { ApiTokenItem } from "../shared/api.ts";
 import { tellApiToken } from "../src/bot/loginnotice.ts";
+import { migrate } from "../src/db/index.ts";
+import { createCrypto } from "../src/lib/ids.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { MAX_API_TOKENS } from "../src/services/apitokens.ts";
-import { serveTestApp, setup, tg } from "./helpers.ts";
+import { serveTestApp, setup, TEST_SECRET, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
 const closing: (() => void)[] = [];
@@ -388,6 +391,34 @@ describe("favourites with a token", () => {
     for (let i = 0; i < 8; i += 1) expect((await w.send("POST", PATH, token, { ...BEER, name: `Olut ${i}` })).status).toBe(201);
     expect(await refused(BEER)).toBe("409 favorites_full");
     expect((await w.send("POST", PATH, token, { ...BEER, name: "Olut 1" })).status).toBe(200);
+  });
+
+  test("a removed one's id is never another's: a script may still have it", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true, true);
+    const add = async (name: string) => (await w.send("POST", PATH, token, { ...BEER, name })).data.id as number;
+    const old = await add("Olut");
+    await w.send("DELETE", `${PATH}/${old}`, token);
+    expect(await add("Viini")).toBeGreaterThan(old);
+    expect(await w.log(token, { favoriteId: old })).toMatchObject({ status: 404, data: { error: "not_found" } });
+  });
+
+  test("migration 62 keeps the favourites there were, and their ids", () => {
+    const db = new Database(":memory:");
+    const crypto = createCrypto(TEST_SECRET);
+    migrate(db, { to: 61, crypto });
+    db.run("INSERT INTO users (id, name_enc, body_enc, created_at, last_active_at) VALUES ('u', '', '', 1, 1)");
+    for (const [id, name] of [[3, "Olut"], [7, "Viini"]] as const) {
+      db.query("INSERT INTO favorites (id, user_id, description, alcohol_mg, product_id, kcal, created_at) VALUES (?, 'u', ?, 12000, '123', 140, 5)").run(id, name);
+    }
+    const rows = () => db.query("SELECT * FROM favorites ORDER BY id").all();
+    const before = rows();
+    migrate(db, { crypto });
+    expect(rows()).toEqual(before);
+    db.run("DELETE FROM favorites WHERE id = 7");
+    db.run("INSERT INTO favorites (user_id, description, alcohol_mg, created_at) VALUES ('u', 'Siideri', 1, 6)");
+    expect(db.query("SELECT max(id) AS id FROM favorites").get()).toEqual({ id: 8 });
+    db.close();
   });
 
   test("changing them isn't use of the account", async () => {
