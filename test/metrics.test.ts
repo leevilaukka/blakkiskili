@@ -1,6 +1,7 @@
 // The numbers for Prometheus: src/ops/metrics.ts and the totals behind it.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { loadConfig } from "../src/config.ts";
 import { HISTOGRAM_STEPS, Load } from "../src/ops/load.ts";
 import { LoadHistory } from "../src/ops/loadhistory.ts";
@@ -162,6 +163,24 @@ describe("numbers for Prometheus", () => {
     } finally {
       await server.stop();
     }
+  });
+
+  test("Grafana's dashboard and alert and the runbook's queries ask only for what is served", () => {
+    const load = new Load();
+    const jobs = new JobLog();
+    Object.assign(jobs.add({ name: "x", everyMs: 1, firstDelayMs: 1, run: () => {} }), { lastAt: START, lastMs: 1 });
+    // With a database file, as it has the disk's numbers.
+    const machine = new Machine(new URL(import.meta.url).pathname, (path) => FILES[path] ?? (path.endsWith("memory.current") ? "1000\n" : null));
+    const w = world({ load, jobs, machine, streams: () => ({ open: 1, stalledTotal: 0 }), snapshotAt: () => START });
+    w.traffic.answered("GET /api/me", 200, 1);
+    const served = new Set([...w.metrics.text().matchAll(/^([a-z_0-9]+)[{ ]/gm)].map((m) => m[1]!));
+    const file = (path: string) => readFileSync(new URL(`../deploy/${path}`, import.meta.url), "utf8");
+    const runbook = file("RUNBOOK.md");
+    for (const text of [file("grafana/dashboard.json"), file("grafana/alert.yml"), runbook.slice(runbook.indexOf("## 14."))]) {
+      const asked = new Set([...text.matchAll(/\b((?:kili|process)_[a-z_0-9]+)(?=\{|\[| |`|\))/g)].map((m) => m[1]!));
+      expect([...asked].filter((name) => !served.has(name) && name !== "kili_work_duration_seconds")).toEqual([]);
+    }
+    for (const [, work] of file("grafana/dashboard.json").matchAll(/work=\\"(\w+)\\"/g)) expect(load.totals().work.map((x) => x.what as string)).toContain(work!);
   });
 
   test("off unless METRICS_PORT is set, and never on the website's port", () => {

@@ -1,0 +1,35 @@
+# Grafana's alert for when Prometheus gets no answer from the bot (RUNBOOK §14). It goes where the
+# default notification policy sends.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: blakkiskili
+    folder: Bläkkiskili
+    interval: 1m
+    rules:
+      - uid: blakkiskili-down
+        title: Bläkkiskili is down
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # Only once it has been up in the last week: quiet before the first deploy, and in the end if it is taken down for good.
+              expr: (up{job="blakkiskili"} == bool 0) * on (job, instance) max_over_time(up{job="blakkiskili"}[7d])
+              instant: true
+        # A deploy's restart takes less.
+        for: 2m
+        # No answer from Prometheus tells nothing of the bot, but then nobody is watching it.
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: The bot hasn't answered Prometheus for over 2 minutes. The bot, its server or the Tailscale link between them is down.
+          description: "Check https://blakkiskili.party/healthz first: if it says ok, only the link is down."
+        labels:
+          service: blakkiskili
+        dashboardUid: blakkiskili
+        panelId: 1
+        isPaused: false

@@ -449,9 +449,14 @@ scrape_configs:
 
 Read it from one Prometheus only: the event loop's delay is that since the last reading.
 
+**In Grafana**, whose Prometheus data source has the uid `prometheus`:
+
+- `deploy/grafana/dashboard.json`: the dashboard. Copy it to the folder Grafana reads dashboards from; it appears by itself. Change it here and copy it again: what is saved in Grafana is lost at the next change of the file.
+- `deploy/grafana/alert.yml`: the alert that the bot has been down for two minutes. Copy it to `provisioning/alerting/` and restart Grafana. It sends to the default notification policy's contact point, which has to work: *Alerting → Contact points → Test*. It is quiet until the bot has answered once, and again a week after it last did.
+
 | To see | Query |
 | --- | --- |
-| The bot is down (alert after 2 minutes) | `up{job="blakkiskili"} == 0` |
+| The bot is down | `up{job="blakkiskili"} == 0` |
 | Response time, p95 | `histogram_quantile(0.95, sum by (le) (rate(kili_work_duration_seconds_bucket{work="request"}[5m])))` |
 | Requests a second by status | `sum by (code) (rate(kili_http_requests_total[5m]))` |
 | Bot's processor, % | `100 * rate(process_cpu_seconds_total{job="blakkiskili"}[1m])` |
