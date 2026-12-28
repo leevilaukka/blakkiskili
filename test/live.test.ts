@@ -61,6 +61,47 @@ describe("Hub", () => {
     });
     return { bus, h };
   }
+  test("a change that reaches many channels lets other work go in between, and each gets the newest data", async () => {
+    let version = 0;
+    const got = new Map<string, number[]>();
+    const { bus, h } = hub({
+      channelsFor: (_, watched) => [...watched],
+      render: (channel) => {
+        for (const end = performance.now() + 3; performance.now() < end; );
+        return { channel, version };
+      },
+    });
+    for (let i = 0; i < 30; i += 1) {
+      const channel = `g:${i}`;
+      got.set(channel, []);
+      h.subscribe(channel, channel, (t) => void got.get(channel)!.push(parse(t).data.version));
+    }
+    await Bun.sleep(30);
+    let turns = 0;
+    let longest = 0;
+    let last = performance.now();
+    const other = setInterval(() => {
+      turns += 1;
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 1);
+    version = 1;
+    bus.emit({ accountId: "x" });
+    await Bun.sleep(45); // in the middle of the round
+    version = 2;
+    bus.emit({ accountId: "x" });
+    await Bun.sleep(400);
+    clearInterval(other);
+    h.close();
+    expect(turns).toBeGreaterThan(5);
+    expect(longest).toBeLessThan(80); // all 30 in one go would be 90 or more
+    for (const versions of got.values()) {
+      expect(versions[0]).toBe(0);
+      expect(versions.at(-1)).toBe(2);
+      expect(versions.length).toBeLessThanOrEqual(3);
+    }
+  });
+
   const parse = (text: string) => ({ event: /event: (\w+)/.exec(text)?.[1], data: JSON.parse(/data: (.*)/.exec(text)![1]!) });
 
   test("sends the current data first, then again when the channel changes", async () => {

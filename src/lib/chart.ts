@@ -11,7 +11,7 @@ import type { DrinkSample } from "./alcomath.ts";
 import { estimateFor, type PersonBody } from "./bac.ts";
 import { hhmm, longDate, num, shortDate } from "./format.ts";
 import type { ChartData, ChartLine } from "../../shared/api.ts";
-import { chartTimes } from "../../shared/chartwire.ts";
+import { chartTimes, STEP_MS } from "../../shared/chartwire.ts";
 import { FIXED_COLORS, seriesColor } from "../../shared/colors.ts";
 
 export type { ChartData, ChartLine };
@@ -111,30 +111,40 @@ interface Point {
 
 const valueAt = (s: ChartSeries, t: number) => estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles;
 
-function sample(s: ChartSeries, from: number, to: number, now: number, curves?: Curves): Point[] {
-  const times = chartTimes({ from, to, now });
-  if (!curves) return times.map((t) => ({ t, v: valueAt(s, t) }));
-  const curve = curves.of(s, from, to);
-  return times.map((t) => ({ t, v: curve.get(t) ?? valueAt(s, t) }));
+const sample = (s: ChartSeries, from: number, to: number, now: number): Point[] => chartTimes({ from, to, now }).map((t) => ({ t, v: valueAt(s, t) }));
+
+const rounded = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Someone's curve at a chart's quarter hours, as ChartLine has it: everything on their line but "now". */
+interface Curve {
+  points: readonly [number, number][];
+  /** The highest of them, not rounded. */
+  peak: number;
+}
+
+function curveOf(s: ChartSeries, from: number, to: number): Curve {
+  const sampled = sample(s, from, to, from);
+  return { points: sampled.map((p): [number, number] => [p.t, rounded(p.v)]), peak: Math.max(...sampled.map((p) => p.v)) };
 }
 
 /**
  * People's curves at the chart's quarter hours, kept between charts: a watched group's is drawn again
  * and again, and until someone drinks only "now" has moved. Known by all that a curve is worked out
- * from (the body with its model, the drinks, the window), so a kept one is never out of date.
+ * from (the body with its model, the drinks, the window), so a kept one is never out of date. The
+ * charts share its points, so nobody may change them.
  */
 export class Curves {
-  private fresh = new Map<string, Map<number, number>>();
-  private old = new Map<string, Map<number, number>>();
+  private fresh = new Map<string, Curve>();
+  private old = new Map<string, Curve>();
 
   /** Keeps at least the `keep` used last, and at most twice as many. */
   constructor(private readonly keep = 3000) {}
 
-  of(s: ChartSeries, from: number, to: number): Map<number, number> {
+  of(s: ChartSeries, from: number, to: number): Curve {
     const key = `${from} ${to} ${JSON.stringify(s.body)} ${s.drinks.map((d) => `${d.alcoholMg}@${d.createdAt}`).join()}`;
     let curve = this.fresh.get(key);
     if (curve) return curve;
-    curve = this.old.get(key) ?? new Map(chartTimes({ from, to, now: from }).map((t) => [t, valueAt(s, t)]));
+    curve = this.old.get(key) ?? curveOf(s, from, to);
     if (this.fresh.size >= this.keep) {
       this.old = this.fresh;
       this.fresh = new Map();
@@ -200,15 +210,12 @@ export function buildChartData(series: readonly ChartSeries[], now: number, hist
   if (history) now = to;
   const drawn = series
     .map((s) => {
-      const points = sample(s, from, to, now, curves);
-      return {
-        key: s.colorKey ?? s.id,
-        id: s.id,
-        name: s.name,
-        current: points.find((p) => p.t === now)!.v,
-        peak: Math.max(...points.map((p) => p.v)),
-        points: points.map((p): [number, number] => [p.t, Math.round(p.v * 1000) / 1000]),
-      };
+      const curve = curves?.of(s, from, to) ?? curveOf(s, from, to);
+      const current = valueAt(s, now);
+      const points = [...curve.points];
+      const place = (now - from) / STEP_MS;
+      if (!Number.isInteger(place)) points.splice(Math.ceil(place), 0, [now, rounded(current)]);
+      return { key: s.colorKey ?? s.id, id: s.id, name: s.name, current, peak: Math.max(curve.peak, current), points };
     })
     .filter((l) => l.peak > EPS)
     .sort((a, b) => b.peak - a.peak);

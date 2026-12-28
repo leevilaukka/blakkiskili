@@ -92,13 +92,15 @@ const GAP_MS_PER_CHAR = 1000 / 100_000;
 /** A viewer this far behind no longer has its place kept: what it has would take memory, so it gets everything when it catches up. */
 const KEEP_SENT_MS = 30_000;
 
-/** How long a tick's pushes go on before other work gets a turn. */
+/** How long pushes to many channels go on before other work gets a turn. */
 const SLICE_MS = 10;
 
 export class Hub {
   private readonly channels = new Map<string, Channel>();
   private readonly perOwner = new Map<string, number>();
   private total = 0;
+  /** Channels to push to as soon as those before them have been (deliverDue). */
+  private readonly due = new Set<string>();
   private delivering = false;
   private ticker?: ReturnType<typeof setInterval>;
   private keeper?: ReturnType<typeof setInterval>;
@@ -204,6 +206,7 @@ export class Hub {
     this.keeper = undefined;
     for (const ch of this.channels.values()) if (ch.timer) clearTimeout(ch.timer);
     this.channels.clear();
+    this.due.clear();
     this.perOwner.clear();
     this.total = 0;
   }
@@ -299,7 +302,9 @@ export class Hub {
     const wait = Math.max(0, ch.lastPush + Math.min(this.tickMs, Math.max(this.minGapMs, ch.size * GAP_MS_PER_CHAR)) - Date.now());
     ch.timer = setTimeout(() => {
       ch.timer = undefined;
-      this.deliver(channel);
+      this.due.add(channel);
+      // After the other timers that are up by now: one round for them all, or each would be a slice of its own.
+      setImmediate(() => void this.deliverDue());
     }, wait);
   }
 
@@ -334,15 +339,17 @@ export class Hub {
   }
 
   /**
-   * Pushes to every channel, in slices: a thousand pages in one go would hold up the bot and every
-   * request for a second or two, and keep all their data in memory at once.
+   * Pushes to the channels waiting in `due`, in slices: a thousand pages in one go would hold up the
+   * bot and every request for a second or two at a tick, and for a tenth of one when everyone in a
+   * big group is watching it and one of them drinks. All their data would be in memory at once too.
    */
-  private async deliverAll() {
-    if (this.delivering) return; // the last tick's round is still going
+  private async deliverDue() {
+    if (this.delivering) return; // the round going on takes these as well
     this.delivering = true;
     try {
       let since = performance.now();
-      for (const channel of [...this.channels.keys()]) {
+      for (const channel of this.due) {
+        this.due.delete(channel); // first, so a change from here on has it pushed again
         this.deliver(channel); // nothing if everyone left meanwhile
         if (performance.now() - since < SLICE_MS) continue;
         await new Promise((resolve) => setImmediate(resolve));
@@ -361,6 +368,7 @@ export class Hub {
       for (const ch of this.channels.values()) for (const v of ch.viewers) if (v.session) sessions.add(v.session);
       for (const s of sessions) if (!alive(s)) this.endSession(s);
     }
-    void this.deliverAll();
+    for (const channel of this.channels.keys()) this.due.add(channel);
+    void this.deliverDue();
   }
 }

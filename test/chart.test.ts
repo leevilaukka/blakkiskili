@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { assignColors, buildChartData, buildPermilleChart, Curves, type ChartSeries } from "../src/lib/chart.ts";
+import { chartTimes } from "../shared/chartwire.ts";
 import { FIXED_COLORS, seriesColor } from "../shared/colors.ts";
+import { estimateFor } from "../src/lib/bac.ts";
 import { svgToPng } from "../src/lib/render.ts";
 import { HOUR_MS } from "../src/lib/units.ts";
 
@@ -169,7 +171,61 @@ describe("sha256Hex (colour slots, also run in the browser)", () => {
   });
 });
 
+/** The chart's lines as each point worked out by itself gives them: what buildChartData answered before its curves were shared. */
+function linesPointByPoint(series: readonly ChartSeries[], now: number, from: number, to: number) {
+  return series
+    .map((s) => {
+      const points = chartTimes({ from, to, now }).map((t) => ({ t, v: estimateFor(s.body, s.drinks.filter((d) => d.createdAt < t), t).permilles }));
+      return {
+        id: s.id,
+        current: points.find((p) => p.t === now)!.v,
+        peak: Math.max(...points.map((p) => p.v)),
+        points: points.map((p): [number, number] => [p.t, Math.round(p.v * 1000) / 1000]),
+      };
+    })
+    .filter((l) => l.peak > 0.005)
+    .sort((a, b) => b.peak - a.peak);
+}
+
 describe("kept curves", () => {
+  test("a chart's numbers are each point's own estimate, at any moment, with a model and over a past night", () => {
+    let seed = 5;
+    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const base = Date.UTC(2026, 11, 26, 18);
+    const curves = new Curves();
+    const strip = (lines: ReturnType<typeof buildChartData>["lines"]) => lines.map(({ id, current, peak, points }) => ({ id, current, peak, points }));
+    for (const minutes of [0, 0.001, 7, 15, 29.99, 45, 59.999, 60]) {
+      const now = Math.round(base + minutes * 60_000);
+      const people = Array.from({ length: 12 }, (_, i): ChartSeries => ({
+        id: `p${i}`,
+        name: `p${i}`,
+        body: { weight: 50 + i * 5, height: 155 + i * 3, gender: i % 2 ? "mies" : "nainen", ...(i % 3 === 0 && { model: [{ from: now - 3 * HOUR_MS, params: { doseFactor: 1.2, eliminationRate: 0.13 } }] }) },
+        // the last one just now, and one dated a moment ahead of the clock
+        drinks: [...Array.from({ length: i }, () => now - Math.floor(rnd() * 40 * HOUR_MS)), now, now + 3].sort((a, b) => a - b).map((createdAt) => ({ createdAt, alcoholMg: 8000 + Math.round(rnd() * 9000) })),
+      }));
+      const hour = now - (now % HOUR_MS);
+      const [from, to] = [hour - 24 * HOUR_MS, now % HOUR_MS === 0 ? now + 12 * HOUR_MS : hour + 13 * HOUR_MS];
+      for (const kept of [undefined, curves, curves]) {
+        const data = buildChartData(people, now, undefined, kept);
+        expect({ from: data.from, to: data.to }).toEqual({ from, to });
+        expect(strip(data.lines)).toEqual(linesPointByPoint(people, now, from, to));
+      }
+      const night = buildChartData(people, now, { from: now - 20 * HOUR_MS, to: now });
+      expect(strip(night.lines)).toEqual(linesPointByPoint(people, night.now, night.from, night.to));
+    }
+  });
+
+  test("aren't changed by the charts made of them", () => {
+    const curves = new Curves();
+    const at = Date.UTC(2026, 11, 26, 18, 7);
+    const one: ChartSeries = { id: "a", name: "a", body: { weight: 70, height: 170, gender: "nainen" }, drinks: [{ alcoholMg: 14_000, createdAt: at - HOUR_MS }] };
+    const first = buildChartData([one], at, undefined, curves);
+    const was = structuredClone(first);
+    buildChartData([one], at + 60_000, undefined, curves);
+    expect(first).toEqual(was);
+    expect(first.lines[0]!.points).toHaveLength(37 * 4 + 2);
+  });
+
   test("give the same chart as working it all out, whatever changes between two of them", () => {
     const curves = new Curves(3); // few, so that some are thrown away
     const at = Date.UTC(2026, 11, 26, 18, 7, 31);

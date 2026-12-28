@@ -466,46 +466,44 @@ export class Groups {
 
   /** Every member of the group with the drinks they logged within `windowMs`. */
   members(groupId: string, windowMs = EBAC_WINDOW_MS): Member[] {
-    const now = this.deps.now();
-    const rows = this.deps.db
+    const { db, crypto } = this.deps;
+    const rows = db
       .query(
-        `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.body_enc,
-                m.joined_at, m.on_screen, d.alcohol_mg, d.created_at
+        `SELECT u.id, ${GROUP_NAMES}, u.chart_name, u.body_enc, m.joined_at, m.on_screen
          FROM group_members m
          JOIN users u ON u.id = m.user_id
          ${GROUP_LOGINS}
-         LEFT JOIN drinks d ON d.user_id = u.id AND d.created_at > ?
          WHERE m.group_id = ?
-         ORDER BY u.id, d.created_at, d.id`,
+         ORDER BY u.id`,
       )
-      .all(now - windowMs, groupId) as (GroupNameRow & {
-      id: string;
-      chart_name: ChartName;
-      body_enc: string;
-      joined_at: number;
-      on_screen: ScreenPresence;
-      alcohol_mg: number | null;
-      created_at: number | null;
-    })[];
-
-    const byUser = new Map<string, Member>();
-    for (const r of rows) {
-      let entry = byUser.get(r.id);
-      if (!entry) {
-        entry = {
+      .all(groupId) as (GroupNameRow & { id: string; chart_name: ChartName; body_enc: string; joined_at: number; on_screen: ScreenPresence })[];
+    const byUser = new Map(
+      rows.map((r): [string, Member] => [
+        r.id,
+        {
           userId: r.id,
-          name: groupMemberName(this.deps.crypto, r),
-          fullName: groupMemberFullName(this.deps.crypto, r),
+          name: groupMemberName(crypto, r),
+          fullName: groupMemberFullName(crypto, r),
           chartName: r.chart_name,
-          body: openBody(this.deps.crypto, "users.body_enc", r.id, r.body_enc),
+          body: openBody(crypto, "users.body_enc", r.id, r.body_enc),
           drinks: [],
           joinedAt: r.joined_at,
           screen: r.on_screen,
-        };
-        byUser.set(r.id, entry);
-      }
-      if (r.alcohol_mg !== null && r.created_at !== null) entry.drinks.push({ alcoholMg: r.alcohol_mg, createdAt: r.created_at });
-    }
+        },
+      ]),
+    );
+    // Asked apart: joined to the members, every drink brought its member's encrypted fields along, and
+    // reading those again and again was half the time a big group took. CROSS JOIN: SQLite then goes
+    // member by member, never through everyone's latest drinks.
+    const drinks = db
+      .query(
+        `SELECT d.user_id, d.alcohol_mg, d.created_at
+         FROM group_members m CROSS JOIN drinks d
+         WHERE m.group_id = ? AND d.user_id = m.user_id AND d.created_at > ?
+         ORDER BY d.user_id, d.created_at, d.id`,
+      )
+      .values(groupId, this.deps.now() - windowMs) as [string, number, number][];
+    for (const [userId, alcoholMg, createdAt] of drinks) byUser.get(userId)?.drinks.push({ alcoholMg, createdAt });
     // Own models, for those who have one (each moment of the history uses what was in force then).
     for (const [userId, history] of modelHistories(this.deps, [...byUser.keys()])) {
       byUser.get(userId)!.body.model = history.map(({ from, params }) => ({ from, params }));

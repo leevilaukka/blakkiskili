@@ -225,3 +225,39 @@ describe("the mornings", () => {
     }
   });
 });
+
+describe("a group", () => {
+  test("is read with as many queries whatever its size, each member once, and their drinks as a query for each gives them", () => {
+    for (const members of [1, 12, 60]) {
+      const w = setup(NOW);
+      const rnd = random(members);
+      const ids = Array.from({ length: members }, (_, i) => w.services.accounts.register(tg(i + 1), { name: `Juoja ${i}`, weight: 60 + i, height: 170, gender: "mies" }).profile.id);
+      for (const [i, id] of ids.entries()) {
+        w.services.groups.join(id, -1, "Ryhmä");
+        // some without drinks, some at the same moment, some older than the window and one exactly at its edge
+        if (i % 4) for (let d = 0; d < 9; d += 1) w.services.drinks.add(id, 9000 + d, `Juoma ${d}`, { at: d < 2 ? NOW - HOUR_MS : NOW - Math.round(rnd() * 5 * DAY_MS) });
+        if (i % 4 === 1) w.services.drinks.add(id, 9000, "Reuna", { at: NOW - 3 * DAY_MS });
+      }
+      const outsider = w.services.accounts.register(tg(999), { name: "muu", weight: 80, height: 180, gender: "mies" }).profile;
+      w.services.drinks.add(outsider.id, 12_000, "Olut");
+      const groupId = w.services.groups.groupIdsOf(ids[0]!)[0]!;
+      const { during, rowsDuring } = countQueries(w.db);
+      const read = () => w.services.groups.members(groupId);
+      const all = read();
+      expect(all.map((m) => m.userId)).toEqual(ids.toSorted());
+      for (const m of all) {
+        expect(m.drinks).toEqual(w.services.drinks.since(m.userId, NOW - 3 * DAY_MS).map(({ alcoholMg, createdAt }) => ({ alcoholMg, createdAt })));
+        expect(m).toMatchObject({ name: `Juoja ${ids.indexOf(m.userId)}`, body: { weight: 60 + ids.indexOf(m.userId) } });
+      }
+      expect(during(read)).toBe(3); // the members, their drinks, their models
+      expect(rowsDuring(read).read).toBe(members + all.reduce((sum, m) => sum + m.drinks.length, 0));
+    }
+  });
+
+  test("goes from its members to their drinks by the index, not through everyone's latest", () => {
+    const plan = setup()
+      .db.query("EXPLAIN QUERY PLAN SELECT d.alcohol_mg FROM group_members m CROSS JOIN drinks d WHERE m.group_id = 'g' AND d.user_id = m.user_id AND d.created_at > 1")
+      .all() as { detail: string }[];
+    expect(plan.map((p) => p.detail).join("\n")).toMatch(/SEARCH m USING .*\(group_id=\?\)\nSEARCH d USING .*\(user_id=\? AND created_at>\?\)/);
+  });
+});
