@@ -43,9 +43,11 @@
   const appTotal = (event: string, key: "last7" | "last30" | "total", source?: string) =>
     view?.app.rows.filter((r) => r.event === event && (!source || r.source === source)).reduce((sum, r) => sum + r[key], 0) ?? 0;
 
+  const percent = (share: number) => share.toLocaleString(intlLocale(), { style: "percent", maximumFractionDigits: 1 });
+
   /** "4 % käynneistä", or nothing when there were no visits to compare with. */
   const conversion = (made: number, visits: number) =>
-    visits ? fill(T.admin.sources.conversion, { pct: (made / visits).toLocaleString(intlLocale(), { style: "percent", maximumFractionDigits: 1 }) }) : "";
+    visits ? fill(T.admin.sources.conversion, { pct: percent(made / visits) }) : "";
 
   /** A count with its word: `word` is one of the texts' plurals, `(n) => "tuote" | "tuotetta"`. */
   const plural = (x: number, word: (n: number) => string) => `${n.format(x)} ${word(x)}`;
@@ -481,7 +483,15 @@
             {#if view.bot.identityPlatforms.length}
               <ul>
                 {#each view.bot.identityPlatforms as p (p.platform)}
-                  <li class={productRow}><span>{PLATFORMS[p.platform] ?? p.platform}</span><strong class="tabular-nums">{n.format(p.count)}</strong></li>
+                  <li class={[productRow, "items-center"]}>
+                    <span class="grid min-w-0 gap-0.5">
+                      <span>{PLATFORMS[p.platform] ?? p.platform}</span>
+                      <span class="text-[0.9rem] text-secondary tabular-nums">{fill(T.admin.logins.details, { only: n.format(p.only), web: n.format(p.web30) })}</span>
+                    </span>
+                    <span class="flex-none text-right tabular-nums"
+                      ><strong>{n.format(p.count)}</strong>{#if view.bot.users}{" "}<span class="text-[0.9rem] text-secondary">· {percent(p.count / view.bot.users)}</span>{/if}</span
+                    >
+                  </li>
                 {/each}
               </ul>
             {:else}

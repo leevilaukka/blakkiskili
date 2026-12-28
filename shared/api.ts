@@ -1314,7 +1314,17 @@ export interface AdminAppUsage {
   daily: { day: string; shown: number; installed: number }[];
 }
 
-/** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
+/**
+ * One sign-in method: the accounts that have it, those that have no other, and those with a website
+ * session signed in with it and used in the last 30 days (sessions signed out of are gone, so at least that many).
+ */
+export interface AdminLoginMethod {
+  platform: string;
+  count: number;
+  only: number;
+  web30: number;
+}
+
 /** Accounts per bot language; `none`: not chosen. */
 export interface AdminLocaleCounts {
   fi: number;
@@ -1323,6 +1333,7 @@ export interface AdminLocaleCounts {
   none: number;
 }
 
+/** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
 export interface AdminView {
   now: number;
   bot: {
@@ -1349,7 +1360,8 @@ export interface AdminView {
     calibrationReadings: number;
     calibrationAccounts: number;
     alcoholGrams: number;
-    identityPlatforms: { platform: string; count: number }[];
+    /** The most common first. An account with several methods is in each one's `count`. */
+    identityPlatforms: AdminLoginMethod[];
     dailyActivity: { day: string; drinks: number; newUsers: number }[];
     hourlyActivity: { hour: string; drinks: number; newUsers: number }[];
     commandUsage: { name: string; count: number }[];

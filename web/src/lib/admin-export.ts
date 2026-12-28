@@ -74,7 +74,7 @@ export function adminExportSheets(view: AdminView, locale: Locale = "fi"): Admin
   const hourly = view.bot.hourlyActivity.map((point) => [point.hour, point.drinks, point.newUsers]);
   const daily = view.bot.dailyActivity.map((day) => [day.day, day.drinks, day.newUsers]);
   const commands = view.bot.commandUsage.map((command) => [`/${command.name}`, command.count]);
-  const platforms = view.bot.identityPlatforms.map((platform) => [platform.platform, platform.count]);
+  const platforms = view.bot.identityPlatforms.map((p) => [p.platform, p.count, view.bot.users ? Math.round((p.count / view.bot.users) * 1000) / 10 : 0, p.only, p.web30]);
   const metrics = adminMetrics(view, locale).map((metric) => [metric.label, metric.average, metric.median, metric.sampleSize, metric.unit]);
 
   return [
@@ -82,7 +82,7 @@ export function adminExportSheets(view: AdminView, locale: Locale = "fi"): Admin
     { name: sheets.hourly, columns: [c.hour_utc, c.drinks, c.new_users], rows: hourly },
     { name: sheets.daily, columns: [c.day_utc, c.drinks, c.new_users], rows: daily },
     { name: sheets.commands, columns: [c.command, c.uses], rows: commands },
-    { name: sheets.logins, columns: [c.service, c.identities], rows: platforms },
+    { name: sheets.logins, columns: [c.service, c.identities, c.share, c.only_login, c.web30], rows: platforms },
     { name: sheets.distributions, columns: [c.metric, c.mean, c.median, c.sample, c.unit], rows: metrics },
   ];
 }
@@ -105,7 +105,12 @@ export function adminCsv(view: AdminView, locale: Locale = "fi"): string {
     add(names.daily, c.new_users, day.newUsers, u.accounts, day.day);
   }
   for (const [command, count] of sheets[3]!.rows) add(names.commands, c.uses, Number(count), u.times, "", String(command));
-  for (const [platform, count] of sheets[4]!.rows) add(names.logins, c.identities, Number(count), u.accounts, "", String(platform));
+  for (const [platform, count, share, only, web30] of sheets[4]!.rows) {
+    add(names.logins, c.identities, Number(count), u.accounts, "", String(platform));
+    add(names.logins, c.share, Number(share), "%", "", String(platform));
+    add(names.logins, c.only_login, Number(only), u.accounts, "", String(platform));
+    add(names.logins, c.web30, Number(web30), u.accounts, "", String(platform));
+  }
   for (const metric of adminMetrics(view, locale)) {
     add(names.distributions, `${metric.label} · ${c.mean.toLowerCase()}`, metric.average, metric.unit);
     add(names.distributions, `${metric.label} · ${c.median.toLowerCase()}`, metric.median, metric.unit);

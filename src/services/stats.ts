@@ -3,7 +3,7 @@ import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminAppUsage, AdminLocaleCounts, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
+import type { AdminAppUsage, AdminLocaleCounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -62,6 +62,18 @@ export class Stats {
     const rows = this.deps.db.query("SELECT locale, count(*) AS n FROM users GROUP BY locale").all() as { locale: string | null; n: number }[];
     for (const r of rows) out[r.locale === "fi" || r.locale === "en" || r.locale === "sv" ? r.locale : "none"] += r.n;
     return out;
+  }
+
+  /** Accounts per sign-in method, the most common first (an account has at most one login per platform). */
+  private loginMethods(): AdminLoginMethod[] {
+    return this.deps.db
+      .query(
+        `SELECT i.platform, count(*) AS count,
+                SUM(NOT EXISTS (SELECT 1 FROM identities o WHERE o.account_id = i.account_id AND o.id <> i.id)) AS only,
+                SUM(EXISTS (SELECT 1 FROM web_sessions w WHERE w.account_id = i.account_id AND w.identity_id = i.id AND w.last_seen_at > ?)) AS web30
+         FROM identities i GROUP BY i.platform ORDER BY count DESC, i.platform`,
+      )
+      .all(this.deps.now() - 30 * DAY_MS) as AdminLoginMethod[];
   }
 
   /** Increment the anonymous lifetime total for one recognized bot command. */
@@ -433,9 +445,7 @@ export class Stats {
       calibrationReadings: one("SELECT count(*) AS n FROM calibration_observations"),
       calibrationAccounts: one("SELECT count(DISTINCT user_id) AS n FROM calibration_observations"),
       alcoholGrams: (this.deps.db.query("SELECT coalesce(sum(alcohol_mg), 0) AS n FROM drinks").get() as { n: number }).n / 1000,
-      identityPlatforms: this.deps.db
-        .query("SELECT platform, count(*) AS count FROM identities GROUP BY platform ORDER BY platform")
-        .all() as { platform: string; count: number }[],
+      identityPlatforms: this.loginMethods(),
       // The ten largest drink counts, without names: admins don't see who drinks how much.
       top: (
         this.deps.db

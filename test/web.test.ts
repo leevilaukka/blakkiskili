@@ -676,7 +676,7 @@ describe("API: admin", () => {
       favorites: 0,
       calibrationReadings: 2,
       calibrationAccounts: 1,
-      identityPlatforms: [{ platform: "telegram", count: 2 }],
+      identityPlatforms: [{ platform: "telegram", count: 2, only: 2, web30: 1 }],
       distributions: {
         drinksPerActiveUser30: { average: 1, median: 1, sampleSize: 1 },
         membersPerGroup: { average: 0, median: 0, sampleSize: 0 },
@@ -721,6 +721,28 @@ describe("API: admin", () => {
     expect((await call("DELETE", "/api/admin/products/4006381333931", { cookie })).status).toBe(200);
     expect(services.customProducts.get("4006381333931")).toBeNull();
     expect((await call("DELETE", "/api/admin/products/4006381333931", { cookie })).status).toBe(404);
+  });
+
+  test("breaks the accounts down by sign-in method", async () => {
+    const { call, alice, bob, services, telegramCookie, cookieOf, clock } = world({ adminIds: [1] });
+    const google = { platform: "google", platformUserId: "g-bob" } as const;
+    expect(services.identities.link(bob.id, google)).toBe("ok");
+    const github = { platform: "github", platformUserId: "h-bob" } as const;
+    expect(services.identities.link(bob.id, github)).toBe("ok");
+    // Bob used Google long ago and GitHub now, in two browsers: one account all the same.
+    cookieOf(bob.id, services.identities.key(google));
+    clock.now += 31 * 24 * 3600_000;
+    cookieOf(bob.id, services.identities.key(github));
+    cookieOf(bob.id, services.identities.key(github));
+
+    const view = (await (await call("GET", "/api/admin", { cookie: telegramCookie(alice.id, 1) })).json()) as any;
+    expect(view.bot.identityPlatforms).toEqual([
+      { platform: "telegram", count: 2, only: 1, web30: 1 },
+      { platform: "github", count: 1, only: 0, web30: 1 },
+      { platform: "google", count: 1, only: 0, web30: 0 },
+    ]);
+    expect(adminExportSheets(view)[4]!.rows[1]).toEqual(["github", 1, 50, 0, 1]);
+    expect(adminCsv(view)).toContain("Ainoa kirjautumistapa");
   });
 
   test("shows the most logged drinks by name only, once enough accounts have logged them", async () => {

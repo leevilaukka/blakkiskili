@@ -166,7 +166,8 @@ const fi = {
   },
   logins: {
     title: "Linkitetyt kirjautumistilit",
-    text: "Luku kertoo tileistä kirjautumistavan mukaan, ei kirjautumiskerroista.",
+    text: "Kuinka monella tilillä kirjautumistapa on ja osuus kaikista tileistä. Tili, jolla on useita tapoja, lasketaan jokaiseen, joten osuuksien summa voi ylittää 100 %. Verkkosivulla: tilit, joiden 30 vrk:n aikana käytetty istunto on avattu tällä tavalla. Uloskirjatut istunnot puuttuvat, ja botin /web-linkki lasketaan sen botin tapaan, josta se pyydettiin.",
+    details: "ainoa tapa: {only} · verkkosivulla 30 vrk: {web}",
     none: "Kirjautumistilejä ei ole vielä.",
   },
   top: {
@@ -404,6 +405,9 @@ const fi = {
       uses: "Käyttökerrat",
       service: "Palvelu",
       identities: "Tunnistetilit",
+      share: "Osuus tileistä (%)",
+      only_login: "Ainoa kirjautumistapa",
+      web30: "Verkkosivulla 30 vrk",
       mean: "Keskiarvo",
       median: "Mediaani",
       sample: "Otoskoko",
@@ -643,7 +647,8 @@ const en: typeof fi = {
   },
   logins: {
     title: "Linked sign-in accounts",
-    text: "The number is of accounts by sign-in method, not of sign-ins.",
+    text: "How many accounts have the method, and their share of all accounts. An account with several methods counts in each, so the shares can add up to more than 100%. On the site: accounts with a session signed in this way and used in the last 30 days. Sessions signed out of are missing, and the bot's /web link counts as the method of the bot it was asked from.",
+    details: "only method: {only} · on the site 30 d: {web}",
     none: "No sign-in accounts yet.",
   },
   top: {
@@ -880,6 +885,9 @@ const en: typeof fi = {
       uses: "Uses",
       service: "Service",
       identities: "Linked accounts",
+      share: "Share of accounts (%)",
+      only_login: "Only sign-in method",
+      web30: "On the site 30 d",
       mean: "Mean",
       median: "Median",
       sample: "Sample size",
