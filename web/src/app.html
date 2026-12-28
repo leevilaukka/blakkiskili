@@ -57,6 +57,9 @@
           var lang = [localStorage.getItem("kili-lang"), asked, sessionStorage.getItem("kili-lang-tab")].filter(function (l) { return known.test(l); })[0] || "fi";
           document.documentElement.setAttribute("data-intro", lang);
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = "#52000a"; });
+          // The home page would only send them on, once its code had come too. An address with
+          // something in it (?lang=, #...) goes the long way: the layout reads it first.
+          if (path === "/" && !location.search && !location.hash) history.replaceState(null, "", "/login");
         } catch (e) {}
       })();
     </script>
@@ -154,6 +157,18 @@
   <!-- a page's code is fetched once a link to it is on screen (the service worker usually has it),
        so a tap draws the next page at once; the pages load their data themselves, so nothing else -->
   <body data-sveltekit-preload-code="viewport">
+    <!-- / as the server sends it lists the code of both pages it can become (src/server/static.ts,
+         withPagePreloads): the one chosen above is fetched while the rest loads -->
+    <script>
+      try {
+        JSON.parse(document.getElementById("kili-preloads").textContent)[document.documentElement.hasAttribute("data-intro") ? "login" : "home"].forEach(function (file) {
+          var link = document.createElement("link");
+          link.rel = "modulepreload";
+          link.href = file;
+          document.head.appendChild(link);
+        });
+      } catch (e) {}
+    </script>
     <div id="app">
       <!-- the top of the sign-in page (routes/login), hidden unless the script above chose it: the
            layout takes it away as the page itself is drawn. Lazy: not fetched while hidden. -->

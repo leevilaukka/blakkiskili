@@ -92,7 +92,7 @@
   </span>
 {/snippet}
 
-<svelte:head><title>{T.hangovers.title} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.layout.nav.hangovers} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">

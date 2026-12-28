@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { textsByPage } from "./texts-by-page.ts";
 
 /**
  * _app/preloads.json: which files the code of the pages a new visitor lands on is in. The HTML names only the
@@ -51,6 +52,7 @@ export default defineConfig({
       // sign, #lib/app/serviceworker.ts).
       version: { pollInterval: 5 * 60_000 },
     }),
+    textsByPage(),
   ],
   // The server's code the site shares: shared/ (the API's types, colours) as #shared, and the
   // browser-safe src/lib as #core. Named in tsconfig.json too, for TypeScript and bun test.

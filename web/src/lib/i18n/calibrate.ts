@@ -2,7 +2,6 @@
 import { messages } from "./messages.ts";
 
 const fi = {
-  title: "Kalibrointi",
   intro: "Tallenna alkometrin lukemia ja katso, miten ne vastaavat Bläkkiskilin arviota samalla hetkellä. Kokeellinen ominaisuus.",
   units: { permille: "Promillea (‰)", percent: "Prosenttia (%, g/100 ml)", mg_l: "mg/l uloshengitysilmaa" },
   examples: { permille: "esim. 0,45", percent: "esim. 0,045", mg_l: "esim. 0,21" },
@@ -175,7 +174,6 @@ const fi = {
 };
 
 const en: typeof fi = {
-  title: "Calibrate",
   intro: "Save breathalyser readings and see how they compare with Bläkkiskili's estimate at the same moment. An experimental feature.",
   units: { permille: "Per mille (‰)", percent: "Percent (%, g/100 ml)", mg_l: "mg/l breath alcohol" },
   examples: { permille: "e.g. 0.45", percent: "e.g. 0.045", mg_l: "e.g. 0.21" },
@@ -347,7 +345,6 @@ const en: typeof fi = {
 };
 
 const sv: typeof fi = {
-  title: "Kalibrering",
   intro: "Spara alkometerns värden och se hur de stämmer med Bläkkiskilis uppskattning i samma ögonblick. En experimentell funktion.",
   units: { permille: "Promille (‰)", percent: "Procent (%, g/100 ml)", mg_l: "mg/l utandningsluft" },
   examples: { permille: "t.ex. 0,45", percent: "t.ex. 0,045", mg_l: "t.ex. 0,21" },

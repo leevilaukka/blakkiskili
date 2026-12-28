@@ -16,7 +16,7 @@
   import NavMenu from "#lib/components/layout/NavMenu.svelte";
   import GroupsTab from "#lib/components/layout/GroupsTab.svelte";
   import { noteCast } from "#lib/screen/cast.ts";
-  import { spotifyClientId } from "#lib/screen/spotify.svelte.ts";
+  import { spotifyClientId } from "#lib/screen/spotify-access.ts";
   import { forgetRecentGroups, noteGroup } from "#lib/groups/recentgroups.ts";
   import DrinkNote from "#lib/components/layout/DrinkNote.svelte";
   import JuoTab from "#lib/components/layout/JuoTab.svelte";
@@ -126,8 +126,8 @@
   // Minä, the last button and tab (NavMenu.svelte): the account's own pages.
   const hasMenu = $derived(session.ready ? !session.local : lastFrame !== "local");
   const mePages: { href: string; label: string; icon: IconName }[] = $derived([
-    { href: "/hangovers", label: T.hangovers.title, icon: "sunrise" },
-    { href: "/calibrate", label: T.calibrate.title, icon: "wind" },
+    { href: "/hangovers", label: T.layout.nav.hangovers, icon: "sunrise" },
+    { href: "/calibrate", label: T.layout.nav.calibrate, icon: "wind" },
     // Only for admins (ADMIN_IDS); the API answers 404 to everyone else anyway.
     ...(session.me?.admin ? [{ href: "/admin", label: T.layout.nav.admin, icon: "shield" as IconName }] : []),
     { href: "/settings", label: T.layout.nav.settings, icon: "settings" },

@@ -9,6 +9,7 @@ paths:
   - "test/web-i18n.test.ts"
   - "web/src/lib/i18n.svelte.ts"
   - "web/src/lib/i18n/**"
+  - "web/texts-by-page.ts"
 ---
 
 # Languages: Finnish, English and Swedish
@@ -44,6 +45,7 @@ Adding a language touches: `Locale` (`shared/api.ts`), `LOCALES`/`isLocale`/`pla
 
 - `T.area.key` from `#lib/i18n.svelte.ts`, reactive: read it in markup or `$derived`, never into a constant at the top of a script (it would not follow a switch). `fill(text, { name })` fills `{name}`; `around(text, "name")` splits a text at one placeholder so markup or a value goes between (use it instead of putting a user's value into `{@html}`). `intlLocale()` is the locale for `Intl` and `toLocale*String` (`fi-FI`, `en-GB`, `sv-FI`); `#lib/format.ts` and `#lib/ui/fidate.ts` already follow it.
 - The texts are per area in `web/src/lib/i18n/<area>.ts`, `export default messages(fi, en, sv)`, listed in `i18n/index.ts`: Finnish defines the shape, English and Swedish must match (the type checker). The admin area reuses the English texts for Swedish (`messages(fi, en, en)`): only the maintainers see it. Plurals are functions `(n: number) => string`. Keys ending `_html` hold our own markup only and go to `{@html}`.
+- **A page loads only the areas it reads.** In a build (`web/texts-by-page.ts`, a Vite plugin) each module that has `T.area` imports that area's file, in all three languages, instead of all of them hanging off `i18n/index.ts`; `vite dev` and the tests use `index.ts` as it is. So `T` may only be used as `T.area…`: `T[area]`, `const { home } = T` or passing `T` on stops the build. One text read in the layout or on the home page brings its whole area to every first visit: put such a text in `layout` or `home` (page titles the menu shows are in `T.layout.nav`), not in the area of the page it is about.
 - `test/web-i18n.test.ts` checks English and Swedish have the same keys, placeholders, list lengths and function arities as Finnish, that markup is only in `_html` keys with the same tags, and that English has no ä/ö outside its allow list (Swedish has its own).
 - Which language: signed in, the account's `Me.locale` (the layout applies it; Settings → Kieli · Language saves it with `PATCH /api/me`); signed out, this browser's choice (`kili-lang` in localStorage, the sign-in page's switch) otherwise Finnish. A sign-up sends the language on screen (`SignupRequest.locale`). `<html lang>` follows it. Local accounts have no `locale` and keep this browser's.
 - The Cast receiver's is chosen on the sender page, by default the sender's (`cast.md`).

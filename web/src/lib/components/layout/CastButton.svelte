@@ -27,17 +27,17 @@
 <svelte:window onstorage={look} onpageshow={look} />
 
 {#if live}
-  <button class={cls} onclick={() => (open = true)} aria-haspopup="dialog" aria-expanded={open} aria-label={T.screen.cast_send.live} title={T.screen.cast_send.live}>
+  <button class={cls} onclick={() => (open = true)} aria-haspopup="dialog" aria-expanded={open} aria-label={T.layout.cast_live} title={T.layout.cast_live}>
     <Icon name="cast-on" />
   </button>
 {/if}
 
 <Sheet {open} ondismiss={() => (open = false)} labelledby="cast-title">
   <div class="px-5 pt-3 pb-5 text-left select-text min-[40rem]:pt-5">
-    <h2 id="cast-title" class="mt-0 mb-3">{T.screen.cast_send.live}</h2>
+    <h2 id="cast-title" class="mt-0 mb-3">{T.layout.cast_live}</h2>
     {#if open}
       <!-- 4px wider on each side, for the focus rings the frame leaves room for -->
-      <iframe class="-mx-1 block h-64 w-[calc(100%+0.5rem)] border-0" src={CAST_CONTROLS} title={T.screen.cast_send.live} {@attach dismissable}></iframe>
+      <iframe class="-mx-1 block h-64 w-[calc(100%+0.5rem)] border-0" src={CAST_CONTROLS} title={T.layout.cast_live} {@attach dismissable}></iframe>
     {/if}
     <button class="btn btn-ghost mt-3 w-full justify-center" onclick={() => (open = false)}>{T.layout.close}</button>
   </div>

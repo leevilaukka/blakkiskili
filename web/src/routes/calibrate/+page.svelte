@@ -236,12 +236,12 @@
   );
 </script>
 
-<svelte:head><title>{T.calibrate.title} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{T.layout.nav.calibrate} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   <div class="mx-auto max-w-[46rem]">
     <div class="page-top"><span class="page-red" aria-hidden="true"></span>
-      <h1 use:largeTitle={T.calibrate.title}>{T.calibrate.title}</h1>
+      <h1 use:largeTitle={T.layout.nav.calibrate}>{T.layout.nav.calibrate}</h1>
       <p class="mt-1.5 mb-0 text-lg text-white/80">
         {T.calibrate.intro}
       </p>

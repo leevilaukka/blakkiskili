@@ -3,7 +3,6 @@ import { messages } from "./messages.ts";
 /** The morning after: the home page's question (#lib/components/pages/MorningCard.svelte) and routes/hangovers. */
 export default messages(
   {
-    title: "Aamut",
     heading: "Aamut",
     intro: "Merkitse halutessasi, millainen olo oli juomisen jälkeisenä aamuna. Kun merkintöjä kertyy, näet, millaisten iltojen jälkeen aamu on yleensä ollut huono. Merkinnät näkyvät vain sinulle.",
     ratings: ["Raikas", "Ihan ok", "Nihkeä", "Krapula", "Kamala"],
@@ -33,7 +32,6 @@ export default messages(
     disclaimer: "Yhteenveto perustuu omiin merkintöihisi ja promillearvioon. Se ei ole terveysneuvo, eikä aamun olo kerro, oletko ajokunnossa.",
   },
   {
-    title: "Mornings",
     heading: "Mornings",
     intro: "If you like, note how you felt the morning after drinking. As notes add up, you'll see what kind of nights your bad mornings usually follow. Only you see your notes.",
     ratings: ["Fresh", "OK", "Rough", "Hungover", "Awful"],
@@ -63,7 +61,6 @@ export default messages(
     disclaimer: "The summary is based on what you've noted and the permille estimate. It isn't health advice, and how a morning feels doesn't tell whether you're fit to drive.",
   },
   {
-    title: "Morgnar",
     heading: "Morgnarna efter",
     intro: "Anteckna om du vill hur du mådde morgonen efter att du druckit. När anteckningar samlats ser du efter vilka sorters kvällar morgonen oftast har varit dålig. Anteckningarna syns bara för dig.",
     ratings: ["Pigg", "Helt okej", "Seg", "Bakfull", "Förskräcklig"],

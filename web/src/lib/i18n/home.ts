@@ -5,6 +5,8 @@ export default messages(
   {
     title: "Etusivu",
     estimate: "Promilleja arviolta",
+    year_title: "Vuotesi {year} Bläkkiskilissä",
+    year_text: "Katso, miltä vuosi näytti juomina.",
     how: {
       title: "Mistä arvio tulee?",
       lead: "Promillet lasketaan painostasi, pituudestasi, sukupuolestasi ja merkitsemistäsi juomista.",
@@ -39,6 +41,8 @@ export default messages(
   {
     title: "Home",
     estimate: "Estimated permilles",
+    year_title: "Your {year} in Bläkkiskili",
+    year_text: "See what your year looked like in drinks.",
     how: {
       title: "Where does the estimate come from?",
       lead: "Your permilles are calculated from your weight, height, sex and the drinks you log.",
@@ -73,6 +77,8 @@ export default messages(
   {
     title: "Startsida",
     estimate: "Uppskattad promille",
+    year_title: "Ditt {year} i Bläkkiskili",
+    year_text: "Se hur året såg ut i form av drycker.",
     how: {
       title: "Var kommer uppskattningen ifrån?",
       lead: "Promillen räknas utifrån din vikt, din längd, ditt kön och de drycker du loggar.",

@@ -3,6 +3,7 @@ paths:
   - "shared/music.ts"
   - "web/src/lib/screen/spotify-core.ts"
   - "web/src/lib/screen/spotify.svelte.ts"
+  - "web/src/lib/screen/spotify-access.ts"
   - "web/src/lib/components/screen/MusicBar.svelte"
   - "web/src/routes/screen/**"
   - "test/spotify.test.ts"

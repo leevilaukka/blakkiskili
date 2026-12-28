@@ -4,7 +4,6 @@
 // allows it (SPOTIFY_POLICY in src/server/static.ts). The tokens stay in this tab
 // (sessionStorage) and go to nobody but Spotify.
 
-import { MUSIC_META } from "#shared/music.ts";
 import { ApiError, authorizeUrl, callApi, coverUrl, devicesIn, foundSongs, jamUrl, nearEnd, newPending, parseKept, playbackIn, playedMs, PLAYLISTS_PAGE, playlistsIn, queueIn, readReturn, renewed, SignInAgain, stillGood, tokensForCode, withoutReturn, type Device, type Found, type Pending, type Playback, type Place, type Playlist, type Tokens } from "./spotify-core.ts";
 
 /** The name in the Spotify app's list of devices. */
@@ -79,10 +78,6 @@ const PLAYLISTS_MS = 3_600_000;
 type SdkWindow = Window & { Spotify?: Sdk; onSpotifyWebPlaybackSDKReady?: () => void };
 
 export type Problem = "denied" | "failed" | "load" | "browser" | "auth" | "premium" | "playback" | "nothing" | "offline";
-
-/** The Spotify app's client id the server put in this page for a tester; null on every other page and for everyone else. */
-export const spotifyClientId = (): string | null =>
-  typeof document === "undefined" ? null : (document.querySelector<HTMLMetaElement>(`meta[name="${MUSIC_META}"]`)?.content ?? null);
 
 const kept = <T,>(key: string, fields: readonly (keyof T & string)[]): T | null => {
   try {

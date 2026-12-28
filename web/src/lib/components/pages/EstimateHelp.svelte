@@ -22,6 +22,6 @@
   {#snippet links()}
     <a href="/help">{h.help}</a>
     <!-- a local account has no Calibrate -->
-    {#if !session.local}<a href="/calibrate">{T.calibrate.title}</a>{/if}
+    {#if !session.local}<a href="/calibrate">{T.layout.nav.calibrate}</a>{/if}
   {/snippet}
 </HelpSheet>

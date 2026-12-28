@@ -7,8 +7,6 @@ export const elative = (n: number): string => `${n}:${(n > 0 && n % 100 === 0) |
 export default messages(
   {
     title: "Vuosikatsaus",
-    home_title: "Vuotesi {year} Bläkkiskilissä",
-    home_text: "Katso, miltä vuosi näytti juomina.",
     settings_link: "Vuosikatsaus",
     settings_text: "Vuotesi juomina korteiksi koottuna.",
     close: "Sulje",
@@ -184,8 +182,6 @@ export default messages(
   },
   {
     title: "Year in review",
-    home_title: "Your {year} in Bläkkiskili",
-    home_text: "See what your year looked like in drinks.",
     settings_link: "Year in review",
     settings_text: "Your year in drinks, as a set of cards.",
     close: "Close",
@@ -361,8 +357,6 @@ export default messages(
   },
   {
     title: "Årsöversikt",
-    home_title: "Ditt {year} i Bläkkiskili",
-    home_text: "Se hur året såg ut i form av drycker.",
     settings_link: "Årsöversikt",
     settings_text: "Ditt år i drycker, samlat i kort.",
     close: "Stäng",

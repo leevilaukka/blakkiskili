@@ -166,8 +166,8 @@
           <a class="press flex items-center gap-4 rounded-(--radius-card) bg-linear-to-br from-[#e51b15] via-[#960f0f] to-[#3b0008] px-5 py-4 text-white no-underline" href="/year?y={reviewYear}">
             <span class="text-3xl leading-none" aria-hidden="true">🎉</span>
             <span class="min-w-0 flex-1">
-              <span class="block text-lg font-bold">{fill(T.year.home_title, { year: reviewYear })}</span>
-              <span class="block text-sm text-white/85">{T.year.home_text}</span>
+              <span class="block text-lg font-bold">{fill(T.home.year_title, { year: reviewYear })}</span>
+              <span class="block text-sm text-white/85">{T.home.year_text}</span>
             </span>
             <Icon name="chevron-right" />
           </a>
