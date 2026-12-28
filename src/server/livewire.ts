@@ -7,7 +7,8 @@
 // What a viewer was last sent is kept as its Sent, so nothing here may hold on to a Board: its
 // charts' points are many times bigger.
 
-import { nowApart, wireUnits, type WireLine, type WireRow } from "../../shared/livewire.ts";
+import { STEP_MS } from "../../shared/chartwire.ts";
+import { moveLines, nowApart, wireUnits, type WireLine, type WireRow, type WireWindow } from "../../shared/livewire.ts";
 import type { Board } from "./boards.ts";
 
 /** A view of a group: the board it shares with everyone else's, and its own fields. */
@@ -101,13 +102,36 @@ function patch(name: string, was: readonly Item[], is: readonly Item[]): string 
 const whole = (s: Snapshot) =>
   (s.whole ??= `"live":"whole","chart":${JSON.stringify({ now: s.now, from: s.from, to: s.to })},"lines":${list(s.lines)},"rows":${list(s.rows)},${s.numbers},${s.slots}`);
 
-/** The step between two snapshots, or "" when the whole is as good: the hour changed (every line moves), or nearly everything did. */
-function step(was: Snapshot, is: Snapshot): string {
+/** The chart's window going on from one snapshot to the next, and the lines as the page then has them; null when the two don't overlap or it went back. */
+function move(was: Snapshot, is: Snapshot): { window: WireWindow; lines: Item[] } | null {
+  if (is.from < was.from || is.to < was.to || is.from > was.to) return null;
+  const endAt = (was.to - is.from) / STEP_MS + 1;
+  const next = new Map(is.lines.map((item) => [item.key, item.json]));
+  const window: WireWindow = { from: is.from, to: is.to, ends: [] };
+  for (const [place, { key }] of was.lines.entries()) {
+    const json = next.get(key);
+    if (json === undefined) continue; // the patch takes it out
+    const { at, v } = JSON.parse(json) as WireLine;
+    // v ends in something other than zero, so a line that is back at zero by then has nothing here.
+    const end = Array.from({ length: Math.max(0, at + v.length - endAt) }, (_, i) => v[endAt + i - at] ?? 0);
+    if (end.length) window.ends.push([place, ...end]);
+  }
+  const moved = moveLines(was.lines.map((item) => JSON.parse(item.json) as WireLine), was, window);
+  return { window, lines: moved.map((line) => ({ key: line.id, json: JSON.stringify(line) })) };
+}
+
+/** The step between two snapshots, or "" when the whole is as good: nearly everything changed, or the hour did and the page can't move its chart (`moves`). */
+function step(was: Snapshot, is: Snapshot, moves: boolean): string {
+  const same = was.from === is.from && was.to === is.to;
+  if (!same && !moves) return "";
   let text = is.steps.get(was);
   if (text === undefined) {
     text = "";
-    if (was.from === is.from && was.to === is.to) {
-      text = `"live":"changes","t":${is.now}${patch("lines", was.lines, is.lines)}${patch("rows", was.rows, is.rows)}`;
+    const moved = same ? null : move(was, is);
+    if (same || moved) {
+      text = `"live":"changes","t":${is.now}`;
+      if (moved) text += `,"window":${JSON.stringify(moved.window)}`;
+      text += `${patch("lines", moved?.lines ?? was.lines, is.lines)}${patch("rows", was.rows, is.rows)}`;
       if (was.numbers !== is.numbers) text += `,${is.numbers}`;
       if (was.slots !== is.slots) text += `,${is.slots}`;
       if (text.length > is.size / 2) text = "";
@@ -124,11 +148,14 @@ function step(was: Snapshot, is: Snapshot): string {
  */
 const WORK = 0.6;
 
-/** The message that takes a viewer from what it was `sent` (nothing yet: undefined) to the view, and what it then has. */
-export function changesJson({ now, board, me, rest }: BoardView, sent?: Sent): { text: string; sent: Sent; weight: number } {
+/**
+ * The message that takes a viewer from what it was `sent` (nothing yet: undefined) to the view, and what
+ * it then has. `moves`: its page can move the chart's window (WireWindow).
+ */
+export function changesJson({ now, board, me, rest }: BoardView, sent?: Sent, moves = false): { text: string; sent: Sent; weight: number } {
   const snapshot = snapshotOf(board);
   const own = JSON.stringify({ ...rest, me });
-  const changes = sent ? step(sent.snapshot, snapshot) : "";
+  const changes = sent ? step(sent.snapshot, snapshot, moves) : "";
   const text = changes ? `{${changes},"now":${now}${sent!.rest === own ? "" : `,"rest":${own}`}}` : `{${whole(snapshot)},"now":${now},"rest":${own}}`;
   return { text, sent: { snapshot, rest: own }, weight: snapshot.size * WORK };
 }

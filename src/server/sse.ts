@@ -41,8 +41,8 @@ export interface HubOptions {
   sessionAlive?: (session: string) => boolean;
 }
 
-/** How a viewer wants its data: as the JSON routes give it, with small charts, or only what changed (api/live.ts). */
-export type Form = "plain" | "packed" | "changes";
+/** How a viewer wants its data: as the JSON routes give it, with small charts, only what changed, or that even when the hour does (api/live.ts). */
+export type Form = "plain" | "packed" | "changes" | "moves";
 
 interface Encoded {
   text: string;

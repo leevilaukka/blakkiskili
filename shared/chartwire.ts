@@ -8,7 +8,8 @@
 
 import type { ChartData, ChartLine } from "./api.ts";
 
-const STEP_MS = 15 * 60_000;
+/** Between two of a chart's times. */
+export const STEP_MS = 15 * 60_000;
 
 export interface PackedLine extends Omit<ChartLine, "points"> {
   /** Which of the chart's times the first value is at; before it and after the last, zero. */

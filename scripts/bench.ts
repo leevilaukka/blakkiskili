@@ -6,7 +6,7 @@
 // machine (production has one slower CPU and the database on disk, so read them as proportions).
 // `live` runs the site in a process of its own, with real connections: `--groups 10 --members 50
 // --viewers 40 --screens 1 --seconds 20 --per-minute 60` (each per group, the drinks in all);
-// `--packed`: everything on every push, as pages opened before ?chart=changes ask for it.
+// `--packed`: everything on every push, as pages opened before ?chart=changes asked for it.
 
 import { sealBody } from "../src/db/body.ts";
 import { sealReading } from "../src/db/reading.ts";
@@ -102,7 +102,7 @@ interface LivePlan {
   members: number;
   viewers: number;
   screens: number;
-  form: "changes" | "packed";
+  form: "moves" | "packed";
 }
 
 /** The site with its groups and drinks; answers how to watch it and then logs drinks as told. */
@@ -160,7 +160,7 @@ function liveServer({ groups, members, viewers, screens, form }: LivePlan) {
 }
 
 async function live() {
-  const plan: LivePlan = { groups: option("groups", 10), members: option("members", 50), viewers: option("viewers", 40), screens: option("screens", 1), form: args.includes("--packed") ? "packed" : "changes" };
+  const plan: LivePlan = { groups: option("groups", 10), members: option("members", 50), viewers: option("viewers", 40), screens: option("screens", 1), form: args.includes("--packed") ? "packed" : "moves" };
   const seconds = option("seconds", 20);
   const perMinute = option("per-minute", 60);
   const { promise: ready, resolve } = Promise.withResolvers<{ port: number; watch: { path: string; cookie?: string; bearer?: string }[] }>();

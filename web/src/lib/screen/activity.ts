@@ -91,7 +91,7 @@ export function watchScreen(token: string, on: WatchHandlers): () => void {
     };
     try {
       silence();
-      const res = await fetch("/api/screen/events?chart=changes", { credentials: "omit", headers, signal: attempt.signal, cache: "no-store" });
+      const res = await fetch("/api/screen/events?chart=moves", { credentials: "omit", headers, signal: attempt.signal, cache: "no-store" });
       if (!res.ok) {
         const e = await responseError(res);
         return gone(e) ? "end" : "nothing";

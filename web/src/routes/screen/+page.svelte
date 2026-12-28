@@ -372,7 +372,7 @@
         letSleep();
       };
       live = follow<ScreenView>(
-        "/api/screen/events?chart=changes",
+        "/api/screen/events?chart=moves",
         {
           ask: api.screen,
           update(next) {

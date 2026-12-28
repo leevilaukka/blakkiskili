@@ -157,6 +157,18 @@ function trimZeroEnds(points: Point[]): Point[] {
   return points.slice(Math.max(0, first - 1), Math.min(points.length, last + 2));
 }
 
+/** The number a key's preferred colour comes from; kept, as a watched group's chart is made again and again. */
+const colorHashes = new Map<string, number>();
+function colorHash(key: string): number {
+  let hash = colorHashes.get(key);
+  if (hash === undefined) {
+    hash = Number.parseInt(sha256Hex(key).slice(0, 8), 16);
+    if (colorHashes.size >= 10_000) colorHashes.clear();
+    colorHashes.set(key, hash);
+  }
+  return hash;
+}
+
 /**
  * Colour slots (see shared/colors.ts) for the people on one chart, never two the same. Colour
  * follows the person, not their rank: each key has a preferred slot derived from a hash of it,
@@ -170,7 +182,7 @@ export function assignColors(keys: readonly string[]): Map<string, number> {
   const taken = new Set<number>();
   const out = new Map<string, number>();
   for (const key of [...new Set(keys)].sort()) {
-    let slot = Number.parseInt(sha256Hex(key).slice(0, 8), 16) % size;
+    let slot = colorHash(key) % size;
     while (taken.has(slot)) slot = (slot + 1) % size;
     taken.add(slot);
     out.set(key, slot);

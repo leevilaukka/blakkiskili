@@ -38,7 +38,7 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
     encode(data, form, sent) {
       const view = data as BoardView | { chart: ChartData };
       if (!("board" in view)) return { text: viewJson(view, form !== "plain") };
-      if (form === "changes") return changesJson(view, sent as Sent | undefined);
+      if (form === "changes" || form === "moves") return changesJson(view, sent as Sent | undefined, form === "moves");
       return { text: viewJson(wholeView(view), form === "packed") };
     },
     channelsFor(change, watched) {
@@ -82,14 +82,15 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
 
   /**
    * An event stream of `channel`; `owner` (an account or a screen) has a limit on open streams.
-   * With ?chart=changes a group comes as what changed since the last message (shared/livewire.ts),
+   * With ?chart=moves a group comes as what changed since the last message (shared/livewire.ts), and
+   * with ?chart=changes, as pages opened before that ask, whole again when the hour changes,
    * and with ?chart=packed charts come in their small form (shared/chartwire.ts).
    * A signed-in request's stream is bound to its session and ends when that session does.
    */
   function stream(c: Ctx, channel: string, owner: string): Response {
     const session = c.sessionToken ? services.webSessions.tokenHash(c.sessionToken) : undefined;
     const asked = c.url.searchParams.get("chart");
-    const form = asked === "changes" || asked === "packed" ? asked : "plain";
+    const form = asked === "moves" || asked === "changes" || asked === "packed" ? asked : "plain";
     if (!hub.hasRoom(owner)) return fail(429, "too_many_streams");
     // Streams stay open for hours; Bun would close them after its idle timeout.
     c.server.timeout(c.req, 0);

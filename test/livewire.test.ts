@@ -1,4 +1,4 @@
-// A group's live stream as only what changed (?chart=changes): whatever happens in the group, what the
+// A group's live stream as only what changed (?chart=moves, and ?chart=changes of older pages): whatever happens in the group, what the
 // page puts together is exactly what the JSON route answers.
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -51,15 +51,15 @@ function expectSame(read: GroupView | ScreenView | null, route: GroupView | Scre
   expect(shown(read!)).toEqual(shown(route));
 }
 
-/** One viewer's connection: what the server keeps of it, and the page's reader. */
-function viewer<T extends GroupView | ScreenView>(render: () => BoardView | null) {
+/** One viewer's connection: what the server keeps of it, and the page's reader. `moves`: it asked with ?chart=moves. */
+function viewer<T extends GroupView | ScreenView>(render: () => BoardView | null, moves = false) {
   const reader = new LiveReader<T>();
   let sent: Sent | undefined;
   return {
     /** The next message as it went, after checking what the page made of it. */
     next() {
       const view = render()!;
-      const message = changesJson(view, sent);
+      const message = changesJson(view, sent, moves);
       sent = message.sent;
       const read = reader.read(message.text);
       expectSame(read, wholeView(view));
@@ -102,6 +102,37 @@ describe("a group's stream as changes", () => {
     expect(page.next().m.live).toBe("whole");
   });
 
+  test("when the hour changes, a page gets the ends of the lines and not the lines again", () => {
+    const w = world(40);
+    for (const [i, p] of w.members.entries()) {
+      for (let k = 0; k < 6; k += 1) w.services.drinks.add(p.id, 12_000 + i * 50, "Olut", { at: w.clock.now - (120 + k * 40 + i) * MINUTE_MS }); // past their peaks
+      // Some have drunk so much that they are above zero past the chart's end.
+      if (i % 10 === 0) for (let k = 0; k < 8; k += 1) w.services.drinks.add(p.id, 30_000, "Lonkero", { at: w.clock.now - (180 + k) * MINUTE_MS });
+    }
+    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[1]!.id, w.group.id), true);
+    const older = viewer<GroupView>(() => w.views.groupBoardView(w.members[1]!.id, w.group.id));
+    const first = page.next();
+    older.next();
+    // To the full hour itself, then just past it (the window's end moves after its start), over three hours.
+    for (let step = 0; step < 6; step += 1) {
+      if (step % 2 === 0) {
+        w.clock.now += HOUR_MS - (w.clock.now % HOUR_MS) - 3000;
+        page.next();
+        older.next();
+      }
+      w.clock.now += 3000;
+      const { m, text } = page.next();
+      const { window, lines } = m as WireChanges;
+      expect(window).toBeDefined();
+      expect(lines).toBeUndefined();
+      expect(window!.ends.length).toBeLessThan(10);
+      expect(text.length * 8).toBeLessThan(first.text.length);
+      expect(older.next().m.live).toBe("whole");
+    }
+    w.clock.now += 3 * DAY_MS; // the windows have nothing in common
+    expect(page.next().text).not.toContain('"window"');
+  });
+
   test("a group where nobody drinks sends next to nothing", () => {
     const w = world(30);
     const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!.id, w.group.id));
@@ -118,8 +149,8 @@ describe("a group's stream as changes", () => {
     const link = screens.create({ groupId: w.group.id }, w.members[0]!.id);
     if (link === "limit") throw new Error("limit");
     const access: ScreenAccess = screens.authenticate(link.token)!;
-    const pages = [0, 1, 2].map((i) => viewer<GroupView>(() => w.views.groupBoardView(w.members[i]!.id, w.group.id)));
-    const tv = viewer<ScreenView>(() => w.views.screenBoardView(access) as BoardView);
+    const pages = [0, 1, 2].map((i) => viewer<GroupView>(() => w.views.groupBoardView(w.members[i]!.id, w.group.id), i > 0));
+    const tv = viewer<ScreenView>(() => w.views.screenBoardView(access) as BoardView, true);
     // The first three watch, so they stay.
     const someone = () => w.members[3 + random(w.members.length - 3)]!;
     let id = 100;
@@ -145,10 +176,15 @@ describe("a group's stream as changes", () => {
       if (w.members.length < 8) w.members.push(w.join(++id));
       for (const p of [...pages, tv]) {
         if (random(4) === 0) p.skip();
-        else kinds.add(p.next().m.live);
+        else {
+          const { m } = p.next();
+          const moved = m.live === "changes" && m.window !== undefined;
+          if (p === pages[0]) expect(moved).toBe(false); // an older page couldn't read it
+          kinds.add(moved ? "moved" : m.live);
+        }
       }
     }
-    expect([...kinds].sort()).toEqual(["changes", "whole"]);
+    expect([...kinds].sort()).toEqual(["changes", "moved", "whole"]);
   });
 
   test("what the viewers share is what each would be told alone, after every change, and one who left is told nothing", () => {
@@ -191,6 +227,60 @@ describe("a group's stream as changes", () => {
     }
   });
 
+  test("a kept board is dropped by all that changes it, and not by what happens elsewhere", () => {
+    let seed = 5;
+    const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    const w = world(8);
+    const { groups, drinks, accounts } = w.services;
+    const second = groups.createWeb(w.members[0]!.id, "Jatkot");
+    if (second === "limit") throw new Error("limit");
+    const code = groups.createInvite(second.id, w.members[0]!.id).code;
+    for (const p of w.members.slice(1, 5)) groups.redeemInvite(code, p.id);
+    const ids = [w.group.id, second.id];
+    // What a board says apart from the clock.
+    const seen = (views: ReturnType<typeof createViews>, groupId: string) => {
+      const boards = [views.groupBoardView(groups.members(groupId)[0]!.userId, groupId)!, views.screenBoardView({ groupId, expiresAt: 0 } as ScreenAccess) as BoardView];
+      return boards.map(({ board: { chart, byName, roles } }) => ({
+        rows: byName.map(({ permille: _, ...row }) => row),
+        roles: [...roles].sort(),
+        lines: chart.lines.map((l) => ({ id: l.id, name: l.name, slot: l.slot, points: l.points.filter(([t]) => t !== chart.now) })).sort((a, b) => (a.id < b.id ? -1 : 1)),
+      }));
+    };
+    let id = 100;
+    const inGroup = (g: string) => groups.members(g);
+    const any = (g: string) => inGroup(g)[random(inGroup(g).length)]!.userId;
+    for (let i = 0; i < 250; i += 1) {
+      w.clock.now += random(700); // within the time a board is kept
+      const g = ids[random(2)]!;
+      const events: (() => unknown)[] = [
+        () => drinks.add(any(g), 5000 + random(20_000), "Olut", { at: w.clock.now - random(300) * MINUTE_MS }),
+        () => drinks.undoLast(any(g)),
+        () => accounts.updateWeight(any(g), 50 + random(60)),
+        () => accounts.updateChartName(any(g), random(2) ? "username" : "full"),
+        () => groups.setRole(g, any(g), (["admin", "inviter", "member"] as const)[random(3)]!),
+        () => groups.setScreen(any(g), g, (["name", "anonymous", "absent"] as const)[random(3)]!),
+        () => inGroup(g).length > 3 && groups.leaveGroup(any(g), g),
+        () => ids.every((x) => inGroup(x).length > 3) && accounts.delete(any(g)),
+        () => {
+          const p = w.join(++id); // joins the first group
+          if (random(2)) groups.redeemInvite(code, p.id);
+        },
+      ];
+      events[random(events.length)]!();
+      const fresh = createViews(w.services, () => w.clock.now, () => false);
+      for (const x of ids) expect(seen(w.views, x)).toEqual(seen(fresh, x));
+    }
+
+    // Someone in neither group.
+    const other = accounts.register(tg(999), { name: "Muu", weight: 70, height: 170, gender: "mies" }).profile;
+    const board = () => w.views.groupBoardView(groups.members(w.group.id)[0]!.userId, w.group.id)!.board;
+    const kept = board();
+    drinks.add(other.id, 12_000, "Olut");
+    expect(board()).toBe(kept);
+    drinks.add(any(w.group.id), 12_000, "Olut");
+    expect(board()).not.toBe(kept);
+  });
+
   test("a push reads the group once, however many watch it", () => {
     const queries = [5, 50].map((people) => {
       const w = world(people);
@@ -230,8 +320,8 @@ describe("a group's stream as changes", () => {
     apps.push(app);
     const cookie = `__Host-kili=${w.services.webSessions.createSession(w.members[1]!.id, null).sessionToken}`;
     const get = (path: string) => app(new Request(`https://kili.test/api/groups/${w.group.id}${path}`, { headers: { cookie } }));
-    for (let connection = 0; connection < 2; connection += 1) {
-      const body = (await get("/events?chart=changes")).body!.pipeThrough(new TextDecoderStream() as never).getReader();
+    for (let connection = 0; connection < 3; connection += 1) {
+      const body = (await get(`/events?chart=${connection ? "changes" : "moves"}`)).body!.pipeThrough(new TextDecoderStream() as never).getReader();
       let buffer = "";
       const next = async () => {
         for (;;) {
@@ -253,6 +343,11 @@ describe("a group's stream as changes", () => {
       const changes = await next();
       expect(JSON.parse(changes).live).toBe("changes");
       expectSame(reader.read(changes), (await (await get("")).json()) as GroupView);
+      w.clock.now += HOUR_MS;
+      w.services.drinks.add(w.members[4]!.id, 14_000, "Olut");
+      const later = await next();
+      expect(JSON.parse(later).live).toBe(connection ? "whole" : "changes");
+      expectSame(reader.read(later), (await (await get("")).json()) as GroupView);
       await body.cancel();
     }
   });

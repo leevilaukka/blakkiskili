@@ -1,4 +1,4 @@
-// A group's live stream as only what changed since the last message (?chart=changes): the page of a big
+// A group's live stream as only what changed since the last message (?chart=moves): the page of a big
 // group is hundreds of kilobytes, but when someone logs a drink one line changes, and with the clock
 // only everyone's number now. The first message of every connection is whole. src/server/livewire.ts
 // writes these; LiveReader puts them back together into exactly the view the JSON route gives
@@ -8,7 +8,7 @@
 // then show other digits than elsewhere (wireUnits). Everything else is exact.
 
 import type { BoardRow, ChartData } from "./api.ts";
-import { chartTimes, readView } from "./chartwire.ts";
+import { chartTimes, readView, STEP_MS } from "./chartwire.ts";
 
 const PERMILLE_UNITS = 100_000;
 
@@ -62,15 +62,54 @@ export interface WireWhole extends WireNumbers {
   s: number[];
 }
 
+/**
+ * The chart's window went on with the clock (every full hour). The lines stay as they are where the old
+ * and the new window overlap, so only what comes at their ends is sent. For `?chart=moves` only: a page
+ * from before this gets a whole message.
+ */
+export interface WireWindow {
+  from: number;
+  to: number;
+  /** The lines that aren't at zero after the old window's end: the line's place, then its values from there on. */
+  ends: number[][];
+}
+
 /** What isn't there is as before. */
 export interface WireChanges extends WireNumbers {
   live: "changes";
   now: number;
   /** The chart's own `now`. */
   t: number;
+  /** Comes before `lines`, whose places are among the lines already moved. */
+  window?: WireWindow;
   rest?: WireWhole["rest"];
   lines?: WirePatch<WireLine>;
   rows?: WirePatch<WireRow>;
+}
+
+/**
+ * The lines in the next window, each as the server writes it there unless something else in it changed
+ * too: the server works out the same ones and sends the rest as a patch (src/server/livewire.ts).
+ */
+export function moveLines(lines: readonly WireLine[], was: Pick<ChartData, "from" | "to">, { from, ends }: WireWindow): WireLine[] {
+  const skip = (from - was.from) / STEP_MS;
+  const endAt = (was.to - from) / STEP_MS + 1;
+  const endOf = new Map(ends.map(([place, ...values]) => [place!, values]));
+  return lines.map((line, place) => {
+    const v = line.v.slice(Math.max(0, skip - line.at));
+    let at = Math.max(0, line.at - skip);
+    const end = endOf.get(place);
+    if (end) {
+      if (!v.length) at = endAt;
+      while (at + v.length < endAt) v.push(0);
+      v.push(...end);
+    }
+    let first = 0;
+    let last = v.length;
+    while (first < last && v[first] === 0) first += 1;
+    while (last > first && v[last - 1] === 0) last -= 1;
+    return { ...line, at: at + first, v: v.slice(first, last) };
+  });
 }
 
 export function applyPatch<T>(list: readonly T[], { gone = [], put = [] }: WirePatch<T>): T[] {
@@ -100,10 +139,12 @@ export class LiveReader<T extends { chart: ChartData }> {
     } else {
       const was = this.last;
       if (!was) return null;
+      const lines = m.window ? moveLines(was.lines, was.chart, m.window) : was.lines;
+      const { from, to } = m.window ?? was.chart;
       this.last = {
         rest: m.rest ?? was.rest,
-        chart: { ...was.chart, now: m.t },
-        lines: m.lines ? applyPatch(was.lines, m.lines) : was.lines,
+        chart: { now: m.t, from, to },
+        lines: m.lines ? applyPatch(lines, m.lines) : lines,
         rows: m.rows ? applyPatch(was.rows, m.rows) : was.rows,
         ...(m.p ? { p: m.p, c: m.c ?? null } : { p: was.p, c: was.c }),
         s: m.s ?? was.s,
@@ -140,7 +181,7 @@ export class LiveReader<T extends { chart: ChartData }> {
 }
 
 /** Whether "now" is a point of its own, between two of the chart's quarter hours. */
-export const nowApart = ({ now, from }: Pick<ChartData, "now" | "from">) => (now - from) % (15 * 60_000) !== 0;
+export const nowApart = ({ now, from }: Pick<ChartData, "now" | "from">) => (now - from) % STEP_MS !== 0;
 
 /** A line's point at "now": thousandths, as all its points. */
 export const nowPoint = (current: number) => Math.round(current * 1000) / 1000;

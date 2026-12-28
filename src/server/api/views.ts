@@ -11,6 +11,7 @@ import { S } from "../../strings.ts";
 import { chartLabel, type Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
 import { canInvite, canMakeScreens, canManage, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
+import type { Change } from "../../services/changebus.ts";
 import type { Services } from "../../services/index.ts";
 import type { ScreenAccess, ScreenLink } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
@@ -116,16 +117,26 @@ export function createViews(services: Services, now: () => number, hasPicture: (
   }
 
   // The same board is shown to everyone watching a group, so it is built once for a moment and
-  // shared; any change announced on the bus drops it.
-  const boards = new Map<string, { at: number; board: Board }>();
+  // shared. A change in the group, or to anyone on the board, announced on the bus drops it; a big
+  // group's takes long to build, so changes elsewhere don't. Whose it is is kept with it rather than
+  // asked from the database: a deleted account is no longer in any group when that is announced.
+  const boards = new Map<string, { at: number; board: Board; groupId: string; people: Set<string> }>();
   const curves = new Curves();
-  services.bus.subscribe(() => boards.clear());
+  const old = (t: number, at: number) => Math.abs(t - at) >= SHARED_MS;
+  function dropBoards(t: number, { accountId, groupId }: Change = {}) {
+    for (const [key, b] of boards) {
+      if (old(t, b.at) || b.groupId === groupId || (accountId && b.people.has(accountId))) boards.delete(key);
+    }
+  }
+  services.bus.subscribe((change) => dropBoards(now(), change));
   function board(key: string, groupId: string, members: () => Member[], screen: boolean): Board {
     const t = now();
     const hit = boards.get(key);
-    if (hit && Math.abs(t - hit.at) < SHARED_MS) return hit.board;
-    const built = buildBoard(services, groupId, members(), t, { screen, curves });
-    boards.set(key, { at: t, board: built });
+    if (hit && !old(t, hit.at)) return hit.board;
+    dropBoards(t); // those nobody asks for any more would only take memory
+    const all = members();
+    const built = buildBoard(services, groupId, all, t, { screen, curves });
+    boards.set(key, { at: t, board: built, groupId, people: new Set(all.map((m) => m.userId)) });
     return built;
   }
 
@@ -164,12 +175,13 @@ export function createViews(services: Services, now: () => number, hasPicture: (
   // thousand viewers. Only for the live streams: a few changes (an invite, a screen link) aren't
   // announced on the bus, and the JSON routes must answer with them at once.
   type Room = NonNullable<ReturnType<typeof readRoom>>;
+  // Quick to read, so any change drops them all, a revoked screen link's too.
   const rooms = new Map<string, { at: number; room: Room | null }>();
   services.bus.subscribe(() => rooms.clear());
   function sharedRoom(groupId: string): Room | null {
     const t = now();
     const hit = rooms.get(groupId);
-    if (hit && Math.abs(t - hit.at) < SHARED_MS) return hit.room;
+    if (hit && !old(t, hit.at)) return hit.room;
     const room = readRoom(groupId);
     rooms.set(groupId, { at: t, room });
     return room;
