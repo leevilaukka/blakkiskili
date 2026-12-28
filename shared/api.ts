@@ -127,6 +127,8 @@ export interface ApiTokenItem {
   name: string;
   /** It may log drinks, not only read. */
   canLog: boolean;
+  /** It may add and remove favourites. */
+  canEditFavorites: boolean;
   createdAt: number;
   expiresAt: number;
   /** To within a few minutes; null: never used. */
@@ -138,6 +140,8 @@ export interface CreateApiTokenRequest {
   name: string;
   days: ApiTokenDays;
   canLog: boolean;
+  /** Not sent by pages from before there was such a permission: no. */
+  canEditFavorites?: boolean;
 }
 
 /** GET /api/auth/logins: the account's logins, for Settings. */

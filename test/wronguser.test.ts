@@ -102,7 +102,7 @@ function world() {
     s.passkeys.add(id, { id: `cGFzc2tleS${mark}`, publicKey: new Uint8Array([1]), counter: 0 });
     s.push.upsert(id, { endpoint: `https://fcm.googleapis.com/fcm/send/${mark}`, p256dh: "p", auth: "a" });
     s.screens.create({ accountId: id }, id);
-    const { token, item } = made(s.apiTokens.create(id, `Näyttö ${mark}`, 90, true));
+    const { token, item } = made(s.apiTokens.create(id, `Näyttö ${mark}`, 90, { canLog: true, canEditFavorites: true }));
     return {
       apiToken: token,
       apiTokenRef: item.ref,
@@ -432,7 +432,16 @@ const ROUTES: Record<string, Access> = {
     for: "token",
     holder: (w) => w.his.apiToken,
     send: { body: { cl: 33, percent: 4.7 } },
+    hers: (w) => [{ body: { favoriteId: w.hers.favorite } }, { body: { favoriteId: NO_ID } }],
   },
+  "GET /api/v1/favorites": { for: "token", holder: (w) => w.his.apiToken },
+  "POST /api/v1/favorites": {
+    for: "token",
+    holder: (w) => w.his.apiToken,
+    send: { body: { cl: 33, percent: 4.7 } },
+    hers: (w) => [{ body: { drinkId: w.hers.drink } }, { body: { drinkId: NO_ID } }],
+  },
+  "DELETE /api/v1/favorites/:id": { for: "token", holder: (w) => w.his.apiToken, hers: (w) => [{ params: { id: w.hers.favorite } }, { params: { id: NO_ID } }], works: 404, send: { params: { id: NO_ID } } },
   "POST /api/screen/open": anyone(404, { body: { token: "x" } }),
   "GET /api/screen": { for: "token", holder: (w) => w.bobGroup.token },
   "GET /api/screen/events": { for: "token", holder: (w) => w.bobGroup.token },

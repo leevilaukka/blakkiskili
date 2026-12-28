@@ -833,6 +833,10 @@ export const MIGRATIONS: Migration[] = [
   CREATE INDEX api_tokens_account ON api_tokens (account_id);
   CREATE INDEX api_tokens_expires ON api_tokens (expires_at);
   `,
+
+  /* 61: a personal API token may change the favourites, if its maker said so */ `
+  ALTER TABLE api_tokens ADD COLUMN can_edit_favorites INTEGER NOT NULL DEFAULT 0 CHECK (can_edit_favorites IN (0, 1));
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

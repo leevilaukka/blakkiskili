@@ -29,9 +29,12 @@ export function tellLoginChange(deps: NotifyDeps, change: LoginChange): Promise<
 }
 
 /** A personal API token was made (ApiTokens.onCreate): it opens the account's data without a login. Never throws. */
-export function tellApiToken(deps: NotifyDeps, { accountId, name, canLog }: ApiTokenCreated): Promise<number> {
+export function tellApiToken(deps: NotifyDeps, { accountId, name, canLog, canEditFavorites }: ApiTokenCreated): Promise<number> {
   const text = withLocale(deps.services.accounts.localeOf(accountId), () => ({
-    html: fmt(S.api_token_created.message, { name, can: canLog ? S.api_token_created.can_log : S.api_token_created.can_read }),
+    html: fmt(S.api_token_created.message, {
+      name,
+      can: (canLog ? S.api_token_created.can_log : S.api_token_created.can_read) + (canEditFavorites ? S.api_token_created.can_edit_favorites : ""),
+    }),
     title: S.api_token_created.push_title,
     body: fmt(S.api_token_created.push_body, { name }),
   }));

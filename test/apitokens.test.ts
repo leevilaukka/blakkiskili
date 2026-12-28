@@ -27,15 +27,16 @@ function world() {
   };
   /** As a script. */
   const script = async (path: string, token?: string, ip?: string) => answer(await app(new Request(ORIGIN + path, { headers: token ? { authorization: `Bearer ${token}` } : {} }), ip));
-  const token = (accountId: string, days: 30 | 90 | 365 = 30, canLog = false) => {
-    const made = w.services.apiTokens.create(accountId, "Skripti", days, canLog);
+  const token = (accountId: string, days: 30 | 90 | 365 = 30, canLog = false, canEditFavorites = false) => {
+    const made = w.services.apiTokens.create(accountId, "Skripti", days, { canLog, canEditFavorites });
     if (made === "limit") throw new Error("limit");
     return made.token;
   };
-  /** A script logging a drink: no origin, no cookie. */
-  const log = async (token: string, body: unknown) =>
-    answer(await app(new Request(`${ORIGIN}/api/v1/drinks`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) })));
-  return { ...w, alice, bob, app, browser, script, token, log };
+  /** A script changing something: no origin, no cookie. */
+  const send = async (method: string, path: string, token: string, body?: unknown) =>
+    answer(await app(new Request(ORIGIN + path, { method, headers: { authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) })));
+  const log = (token: string, body: unknown) => send("POST", "/api/v1/drinks", token, body);
+  return { ...w, alice, bob, app, browser, script, token, log, send };
 }
 
 describe("making and deleting tokens", () => {
@@ -46,7 +47,7 @@ describe("making and deleting tokens", () => {
     expect(made.status).toBe(201);
     const { token, item } = made.data as { token: string; item: ApiTokenItem };
     expect(token).toMatch(/^kili_[\w-]{43}$/);
-    expect(item).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "Koti näyttö", canLog: false, createdAt: w.clock.now, expiresAt: w.clock.now + 90 * DAY_MS, lastUsedAt: null });
+    expect(item).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "Koti näyttö", canLog: false, canEditFavorites: false, createdAt: w.clock.now, expiresAt: w.clock.now + 90 * DAY_MS, lastUsedAt: null });
     const listed = await site("GET", "/api/account/tokens");
     expect(listed.data).toEqual({ tokens: [item] });
     const row = JSON.stringify(w.db.query("SELECT * FROM api_tokens").all());
@@ -103,21 +104,24 @@ describe("making and deleting tokens", () => {
     const seen: unknown[] = [];
     w.services.apiTokens.onCreate = (c) => seen.push(c);
     await w.browser(w.alice.id)("POST", "/api/account/tokens", { name: "<b>Koti", days: 30, canLog: false });
-    expect(seen).toEqual([{ accountId: w.alice.id, name: "<b>Koti", canLog: false }]);
+    expect(seen).toEqual([{ accountId: w.alice.id, name: "<b>Koti", canLog: false, canEditFavorites: false }]);
     const sent: string[] = [];
     const api = { sendMessage: async (to: number, text: string) => void sent.push(`${to} ${text}`) } as never;
-    expect(await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "<b>Koti", canLog: false })).toBe(1);
+    expect(await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "<b>Koti", canLog: false, canEditFavorites: false })).toBe(1);
     expect(sent[0]).toStartWith("1 🔑 Tunnukseesi luotiin API-avain: <b>&lt;b&gt;Koti</b>.");
     expect(sent[0]).not.toContain("kirjata juomia");
-    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "Nappi", canLog: true });
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "Nappi", canLog: true, canEditFavorites: false });
     expect(sent[1]).toContain("kirjata juomia");
+    expect(sent[1]).not.toContain("lisätä ja poistaa suosikkeja");
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "Suosikit", canLog: false, canEditFavorites: true });
+    expect(sent[2]).toContain("kirjautumatta. Sillä voi myös lisätä ja poistaa suosikkeja. Jos teit");
   });
 
   test("the personal-data export lists them without the token", () => {
     const w = world();
     const token = w.token(w.alice.id);
     const logins = w.services.accounts.exportGdpr(w.alice.id)!["logins.json"] as { apiTokens: unknown[] };
-    expect(logins.apiTokens).toEqual([{ name: "Skripti", canLogDrinks: false, createdAt: new Date(w.clock.now).toISOString(), expiresAt: new Date(w.clock.now + 30 * DAY_MS).toISOString(), lastUsedAt: null }]);
+    expect(logins.apiTokens).toEqual([{ name: "Skripti", canLogDrinks: false, canEditFavorites: false, createdAt: new Date(w.clock.now).toISOString(), expiresAt: new Date(w.clock.now + 30 * DAY_MS).toISOString(), lastUsedAt: null }]);
     expect(JSON.stringify(logins)).not.toContain(w.crypto.webTokenKey(token));
   });
 });
@@ -289,11 +293,110 @@ describe("logging drinks with a token", () => {
     expect(await w.log(token, sent)).toMatchObject({ status: 410, data: { error: "taken_back" } });
   });
 
+  test("a favourite by its id, as the site logs it", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true); // logging one takes no right to change them
+    w.services.favorites.add(w.alice.id, w.services.drinks.add(w.alice.id, 14_000, "Karhu", { productId: "123", kcal: 150, at: w.clock.now - 5 * HOUR_MS }));
+    const { id } = w.services.favorites.list(w.alice.id)[0]!;
+    const time = new Date(w.clock.now - HOUR_MS).toISOString();
+    const sent = { favoriteId: id, time, key: "nappi-2026-11-06-2" };
+    const first = await w.log(token, sent);
+    expect(first).toMatchObject({ status: 201, data: { description: "Karhu", alcoholGrams: 14, kcal: 150, time } });
+    expect(w.services.drinks.get(w.alice.id, first.data.id)!.productId).toBe("123");
+    expect(await w.log(w.token(w.alice.id), { favoriteId: id })).toMatchObject({ status: 403, data: { error: "read_only" } });
+    for (const more of [BEER, { name: "Olut" }]) expect(await w.log(token, { favoriteId: id, ...more })).toMatchObject({ status: 400, data: { error: "bad_request" } }); // which one?
+    expect((await w.log(token, { favoriteId: "1" })).status).toBe(400);
+    w.services.favorites.remove(w.alice.id, id);
+    expect(await w.log(token, { favoriteId: id })).toMatchObject({ status: 404, data: { error: "not_found" } });
+    expect(await w.log(token, sent)).toMatchObject({ status: 200, data: first.data }); // a retry needs no favourite any more
+    expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(2);
+  });
+
   test("logging counts as using the account", async () => {
     const w = world();
     const token = w.token(w.alice.id, 365, true);
     w.clock.now += 100 * DAY_MS;
     await w.log(token, BEER);
     expect(w.db.query("SELECT last_active_at AS at FROM users WHERE id = ?").get(w.alice.id)).toEqual({ at: w.clock.now });
+  });
+});
+
+describe("favourites with a token", () => {
+  const BEER = { cl: 33, percent: 4.7 };
+  const PATH = "/api/v1/favorites";
+
+  test("any token reads them; only one made for it changes them, and logging is another right", async () => {
+    const w = world();
+    w.services.favorites.add(w.alice.id, w.services.drinks.add(w.alice.id, 12_000, "Olut", { kcal: 140 }));
+    w.services.favorites.add(w.bob.id, w.services.drinks.add(w.bob.id, 12_000, "Bobin"));
+    const mine = w.services.favorites.list(w.alice.id)[0]!;
+    for (const token of [w.token(w.alice.id), w.token(w.alice.id, 30, true)]) {
+      expect((await w.script(PATH, token)).data).toEqual({ favorites: [{ id: mine.id, description: "Olut", alcoholGrams: 12, standardDrinks: 1, kcal: 140 }], max: 8 });
+      expect(await w.send("POST", PATH, token, BEER)).toMatchObject({ status: 403, data: { error: "read_only" } });
+      expect(await w.send("DELETE", `${PATH}/${mine.id}`, token)).toMatchObject({ status: 403, data: { error: "read_only" } });
+    }
+    expect(w.services.favorites.list(w.alice.id)).toEqual([mine]);
+    expect(await w.log(w.token(w.alice.id, 30, false, true), BEER)).toMatchObject({ status: 403, data: { error: "read_only" } });
+  });
+
+  test("the right is chosen when the token is made; a page from before it gives none", async () => {
+    const w = world();
+    const site = w.browser(w.alice.id);
+    const make = async (more: object) => (await site("POST", "/api/account/tokens", { name: "Nappi", days: 30, canLog: false, ...more })).data;
+    expect((await make({})).item.canEditFavorites).toBe(false);
+    const { token, item } = await make({ canEditFavorites: true });
+    expect(item).toMatchObject({ canLog: false, canEditFavorites: true });
+    expect((await site("GET", "/api/account/tokens")).data.tokens.map((t: ApiTokenItem) => t.canEditFavorites)).toEqual([false, true]);
+    expect((await w.send("POST", PATH, token, BEER)).status).toBe(201);
+    expect((await site("POST", PATH, BEER)).status).toBe(401); // a session isn't a token
+  });
+
+  test("adding an amount or a logged drink, each once, and removing", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, false, true);
+    const first = await w.send("POST", PATH, token, { ...BEER, name: " Oma\nolut " });
+    expect(first).toMatchObject({ status: 201, data: { description: "Oma olut", kcal: null } });
+    expect(await w.send("POST", PATH, token, { ...BEER, name: "Oma olut" })).toMatchObject({ status: 200, data: first.data });
+    // named by its size, as the drink it would be
+    const sized = await w.send("POST", PATH, token, BEER);
+    expect(sized.data.description).toBe((await w.log(w.token(w.alice.id, 30, true), BEER)).data.description);
+    // a logged drink keeps its product and energy
+    const drink = w.services.drinks.add(w.alice.id, 14_000, "Karhu", { productId: "123", kcal: 150 });
+    const pinned = await w.send("POST", PATH, token, { drinkId: drink.id });
+    expect(pinned).toMatchObject({ status: 201, data: { description: "Karhu", alcoholGrams: 14, kcal: 150 } });
+    expect(w.services.favorites.get(w.alice.id, pinned.data.id)!.productId).toBe("123");
+    const ids = async () => (await w.script(PATH, token)).data.favorites.map((f: { id: number }) => f.id);
+    expect(await ids()).toEqual([first.data.id, sized.data.id, pinned.data.id]);
+    expect(await w.send("DELETE", `${PATH}/${first.data.id}`, token)).toMatchObject({ status: 200, data: { ok: true } });
+    expect((await w.send("DELETE", `${PATH}/${first.data.id}`, token)).status).toBe(404);
+    expect(await ids()).toEqual([sized.data.id, pinned.data.id]);
+    expect((await w.browser(w.alice.id)("GET", "/api/favorites")).data.favorites).toHaveLength(2);
+  });
+
+  test("what is refused, and one too many", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, false, true);
+    const refused = async (body: unknown) => {
+      const { status, data } = await w.send("POST", PATH, token, body);
+      return `${status} ${data.error}`;
+    };
+    expect(await refused({ ...BEER, cl: 0 })).toBe("422 invalid_amount");
+    expect(await refused({ cl: 250, percent: 99 })).toBe("422 too_much");
+    expect(await refused({ ...BEER, name: " " })).toBe("422 invalid_name");
+    expect(await refused({ drinkId: 999 })).toBe("404 not_found");
+    for (const bad of [{}, { cl: 33 }, { drinkId: "1" }, { ...BEER, drinkId: 1 }]) expect(await refused(bad)).toBe("400 bad_request");
+    for (let i = 0; i < 8; i += 1) expect((await w.send("POST", PATH, token, { ...BEER, name: `Olut ${i}` })).status).toBe(201);
+    expect(await refused(BEER)).toBe("409 favorites_full");
+    expect((await w.send("POST", PATH, token, { ...BEER, name: "Olut 1" })).status).toBe(200);
+  });
+
+  test("changing them isn't use of the account", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 365, false, true);
+    const active = () => w.db.query("SELECT last_active_at FROM users WHERE id = ?").get(w.alice.id);
+    const before = active();
+    w.clock.now += 100 * DAY_MS;
+    expect((await w.send("POST", PATH, token, BEER)).status).toBe(201);
+    expect(active()).toEqual(before);
   });
 });

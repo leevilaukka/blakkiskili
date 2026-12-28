@@ -97,13 +97,20 @@ export const createApiTokenRequest = z.object({
   name: z.string(),
   days: z.custom<ApiTokenDays>((v) => (API_TOKEN_DAYS as readonly unknown[]).includes(v)),
   canLog: z.boolean(),
+  canEditFavorites: z.boolean().optional(),
 }) satisfies z.ZodType<CreateApiTokenRequest>;
 
-/** A drink from someone's own script (api/v1.ts). The amounts' limits, the name and the time are the route's 422s. */
-export const v1DrinkRequest = z.object({
-  cl: z.number(),
-  percent: z.number(),
-  name: z.string().optional(),
-  time: z.string().optional(),
-  key: drinkExtras.key,
-});
+const v1Amount = { cl: z.number(), percent: z.number(), name: z.string().optional() };
+const v1DrinkExtras = { time: z.string().optional(), key: drinkExtras.key };
+
+/**
+ * A drink from someone's own script (api/v1.ts): a favourite of theirs, or an amount; both at once
+ * is refused, as it wouldn't be clear which. The amounts' limits, the name and the time are the route's 422s.
+ */
+export const v1DrinkRequest = z.union([
+  z.object({ favoriteId: z.number().refine(Number.isSafeInteger), ...v1DrinkExtras }).strict(),
+  z.object({ ...v1Amount, ...v1DrinkExtras, favoriteId: z.undefined().optional() }),
+]);
+
+/** A favourite from someone's own script: a drink of theirs, or an amount. */
+export const v1FavoriteRequest = z.union([pinFavoriteRequest.strict(), z.object(v1Amount).strict()]);

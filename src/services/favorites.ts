@@ -43,14 +43,19 @@ export class Favorites {
     return row ? toFavorite(row) : null;
   }
 
-  /** Pins a logged drink. The same amount and description is pinned once. */
+  /** The favourite that is this drink: the same amount and description. */
+  same(userId: string, drink: Pick<Drink, "description" | "alcoholMg">): Favorite | null {
+    const row = this.deps.db
+      .query("SELECT * FROM favorites WHERE user_id = ? AND description = ? AND alcohol_mg = ?")
+      .get(userId, drink.description, drink.alcoholMg) as FavoriteRow | null;
+    return row ? toFavorite(row) : null;
+  }
+
+  /** Pins a drink. The same amount and description is pinned once. */
   add(userId: string, drink: Pick<Drink, "description" | "alcoholMg" | "productId" | "kcal">): AddFavoriteResult {
     return this.deps.db.transaction((): AddFavoriteResult => {
       const { n } = this.deps.db.query("SELECT count(*) AS n FROM favorites WHERE user_id = ?").get(userId) as { n: number };
-      const same = this.deps.db
-        .query("SELECT 1 FROM favorites WHERE user_id = ? AND description = ? AND alcohol_mg = ?")
-        .get(userId, drink.description, drink.alcoholMg);
-      if (same) return "exists";
+      if (this.same(userId, drink)) return "exists";
       if (n >= MAX_FAVORITES) return "full";
       this.deps.db
         .query("INSERT INTO favorites (user_id, description, alcohol_mg, product_id, kcal, created_at) VALUES (?, ?, ?, ?, ?, ?)")

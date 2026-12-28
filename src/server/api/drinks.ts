@@ -37,12 +37,18 @@ const LOG_PAGE_MAX = 200;
 /** How far back a forgotten drink may be dated (the estimate only looks 3 days back anyway). */
 const MAX_BACKDATE_MS = 7 * 24 * HOUR_MS;
 
-/** Logs so much of so strong a drink, called `name` or by its size, or answers why not. */
-export function addCustom({ drinks }: Services, id: string, cl: number, percent: number, { at, name }: { at?: number; name?: string } = {}): Drink | Response {
+/** So much of so strong a drink, called `name` or by its size, or the answer why not. */
+export function customDrink(cl: number, percent: number, name?: string): Pick<Drink, "alcoholMg" | "description"> | Response {
   if (!Number.isFinite(cl) || cl <= 0 || cl > 250 || !Number.isFinite(percent) || percent <= 0 || percent >= 100) return fail(422, "invalid_amount");
-  const mg = alcoholMgFromClPercent(cl, percent);
-  if (isAlcoholAmountOutOfLimits(mg)) return fail(422, "too_much");
-  return drinks.add(id, mg, name ?? plainText(S.juo.oma.description, { cl: String(cl), vol: String(percent) }), { at });
+  const alcoholMg = alcoholMgFromClPercent(cl, percent);
+  if (isAlcoholAmountOutOfLimits(alcoholMg)) return fail(422, "too_much");
+  return { alcoholMg, description: name ?? plainText(S.juo.oma.description, { cl: String(cl), vol: String(percent) }) };
+}
+
+/** Logs a `customDrink`, or answers why not. */
+export function addCustom({ drinks }: Services, id: string, cl: number, percent: number, { at, name }: { at?: number; name?: string } = {}): Drink | Response {
+  const drink = customDrink(cl, percent, name);
+  return drink instanceof Response ? drink : drinks.add(id, drink.alcoholMg, drink.description, { at });
 }
 
 /**

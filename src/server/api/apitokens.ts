@@ -18,7 +18,7 @@ export function apiTokenRoutes({ services }: Api): Routes {
         if (!data) return fail(400, "bad_request");
         const name = cleanTokenName(data.name);
         if (!name) return fail(422, "invalid_name");
-        const created = apiTokens.create(c.user.id, name, data.days, data.canLog);
+        const created = apiTokens.create(c.user.id, name, data.days, data);
         return created === "limit" ? fail(409, "too_many_tokens") : json(created, 201);
       }))),
     },

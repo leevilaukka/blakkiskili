@@ -152,9 +152,9 @@ describe("migration 58", () => {
   test("seals everything again: the same data for this release and the one before, and nothing of the old values left in the file", () => {
     inFile((path) => {
       const old = before58(path);
-      // This release's code also reads a column and a table that came after (migrations 59 and 60).
+      // This release's code also reads a column and a table that came after (migrations 59 to 61).
       old.db.run("ALTER TABLE users ADD COLUMN delete_old_months INTEGER");
-      old.db.run("CREATE TABLE api_tokens (token_hash, account_id, name_enc, can_log, created_at, expires_at, last_used_at)");
+      old.db.run("CREATE TABLE api_tokens (token_hash, account_id, name_enc, can_log, can_edit_favorites, created_at, expires_at, last_used_at)");
       const before = read(old.services, old.people);
       old.db.run("ALTER TABLE users DROP COLUMN delete_old_months");
       old.db.run("DROP TABLE api_tokens");

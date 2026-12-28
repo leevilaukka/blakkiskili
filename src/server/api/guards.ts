@@ -14,6 +14,7 @@
 
 import type { LoginProvider } from "../../../shared/api.ts";
 import { HOUR_MS, MINUTE_MS } from "../../lib/units.ts";
+import type { ApiTokenRights } from "../../services/apitokens.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { fail, json } from "../http.ts";
@@ -142,23 +143,26 @@ export const userOrVisitor =
  * /api/v1 (v1.ts). No other guard takes one, and this one takes no session. Its account is
  * `c.user`; there is no `c.session`. An account's tokens share one budget, apart from the site's.
  */
-export const apiToken: Guard = (h) => withApiToken(h, false);
+export const apiToken: Guard = (h) => withApiToken(h);
 
 /**
  * As `apiToken`, for logging a drink: the token must have been made for that. Scripts send no
  * origin, and need none: the token is a credential the script holds, which no page can make a
  * browser send. The outermost guard, for `external` to be seen.
  */
-export const loggingApiToken: Guard = (h) => external(withApiToken(h, true));
+export const loggingApiToken: Guard = (h) => external(withApiToken(h, "canLog"));
 
-const withApiToken = (h: Handler, logs: boolean): Handler => (c) => {
+/** As `loggingApiToken`, for adding and removing favourites. */
+export const favoritesApiToken: Guard = (h) => external(withApiToken(h, "canEditFavorites"));
+
+const withApiToken = (h: Handler, needs?: keyof ApiTokenRights): Handler => (c) => {
   const bearer = /^Bearer +(\S{1,200})$/i.exec(c.req.headers.get("authorization") ?? "")?.[1];
   const access = bearer ? c.api.services.apiTokens.authenticate(bearer) : null;
   const p = access && c.api.services.accounts.get(access.accountId);
   if (!p) return limitByIp("signIn", "api-token:")(() => json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" }))(c);
   if (c.api.limits.api.hit(`api-token:${p.id}`) !== "ok") return fail(429, "rate_limited");
   if (c.api.services.restrictions.blocking(p.id, "all")) return fail(403, "suspended");
-  if (logs && !access.canLog) return fail(403, "read_only");
+  if (needs && !access[needs]) return fail(403, "read_only");
   c.user = p;
   return withLocale(p.locale ?? DEFAULT_LOCALE, () => h(c));
 };

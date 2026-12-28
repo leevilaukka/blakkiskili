@@ -1,13 +1,14 @@
 // Personal API tokens: a person's own scripts read their data with one (server/api/v1.ts), without
 // signing in. They are made and deleted in Settings (server/api/apitokens.ts).
 //
-// A token reads what /api/v1 answers, and logs drinks if its maker chose so (`canLog`). It never
-// changes or deletes anything, and no other route takes one. It is a 256-bit random
-// value shown once; only its HMAC is stored (Crypto.webTokenKey). It always expires, at most a year
+// A token reads what /api/v1 answers. If its maker chose so, it logs drinks (`canLog`) or adds and
+// removes favourites (`canEditFavorites`). It never changes or deletes anything else, and no other
+// route takes one. It is a 256-bit random value shown once; only its HMAC is stored (Crypto.webTokenKey). It always expires, at most a year
 // from when it was made, and "sign out everywhere" ends it too: an intruder may have made it.
 //
 // Reading with one doesn't count as using the account (Accounts.touch): a forgotten script would keep
-// an abandoned account's data from ever being deleted. Logging a drink does.
+// an abandoned account's data from ever being deleted. Logging a drink does; changing
+// the favourites doesn't, as a script may do that by itself.
 
 import { randomBytes } from "node:crypto";
 import { DAY_MS, MINUTE_MS } from "../lib/units.ts";
@@ -27,22 +28,27 @@ interface Row {
   token_hash: string;
   name_enc: string;
   can_log: number;
+  can_edit_favorites: number;
   created_at: number;
   expires_at: number;
   last_used_at: number | null;
 }
 
-export interface ApiTokenCreated {
+/** What a token may do besides reading. */
+export interface ApiTokenRights {
+  canLog: boolean;
+  /** Add and remove favourites. */
+  canEditFavorites: boolean;
+}
+
+export interface ApiTokenCreated extends ApiTokenRights {
   accountId: string;
   name: string;
-  canLog: boolean;
 }
 
 /** What a token opens. */
-export interface ApiTokenAccess {
+export interface ApiTokenAccess extends ApiTokenRights {
   accountId: string;
-  /** It may log drinks too. */
-  canLog: boolean;
 }
 
 /** What the person calls it, tidied; null when that is nothing or too long. */
@@ -58,17 +64,17 @@ export class ApiTokens {
   constructor(private readonly deps: Deps) {}
 
   /** A new token, which nobody can be shown again, or "limit" when the account has MAX_API_TOKENS. */
-  create(accountId: string, name: string, days: ApiTokenDays, canLog = false): { token: string; item: ApiTokenItem } | "limit" {
+  create(accountId: string, name: string, days: ApiTokenDays, { canLog = false, canEditFavorites = false }: Partial<ApiTokenRights> = {}): { token: string; item: ApiTokenItem } | "limit" {
     const now = this.deps.now();
     if (this.rows(accountId).length >= MAX_API_TOKENS) return "limit";
     const token = PREFIX + randomBytes(32).toString("base64url");
     const hash = this.deps.crypto.webTokenKey(token);
     const expiresAt = now + days * DAY_MS;
     this.deps.db
-      .query("INSERT INTO api_tokens (token_hash, account_id, name_enc, can_log, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(hash, accountId, this.deps.crypto.seal("api_tokens.name_enc", hash, name), canLog ? 1 : 0, now, expiresAt);
-    this.onCreate?.({ accountId, name, canLog });
-    return { token, item: { ref: hash.slice(0, REF_LENGTH), name, canLog, createdAt: now, expiresAt, lastUsedAt: null } };
+      .query("INSERT INTO api_tokens (token_hash, account_id, name_enc, can_log, can_edit_favorites, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(hash, accountId, this.deps.crypto.seal("api_tokens.name_enc", hash, name), canLog ? 1 : 0, canEditFavorites ? 1 : 0, now, expiresAt);
+    this.onCreate?.({ accountId, name, canLog, canEditFavorites });
+    return { token, item: { ref: hash.slice(0, REF_LENGTH), name, canLog, canEditFavorites, createdAt: now, expiresAt, lastUsedAt: null } };
   }
 
   /** Whose account a token opens and how far, or null when it is unknown, expired or deleted. Notes that it was used. */
@@ -76,16 +82,17 @@ export class ApiTokens {
     if (!FORM.test(token)) return null;
     const now = this.deps.now();
     const hash = this.deps.crypto.webTokenKey(token);
-    const row = this.deps.db.query("SELECT account_id, can_log, last_used_at FROM api_tokens WHERE token_hash = ? AND expires_at > ?").get(hash, now) as {
+    const row = this.deps.db.query("SELECT account_id, can_log, can_edit_favorites, last_used_at FROM api_tokens WHERE token_hash = ? AND expires_at > ?").get(hash, now) as {
       account_id: string;
       can_log: number;
+      can_edit_favorites: number;
       last_used_at: number | null;
     } | null;
     if (!row) return null;
     if (row.last_used_at === null || now - row.last_used_at >= USED_EVERY_MS) {
       this.deps.db.query("UPDATE api_tokens SET last_used_at = ? WHERE token_hash = ?").run(now, hash);
     }
-    return { accountId: row.account_id, canLog: row.can_log === 1 };
+    return { accountId: row.account_id, canLog: row.can_log === 1, canEditFavorites: row.can_edit_favorites === 1 };
   }
 
   /** The account's live tokens, oldest first. */
@@ -94,6 +101,7 @@ export class ApiTokens {
       ref: r.token_hash.slice(0, REF_LENGTH),
       name: this.deps.crypto.open("api_tokens.name_enc", r.token_hash, r.name_enc),
       canLog: r.can_log === 1,
+      canEditFavorites: r.can_edit_favorites === 1,
       createdAt: r.created_at,
       expiresAt: r.expires_at,
       lastUsedAt: r.last_used_at,
@@ -117,7 +125,7 @@ export class ApiTokens {
 
   private rows(accountId: string): Row[] {
     return this.deps.db
-      .query("SELECT token_hash, name_enc, can_log, created_at, expires_at, last_used_at FROM api_tokens WHERE account_id = ? AND expires_at > ? ORDER BY created_at, rowid")
+      .query("SELECT token_hash, name_enc, can_log, can_edit_favorites, created_at, expires_at, last_used_at FROM api_tokens WHERE account_id = ? AND expires_at > ? ORDER BY created_at, rowid")
       .all(accountId, this.deps.now()) as Row[];
   }
 }
