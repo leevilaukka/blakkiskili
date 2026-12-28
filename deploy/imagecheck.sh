@@ -6,7 +6,7 @@
 # It uses docker-compose.yml's own kili service (read-only, a noexec /tmp, no capabilities, its
 # memory limit), so a restriction added there is checked too, with placeholder secrets and a fresh
 # database, in a compose project of its own ("imagecheck") in a temporary folder, removed after.
-# It checks that the website answers, that a link-preview PNG renders (resvg, the native addon:
+# It checks that the website and /metrics answer, that a link-preview PNG renders (resvg, the native addon:
 # the compiled bot once couldn't load it with /tmp noexec) and that the container never restarted.
 # Telegram refuses the placeholder token, and the bot keeps retrying: that is expected.
 # CI runs it on every amd64 image before publishing (.github/workflows/image.yml).
@@ -29,6 +29,8 @@ services:
   kili:
     image: $IMAGE
     pull_policy: never
+    # Checked from inside: on the server the running bot has the published ports.
+    ports: !reset []
 EOF
 cat >"$WORK/.env" <<EOF
 BOT_TOKEN=123456:imagecheck-placeholder
@@ -64,7 +66,10 @@ health="$(compose exec -T kili wget -qO- http://127.0.0.1:8081/healthz 2>&1)" ||
 signature="$(compose exec -T kili sh -c 'wget -qO- http://127.0.0.1:8081/api/og/site | head -c 4 | tail -c 3' 2>&1)" || fail "/api/og/site: $signature"
 [ "$signature" = PNG ] || fail "/api/og/site isn't a PNG: $signature"
 
+metrics="$(compose exec -T kili wget -qO- http://127.0.0.1:9464/metrics 2>&1)" || fail "/metrics: $metrics"
+grep -q "^process_resident_memory_bytes [0-9]" <<<"$metrics" || fail "/metrics has no memory in it: $metrics"
+
 sleep 3 # a crash right after the first chart would show as a restart
 read -r status restarts <<<"$(state)"
 [ "$status" = running ] && [ "$restarts" = 0 ] || fail "the container is $status after $restarts restarts"
-echo "imagecheck: ok (website up, link-preview PNG rendered, no restarts; $(compose exec -T kili sh -c 'tr "\0" " " </proc/1/cmdline'))"
+echo "imagecheck: ok (website up, metrics there, link-preview PNG rendered, no restarts; $(compose exec -T kili sh -c 'tr "\0" " " </proc/1/cmdline'))"

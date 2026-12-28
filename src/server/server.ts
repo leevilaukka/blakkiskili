@@ -130,6 +130,8 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
   return Object.assign(server, {
     /** Live streams now, and those given up on since last asked: for the log. */
     streams: () => ({ open: app.viewers(), stalled: app.takeStalled() }),
+    /** The same since the start, changing nothing: for ops/metrics.ts. */
+    streamTotals: () => ({ open: app.viewers(), stalledTotal: app.stalledTotal() }),
     async shutdown() {
       app.close();
       await server.stop(true); // true: also closes the open event streams

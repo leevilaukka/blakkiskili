@@ -22,6 +22,7 @@ import { ErrorReporter } from "./ops/errors.ts";
 import { Load } from "./ops/load.ts";
 import { LOAD_EVERY_MS, LOAD_FILE, LoadHistory } from "./ops/loadhistory.ts";
 import { Machine } from "./ops/machine.ts";
+import { Metrics, serveMetrics } from "./ops/metrics.ts";
 import { Traffic } from "./ops/traffic.ts";
 import { onDrawn } from "./lib/render.ts";
 import { Products } from "./services/products.ts";
@@ -104,13 +105,15 @@ const alert = createAdminAlerts(bot.api, config, undefined, undefined, toDiscord
 const jobs: Job[] = [];
 const traffic = new Traffic();
 const jobLog = new JobLog();
+const machine = new Machine(config.dbPath);
+const snapshotAt = () => (config.backup.dir ? (statSync(join(config.backup.dir, SNAPSHOT_NAME), { throwIfNoEntry: false })?.mtimeMs ?? null) : null);
 const loadHistory = new LoadHistory({
   path: config.dbPath === ":memory:" ? undefined : join(dirname(config.dbPath), LOAD_FILE),
   traffic,
   load,
-  machine: new Machine(config.dbPath),
+  machine,
   jobs: jobLog,
-  snapshotAt: () => (config.backup.dir ? (statSync(join(config.backup.dir, SNAPSHOT_NAME), { throwIfNoEntry: false })?.mtimeMs ?? null) : null),
+  snapshotAt,
 });
 if (config.backup.dir) {
   const dir = config.backup.dir;
@@ -327,6 +330,17 @@ if (config.web.enabled) {
   }
 }
 
+// The numbers for Prometheus (RUNBOOK §14). Like the website, never worth stopping the bot for.
+let metrics: ReturnType<typeof serveMetrics> | undefined;
+if (config.metricsPort) {
+  try {
+    metrics = serveMetrics(new Metrics({ traffic, load, machine, jobs: jobLog, streams: () => web?.streamTotals() ?? null, snapshotAt, version: config.version?.commit.slice(0, 7) }), config.metricsPort);
+  } catch (e) {
+    console.error("Metrics: could not start, continuing without them:", describeError(e));
+    await alert("metrics", `Could not start: ${describeError(e)}`);
+  }
+}
+
 // Discord's slash commands: registered (replaced) on every start, so a deploy brings them up to date.
 if (discordApi) {
   void discordApi.putCommands(commandPayload(config)).then(
@@ -350,6 +364,7 @@ if (discordApi) {
 let runner: RunnerHandle | undefined;
 const shutdown = async () => {
   stopJobs();
+  await metrics?.stop();
   await web?.shutdown();
   await Promise.race([adminNotices.flush(), Bun.sleep(3000)]);
   // Lets updates that are being handled finish before the database closes

@@ -133,6 +133,7 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
     viewers: () => hub.viewers,
     /** Streams closed since last asked, as nothing got through to them. */
     takeStalled: () => hub.takeStalled(),
+    stalledTotal: () => hub.stalledTotal,
     close: () => hub.close(),
   };
 }

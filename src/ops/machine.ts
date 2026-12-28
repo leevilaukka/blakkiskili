@@ -89,6 +89,13 @@ export class Machine {
     };
   }
 
+  /** The whole server's processor time since it started, by what it went to (metrics.ts); null when it can't be read. */
+  cpuSeconds(): Record<"busy" | "steal" | "iowait" | "idle", number> | null {
+    const t = cpuTimes(this.files("/proc/stat"));
+    // /proc/stat counts in hundredths of a second (USER_HZ) on every platform the bot runs on.
+    return t && { busy: (busy(t) - t.steal) / 100, steal: t.steal / 100, iowait: t.iowait / 100, idle: t.idle / 100 };
+  }
+
   private load(): number | null {
     const load = Number.parseFloat(this.files("/proc/loadavg") ?? "");
     return Number.isFinite(load) ? load : null;

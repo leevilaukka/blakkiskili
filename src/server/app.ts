@@ -193,7 +193,7 @@ export function createWebApp(opts: WebAppOptions) {
     return session ? api.spotifyFor(session.accountId) : null;
   };
 
-  return { routes, spotify, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled() };
+  return { routes, spotify, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled(), stalledTotal: () => api.live.stalledTotal() };
 }
 
 export type WebApp = ReturnType<typeof createWebApp>;

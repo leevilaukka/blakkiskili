@@ -110,6 +110,8 @@ export class Hub {
   private readonly minGapMs: number;
   private readonly stallMs: number;
   private stalled = 0;
+  /** Since the start: `takeStalled` leaves it. */
+  stalledTotal = 0;
   private readonly maxTotal: number;
   private readonly maxPerOwner: number;
 
@@ -329,6 +331,7 @@ export class Hub {
         if (!v.behindSince || v.behindSince > before) continue;
         this.remove(channel, v);
         this.stalled += 1;
+        this.stalledTotal += 1;
         try {
           v.close?.();
         } catch {

@@ -21,6 +21,7 @@ services:
     environment:
       DB_PATH: /app/data/kili.sqlite
       BACKUP_DIR: /app/backups
+      METRICS_PORT: 9464
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups
@@ -29,10 +30,12 @@ services:
     mem_limit: 384m
     # The website listens on WEB_PORT (8081) inside the compose network only: the tunnel reaches
     # it as http://kili:8081. Never publish that port, the tunnel is the only way in.
-    # Only needed in webhook mode (put a TLS reverse proxy in front of it). Bind to localhost
-    # only: Docker-published ports bypass ufw.
-    # ports:
-    #   - "127.0.0.1:8080:8080"
+    # Bind to localhost only: Docker-published ports bypass ufw.
+    ports:
+      # The bot's numbers for Prometheus: Tailscale hands them to our own devices (RUNBOOK §14).
+      - "127.0.0.1:9464:9464"
+      # Only needed in webhook mode (put a TLS reverse proxy in front of it).
+      # - "127.0.0.1:8080:8080"
 
   backup:
     <<: *hardening

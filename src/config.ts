@@ -28,6 +28,8 @@ export interface Config {
   /** GROUP_EVENTS: web groups can have an event (its countdown, calendar file and recap). Off, those set earlier stay stored but show nowhere. */
   groupEvents?: boolean;
   barcodesUrl?: string; // Alkometriikka API Worker for barcode lookups; undefined = only barcodes in the catalogue
+  /** METRICS_PORT: serves the bot's own numbers to Prometheus (ops/metrics.ts); undefined = off. */
+  metricsPort?: number;
   web: {
     enabled: boolean; // serve the website (WEB_ENABLED)
     origin: string; // public origin, e.g. "https://kili.example.com": CSRF check and login link base
@@ -296,6 +298,7 @@ export function loadConfig(): Config {
       dir: process.env.BACKUP_DIR || undefined,
       everyMinutes: Math.max(1, intEnv("BACKUP_EVERY_MINUTES", 60)),
     },
+    metricsPort: intEnv("METRICS_PORT", 0) || undefined,
     web: {
       enabled: isOn("WEB_ENABLED"),
       origin: (process.env.WEB_ORIGIN ?? "").trim().replace(/\/+$/, ""),
@@ -316,6 +319,10 @@ export function loadConfig(): Config {
     },
   };
   config.discord = discordBot(config.auth, config.web.enabled);
+  // On the website's port they would be public.
+  if (config.metricsPort && ((config.web.enabled && config.metricsPort === config.web.port) || (config.mode === "webhook" && config.metricsPort === config.port))) {
+    throw new Error("METRICS_PORT must be a port of its own, not WEB_PORT or PORT");
+  }
   if (config.web.enabled) {
     let url: URL;
     try {

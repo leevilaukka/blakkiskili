@@ -27,24 +27,44 @@ export interface LoadSummary {
 const FIRST_MS = 0.05;
 const STEPS_TO_DOUBLE = 4;
 const STEPS = 100;
+const upperMs = (step: number) => FIRST_MS * 2 ** (step / STEPS_TO_DOUBLE);
+
+/** Every other step from 0.1 ms to a minute, which is exact enough for a chart: the buckets of the totals (metrics.ts). */
+export const HISTOGRAM_STEPS = Array.from({ length: 39 }, (_, i) => 4 + 2 * i).map((step) => ({ step, ms: upperMs(step) }));
+
+/** Everything timed and counted, as each is there from the start in the totals, at zero. */
+const WORK = Object.keys({ request: 0, board: 0, page: 0, picture: 0, telegram: 0, telegramApi: 0, discord: 0, discordWork: 0 } satisfies Record<LoadWork, 0>) as LoadWork[];
 
 class Times {
   private readonly counts = new Uint32Array(STEPS);
   private n = 0;
   private max = 0;
+  private sum = 0;
 
   add(ms: number) {
     const step = ms <= FIRST_MS ? 0 : Math.ceil(Math.log2(ms / FIRST_MS) * STEPS_TO_DOUBLE);
     this.counts[Math.min(step, STEPS - 1)]! += 1;
     this.n += 1;
+    this.sum += ms;
     this.max = Math.max(this.max, ms);
+  }
+
+  /** How many took at most as long as each of HISTOGRAM_STEPS, how many there were and how long they took together. */
+  total(): { upTo: number[]; n: number; sumMs: number } {
+    let step = -1;
+    let sum = 0;
+    const upTo = HISTOGRAM_STEPS.map((bucket) => {
+      while (step < bucket.step) sum += this.counts[(step += 1)]!;
+      return sum;
+    });
+    return { upTo, n: this.n, sumMs: this.sum };
   }
 
   summary(): Spread & { n: number } {
     const at = (share: number) => {
       let left = Math.ceil(share * this.n);
       const step = this.counts.findIndex((c) => (left -= c) <= 0);
-      return tenths(Math.min(this.max, FIRST_MS * 2 ** (step / STEPS_TO_DOUBLE)));
+      return tenths(Math.min(this.max, upperMs(step)));
     };
     return { n: this.n, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: tenths(this.max) };
   }
@@ -53,11 +73,14 @@ class Times {
 const tenths = (ms: number) => Math.round(ms * 10) / 10;
 
 /** The event loop is looked at this often; its histogram counts this in every delay. */
-const LOOK_EVERY_MS = 20;
+export const LOOK_EVERY_MS = 20;
 
 export class Load {
   private work = new Map<Work, Times>();
   private counts: Partial<Record<Counted, number>> = {};
+  /** The same since the start: `restart()` leaves these. */
+  private readonly allWork = new Map(WORK.map((what) => [what, new Times()]));
+  private readonly allCounts: Record<Counted, number> = { errors: 0, telegramFailed: 0 };
   private loop: ReturnType<typeof monitorEventLoopDelay> | undefined;
 
   /** Starts watching the event loop. Without it `take` tells only of the work. */
@@ -71,6 +94,7 @@ export class Load {
     let times = this.work.get(what);
     if (!times) this.work.set(what, (times = new Times()));
     times.add(ms);
+    this.allWork.get(what)!.add(ms);
   }
 
   /** Runs `work` and notes how long it took. */
@@ -95,6 +119,7 @@ export class Load {
 
   count(what: Counted): void {
     this.counts[what] = (this.counts[what] ?? 0) + 1;
+    this.allCounts[what] += 1;
   }
 
   /** What there is since the last `restart()`: milliseconds, and counts. */
@@ -106,7 +131,12 @@ export class Load {
     return { loopMs: { p50: late(loop.percentile(50)), p95: late(loop.percentile(95)), p99: late(loop.percentile(99)), max: late(loop.max) }, ...summary };
   }
 
-  /** Starts again from zero. */
+  /** All of it since the start, for metrics.ts. */
+  totals() {
+    return { work: [...this.allWork].map(([what, times]) => ({ what, ...times.total() })), counts: { ...this.allCounts } };
+  }
+
+  /** Starts again from zero, but for `totals()`. */
   restart(): void {
     this.work = new Map();
     this.counts = {};

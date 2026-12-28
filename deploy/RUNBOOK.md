@@ -425,3 +425,42 @@ A private test: a Spotify player on the event screen, at `/screen/music`, for th
 **Trying it from a development machine**: Spotify refuses `localhost`. The demo site needs no bot or `.env` (its user is Telegram id 1): add the redirect URI `http://127.0.0.1:8082/screen/music` in the dashboard, then `bun run web:build` and `SPOTIFY_CLIENT_ID=<client id> SPOTIFY_TESTERS=1 DEMO_HOST=127.0.0.1 bun run web:demo`. With the real bot, use an https address (a tunnel), or `WEB_ORIGIN=http://127.0.0.1:<port>` with the redirect URI `http://127.0.0.1:<port>/screen/music`.
 
 **Roll back**: remove both variables and restart.
+
+
+## 14. Numbers for Prometheus and Grafana
+
+The bot serves its own numbers at `:9464/metrics` for Prometheus: the ones of `/admin` → Palvelin (§6), as totals since the start. Counts, times, route patterns and job names only, nothing about people. The port asks for no password, so it is published on the server's `127.0.0.1` only and Tailscale hands it to the tailnet. The website and its tunnel don't lead to it, and the bot starts whether or not Tailscale is up.
+
+**On the server**, once:
+
+1. `curl -s http://127.0.0.1:9464/metrics | head` shows the numbers.
+2. `sudo tailscale serve --bg --tcp 9464 tcp://127.0.0.1:9464`. It stays over restarts; `tailscale serve status` shows it. Never `tailscale funnel`, which is the open internet.
+3. From another device of the tailnet: `curl -s http://blakkiskili:9464/metrics | head`. No answer: the tailnet policy has to let that device reach `tag:blakkiskili` on port 9464. Every device the policy lets in can read the numbers.
+
+**In Prometheus** (a container on Grafana's Docker network needs no published port), in `prometheus.yml`:
+
+```yaml
+scrape_configs:
+  - job_name: blakkiskili
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["100.64.143.114:9464"] # the server's Tailscale address: containers may not know the tailnet's names
+```
+
+Read it from one Prometheus only: the event loop's delay is that since the last reading.
+
+| To see | Query |
+| --- | --- |
+| The bot is down (alert after 2 minutes) | `up{job="blakkiskili"} == 0` |
+| Response time, p95 | `histogram_quantile(0.95, sum by (le) (rate(kili_work_duration_seconds_bucket{work="request"}[5m])))` |
+| Requests a second by status | `sum by (code) (rate(kili_http_requests_total[5m]))` |
+| Bot's processor, % | `100 * rate(process_cpu_seconds_total{job="blakkiskili"}[1m])` |
+| Whole server's processor by use | `rate(kili_server_cpu_seconds_total[1m])` |
+| Memory of its limit | `process_resident_memory_bytes{job="blakkiskili"} / on (instance) kili_container_memory_limit_bytes` |
+| Event loop, p99 | `kili_event_loop_delay_seconds{stat="p99"}` |
+| Errors in an hour | `increase(kili_errors_total[1h])` |
+| Hours since the backup snapshot | `(time() - kili_backup_snapshot_timestamp_seconds) / 3600` |
+
+The limits are §6's. `kili_work_duration_seconds` has the same kinds of work as `workMs` there.
+
+**Roll back**: `sudo tailscale serve --tcp 9464 off`, and `METRICS_PORT: 0` in `docker-compose.yml` stops the bot from serving them.

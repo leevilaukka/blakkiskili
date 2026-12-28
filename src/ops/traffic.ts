@@ -34,6 +34,8 @@ const WATCHED = /^(?:POST \/api\/drinks|DELETE \/api\/drinks\/key\/:key|GET \/ap
 
 export class Traffic {
   private routes = new Map<string, Route>();
+  /** Answers by route and status since the start: `take()` leaves these. */
+  private readonly all = new Map<string, Map<number, number>>();
   private readonly slowMs: number;
   private readonly floodAt: number;
 
@@ -49,6 +51,14 @@ export class Traffic {
     r.statuses.set(status, (r.statuses.get(status) ?? 0) + 1);
     if (ms >= this.slowMs) r.slow += 1;
     r.maxMs = Math.max(r.maxMs, ms);
+    let total = this.all.get(route);
+    if (!total) this.all.set(route, (total = new Map()));
+    total.set(status, (total.get(status) ?? 0) + 1);
+  }
+
+  /** Every route's answers by status since the start, for metrics.ts. */
+  totals(): { route: string; status: number; n: number }[] {
+    return [...this.all].flatMap(([route, statuses]) => [...statuses].map(([status, n]) => ({ route, status, n })));
   }
 
   /** The counts since the last time, which start again from zero; null when nothing was asked. `floods` are the routes over `floodAt`. */
