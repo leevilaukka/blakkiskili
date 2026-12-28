@@ -8,6 +8,7 @@
   import { api, ApiError, configInPage, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
   import { goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, telegramReturn, type OAuthProvider } from "#lib/auth/logins.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
   import { finishMove, isMoving, setMoving } from "#lib/local/migrate.ts";
@@ -286,7 +287,8 @@
 
     <section class="front-sign card card-panel p-5 sm:p-7">
       {#if working}
-        <p role="status">{T.auth.signing_in}</p>
+        <!-- about as tall as the buttons it stands in for, so the page doesn't jump -->
+        <div class="grid min-h-[27rem] place-content-center min-[52rem]:min-h-[25.75rem]" role="status"><Loading text={T.auth.signing_in} bare /></div>
       {:else if link}
         <h2 class="mb-2 mt-0 wrap-anywhere">{fill(T.auth.link_ask, { name: link.name })}</h2>
         <p class="mt-0 text-secondary">{T.auth.link_note}</p>
