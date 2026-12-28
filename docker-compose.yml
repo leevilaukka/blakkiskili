@@ -50,6 +50,8 @@ services:
       - ./deploy/backup.sh:/backup.sh:ro
     tmpfs: ["/tmp:uid=1000,gid=1000,mode=0700"]
     mem_limit: 512m
+    # Gives way to the bot and the tunnel when the CPU is full (they have the default 1024); otherwise it runs at full speed.
+    cpu_shares: 256
 
   # Cloudflare Tunnel: the website's only way in. It connects out to Cloudflare, so no port is open
   # on the server and ufw stays as it is. Credentials are in their own file, like the backup's.
