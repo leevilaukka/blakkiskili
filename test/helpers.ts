@@ -23,9 +23,20 @@ export function setup(start = Date.parse("2026-11-06T20:00:00Z"), announcements:
 /**
  * Counts the statements run on `db` from here on, through `db.query` as the services use it.
  * `during(work)` gives how many `work` ran. Their number is what must not grow with the data.
+ * `rowsDuring(work)`: the rows they gave to JavaScript: `read` in all, and `held`, those that came
+ * as whole lists (`iterate` reads its rows too, but holds one at a time).
  */
 export function countQueries(db: Database) {
   let n = 0;
+  let read = 0;
+  let held = 0;
+  let counting = false; // only in rowsDuring: counting one row at a time would slow what is being timed
+  function* counted(rows: Iterable<unknown>) {
+    for (const row of rows) {
+      read += 1;
+      yield row;
+    }
+  }
   const query = db.query.bind(db);
   db.query = ((sql: string) => {
     const statement = query(sql);
@@ -33,10 +44,19 @@ export function countQueries(db: Database) {
       get(target, name) {
         const value = Reflect.get(target, name, target) as unknown;
         if (typeof value !== "function") return value;
-        const runs = name === "get" || name === "all" || name === "run" || name === "values";
+        const runs = name === "get" || name === "all" || name === "run" || name === "values" || name === "iterate";
         return (...args: unknown[]) => {
           if (runs) n += 1;
-          return (value as (...a: unknown[]) => unknown).apply(target, args);
+          const result = (value as (...a: unknown[]) => unknown).apply(target, args);
+          if (!counting || !runs || name === "run") return result;
+          if (name === "iterate") {
+            held += 1;
+            return counted(result as Iterable<unknown>);
+          }
+          const rows = Array.isArray(result) ? result.length : result ? 1 : 0;
+          read += rows;
+          held += rows;
+          return result;
         };
       },
     });
@@ -46,6 +66,15 @@ export function countQueries(db: Database) {
       const before = n;
       work();
       return n - before;
+    },
+    rowsDuring(work: () => unknown): { read: number; held: number } {
+      [read, held, counting] = [0, 0, true];
+      try {
+        work();
+      } finally {
+        counting = false;
+      }
+      return { read, held };
     },
   };
 }

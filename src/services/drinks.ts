@@ -280,70 +280,78 @@ export class Drinks {
   nights(profile: Profile, page: readonly Drink[]): DrinkNight[] {
     if (page.length === 0) return [];
     const times = page.map((d) => d.createdAt);
-    // The page may start and end in the middle of a night: out to where those really do.
-    const earlier = this.deps.db.query("SELECT max(created_at) AS t FROM drinks WHERE user_id = ? AND created_at < ?");
-    const later = this.deps.db.query("SELECT min(created_at) AS t FROM drinks WHERE user_id = ? AND created_at > ?");
+    // The page may start and end in the middle of a night: out to where those really do. One query each
+    // way, read only as far as the night goes (one per drink was thousands on an imported history).
+    const earlier = this.deps.db.query("SELECT created_at AS t FROM drinks WHERE user_id = ? AND created_at < ? ORDER BY created_at DESC");
+    const later = this.deps.db.query("SELECT created_at AS t FROM drinks WHERE user_id = ? AND created_at > ? ORDER BY created_at");
     const edge = (query: typeof earlier, from: number) => {
-      for (let t = from; ; ) {
-        const next = (query.get(profile.id, t) as { t: number | null }).t;
-        if (next === null || Math.abs(next - t) > SESSION_GAP_MS) return t;
-        t = next;
+      let t = from;
+      for (const next of query.iterate(profile.id, from) as Iterable<{ t: number }>) {
+        if (Math.abs(next.t - t) > SESSION_GAP_MS) break;
+        t = next.t;
       }
+      return t;
     };
     const start = edge(earlier, Math.min(...times));
     const end = edge(later, Math.max(...times));
-    return nightsOf(profile, this.between(profile.id, start - EBAC_WINDOW_MS, end + 1), times, this.deps.now());
+    // A search's page can span years: only what nightsOf needs of each drink.
+    const rows = this.deps.db
+      .query("SELECT created_at, alcohol_mg, kcal FROM drinks WHERE user_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at, id")
+      .values(profile.id, start - EBAC_WINDOW_MS, end) as [number, number, number | null][];
+    const drinks = rows.map(([createdAt, alcoholMg, kcal]) => ({ createdAt, alcoholMg, kcal }));
+    return nightsOf(profile, drinks, times, this.deps.now());
   }
 
-  /** Totals over every drink the filter matches, not just one page. */
+  /**
+   * Totals over every drink the filter matches, not just one page. Read once, a row at a time: finding
+   * the sessions in SQL (lag(), or a look at the drink before each) took two to three times as long
+   * (`bun run scripts/bench.ts logbook`).
+   */
   totals(userId: string, filter: DrinkFilter): DrinkTotals {
     const { where, params } = filterSql(userId, filter);
-    const row = this.deps.db
-      .query(
-        `SELECT count(*) AS count, coalesce(sum(alcohol_mg), 0) AS mg, coalesce(sum(kcal), 0) AS kcal, count(*) - count(kcal) AS unknown
-         FROM drinks WHERE ${where}`,
-      )
-      .get(...params) as { count: number; mg: number; kcal: number; unknown: number };
-    const times = this.deps.db
-      .query(`SELECT created_at FROM drinks WHERE ${where} ORDER BY created_at`)
-      .values(...params) as [number][];
-    let sessions = 0;
+    const rows = this.deps.db
+      .query(`SELECT created_at, alcohol_mg, kcal FROM drinks WHERE ${where} ORDER BY created_at`)
+      .iterate(...params) as Iterable<Pick<DrinkRow, "created_at" | "alcohol_mg" | "kcal">>;
+    const totals: DrinkTotals = { count: 0, alcoholMg: 0, energy: { kcal: 0, unknown: 0 }, sessions: 0 };
     let prev = -Infinity;
-    for (const [t] of times) {
-      if (t - prev > SESSION_GAP_MS) sessions += 1;
-      prev = t;
+    for (const { created_at, alcohol_mg, kcal } of rows) {
+      totals.count += 1;
+      totals.alcoholMg += alcohol_mg;
+      if (kcal === null) totals.energy.unknown += 1;
+      else totals.energy.kcal += kcal;
+      if (created_at - prev > SESSION_GAP_MS) totals.sessions += 1;
+      prev = created_at;
     }
-    return { count: row.count, alcoholMg: row.mg, energy: { kcal: row.kcal, unknown: row.unknown }, sessions };
+    return totals;
   }
 
-  /** Latest `n` drinks with distinct descriptions, newest first (quick buttons). */
+  /**
+   * Latest `n` drinks with distinct descriptions, newest first (quick buttons). Goes back only until
+   * they are found: this and recentProductIds (every key pressed in a product search) used to go
+   * through all the person had ever drunk.
+   */
   recentUnique(userId: string, n: number, excludeDescriptionPrefixes: readonly string[] = []): Drink[] {
-    return (
-      this.deps.db
-        .query(
-          `SELECT d.* FROM drinks d
-           JOIN (SELECT description, max(created_at) AS latest FROM drinks
-                 WHERE user_id = ?1
-                   AND NOT EXISTS (SELECT 1 FROM json_each(?2) p WHERE substr(description, 1, length(p.value)) = p.value)
-                 GROUP BY description) u
-             ON d.description = u.description AND d.created_at = u.latest
-           WHERE d.user_id = ?1
-           ORDER BY d.created_at DESC LIMIT ?3`,
-        )
-        .all(userId, JSON.stringify(excludeDescriptionPrefixes), n) as DrinkRow[]
-    ).map(toDrink);
+    const rows = this.deps.db.query("SELECT * FROM drinks WHERE user_id = ? ORDER BY created_at DESC, id DESC").iterate(userId) as Iterable<DrinkRow>;
+    const found = new Map<string, Drink>();
+    for (const row of rows) {
+      if (found.has(row.description) || excludeDescriptionPrefixes.some((p) => row.description.startsWith(p))) continue;
+      found.set(row.description, toDrink(row));
+      if (found.size >= n) break;
+    }
+    return [...found.values()];
   }
 
   /** Catalogue products the user logged most recently, newest first. */
   recentProductIds(userId: string, n: number): string[] {
-    return (
-      this.deps.db
-        .query(
-          `SELECT product_id FROM drinks WHERE user_id = ? AND product_id IS NOT NULL
-           GROUP BY product_id ORDER BY max(created_at) DESC LIMIT ?`,
-        )
-        .all(userId, n) as { product_id: string }[]
-    ).map((r) => r.product_id);
+    const rows = this.deps.db
+      .query("SELECT product_id FROM drinks WHERE user_id = ? AND product_id IS NOT NULL ORDER BY created_at DESC, id DESC")
+      .iterate(userId) as Iterable<{ product_id: string }>;
+    const ids = new Set<string>();
+    for (const { product_id } of rows) {
+      ids.add(product_id);
+      if (ids.size >= n) break;
+    }
+    return [...ids];
   }
 
   /** The current session: the latest drinks with no pause of `SESSION_GAP_MS` between them (or since the last one), oldest first. */

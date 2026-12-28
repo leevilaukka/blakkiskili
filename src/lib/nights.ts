@@ -32,6 +32,18 @@ export function movedTime(at: unknown, now: number): number | null {
   return Math.min(at, now);
 }
 
+/** Where the drinks after `t` begin in `drinks` (ascending). */
+function firstAfter(drinks: readonly DrinkSample[], t: number): number {
+  let low = 0;
+  let high = drinks.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (drinks[mid]!.createdAt <= t) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
 /**
  * The nights the drinks at `times` belong to, newest first. `drinks` is the person's history in
  * ascending order: those nights whole, and the EBAC_WINDOW_MS before the first of them.
@@ -58,7 +70,7 @@ export function nightsOf(body: PersonBody, drinks: readonly (DrinkSample & { kca
       peak:
         end - start > MAX_SESSION_CHART_MS
           ? null
-          : historyPeak(body, drinks.filter((d) => d.createdAt > start - EBAC_WINDOW_MS && d.createdAt <= span.to), span),
+          : historyPeak(body, drinks.slice(firstAfter(drinks, start - EBAC_WINDOW_MS), firstAfter(drinks, span.to)), span),
     });
   }
   return nights.reverse();
