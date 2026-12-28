@@ -43,8 +43,8 @@ export function onThemeChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-// What the browser's bars show, light and dark: the header's red (--color-brand-4) under a header,
-// the page's own colour (--color-page) on pages without one (signing in), and the plain surface on the
+// What the browser's bars show, light and dark: the header's red (--color-brand-4) under a header
+// and on the sign-in page, the page's own colour (--color-page) on pages without a red top (signing up), and the plain surface on the
 // Discord Activity, the Cast receiver and a transparent event screen. In step with app.css and app.html's theme-color.
 const BARS = {
   red: { light: "#52000a", dark: "#52000a" },
@@ -52,7 +52,8 @@ const BARS = {
   plain: { light: "#ffffff", dark: "#18181b" },
 } as const;
 export type Bar = keyof typeof BARS;
-let bar: Bar = "page";
+// app.html draws the sign-in page's red top before this runs, and has made the bars red with it.
+let bar: Bar = typeof document !== "undefined" && document.documentElement.dataset.intro ? "red" : "page";
 
 /** Which bar the page has (the layout tells); repaints when it changes. */
 export function setBar(next: Bar) {

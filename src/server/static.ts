@@ -5,7 +5,7 @@
 // page. Instead of allowing 'unsafe-inline' scripts, the policy lists the sha256 of exactly the
 // inline scripts in the HTML being served, so injected markup can't run.
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { COVER_HOSTS, MUSIC_META } from "../../shared/music.ts";
 
@@ -183,7 +183,7 @@ export function withMeta(html: string, meta: PageMeta): string {
 
 export class StaticSite {
   private readonly root: string;
-  private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null; hashes: string[] }>();
+  private readonly htmlCache = new Map<string, { modified: number; html: string; csp: string; activityCsp: string | null; hashes: string[]; preloads: PagePreloads }>();
 
   /**
    * `meta`: a page's link preview by its path and query (src/server/api/og.ts: ?lang=); the build's generic one without.
@@ -191,6 +191,7 @@ export class StaticSite {
    * `cast`: Google Cast is on (CAST_APP_ID), see CAST_POLICIES.
    * `label`: added to the installed app's name (WEB_APP_LABEL), so a development server's app
    * differs from production's on the home screen and in app lists (see `labelled`).
+   * `config`: GET /api/config's answer, written into every page (see `withConfig`).
    */
   constructor(
     distDir: string,
@@ -198,6 +199,7 @@ export class StaticSite {
     private readonly activity?: { applicationId: string },
     private readonly cast = false,
     private readonly label?: string,
+    private readonly config?: () => unknown,
   ) {
     this.root = resolve(distDir);
   }
@@ -257,7 +259,7 @@ export class StaticSite {
       if (file === join(this.root, "index.html")) html = withFontPreloads(html, this.root);
       const hashes = inlineScriptHashes(html);
       const activityCsp = this.activity ? contentSecurityPolicy(hashes, activityFrameAncestors(this.activity.applicationId)) : null;
-      cached = { modified, html, csp: contentSecurityPolicy(hashes, "'none'", this.cast ? { frame: "'self'" } : {}), activityCsp, hashes };
+      cached = { modified, html, csp: contentSecurityPolicy(hashes, "'none'", this.cast ? { frame: "'self'" } : {}), activityCsp, hashes, preloads: readPagePreloads(this.root) };
       this.htmlCache.set(file, cached);
     }
     const shell = file === join(this.root, "index.html");
@@ -265,6 +267,8 @@ export class StaticSite {
     let html = this.meta && shell ? withMeta(cached.html, this.meta(pathname, search)) : cached.html;
     // the name under the icon when an iPhone adds the app (the manifest's short_name elsewhere)
     if (this.label && shell) html = html.replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, `$1${attr(appShortName(this.label))}"`);
+    if (shell) html = withPagePreloads(html, pathname, cached.preloads);
+    if (this.config && shell) html = withConfig(html, this.config());
     let csp = shell && pathname === ACTIVITY_PATH && cached.activityCsp ? cached.activityCsp : cached.csp;
     if (shell && pathname === MINI_APP_PATH) csp = contentSecurityPolicy(cached.hashes, MINI_APP_FRAME_ANCESTORS);
     if (shell && this.cast && Object.hasOwn(CAST_POLICIES, pathname)) {
@@ -282,7 +286,7 @@ export class StaticSite {
 }
 
 /**
- * The shell with a preload of each of the build's fonts. The app draws its text only once its
+ * The shell with a preload of each of the build's fonts, but for the rarer letters' (.ext, app.css). The app draws its text only once its
  * script has run, and a font the CSS names is fetched only when text first needs it, so Inter
  * arrived after the first paint and the text reflowed when it swapped in. Fetched with the HTML,
  * it is there by then. (The service worker caches them in any case, Apple's devices too.)
@@ -290,7 +294,7 @@ export class StaticSite {
 export function withFontPreloads(html: string, root: string): string {
   let fonts: string[];
   try {
-    fonts = readdirSync(join(root, "_app/immutable/assets")).filter((f) => f.endsWith(".woff2"));
+    fonts = readdirSync(join(root, "_app/immutable/assets")).filter((f) => f.endsWith(".woff2") && !f.includes(".ext."));
   } catch {
     return html;
   }
@@ -298,6 +302,33 @@ export function withFontPreloads(html: string, root: string): string {
   const links = fonts.map((f) => `<link rel="preload" href="/_app/immutable/assets/${attr(f)}" as="font" type="font/woff2" crossorigin>`);
   return html.replace("</head>", `    ${links.join("\n    ")}\n  </head>`);
 }
+
+type PagePreloads = Partial<Record<"home" | "login", string[]>>;
+
+/** The files of the landing pages' code, as the build wrote them (web/vite.config.ts, `pagePreloads`). */
+function readPagePreloads(root: string): PagePreloads {
+  try {
+    return JSON.parse(readFileSync(join(root, "_app/preloads.json"), "utf8"));
+  } catch {
+    return {}; // a build without them: the app finds its pages' code by itself
+  }
+}
+
+/** / and /login with their code preloaded; / with the sign-in page's too, where it sends anyone signed out. */
+export function withPagePreloads(html: string, pathname: string, preloads: PagePreloads): string {
+  const pages = pathname === "/" ? (["home", "login"] as const) : pathname === "/login" ? (["login"] as const) : [];
+  const files = [...new Set(pages.flatMap((p) => preloads[p] ?? []))].map((f) => `/${attr(f)}`).filter((f) => !html.includes(`"${f}"`));
+  if (!files.length) return html;
+  return html.replace("</head>", () => `    ${files.map((f) => `<link rel="modulepreload" href="${f}">`).join("\n    ")}\n  </head>`);
+}
+
+/**
+ * The shell with GET /api/config's answer in it (web/src/lib/api.ts reads it): the sign-in page has its
+ * buttons from its first frame, instead of growing by them once an answer arrives. Nothing in it is
+ * anyone's own.
+ */
+export const withConfig = (html: string, config: unknown): string =>
+  html.replace("</head>", () => `    ${jsonBlock('id="kili-config" type="application/json"', config)}\n  </head>`);
 
 /** The installed app's short name with a label, e.g. "Kili DEV": short enough for a home screen. */
 const appShortName = (label: string) => `Kili ${label}`;

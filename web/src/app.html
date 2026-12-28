@@ -43,6 +43,22 @@
         } catch (e) {}
       };
       window.kiliTextSize();
+      // Before the app's code has loaded: who is signed in is asked already (#lib/api.ts, meAtStart), and
+      // someone on the way to the sign-in page sees its top (#intro below): on /login, and on / in
+      // a browser that wasn't signed in last time (kili-frame). The language as i18n.svelte.ts picks it.
+      (function () {
+        try {
+          var path = location.pathname;
+          if (/^\/(screen|cast|discord|tg)(\/|$)/.test(path) || /[?&]frame_id=/.test(location.search) || /[#&]tgWebApp/.test(location.hash)) return;
+          window.kiliMe = fetch("/api/me", { credentials: "same-origin" }).catch(function () { return null; });
+          if (path !== "/login" && (path !== "/" || localStorage.getItem("kili-frame"))) return;
+          var known = /^(fi|en|sv)$/;
+          var asked = (/[?&]lang=([^&]*)/.exec(location.search) || [])[1];
+          var lang = [localStorage.getItem("kili-lang"), asked, sessionStorage.getItem("kili-lang-tab")].filter(function (l) { return known.test(l); })[0] || "fi";
+          document.documentElement.setAttribute("data-intro", lang);
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = "#52000a"; });
+        } catch (e) {}
+      })();
     </script>
     <!-- link previews: crawlers don't run JS. The server replaces these per page (src/server/api/og.ts);
          these are what a page without its own preview gets. -->
@@ -138,6 +154,23 @@
   <!-- a page's code is fetched once a link to it is on screen (the service worker usually has it),
        so a tap draws the next page at once; the pages load their data themselves, so nothing else -->
   <body data-sveltekit-preload-code="viewport">
-    <div id="app">%sveltekit.body%</div>
+    <div id="app">
+      <!-- the top of the sign-in page (routes/login), hidden unless the script above chose it: the
+           layout takes it away as the page itself is drawn. Lazy: not fetched while hidden. -->
+      <div id="intro" class="page">
+        <div class="front">
+          <div class="front-top page-top"><span class="page-red" aria-hidden="true"></span>
+            <img src="%sveltekit.assets%/kili-256.jpg" alt="" width="96" height="96" loading="lazy" />
+            <div>
+              <h1>Bläkkiskili</h1>
+              <p lang="fi">Promillearviot, illan juomat ja ryhmän kuvaaja selaimessa.</p>
+              <p lang="en">Permille estimates, tonight's drinks and your group's chart in the browser.</p>
+              <p lang="sv">Promilleuppskattningar, kvällens drycker och gruppens diagram i webbläsaren.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      %sveltekit.body%
+    </div>
   </body>
 </html>

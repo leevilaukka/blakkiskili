@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import type { LoginProvider, TelegramReturn } from "#shared/api.ts";
   import { startPath } from "#shared/startapp.ts";
-  import { api, ApiError, errorText } from "#lib/api.ts";
+  import { api, ApiError, configInPage, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, telegramReturn, type OAuthProvider } from "#lib/auth/logins.ts";
@@ -19,14 +19,16 @@
   // A /web link waiting for a yes: anyone can send one, and theirs would sign in to their account.
   // `to`: the page it is for (the bot's /tiedot: downloading one's data), else null.
   let link = $state<{ token: string; name: string; to: string | null } | null>(null);
-  let botUsername = $state("");
-  let botId = $state(0);
+  // From the page itself, so the card has its buttons and its height from the first frame; loadOptions
+  // asks for them where the server didn't write them (`vite dev`).
+  let botUsername = $state(configInPage?.botUsername ?? "");
+  let botId = $state(configInPage?.botId ?? 0);
   // Someone a known link brought here takes it along to the bot, whose /start then begins registering.
   const source = signupSource();
   const botStart = source ? `?start=tunnus_${source}` : "";
-  let providers = $state<LoginProvider[]>([]);
-  let localAccounts = $state(false);
-  let discordBot = $state(false);
+  let providers = $state<LoginProvider[]>(configInPage?.loginProviders ?? []);
+  let localAccounts = $state(configInPage?.localAccounts ?? false);
+  let discordBot = $state(!!configInPage?.discordInvite);
   // Shown after a passkey sign-in that produced no session, so a first-time visitor isn't left
   // with a silent no-op (there is no way to tell "no passkey here" from a cancelled dialog).
   let passkeyOffer = $state(false);
@@ -36,7 +38,7 @@
   const passkeys = $derived(providers.includes("passkey") && passkeysSupported());
   const oauthName = (p: OAuthProvider) => T.auth.with_oauth[p];
   // The method this browser signed in with last time goes first, apart from the rest.
-  let last = $state<LoginProvider | null>(null);
+  let last = $state<LoginProvider | null>(lastLogin());
   const options = $derived<LoginProvider[]>(["telegram", ...oauth, ...(passkeys ? (["passkey"] as const) : [])]);
   const recent = $derived(last && options.includes(last) ? last : null);
   // One method full width (the one used last time, else Telegram), the rest two to a row under it.
@@ -258,105 +260,102 @@
 <svelte:window onhashchange={onHashChange} />
 <svelte:document onvisibilitychange={onVisible} />
 
-<main class="page grid place-items-center">
-  <div class="grid w-full max-w-[64rem] gap-6 py-6">
-    <div class="grid items-center gap-8 min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] min-[52rem]:gap-16 min-[52rem]:py-6">
-      <section class="text-center min-[52rem]:text-left">
-        <img class="mx-auto mb-5 block size-24 rounded-2xl min-[52rem]:mx-0" src="/kili-256.jpg" alt="" width="96" height="96" />
-        <h1 class="mx-auto max-w-[13ch] text-4xl leading-tight font-brand tracking-tight text-wordmark min-[52rem]:mx-0 min-[52rem]:text-5xl">
-          Bläkkiskili
-        </h1>
-        <p class="mx-auto mt-3 max-w-[34rem] text-lg text-secondary min-[52rem]:mx-0">
-          {T.auth.tagline}
-        </p>
-      </section>
-
-      <section class="card card-panel p-5 sm:p-7">
-        {#if working}
-          <p role="status">{T.auth.signing_in}</p>
-        {:else if link}
-          <h2 class="mb-2 mt-0 wrap-anywhere">{fill(T.auth.link_ask, { name: link.name })}</h2>
-          <p class="mt-0 text-secondary">{T.auth.link_note}</p>
-          <div class="grid gap-2.5">
-            <button class="btn btn-primary justify-center" onclick={() => link && withLink(link)}>{T.auth.link_yes}</button>
-            <button class="btn justify-center" onclick={dropLink}>{T.auth.link_no}</button>
-          </div>
-        {:else}
-          {#if moving}
-            <div class="notice mb-5">
-              <div>
-                <p class="mt-0">{T.auth.moving}</p>
-                <a href="/settings" onclick={() => setMoving(false)}>{T.auth.cancel_move}</a>
-              </div>
-            </div>
-          {/if}
-
-          <h2 class="mb-4 mt-0">{T.auth.heading}</h2>
-          {#if recent}
-            <p class="mb-2 mt-0 text-sm font-semibold text-secondary">{T.auth.recent}</p>
-          {/if}
-          <div class="grid">{@render option(first, true)}</div>
-          {#if others.length}
-            <p
-              class="my-4 flex items-center gap-3 text-sm text-secondary before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-              {recent ? T.auth.or_other : T.auth.or}
-            </p>
-            <!-- An odd one out at the end takes the whole row. -->
-            <div class="grid grid-cols-2 gap-2.5">
-              {#each others as p, i (p)}
-                {@render option(p, false, others.length % 2 === 1 && i === others.length - 1)}
-              {/each}
-            </div>
-          {/if}
-
-          {#if passkeyOffer}
-            <div class="notice mt-3">
-              <div>
-                <p class="mt-0">{T.auth.no_passkey}</p>
-                <a href="/signup?passkey"><Icon name="key" /> {T.auth.passkey_signup}</a>
-              </div>
-            </div>
-          {/if}
-
-          <div class="mt-6 border-t border-line pt-5">
-            <h3 class="mb-2 text-base">{T.auth.new_user}</h3>
-            <p class="text-sm text-secondary">
-              {T.auth.new_user_text}
-              {#if botUsername}<a href="https://t.me/{botUsername}{botStart}" target="_blank" rel="noopener">{T.auth.in_bot}</a>{:else}{T.auth.in_bot}{/if}{#if passkeys}{T.auth.or_passkey_before}<a href="/signup?passkey">{T.auth.or_passkey}</a>{/if}.
-            </p>
-            {#if localAccounts && !session.local && !moving}
-              <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> {T.auth.local}</a>
-              <p class="mb-0 mt-2 text-xs text-secondary">{T.auth.local_note}</p>
-            {/if}
-          </div>
-
-          <!-- The bots' /web: a single-use sign-in link, in a private chat (on a Discord server it opens the group's page). -->
-          <details class="mt-5 text-sm text-secondary">
-            <summary class="cursor-pointer">{T.auth.trouble}</summary>
-            <p class="mb-0 mt-2">
-              {@html discordBot ? T.auth.trouble_discord_html : T.auth.trouble_html}
-            </p>
-          </details>
-        {/if}
-        {#if error}<ErrorToast message={error} />{/if}
-      </section>
+<main class="page">
+  <div class="front">
+    <!-- the same as app.html's #intro, which is on screen until this is -->
+    <div class="front-top page-top"><span class="page-red" aria-hidden="true"></span>
+      <img src="/kili-256.jpg" alt="" width="96" height="96" />
+      <div>
+        <h1>Bläkkiskili</h1>
+        <p>{T.auth.tagline}</p>
+      </div>
     </div>
 
-    <section class="card card-panel p-5 sm:p-7" aria-labelledby="overview-title">
+    <section class="front-sign card card-panel p-5 sm:p-7">
+      {#if working}
+        <p role="status">{T.auth.signing_in}</p>
+      {:else if link}
+        <h2 class="mb-2 mt-0 wrap-anywhere">{fill(T.auth.link_ask, { name: link.name })}</h2>
+        <p class="mt-0 text-secondary">{T.auth.link_note}</p>
+        <div class="grid gap-2.5">
+          <button class="btn btn-primary justify-center" onclick={() => link && withLink(link)}>{T.auth.link_yes}</button>
+          <button class="btn justify-center" onclick={dropLink}>{T.auth.link_no}</button>
+        </div>
+      {:else}
+        {#if moving}
+          <div class="notice mb-5">
+            <div>
+              <p class="mt-0">{T.auth.moving}</p>
+              <a href="/settings" onclick={() => setMoving(false)}>{T.auth.cancel_move}</a>
+            </div>
+          </div>
+        {/if}
+
+        <h2 class="mb-4 mt-0">{T.auth.heading}</h2>
+        {#if recent}
+          <p class="mb-2 mt-0 text-sm font-semibold text-secondary">{T.auth.recent}</p>
+        {/if}
+        <div class="grid">{@render option(first, true)}</div>
+        {#if others.length}
+          <p
+            class="my-4 flex items-center gap-3 text-sm text-secondary before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+            {recent ? T.auth.or_other : T.auth.or}
+          </p>
+          <!-- An odd one out at the end takes the whole row. -->
+          <div class="grid grid-cols-2 gap-2.5">
+            {#each others as p, i (p)}
+              {@render option(p, false, others.length % 2 === 1 && i === others.length - 1)}
+            {/each}
+          </div>
+        {/if}
+
+        {#if passkeyOffer}
+          <div class="notice mt-3">
+            <div>
+              <p class="mt-0">{T.auth.no_passkey}</p>
+              <a href="/signup?passkey"><Icon name="key" /> {T.auth.passkey_signup}</a>
+            </div>
+          </div>
+        {/if}
+
+        <div class="mt-6 border-t border-line pt-5">
+          <h3 class="mb-2 text-base">{T.auth.new_user}</h3>
+          <p class="text-sm text-secondary">
+            {T.auth.new_user_text}
+            {#if botUsername}<a href="https://t.me/{botUsername}{botStart}" target="_blank" rel="noopener">{T.auth.in_bot}</a>{:else}{T.auth.in_bot}{/if}{#if passkeys}{T.auth.or_passkey_before}<a href="/signup?passkey">{T.auth.or_passkey}</a>{/if}.
+          </p>
+          {#if localAccounts && !session.local && !moving}
+            <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> {T.auth.local}</a>
+            <p class="mb-0 mt-2 text-xs text-secondary">{T.auth.local_note}</p>
+          {/if}
+        </div>
+
+        <!-- The bots' /web: a single-use sign-in link, in a private chat (on a Discord server it opens the group's page). -->
+        <details class="mt-5 text-sm text-secondary">
+          <summary class="cursor-pointer">{T.auth.trouble}</summary>
+          <p class="mb-0 mt-2">
+            {@html discordBot ? T.auth.trouble_discord_html : T.auth.trouble_html}
+          </p>
+        </details>
+      {/if}
+      {#if error}<ErrorToast message={error} />{/if}
+    </section>
+
+    <section class="card card-panel flex flex-col p-5 sm:p-7" aria-labelledby="overview-title">
       <h2 id="overview-title" class="mt-0 mb-3 text-xl">{T.auth.overview}</h2>
       <p class="mt-0 text-secondary">
         {T.auth.overview_text}
       </p>
-      <ul class="m-0 grid gap-2 pl-5 text-secondary list-disc sm:grid-cols-2">
+      <ul class="m-0 grid gap-2.5 pl-5 text-secondary list-disc">
         {#each T.auth.points as point}<li>{point}</li>{/each}
       </ul>
       <p class="mb-0 mt-4 text-sm text-secondary">
         {T.auth.estimates} <a href="/help">{T.auth.help}</a>.
       </p>
       <!-- Signed out, the site follows the browser's languages; this switches it (remembered here). -->
-      <p class="mb-0 mt-3 flex flex-wrap gap-x-1 text-sm">
+      <p class="mb-0 mt-auto flex flex-wrap gap-x-4 pt-3 text-sm">
         {#each LOCALES.filter((l) => l !== lang.current) as l (l)}
-          <button class="btn btn-ghost btn-sm" lang={l} onclick={() => setLocale(l)}>🌐 {LANGUAGE_LINKS[l]}</button>
+          <button class="btn btn-ghost btn-sm px-0" lang={l} onclick={() => setLocale(l)}>🌐 {LANGUAGE_LINKS[l]}</button>
         {/each}
       </p>
     </section>

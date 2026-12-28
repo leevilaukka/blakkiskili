@@ -10,18 +10,36 @@
    (system setting, or data-theme on the event screen), and no `dark:` variants are needed. The
    root font size is 14px, so rem-based utilities are 14px-based too. */
 
+/* Alkometriikka's subset of Inter, each weight cut in two by pyftsubset (--layout-features='*'): .latin has
+   the letters the site's own texts use and is preloaded (src/server/static.ts); .ext, the other
+   Latin letters and punctuation, is fetched only when a name or a product on the page has one. */
 @font-face {
   font-family: "Inter";
   font-weight: 500;
   font-display: swap;
-  /* Alkometriikka's subset: Latin and its extensions plus the punctuation used (‰ € · … – included) */
-  src: url("./lib/assets/fonts/Inter_24pt-Medium.subset.woff2") format("woff2");
+  src: url("./lib/assets/fonts/Inter_24pt-Medium.latin.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-ac, U+ae-ff, U+160-161, U+17d-17e, U+2009, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+202f-2030, U+2039-203a, U+20ac, U+2191-2192, U+2212;
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./lib/assets/fonts/Inter_24pt-Medium.ext.woff2") format("woff2");
+  unicode-range: U+0, U+100-148, U+14a-15f, U+162-17c, U+17f-1c3, U+1c5-24f, U+259, U+2bb-2bc, U+2c6, U+2da, U+2dc, U+300-304, U+306-30a, U+30c, U+30f, U+313, U+315, U+31b, U+323, U+326-328, U+32c, U+337-338, U+342-343, U+346-36f, U+1e00-1e9b, U+1e9d-1eff, U+2000-2008, U+200a-200b, U+2010-2012, U+2015-2017, U+201b, U+201f-2021, U+2023-2025, U+2027, U+2031-2038, U+203b-2055, U+2057, U+205f, U+2122, U+2190, U+2193-2199, U+2264-2265, U+feff;
 }
 @font-face {
   font-family: "Inter";
   font-weight: 700;
   font-display: swap;
-  src: url("./lib/assets/fonts/Inter_24pt-Bold.subset.woff2") format("woff2");
+  src: url("./lib/assets/fonts/Inter_24pt-Bold.latin.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-ac, U+ae-ff, U+160-161, U+17d-17e, U+2009, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+202f-2030, U+2039-203a, U+20ac, U+2191-2192, U+2212;
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./lib/assets/fonts/Inter_24pt-Bold.ext.woff2") format("woff2");
+  unicode-range: U+0, U+100-148, U+14a-15f, U+162-17c, U+17f-1c3, U+1c5-24f, U+259, U+2bb-2bc, U+2c6, U+2da, U+2dc, U+300-304, U+306-30a, U+30c, U+30f, U+313, U+315, U+31b, U+323, U+326-328, U+32c, U+337-338, U+342-343, U+346-36f, U+1e00-1e9b, U+1e9d-1eff, U+2000-2008, U+200a-200b, U+2010-2012, U+2015-2017, U+201b, U+201f-2021, U+2023-2025, U+2027, U+2031-2038, U+203b-2055, U+2057, U+205f, U+2122, U+2190, U+2193-2199, U+2264-2265, U+feff;
 }
 
 /* static: every variable is emitted, also the ones only used through var() */
@@ -756,6 +774,75 @@ html {
   .page-top-low {
     margin-bottom: 2.25rem;
     --over: 0rem;
+  }
+
+  /* The sign-in page (routes/login): its top (logo, name, tagline) and two cards. Wide: the sign-in card
+     beside the top and the other card, ending level with it, all of it around the middle of the
+     window's height. app.html draws the same .front-top before the app has loaded, so what places
+     it must not depend on the cards. */
+  .front {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 64rem;
+    margin: 0 auto;
+    padding-top: 0.5rem;
+    @media (min-width: 52rem) {
+      grid-template-columns: minmax(0, 1fr) 26rem;
+      grid-template-rows: auto 1fr;
+      gap: 1.5rem;
+      /* 38rem: the cards' height and the footer's; 1.25rem: .page's own */
+      padding-top: max(2.25rem, calc((100vh - 38rem) / 2 - 1.25rem));
+    }
+  }
+  .front-top {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 0;
+    & > img {
+      flex: none;
+      width: 4.75rem;
+      height: 4.75rem;
+      border-radius: var(--radius-card);
+    }
+    & h1 {
+      margin: 0;
+      font-family: var(--font-brand);
+      font-size: 2.1rem;
+      letter-spacing: -0.025em;
+    }
+    & p {
+      margin: 0.35rem 0 0;
+      font-size: 1.05rem;
+      color: rgb(255 255 255 / 80%);
+    }
+    @media (min-width: 52rem) {
+      --gap: 1.5rem;
+      --over: 6.5rem;
+      & > img {
+        width: 6rem;
+        height: 6rem;
+      }
+      & h1 {
+        font-size: 2.25rem;
+      }
+    }
+  }
+  .front-sign {
+    @media (min-width: 52rem) {
+      grid-area: 1 / 2 / 3 / 3;
+    }
+  }
+  /* app.html's own copy of the top, in the language its inline script found (data-intro) */
+  #intro,
+  #intro [lang] {
+    display: none;
+  }
+  :root[data-intro] #intro,
+  :root[data-intro="fi"] #intro [lang="fi"],
+  :root[data-intro="en"] #intro [lang="en"],
+  :root[data-intro="sv"] #intro [lang="sv"] {
+    display: block;
   }
 
   .card {

@@ -180,6 +180,7 @@ describe("font preloads", () => {
       expect(withFontPreloads(html, root)).toBe(html); // no assets folder: as it was
       mkdirSync(join(root, "_app/immutable/assets"), { recursive: true });
       writeFileSync(join(root, "_app/immutable/assets/Inter-Medium.abc.woff2"), "");
+      writeFileSync(join(root, "_app/immutable/assets/Inter-Medium.ext.abc.woff2"), ""); // the rarer letters: only when needed
       writeFileSync(join(root, "_app/immutable/assets/app.css"), "");
       const out = withFontPreloads(html, root);
       expect(out.match(/<link rel="preload"[^>]*>/g)).toEqual(['<link rel="preload" href="/_app/immutable/assets/Inter-Medium.abc.woff2" as="font" type="font/woff2" crossorigin>']);

@@ -12,6 +12,45 @@ import { limitByIp, user, whileSuspended } from "./guards.ts";
 import { withHeaders } from "./logins.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
+/**
+ * What the site needs to know of this server, the same for everyone: GET /api/config, and written into
+ * every page (StaticSite's `config`), so that the sign-in page draws its buttons at once.
+ */
+export function siteConfig({ services, opts, auth }: Pick<Api, "services" | "opts" | "auth">): Config {
+  return {
+    botUsername: typeof opts.botUsername === "function" ? opts.botUsername() : opts.botUsername,
+    botId: Number(opts.botToken.split(":")[0]), // public: the part of the token before the colon
+    catalogue: services.products.ready,
+    barcodes: services.barcodes.enabled || services.products.enabled,
+    loginProviders: auth.providers,
+    localAccounts: auth.local,
+    push: opts.pushPublicKey !== undefined,
+    castAppId: opts.castAppId ?? null,
+    version: opts.version ? { commit: opts.version.commit, url: opts.version.url ?? null } : null,
+    discordActivity: opts.discordActivity?.applicationId ?? null,
+    // The bot is the same application as the Discord sign-in. Scopes as in RUNBOOK §9.
+    discordInvite:
+      opts.discordBot && opts.auth?.discord
+        ? `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: opts.auth.discord.clientId, scope: "bot applications.commands", integration_type: "0" })}`
+        : null,
+    discordUserInstall:
+      opts.discordBot && opts.auth?.discord && opts.discordUserInstall
+        ? `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: opts.auth.discord.clientId, scope: "applications.commands", integration_type: "1" })}`
+        : null,
+    presets: CATALOG.flatMap((c) =>
+      c.presets.map((pr) => ({
+        id: pr.id,
+        name: pr.name,
+        ...(pr.nameEn ? { nameEn: pr.nameEn } : {}),
+        ...(pr.nameSv ? { nameSv: pr.nameSv } : {}),
+        standardDrinks: toStandardDrinks(pr.mg / 1000),
+        kcal: pr.kcal,
+        category: c.id as "miedot" | "viinit" | "shotit",
+      })),
+    ),
+  };
+}
+
 export function authRoutes(api: Api): Routes {
   const { services, opts, cookies, live, now, auth } = api;
   const signInLimit = limitByIp("signIn");
@@ -52,41 +91,7 @@ export function authRoutes(api: Api): Routes {
   const signedOut = (data: object) => json({ ok: true, ...data }, 200, { "set-cookie": cookies.clear(cookies.session) });
 
   return {
-    "/api/config": {
-      GET: () =>
-        json({
-          botUsername: typeof opts.botUsername === "function" ? opts.botUsername() : opts.botUsername,
-          botId: Number(opts.botToken.split(":")[0]), // public: the part of the token before the colon
-          catalogue: services.products.ready,
-          barcodes: services.barcodes.enabled || services.products.enabled,
-          loginProviders: auth.providers,
-          localAccounts: auth.local,
-          push: opts.pushPublicKey !== undefined,
-          castAppId: opts.castAppId ?? null,
-          version: opts.version ? { commit: opts.version.commit, url: opts.version.url ?? null } : null,
-          discordActivity: opts.discordActivity?.applicationId ?? null,
-          // The bot is the same application as the Discord sign-in. Scopes as in RUNBOOK §9.
-          discordInvite:
-            opts.discordBot && opts.auth?.discord
-              ? `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: opts.auth.discord.clientId, scope: "bot applications.commands", integration_type: "0" })}`
-              : null,
-          discordUserInstall:
-            opts.discordBot && opts.auth?.discord && opts.discordUserInstall
-              ? `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: opts.auth.discord.clientId, scope: "applications.commands", integration_type: "1" })}`
-              : null,
-          presets: CATALOG.flatMap((c) =>
-            c.presets.map((pr) => ({
-              id: pr.id,
-              name: pr.name,
-              ...(pr.nameEn ? { nameEn: pr.nameEn } : {}),
-              ...(pr.nameSv ? { nameSv: pr.nameSv } : {}),
-              standardDrinks: toStandardDrinks(pr.mg / 1000),
-              kcal: pr.kcal,
-              category: c.id as "miedot" | "viinit" | "shotit",
-            })),
-          ),
-        } satisfies Config),
-    },
+    "/api/config": { GET: () => json(siteConfig(api)) },
 
     "/api/auth/telegram/start": {
       // its own budget: a venue's visitors share an address, and each sign-in comes back to the next route

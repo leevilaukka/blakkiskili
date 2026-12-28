@@ -3,10 +3,10 @@
   import { pageTitle } from "#lib/ui/pagetitle.svelte.ts";
   import "#lib/app/polyfills.ts";
   import "../app.css";
-  import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto, onNavigate, preloadCode } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
-  import { api, ApiError, errorText } from "#lib/api.ts";
+  import { api, ApiError, errorText, meAtStart } from "#lib/api.ts";
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/ui/Icon.svelte";
   import CastButton from "#lib/components/layout/CastButton.svelte";
@@ -50,6 +50,9 @@
   import { keepStorage, notePage, pageToResume } from "#lib/app/resume.ts";
 
   let { children } = $props();
+
+  // The sign-in page's top is on screen as app.html drew it before this code arrived (#intro).
+  let intro = $state(document.documentElement.hasAttribute("data-intro"));
 
   // Light or dark as chosen in Asetukset (app.html already set it; this also matches the browser bar).
   applyTheme();
@@ -159,7 +162,7 @@
     root.toggleAttribute("data-screen", screen);
     if (path === "/cast" || path === "/cast/send") root.setAttribute("data-cast", path === "/cast" ? "tv" : "send");
     else root.removeAttribute("data-cast");
-    setBar(hasHeader || screen || path === "/cast/send" ? "red" : onScreen ? "plain" : "page");
+    setBar(hasHeader || screen || path === "/cast/send" || path === "/login" || intro ? "red" : onScreen ? "plain" : "page");
   });
 
   // The pages' kept answers (#lib/cache.ts) belong to the account they were asked for: signing
@@ -335,6 +338,7 @@
     const skip = browserAnimated && nav.type === "popstate";
     browserAnimated = false;
     if (!document.startViewTransition || skip || nav.willUnload || !nav.from || !nav.to || onScreen || reducedMotion()) return;
+    if (intro) return; // the sign-in page's top is there already (#intro)
     const from = nav.from.url.pathname;
     const to = nav.to.url.pathname;
     if (from === to || nav.to.route.id === "/screen" || to.startsWith("/cast")) return;
@@ -436,6 +440,8 @@
       session.ready = true;
       return;
     }
+    // Most likely on the way to the sign-in: its code comes while the session is asked, not after.
+    if (!wasSignedIn && !onLogin && !onDocs && !launch) void preloadCode("/login").catch(() => {});
     if (launch) {
       // The bot's Mini App: Telegram has said who opened it, so sign in as them (see miniapp.ts).
       session.miniApp = true;
@@ -452,7 +458,7 @@
       }
     }
     try {
-      session.me = await api.me();
+      session.me = await (launch?.initData ? api.me() : meAtStart());
       if (!session.me.restrictions.some((r) => r.scope === "all")) await loadAnnouncements();
     } catch (e) {
       session.me = null;
@@ -493,6 +499,14 @@
       rememberReturn(page.url.pathname + page.url.search); // with what was shared to /share
       goto("/login", { replaceState: true });
     }
+  });
+
+  // #intro stays until the page to show is known, and goes in the same frame as that page is drawn.
+  $effect(() => {
+    if (!session.ready || toLogin) return;
+    document.documentElement.removeAttribute("data-intro");
+    document.getElementById("intro")?.remove();
+    intro = false;
   });
 
   // Came through a known link on another site: a visit is counted for people signed out only, as a
@@ -698,7 +712,9 @@
     <Loading text={T.loading.account} tall />
   </div>
 {:else if !session.ready}
-  {#if onScreen}
+  {#if intro}
+    <!-- app.html's #intro is on screen -->
+  {:else if onScreen}
     <p class="page animate-fade-in-late text-center text-secondary">{T.layout.loading}</p>
   {:else}
     <div class="page"><Loading text={T.loading.sign_in} tall /></div>
@@ -713,8 +729,9 @@
   {@render children()}
 {/if}
 
-{#if !onScreen && session.ready}
-  <footer class="mx-auto flex w-[calc(100%-2rem)] max-w-[74rem] flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line-soft pt-5 pb-6 text-xs text-muted [&_a]:text-inherit">
+<!-- not on the way to the sign-in: alone on the empty page it would jump down once that is drawn -->
+{#if !onScreen && session.ready && !toLogin}
+  <footer class={["mx-auto flex w-[calc(100%-2rem)] flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line-soft pt-5 pb-6 text-xs text-muted [&_a]:text-inherit", page.url.pathname === "/login" ? "max-w-[64rem]" : "max-w-[74rem]"]}>
     <span>{T.layout.disclaimer}</span>
     <span class="flex flex-wrap gap-x-6 gap-y-1">
       <a href="/help">{T.layout.help}</a>

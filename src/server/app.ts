@@ -15,7 +15,7 @@ import { Downloads } from "./downloads.ts";
 import { adminRoutes } from "./api/admin.ts";
 import { appRoutes } from "./api/app.ts";
 import { announcementRoutes } from "./api/announcements.ts";
-import { authRoutes } from "./api/auth.ts";
+import { authRoutes, siteConfig } from "./api/auth.ts";
 import { barcodeRoutes } from "./api/barcodes.ts";
 import { calibrationRoutes } from "./api/calibration.ts";
 import { Ctx, type Api, type Handler, type Routes, type WebAppOptions } from "./api/context.ts";
@@ -193,7 +193,7 @@ export function createWebApp(opts: WebAppOptions) {
     return session ? api.spotifyFor(session.accountId) : null;
   };
 
-  return { routes, spotify, meta: og.meta, close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled(), stalledTotal: () => api.live.stalledTotal() };
+  return { routes, spotify, meta: og.meta, config: () => siteConfig(api), close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled(), stalledTotal: () => api.live.stalledTotal() };
 }
 
 export type WebApp = ReturnType<typeof createWebApp>;

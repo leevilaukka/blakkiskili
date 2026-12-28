@@ -11,6 +11,7 @@ import type {
   CustomProductRequest,
   DocPage,
   Locale,
+  Me,
   DrinkLog,
   ImportOutcome,
   ImportZipOutcome,
@@ -126,9 +127,31 @@ function call<K extends EndpointKey>(key: K, ...[args]: {} extends CallArgs<K> ?
   return request(method, url, body === undefined && method !== "GET" && method !== "DELETE" ? {} : body, signal, quiet);
 }
 
+/** GET /api/config's answer as the server wrote it into the page (static.ts, `withConfig`); null in `vite dev`, which has no such server. */
+export const configInPage: Config | null = (() => {
+  try {
+    return JSON.parse(document.getElementById("kili-config")?.textContent || "null");
+  } catch {
+    return null;
+  }
+})();
+
 // The same for everyone and fixed until a deploy (which the update banner tells of), and several
 // pages ask for it: one answer per page load, asked again only after a failure.
-let config: Promise<Config> | null = null;
+let config: Promise<Config> | null = configInPage && Promise.resolve(configInPage);
+
+/**
+ * The page load's first GET /api/me, which app.html's inline script sent while the app's code was
+ * still loading; asked now when it didn't. Only for that first question: anything that signs in
+ * asks again with `api.me()`.
+ */
+export async function meAtStart(): Promise<Me> {
+  const early = (window as Window & { kiliMe?: Promise<Response | null> }).kiliMe;
+  const res = await early;
+  if (!res) return api.me();
+  if (!res.ok) throw await responseError(res);
+  return res.json();
+}
 
 const server = {
   config: () => (config ??= call("GET /api/config").catch((e) => ((config = null), Promise.reject(e)))),
