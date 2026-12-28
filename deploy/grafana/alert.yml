@@ -1,5 +1,6 @@
-# Grafana's alert for when Prometheus gets no answer from the bot (RUNBOOK §14). It goes where the
-# default notification policy sends.
+# Grafana's alerts about the bot (RUNBOOK §14): it is down, or about to be in trouble. They go where
+# the default notification policy sends. The disk's and the snapshot's limits are
+# also the dashboard's red ones: change both.
 apiVersion: 1
 
 groups:
@@ -32,4 +33,102 @@ groups:
           service: blakkiskili
         dashboardUid: blakkiskili
         panelId: 1
+        isPaused: false
+
+      - uid: blakkiskili-memory
+        title: Bläkkiskili is running out of memory
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: process_resident_memory_bytes{job="blakkiskili"} / on (instance) kili_container_memory_limit_bytes{job="blakkiskili"}
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.9] }
+        # A big picture's moment above it is no trouble.
+        for: 10m
+        # While the bot or Prometheus doesn't answer, the alert above tells of it.
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "The bot has used {{ humanizePercentage $values.A.Value }} of its memory limit for 10 minutes. Over the limit it is killed and starts again."
+          description: "docker compose restart kili on the server frees it, with a break of some seconds. RUNBOOK §7 has the capacity."
+        labels:
+          service: blakkiskili
+        dashboardUid: blakkiskili
+        panelId: 14
+        isPaused: false
+
+      - uid: blakkiskili-disk
+        title: Bläkkiskili's disk is filling up
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: kili_disk_used_ratio{job="blakkiskili"}
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.85] }
+        for: 10m
+        # While the bot or Prometheus doesn't answer, the alert above tells of it.
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "{{ humanizePercentage $values.A.Value }} of the server's disk is in use. When it is full, nothing can be saved."
+          description: "docker system df and du on the server tell what takes it. Old images: docker image prune."
+        labels:
+          service: blakkiskili
+        dashboardUid: blakkiskili
+        panelId: 17
+        isPaused: false
+
+      - uid: blakkiskili-snapshot
+        title: Bläkkiskili's backup snapshot is old
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: time() - kili_backup_snapshot_timestamp_seconds{job="blakkiskili"}
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [43200] }
+        # Two of the backups' six-hour turns. The ten minutes let a snapshot that is just being written finish.
+        for: 10m
+        # While the bot or Prometheus doesn't answer, the alert above tells of it.
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "The latest backup snapshot is {{ humanizeDuration $values.A.Value }} old, so the off-site backups have nothing newer either."
+          description: "The background jobs on the dashboard tell whether it fails; docker compose logs kili has why."
+        labels:
+          service: blakkiskili
+        dashboardUid: blakkiskili
+        panelId: 8
         isPaused: false

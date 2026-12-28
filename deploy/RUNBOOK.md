@@ -469,7 +469,13 @@ Read it from one Prometheus only: the event loop's delay is that since the last 
 **In Grafana**, whose Prometheus data source has the uid `prometheus`:
 
 - `deploy/grafana/dashboard.json`: the dashboard. Copy it to the folder Grafana reads dashboards from; it appears by itself. Change it here and copy it again: what is saved in Grafana is lost at the next change of the file.
-- `deploy/grafana/alert.yml`: the alert that the bot has been down for two minutes. Copy it to `provisioning/alerting/` and restart Grafana. It sends to the default notification policy's contact point, which has to work: *Alerting → Contact points → Test*. It is quiet until the bot has answered once, and again a week after it last did.
+- `deploy/grafana/alert.yml`: four alerts. Copy it to `provisioning/alerting/blakkiskili.yml` and restart Grafana. They go to the default notification policy's contact point, which has to work: *Alerting → Contact points → Test*.
+  - **Down:** no answer for two minutes. Quiet until the bot has answered once, and again a week after it last did.
+  - **Memory:** over 90 % of the container's limit for ten minutes.
+  - **Disk:** over 85 % of the server's disk in use for ten minutes.
+  - **Backup snapshot:** the latest is over 12 hours old, for ten minutes.
+
+  While the bot is down only the first one tells of it.
 
 | To see | Query |
 | --- | --- |
