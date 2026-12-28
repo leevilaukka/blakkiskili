@@ -12,7 +12,7 @@ import { chartLabel, type Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
 import { canInvite, canMakeScreens, canManage, type GroupInfo, type GroupRole, type Member } from "../../services/groups.ts";
 import type { Services } from "../../services/index.ts";
-import type { ScreenAccess } from "../../services/screens.ts";
+import type { ScreenAccess, ScreenLink } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
 import { buildBoard, memberRef, type Board } from "../boards.ts";
 import type { BoardView } from "../livewire.ts";
@@ -89,6 +89,9 @@ export function wholeView({ now, board, me, rest }: BoardView): GroupView | Scre
   return { ...rest, now, chart: board.chart, members } as GroupView | ScreenView;
 }
 
+/** How long what everyone watching a group shares is kept when nothing in it changes. */
+const SHARED_MS = 2000;
+
 /** `isTelegramAdmin`: by what is already known, without asking Telegram (see GroupAdmins.wasAdmin). */
 export function createViews(services: Services, now: () => number, hasPicture: (groupId: string) => boolean, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
   function dashboard(p: Profile): Dashboard {
@@ -120,13 +123,14 @@ export function createViews(services: Services, now: () => number, hasPicture: (
   function board(key: string, groupId: string, members: () => Member[], screen: boolean): Board {
     const t = now();
     const hit = boards.get(key);
-    if (hit && Math.abs(t - hit.at) < 2000) return hit.board;
+    if (hit && Math.abs(t - hit.at) < SHARED_MS) return hit.board;
     const built = buildBoard(services, groupId, members(), t, { screen, curves });
     boards.set(key, { at: t, board: built });
     return built;
   }
 
-  const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence, role = services.groups.roleOf(info.id, p.id) ?? "member"): GroupSummary => ({
+  const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence): GroupSummary => summaryAs(info, services.groups.roleOf(info.id, p.id) ?? "member", screen, hasPicture(info.id));
+  const summaryAs = (info: GroupInfo, role: GroupRole, screen: ScreenPresence, photo: boolean): GroupSummary => ({
     id: info.id,
     name: info.name ?? (info.kind === "discord" ? S.site.discord_server : S.site.telegram_group),
     kind: info.kind,
@@ -134,72 +138,108 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     isOwner: role === "owner",
     role,
     screen,
-    photo: hasPicture(info.id),
+    photo,
   });
 
-  /**
-   * `nameOf` gives a creator's name (null: no longer there); without it every link is the viewer's own.
-   * `jams`: the group's as the viewer is shown them, so who may not invite isn't told a screen's either.
-   */
-  const screenItems = (links: ReturnType<Services["screens"]["list"]>, p: Profile, nameOf?: (accountId: string) => string | null, jams: JamInfo[] = []): ScreenLinkItem[] =>
-    links.map((l) => ({
-      ref: l.ref,
-      createdAt: l.createdAt,
-      expiresAt: l.expiresAt,
-      mine: l.createdBy === p.id,
-      cast: l.cast,
-      createdBy: nameOf ? nameOf(l.createdBy) : chartLabel(p),
-      invite: jams.find((j) => l.jamHash?.startsWith(j.ref))?.ref ?? null,
-    }));
+  /** `jams`: the group's as the viewer is shown them, so who may not invite isn't told a screen's either. */
+  const screenItem = (l: ScreenLink, accountId: string, createdBy: string | null, jams: JamInfo[] = []): ScreenLinkItem => ({
+    ref: l.ref,
+    createdAt: l.createdAt,
+    expiresAt: l.expiresAt,
+    mine: l.createdBy === accountId,
+    cast: l.cast,
+    createdBy,
+    invite: jams.find((j) => l.jamHash?.startsWith(j.ref))?.ref ?? null,
+  });
+  /** The account's own links. */
+  const screenItems = (links: readonly ScreenLink[], p: Profile): ScreenLinkItem[] => links.map((l) => screenItem(l, p.id, chartLabel(p)));
 
   function groupView(p: Profile, groupId: string): GroupView | null {
-    const v = groupBoardView(p, groupId);
+    const v = viewOf(p.id, groupId, readRoom(groupId));
     return v && (wholeView(v) as GroupView);
   }
 
-  /** A group's page as its live stream takes it (livewire.ts): what everyone shares apart from the viewer's own. */
-  function groupBoardView(p: Profile, groupId: string): BoardView | null {
+  // What a group's page says besides its board, before it is made into one viewer's: read once for a
+  // moment and shared like the boards, or every push to a big group would read it for each of a
+  // thousand viewers. Only for the live streams: a few changes (an invite, a screen link) aren't
+  // announced on the bus, and the JSON routes must answer with them at once.
+  type Room = NonNullable<ReturnType<typeof readRoom>>;
+  const rooms = new Map<string, { at: number; room: Room | null }>();
+  services.bus.subscribe(() => rooms.clear());
+  function sharedRoom(groupId: string): Room | null {
+    const t = now();
+    const hit = rooms.get(groupId);
+    if (hit && Math.abs(t - hit.at) < SHARED_MS) return hit.room;
+    const room = readRoom(groupId);
+    rooms.set(groupId, { at: t, room });
+    return room;
+  }
+
+  /** Holds no text in anyone's language: those are made per viewer. */
+  function readRoom(groupId: string) {
     const info = services.groups.get(groupId);
-    const mine = services.groups.listFor(p.id).find((g) => g.id === groupId);
-    if (!info || !mine) return null;
-    const b = board(`g:${groupId}`, groupId, () => services.groups.members(groupId), false);
-    const me = memberRef(services, groupId, p.id);
-    const role = services.groups.roleOf(groupId, p.id) ?? "member";
+    if (!info) return null;
+    const { rows } = groupBoard(groupId);
+    const nameOf = (accountId: string) => {
+      const ref = memberRef(services, groupId, accountId);
+      return rows.find((r) => r.ref === ref)?.name ?? null;
+    };
+    return {
+      info,
+      places: services.groups.placesOf(groupId),
+      photo: hasPicture(groupId),
+      inviteExpiresAt: services.groups.hasInvite(groupId),
+      jams:
+        info.kind === "web"
+          ? services.groups.jams(groupId).map((jam) => {
+              const starter = jam.startedBy ? services.accounts.get(jam.startedBy) : null;
+              return { ...jam, starter: starter && chartLabel(starter), startedByRef: jam.startedBy ? memberRef(services, groupId, jam.startedBy) : null };
+            })
+          : [],
+      links: services.screens.list({ groupId }).map((link) => ({ link, createdBy: nameOf(link.createdBy) })),
+      extras: services.groups.extras(groupId),
+    };
+  }
+
+  const groupBoard = (groupId: string) => board(`g:${groupId}`, groupId, () => services.groups.members(groupId), false);
+
+  /** A group's page as its live stream takes it (livewire.ts): what everyone shares apart from the viewer's own. */
+  const groupBoardView = (accountId: string, groupId: string): BoardView | null => viewOf(accountId, groupId, sharedRoom(groupId));
+
+  /** Null for someone who isn't a member. */
+  function viewOf(accountId: string, groupId: string, room: Room | null): BoardView | null {
+    const mine = room?.places.get(accountId);
+    if (!room || !mine) return null;
+    const { info } = room;
+    const { role } = mine;
     // A member who may not invite doesn't see the link either: they could pass it on.
-    const jams = info.kind === "web" && canInvite(role) ? jamInfos(groupId, p.id, role) : [];
+    const jams = canInvite(role) ? jamInfos(room.jams, accountId, role) : [];
     const rest: Omit<GroupView, "now" | "chart" | "members"> = {
-      group: summary(info, p, mine.screen, role),
-      inviteExpiresAt: role === "owner" ? services.groups.hasInvite(groupId) : null,
+      group: summaryAs(info, role, mine.screen, room.photo),
+      inviteExpiresAt: role === "owner" ? room.inviteExpiresAt : null,
       jams,
       memberLimit: info.memberLimit,
       canInvite: info.kind === "web" && canInvite(role),
       canMakeScreens: canMakeScreens(info.kind, role),
-      isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, p.id),
-      screens: screenItems(services.screens.list({ groupId }), p, (accountId) => {
-        const ref = memberRef(services, groupId, accountId);
-        return b.rows.find((r) => r.ref === ref)?.name ?? null;
-      }, jams),
-      ...services.groups.extras(groupId),
+      isTelegramAdmin: info.kind === "telegram" && isTelegramAdmin(groupId, accountId),
+      screens: room.links.map(({ link, createdBy }) => screenItem(link, accountId, createdBy, jams)),
+      ...room.extras,
       events: services.groups.eventsOn && info.kind === "web",
     };
-    return { now: now(), board: b, me, rest };
+    return { now: now(), board: groupBoard(groupId), me: memberRef(services, groupId, accountId), rest };
   }
 
-  function jamInfos(groupId: string, accountId: string, role: GroupRole): JamInfo[] {
-    return services.groups.jams(groupId).map((jam) => {
-      const starter = jam.startedBy ? services.accounts.get(jam.startedBy) : null;
-      return {
-        ref: jam.ref,
-        name: jam.name,
-        code: jam.code,
-        expiresAt: jam.expiresAt,
-        startedBy: starter ? chartLabel(starter) : S.site.former_member,
-        startedByRef: jam.startedBy ? memberRef(services, groupId, jam.startedBy) : null,
-        joins: jam.joins,
-        canEnd: canManage(role) || jam.startedBy === accountId,
-      };
-    });
-  }
+  const jamInfos = (jams: Room["jams"], accountId: string, role: GroupRole): JamInfo[] =>
+    jams.map((jam) => ({
+      ref: jam.ref,
+      name: jam.name,
+      code: jam.code,
+      expiresAt: jam.expiresAt,
+      startedBy: jam.starter ?? S.site.former_member,
+      startedByRef: jam.startedByRef,
+      joins: jam.joins,
+      canEnd: canManage(role) || jam.startedBy === accountId,
+    }));
 
   /** The account as a one-person group, for the personal screen. */
   function personAsMember(p: Profile): Member {

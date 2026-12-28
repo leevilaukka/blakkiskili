@@ -116,7 +116,7 @@ export class Hub {
     this.keepAliveMs = opts.keepAliveMs ?? 5_000;
     this.minGapMs = opts.minGapMs ?? 1_000;
     this.stallMs = opts.stallMs ?? 120_000;
-    this.maxTotal = opts.maxTotal ?? 1_000;
+    this.maxTotal = opts.maxTotal ?? 2_000;
     this.maxPerOwner = opts.maxPerOwner ?? 5;
     this.unsubscribe = opts.bus.subscribe((change) => {
       if (this.channels.size === 0) return;

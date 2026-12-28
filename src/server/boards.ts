@@ -68,13 +68,13 @@ export function buildBoard(
     drinks: m.drinks,
   }));
   // Each ref is an HMAC: they are made here once, not again for everyone watching the group.
-  const roleOf = opts.screen ? null : services.groups.rolesOf(groupId);
+  const places = opts.screen ? null : services.groups.placesOf(groupId);
   const roles = new Map<string, GroupRole>();
   const rows = members.map((m): SharedRow => {
     const ebac = estimateFor(m.body, m.drinks, now);
     const grams12h = m.drinks.filter((d) => d.createdAt > now - 12 * HOUR_MS).reduce((sum, d) => sum + d.alcoholMg, 0) / 1000;
     const ref = memberRef(services, groupId, m.userId);
-    const role = roleOf?.get(m.userId);
+    const role = places?.get(m.userId)?.role;
     if (role) roles.set(ref, role);
     return {
       ref,

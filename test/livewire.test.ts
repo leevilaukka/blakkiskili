@@ -8,7 +8,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { createViews, wholeView } from "../src/server/api/views.ts";
 import { changesJson, type BoardView, type Sent } from "../src/server/livewire.ts";
 import type { ScreenAccess } from "../src/services/screens.ts";
-import { serveTestApp, setup, tg } from "./helpers.ts";
+import { countQueries, serveTestApp, setup, tg } from "./helpers.ts";
 
 const apps: ReturnType<typeof serveTestApp>[] = [];
 afterEach(() => {
@@ -74,7 +74,7 @@ describe("a group's stream as changes", () => {
   test("a drink sends its line, the clock only the numbers, and nothing new only the time", () => {
     const w = world(40);
     for (const [i, p] of w.members.entries()) if (i % 4) w.services.drinks.add(p.id, 12_000 + i * 100, "Olut", { at: w.clock.now - (i % 7) * 25 * MINUTE_MS });
-    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!, w.group.id));
+    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!.id, w.group.id));
     const first = page.next();
     expect(first.m.live).toBe("whole");
     expect(first.view.members.filter((r) => r.isMe)).toHaveLength(1);
@@ -104,7 +104,7 @@ describe("a group's stream as changes", () => {
 
   test("a group where nobody drinks sends next to nothing", () => {
     const w = world(30);
-    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!, w.group.id));
+    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!.id, w.group.id));
     page.next();
     w.clock.now += 15_000;
     expect(page.next().text.length).toBeLessThan(100);
@@ -118,7 +118,7 @@ describe("a group's stream as changes", () => {
     const link = screens.create({ groupId: w.group.id }, w.members[0]!.id);
     if (link === "limit") throw new Error("limit");
     const access: ScreenAccess = screens.authenticate(link.token)!;
-    const pages = [0, 1, 2].map((i) => viewer<GroupView>(() => w.views.groupBoardView(w.members[i]!, w.group.id)));
+    const pages = [0, 1, 2].map((i) => viewer<GroupView>(() => w.views.groupBoardView(w.members[i]!.id, w.group.id)));
     const tv = viewer<ScreenView>(() => w.views.screenBoardView(access) as BoardView);
     // The first three watch, so they stay.
     const someone = () => w.members[3 + random(w.members.length - 3)]!;
@@ -151,6 +151,60 @@ describe("a group's stream as changes", () => {
     expect([...kinds].sort()).toEqual(["changes", "whole"]);
   });
 
+  test("what the viewers share is what each would be told alone, after every change, and one who left is told nothing", () => {
+    let seed = 11;
+    const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    const w = world(12);
+    const { groups, screens, accounts, bus } = w.services;
+    const gone: string[] = [];
+    const any = () => w.members[random(w.members.length)]!;
+    const jam = () => groups.jams(w.group.id)[0];
+    // Jams are announced by their routes.
+    const announced = (change: () => unknown) => () => (change(), bus.emit({ groupId: w.group.id }));
+    let id = 100;
+    const events: (() => unknown)[] = [
+      () => groups.setRole(w.group.id, any().id, (["admin", "inviter", "member"] as const)[random(3)]!),
+      () => groups.setScreen(any().id, w.group.id, (["name", "anonymous", "absent"] as const)[random(3)]!),
+      () => groups.setNote(w.group.id, { text: `Lähtö ${random(24)}`, onScreen: true }),
+      () => groups.setMemberLimit(w.group.id, random(2) ? 500 : null),
+      () => accounts.updateChartName(any().id, random(2) ? "username" : "full"),
+      announced(() => groups.startJam(w.group.id, any().id, HOUR_MS, "Jatkot")),
+      announced(() => jam() && groups.endJam(w.group.id, jam()!.ref)),
+      announced(() => screens.create({ groupId: w.group.id }, any().id)),
+      () => w.members.push(w.join(++id)),
+      () => {
+        const [left] = w.members.splice(random(w.members.length), 1); // the owner too: someone else becomes it
+        gone.push(left!.id);
+        if (random(2)) groups.leaveGroup(left!.id, w.group.id);
+        else accounts.delete(left!.id);
+      },
+    ];
+    for (let i = 0; i < 200; i += 1) {
+      w.clock.now += random(1500); // mostly within the time they are kept
+      events[random(events.length)]!();
+      if (w.members.length < 6) w.members.push(w.join(++id));
+      for (const p of w.members) {
+        const live = w.views.groupBoardView(p.id, w.group.id);
+        expect(live && (wholeView(live) as GroupView)).toEqual(w.views.groupView(p, w.group.id));
+      }
+      for (const left of gone) expect(w.views.groupBoardView(left, w.group.id)).toBeNull();
+    }
+  });
+
+  test("a push reads the group once, however many watch it", () => {
+    const queries = [5, 50].map((people) => {
+      const w = world(people);
+      const { during } = countQueries(w.db);
+      const push = () => w.members.forEach((p) => w.views.groupBoardView(p.id, w.group.id));
+      push();
+      w.services.drinks.add(w.members[1]!.id, 12_000, "Olut");
+      const n = during(push);
+      expect(during(push)).toBe(0);
+      return n;
+    });
+    expect(queries[1]).toBe(queries[0]!);
+  });
+
   test("a screen's messages never tie its rows to the group page's", () => {
     const w = world(12);
     for (const p of w.members) w.services.drinks.add(p.id, 12_000, "Olut", { at: w.clock.now - HOUR_MS });
@@ -158,7 +212,7 @@ describe("a group's stream as changes", () => {
     const link = w.services.screens.create({ groupId: w.group.id }, w.members[0]!.id);
     if (link === "limit") throw new Error("limit");
     const access = w.services.screens.authenticate(link.token)!;
-    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!, w.group.id));
+    const page = viewer<GroupView>(() => w.views.groupBoardView(w.members[0]!.id, w.group.id));
     const tv = viewer<ScreenView>(() => w.views.screenBoardView(access) as BoardView);
     const refs = page.next().view.members.map((m) => m.ref);
     const texts = [tv.next().text];
@@ -227,7 +281,7 @@ describe("the reader", () => {
   test("knows when a message doesn't follow", () => {
     const w = world(5);
     for (const p of w.members) w.services.drinks.add(p.id, 12_000, "Olut", { at: w.clock.now - HOUR_MS });
-    const render = () => w.views.groupBoardView(w.members[0]!, w.group.id)!;
+    const render = () => w.views.groupBoardView(w.members[0]!.id, w.group.id)!;
     const first = changesJson(render());
     w.clock.now += DAY_MS / 24 / 60;
     w.services.groups.leaveGroup(w.members[4]!.id, w.group.id);

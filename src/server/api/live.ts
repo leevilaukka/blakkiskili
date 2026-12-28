@@ -69,8 +69,7 @@ export function createLive(services: Services, views: Views, timing?: Pick<HubOp
       }
       if (channel.startsWith("g:")) {
         const [, groupId, accountId] = channel.split(":");
-        const p = accountId ? services.accounts.get(accountId) : null;
-        return p && groupId ? views.groupBoardView(p, groupId) : null;
+        return groupId && accountId ? views.groupBoardView(accountId, groupId) : null;
       }
       if (channel.startsWith("s:")) {
         const access = services.screens.byHash(channel.slice(2));

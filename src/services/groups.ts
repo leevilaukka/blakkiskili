@@ -343,11 +343,11 @@ export class Groups {
     return this.ownerOf(groupId) === accountId ? "owner" : row.role;
   }
 
-  /** Every member's role, by account. */
-  rolesOf(groupId: string): Map<string, GroupRole> {
-    const rows = this.deps.db.query("SELECT user_id, role FROM group_members WHERE group_id = ?").all(groupId) as { user_id: string; role: AssignableRole }[];
+  /** Every member's role and how they appear on the group's screens, by account. */
+  placesOf(groupId: string): Map<string, { role: GroupRole; screen: ScreenPresence }> {
+    const rows = this.deps.db.query("SELECT user_id, role, on_screen FROM group_members WHERE group_id = ?").all(groupId) as { user_id: string; role: AssignableRole; on_screen: ScreenPresence }[];
     const owner = this.ownerOf(groupId);
-    return new Map(rows.map((r) => [r.user_id, r.user_id === owner ? "owner" : r.role]));
+    return new Map(rows.map((r) => [r.user_id, { role: r.user_id === owner ? "owner" : r.role, screen: r.on_screen }]));
   }
 
   /**
