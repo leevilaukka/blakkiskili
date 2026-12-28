@@ -32,8 +32,8 @@
     );
   });
 
-  // This moment's numbers, while the tab is in sight. The passkey's ten minutes aren't lengthened by
-  // asking: when they are over this stops, and Päivitä, which asks for the passkey, starts it again.
+  // This moment's numbers, while the tab is in sight. They go on past the passkey's ten minutes, for
+  // the twelve hours of the server's `adminWatching`; Päivitä, which asks for the passkey, starts them again.
   $effect(() => {
     void asked;
     const gone = new AbortController();

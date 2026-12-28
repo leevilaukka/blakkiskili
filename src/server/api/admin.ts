@@ -17,7 +17,7 @@ import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
 import { productInput } from "./barcodes.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
-import { admin } from "./guards.ts";
+import { admin, adminWatching } from "./guards.ts";
 import { adminFindGroupRequest, adminGroupLimitRequest, trustAdderRequest } from "../schemas.ts";
 
 /** Adders show up on the admin page from this many products (80 % of the limit), to be verified. */
@@ -78,7 +78,7 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
 
     // How the bots and the site have been doing in the last days: numbers only, nobody's data.
     "/api/admin/load": { GET: admin(() => (opts.loadHistory ? json(opts.loadHistory.view(live.viewers()) satisfies AdminLoadView) : fail(404, "not_found"))) },
-    "/api/admin/load/now": { GET: admin(() => (opts.loadHistory ? json(opts.loadHistory.live(live.viewers()) satisfies AdminLoadNow) : fail(404, "not_found"))) },
+    "/api/admin/load/now": { GET: adminWatching(() => (opts.loadHistory ? json(opts.loadHistory.live(live.viewers()) satisfies AdminLoadNow) : fail(404, "not_found"))) },
 
     "/api/admin/products/:ean": {
       // Fixes a product (after a report, say). Only one that still exists: this never adds one.

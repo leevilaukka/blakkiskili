@@ -13,7 +13,7 @@
 //   - Admin: see Api.isAdmin, and the `admin` guard for the passkey it needs.
 
 import type { LoginProvider } from "../../../shared/api.ts";
-import { MINUTE_MS } from "../../lib/units.ts";
+import { HOUR_MS, MINUTE_MS } from "../../lib/units.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { fail } from "../http.ts";
@@ -140,7 +140,10 @@ export const userOrVisitor =
 /** How long a sign-in or a confirmation covers what the `confirmed` and `admin` guards protect. */
 export const CONFIRM_MS = 10 * MINUTE_MS;
 
-const recent = (c: Ctx) => c.api.now() - c.session.verifiedAt < CONFIRM_MS;
+/** How long it covers watching the server's numbers (`adminWatching`): a night. */
+export const WATCH_MS = 12 * HOUR_MS;
+
+const recent = (c: Ctx, ms = CONFIRM_MS) => c.api.now() - c.session.verifiedAt < ms;
 
 /** The account's logins the site can confirm with now (their providers are configured). */
 export const confirmMethods = ({ auth, services }: Api, accountId: string): LoginProvider[] => {
@@ -159,14 +162,14 @@ export const confirmMethods = ({ auth, services }: Api, accountId: string): Logi
 export const confirmed: Guard = (h) => (c) => (recent(c) || confirmMethods(c.api, c.session.accountId).length === 0 ? h(c) : fail(403, "confirm_needed"));
 
 /** A passkey approved for /admin was used in this session lately. */
-export const adminPasskey = (c: Ctx): boolean => {
-  const passkey = lastPasskey(c);
+export const adminPasskey = (c: Ctx, ms = CONFIRM_MS): boolean => {
+  const passkey = lastPasskey(c, ms);
   return passkey !== null && passkey.adminSince !== null;
 };
 
 /** The account's passkey used in this session lately, or null. */
-const lastPasskey = (c: Ctx) => {
-  const passkey = recent(c) && c.session.verifiedPasskey ? c.api.services.passkeys.get(c.session.verifiedPasskey) : null;
+const lastPasskey = (c: Ctx, ms: number) => {
+  const passkey = recent(c, ms) && c.session.verifiedPasskey ? c.api.services.passkeys.get(c.session.verifiedPasskey) : null;
   return passkey?.accountId === c.session.accountId ? passkey : null;
 };
 
@@ -176,13 +179,22 @@ const lastPasskey = (c: Ctx) => {
  * server (src/ops/adminpasskeys.ts): a passkey can't be phished, or made with a leaked bot token.
  * Without PASSKEYS there are none, and any of the account's logins will do.
  */
-export const admin: Guard = (h) =>
+export const admin: Guard = (h) => adminWithin(CONFIRM_MS, h);
+
+/**
+ * As `admin`, but the passkey may have been used up to WATCH_MS ago: for the tiles that keep up while
+ * the admin page is open. Only for what is of no use to someone with a stolen session: numbers
+ * about the machine, never people's data, and nothing that changes anything.
+ */
+export const adminWatching: Guard = (h) => adminWithin(WATCH_MS, h);
+
+const adminWithin = (ms: number, h: Handler): Handler =>
   user(
     whileSuspended((c) => {
       if (!c.admin) return fail(404, "not_found");
-      if (!c.api.auth.providers.includes("passkey")) return recent(c) ? h(c) : fail(403, "confirm_needed");
-      if (!lastPasskey(c)) return fail(403, "passkey_needed");
-      return adminPasskey(c) ? h(c) : fail(403, "passkey_not_approved");
+      if (!c.api.auth.providers.includes("passkey")) return recent(c, ms) ? h(c) : fail(403, "confirm_needed");
+      if (!lastPasskey(c, ms)) return fail(403, "passkey_needed");
+      return adminPasskey(c, ms) ? h(c) : fail(403, "passkey_not_approved");
     }),
   );
 

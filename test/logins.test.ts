@@ -11,7 +11,7 @@ import { webName } from "../src/services/accounts.ts";
 import { FlowStore } from "../src/server/authflows.ts";
 import { tellLoginChange } from "../src/bot/loginnotice.ts";
 import { run as adminPasskeys } from "../src/ops/adminpasskeys.ts";
-import { CONFIRM_MS } from "../src/server/api/guards.ts";
+import { CONFIRM_MS, WATCH_MS } from "../src/server/api/guards.ts";
 import { PROVIDERS } from "../src/server/oidc.ts";
 import { serveTestApp, setup, testConfig, tg, DISCORD_BOT_ENV } from "./helpers.ts";
 
@@ -1080,6 +1080,29 @@ describe("confirming again", () => {
     await withPasskey(b, second);
     expect(tool("revoke", second.id.slice(0, 8)).ok).toBe(true);
     expect(await admin()).toBe("403 passkey_not_approved");
+  });
+
+  test("the server's live numbers go on for a night after the passkey, and nothing else does", async () => {
+    const w = world(undefined, [1]);
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+    const watch = async () => error(await b.call("GET", "/api/admin/load/now"));
+    const WORKS = "404 not_found"; // past the guard: this app keeps no numbers
+    expect(await watch()).toBe("403 passkey_needed"); // Telegram isn't enough here either
+    const key = await addPasskey(b);
+    await withPasskey(b, key);
+    expect(await watch()).toBe("403 passkey_not_approved");
+    w.services.passkeys.setAdmin(key.id, true);
+    expect(await watch()).toBe(WORKS);
+
+    w.clock.now += WATCH_MS - 1;
+    expect(await watch()).toBe(WORKS);
+    for (const path of ["/api/admin", "/api/admin/load"]) expect(await error(await b.call("GET", path))).toBe("403 passkey_needed");
+    w.services.passkeys.setAdmin(key.id, false); // taken back: at once
+    expect(await watch()).toBe("403 passkey_not_approved");
+    w.services.passkeys.setAdmin(key.id, true);
+    w.clock.now += 1;
+    expect(await watch()).toBe("403 passkey_needed"); // asking all along didn't lengthen it
   });
 
   test("the approval tool names only admins' passkeys, and /admin stays hidden from others", async () => {
