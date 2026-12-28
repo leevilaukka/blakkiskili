@@ -19,7 +19,9 @@ import { writeSnapshot } from "./ops/backup.ts";
 import { startJobs, type Job } from "./ops/scheduler.ts";
 import { CRASH_FILE, CrashLog } from "./ops/crashes.ts";
 import { ErrorReporter } from "./ops/errors.ts";
+import { Load } from "./ops/load.ts";
 import { Traffic } from "./ops/traffic.ts";
+import { onDrawn } from "./lib/render.ts";
 import { Products } from "./services/products.ts";
 import { Barcodes } from "./services/barcodes.ts";
 import { GuildIcons } from "./server/photos.ts";
@@ -97,6 +99,8 @@ if (webPush) console.log("Web Push: enabled (VAPID keys set)");
 const alert = createAdminAlerts(bot.api, config, undefined, undefined, toDiscordAdmins);
 const jobs: Job[] = [];
 const traffic = new Traffic();
+const load = new Load();
+onDrawn((ms) => load.took("picture", ms));
 const TRAFFIC_EVERY_MS = 10 * 60_000;
 if (config.backup.dir) {
   const dir = config.backup.dir;
@@ -127,6 +131,7 @@ if (products.enabled) {
   console.log("ALKOMETRIIKKA_URL is empty: product search is disabled.");
 }
 if (config.web.enabled) {
+  load.watchLoop();
   jobs.push({
     name: "web cleanup",
     everyMs: 6 * 3600_000,
@@ -142,8 +147,11 @@ if (config.web.enabled) {
     firstDelayMs: TRAFFIC_EVERY_MS,
     run: async () => {
       const taken = traffic.take();
+      const busy = load.take();
       if (!taken) return;
-      console.log(`[traffic] ${JSON.stringify({ ...taken.summary, streams: web?.streams(), rssMb: Math.round(process.memoryUsage.rss() / 2 ** 20) })}`);
+      const { rss, heapUsed } = process.memoryUsage();
+      const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
+      console.log(`[traffic] ${JSON.stringify({ ...taken.summary, streams: web?.streams(), ...busy, rssMb: mb(rss), heapMb: mb(heapUsed) })}`);
       for (const f of taken.floods) {
         await alert(`refused requests ${f.route}`, `${f.refused} requests to ${f.route} were refused as too many in ${TRAFFIC_EVERY_MS / 60_000} minutes: a page may be stuck repeating it (RUNBOOK §6).`);
       }
@@ -292,6 +300,7 @@ if (config.web.enabled) {
       notifyAdmins: toAdmins,
       errors,
       traffic,
+      load,
       // Telegram first, then a Discord DM.
       messageAccount: async (accountId, html) =>
         (await messageAccount(bot.api, services, accountId, html)) || (discordApi ? (await dmAccount(discordApi, services, accountId, html)) === "ok" : false),

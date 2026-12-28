@@ -190,6 +190,11 @@ Delete `restore/` when done. It contains the whole database.
 | `streams.stalled` | connections given up on after two minutes of nothing getting through |
 | `…/auth/…` 401, 403, 429 | sign-ins that failed or were refused |
 | `slow` with `/api/calibration` or `/api/hangovers` | a history that takes long to work out: `bun run scripts/bench.ts` has them |
+| `loopMs` (how late the event loop was, ms) `p99` over 100, or `max` over 1,000 | something held up the bots and the site: `workMs` may say what. One long `max` can be the backup snapshot (every 6 h) or someone's imported history |
+| `workMs.request` `p95` over 200 | the site is slow for people (a slow phone's upload counts too); `slow` has the routes |
+| `workMs.board` | group boards read and built: `n` far above the changes and ticks, or `p95` over 100, means big groups are taking the CPU |
+| `workMs.picture` `p95` over 10,000, or `/api/…chart.png` 429 | pictures waiting for each other: they are drawn one at a time (`src/lib/render.ts`) |
+| `rssMb` near 350 | the memory limit (384 MB) is close: see Capacity (§7) |
 
 A page that can't reach the server at all (no network, DevTools' Offline) shows nowhere here. Jobs that fail, or are still running after five more of their turns, are admin messages (`[alert:` in the log); a Telegram update that came twice is logged as "came again".
 

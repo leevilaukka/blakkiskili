@@ -67,7 +67,7 @@ export function createWebApp(opts: WebAppOptions) {
   const groupAdmins = opts.groupAdmins ?? new GroupAdmins(services, { botToken: opts.botToken });
   const groupJoin = opts.groupJoin ?? new GroupJoin(services, { botToken: opts.botToken, discordMember: opts.discordMember });
   const pictures = new GroupPictures(services, opts.groupPhotos ?? new GroupPhotos({ botToken: opts.botToken }), opts.guildIcons);
-  const views = createViews(services, now, (groupId) => pictures.has(groupId), (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId));
+  const views = createViews(services, now, (groupId) => pictures.has(groupId), (groupId, accountId) => groupAdmins.wasAdmin(groupId, accountId), opts.load);
   const auth = opts.auth ?? { passkeys: false, local: false };
   const oauth: Partial<Record<OAuthPlatform, OidcClient | DiscordClient | GitHubClient>> = {};
   if (auth.discord) oauth.discord = new DiscordClient(auth.discord, `${opts.origin}/api/auth/discord/callback`, opts.discordFetch);
@@ -144,7 +144,9 @@ export function createWebApp(opts: WebAppOptions) {
       const c = new Ctx(api, req, server);
       const began = performance.now();
       const answer = (res: Response) => {
-        opts.traffic?.answered(where, res.status, performance.now() - began);
+        const ms = performance.now() - began;
+        opts.traffic?.answered(where, res.status, ms);
+        opts.load?.took("request", ms);
         return withSecurityHeaders(res);
       };
       try {

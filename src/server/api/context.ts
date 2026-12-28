@@ -3,6 +3,7 @@
 
 import type { GuildMember } from "../../discord/api.ts";
 import type { ErrorReporter } from "../../ops/errors.ts";
+import type { Load } from "../../ops/load.ts";
 import type { Traffic } from "../../ops/traffic.ts";
 import type { SourceMaps } from "../sourcemaps.ts";
 import type { BunRequest, Server } from "bun";
@@ -76,6 +77,8 @@ export interface WebAppOptions {
   errors?: ErrorReporter;
   /** Counts answers by route and status for the log (src/ops/traffic.ts). */
   traffic?: Traffic;
+  /** Takes the times of requests, boards and personal pages for the same line (src/ops/load.ts). */
+  load?: Load;
   /** The build's source maps, which turn browsers' error reports back into source lines. */
   sourceMaps?: SourceMaps;
   /** Sends a Telegram HTML message to an account, in private (an adder was verified). False if it couldn't. Never throws. */

@@ -32,11 +32,13 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
 
 ## Performance check
 
+- `scripts/bench.ts` measures the parts whose cost grows (histories, big groups, live streams, pictures, the outbox) with synthetic data; run it before and after a change to one of them, on the same machine. `countQueries` in `test/helpers.ts` keeps their queries and rows in check in the tests.
 - `deploy/perfcheck.sh` (host) and `src/ops/perfcheck.ts` (inside the container, which has only `src/`) check the server's and the bot's speed; RUNBOOK §6 "Sluggish or not answering". Both change nothing: the live database is opened read-only, the disk test uses a scratch file it deletes, and nothing personal is read or printed. A new check that needs a token goes through `describeError` like the rest.
 
 ## Counts (`src/ops/traffic.ts`, RUNBOOK §6)
 
 - Every API answer is counted in `toBun` (`app.ts`) by route pattern, status and time, and the "web traffic" job logs the counts every ten minutes (`[traffic]`, JSON) and tells the admins of a route with 300 refusals (429). Never add an account, address, id or anything from a request to it: a status of its own is how a new case becomes visible (a drink sent again is 200, a new one 201).
+- The same line has how long the event loop kept others waiting and how long requests, group boards, personal pages and pictures took (`src/ops/load.ts`, `loopMs` and `workMs`): numbers only, and as counts of how many took about so long, so it stays cheap. A new kind of heavy work can be timed with `load.timed`.
 - A job still running after five more of its turns is reported as an error (`scheduler.ts`), as it would never run again.
 
 ## Logging

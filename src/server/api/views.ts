@@ -17,6 +17,7 @@ import type { ScreenAccess, ScreenLink } from "../../services/screens.ts";
 import type { Dashboard, DrinkItem, GroupSummary, GroupView, JamInfo, Me, ProductItem, ScreenLinkItem, ScreenPresence, ScreenView } from "../../../shared/api.ts";
 import { buildBoard, memberRef, type Board } from "../boards.ts";
 import type { BoardView } from "../livewire.ts";
+import type { Load, Work } from "../../ops/load.ts";
 import type { Restriction } from "../../services/restrictions.ts";
 
 export const toBody = (p: Profile): Omit<Me, "admin" | "telegram" | "restrictions"> => ({
@@ -94,8 +95,10 @@ export function wholeView({ now, board, me, rest }: BoardView): GroupView | Scre
 const SHARED_MS = 2000;
 
 /** `isTelegramAdmin`: by what is already known, without asking Telegram (see GroupAdmins.wasAdmin). */
-export function createViews(services: Services, now: () => number, hasPicture: (groupId: string) => boolean, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false) {
-  function dashboard(p: Profile): Dashboard {
+export function createViews(services: Services, now: () => number, hasPicture: (groupId: string) => boolean, isTelegramAdmin: (groupId: string, accountId: string) => boolean = () => false, load?: Load) {
+  const timed = <T>(what: Work, work: () => T): T => (load ? load.timed(what, work) : work());
+  const dashboard = (p: Profile): Dashboard => timed("page", () => dashboardOf(p));
+  function dashboardOf(p: Profile): Dashboard {
     const t = now();
     const recent = services.drinks.since(p.id, t - EBAC_WINDOW_MS);
     const ebac = estimateFor(p, recent, t);
@@ -134,10 +137,12 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     const hit = boards.get(key);
     if (hit && !old(t, hit.at)) return hit.board;
     dropBoards(t); // those nobody asks for any more would only take memory
-    const all = members();
-    const built = buildBoard(services, groupId, all, t, { screen, curves });
-    boards.set(key, { at: t, board: built, groupId, people: new Set(all.map((m) => m.userId)) });
-    return built;
+    return timed("board", () => {
+      const all = members();
+      const built = buildBoard(services, groupId, all, t, { screen, curves });
+      boards.set(key, { at: t, board: built, groupId, people: new Set(all.map((m) => m.userId)) });
+      return built;
+    });
   }
 
   const summary = (info: GroupInfo, p: Profile, screen: ScreenPresence): GroupSummary => summaryAs(info, services.groups.roleOf(info.id, p.id) ?? "member", screen, hasPicture(info.id));
