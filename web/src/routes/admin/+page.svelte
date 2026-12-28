@@ -10,14 +10,15 @@
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import AdminTrend from "#lib/components/charts/AdminTrend.svelte";
+  import AdminServer from "#lib/components/pages/AdminServer.svelte";
   import CustomProductForm from "#lib/components/drinks/CustomProductForm.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
   import Stat from "#lib/components/ui/Stat.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
 
-  type AdminTab = "overview" | "usage" | "features" | "analytics" | "products" | "adders" | "groups" | "restrictions";
-  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "products", "adders", "groups", "restrictions"];
+  type AdminTab = "overview" | "usage" | "features" | "analytics" | "server" | "products" | "adders" | "groups" | "restrictions";
+  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "server", "products", "adders", "groups", "restrictions"];
   let view = $state<AdminView | null>(null);
   let error = $state("");
   let busy = $state(false);
@@ -619,6 +620,10 @@
             <p class="text-secondary">{T.admin.announcements.none}</p>
           {/if}
         </section>
+      </div>
+    {:else if activeTab === "server"}
+      <div id="admin-panel-server" role="tabpanel" aria-labelledby="admin-tab-server" tabindex="0" class="grid grid-cols-1 gap-4">
+        <AdminServer asked={view.now} />
       </div>
     {:else if activeTab === "products"}
       {@const t = T.admin.products}

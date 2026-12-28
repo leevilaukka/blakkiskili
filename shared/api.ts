@@ -1439,3 +1439,119 @@ export interface OldDrinksResult {
   months: OldDrinksMonths | null;
   deleted: OldDrinksCounts;
 }
+
+/** GET /api/admin/load: how the bots and the site have been doing (src/ops/loadhistory.ts). */
+export interface AdminLoadView {
+  now: number;
+  /** The length of a period, and how long they are kept. */
+  everyMs: number;
+  keepMs: number;
+  /** Oldest first. A gap in them is time the bot was down. */
+  samples: AdminLoadSample[];
+  /** The period under way, not among `samples`. */
+  current: AdminLoadSample;
+  /** Routes that failed, were refused or were slow in all that time, the worst first. */
+  routes: AdminLoadRoute[];
+  jobs: AdminJob[];
+  /** When the latest backup snapshot was written; null when there is none. */
+  snapshotAt: number | null;
+}
+
+/**
+ * GET /api/admin/load/now: the numbers at this moment, asked every few seconds while the tab is open.
+ * The processor's come as counters that only grow, and the page takes the use from two answers
+ * (web/src/lib/loadnow.ts): the server neither waits to measure nor remembers who is looking.
+ */
+export interface AdminLoadNow {
+  /** When the process started: the counters begin again there. */
+  startedAt: number;
+  /** A clock for the counters, which setting the time doesn't move, and the bot's processor time. */
+  clockMs: number;
+  botCpuMs: number;
+  /** The whole server's processor time, in the system's own units; null: can't be read here. */
+  cpu: { busy: number; total: number } | null;
+  load: number | null;
+  rssMb: number;
+  limitMb: number | null;
+  streams: number;
+}
+
+/** Milliseconds. */
+export interface LoadSpread {
+  p50: number;
+  p95: number;
+  p99: number;
+  max: number;
+}
+
+/** What is timed and counted (src/ops/load.ts tells what each is). */
+export type LoadWork = "request" | "board" | "page" | "picture" | "telegram" | "telegramApi" | "discord" | "discordWork";
+export type LoadCounted = "errors" | "telegramFailed";
+
+export interface AdminLoadSample {
+  /** When the period ended, and its length: shorter than usual for the one under way. */
+  at: number;
+  ms: number;
+  /** When the process started: changes at a restart. */
+  startedAt: number;
+  /** API requests, and of them those refused as too many (429) and those that failed (500-599). */
+  requests: number;
+  refused: number;
+  failed: number;
+  /** Live streams open at the end, and those given up on in the period. */
+  streams: number;
+  stalled: number;
+  /** How late the event loop was; null when it isn't watched. */
+  loopMs: LoadSpread | null;
+  /** Only what there was in the period. */
+  workMs: Partial<Record<LoadWork, LoadSpread & { n: number }>>;
+  counts: Partial<Record<LoadCounted, number>>;
+  machine: AdminMachine;
+}
+
+/** The server and the bot's process (src/ops/machine.ts). null: can't be read here. Percentages are averages over the period. */
+export interface AdminMachine {
+  /** The bot's share of one processor. */
+  botCpu: number;
+  /** The whole server's processors: in use, taken by the provider's other customers, waiting for the disk. */
+  cpu: number | null;
+  steal: number | null;
+  iowait: number | null;
+  /** Load average over a minute. */
+  load: number | null;
+  rssMb: number;
+  heapMb: number;
+  /** The container's memory with its files' cache, and the limit it is killed at. */
+  containerMb: number | null;
+  limitMb: number | null;
+  /** Out-of-memory kills in this container. */
+  oomKills: number | null;
+  diskFreeMb: number | null;
+  /** Percent. */
+  diskUsed: number | null;
+  dbMb: number | null;
+  walMb: number | null;
+}
+
+export interface AdminLoadRoute {
+  /** A pattern, as "GET /api/groups/:group". */
+  route: string;
+  failed: number;
+  refused: number;
+  slow: number;
+  /** Of the slow ones. */
+  maxMs: number;
+}
+
+/** A job of src/ops/scheduler.ts since the start. */
+export interface AdminJob {
+  name: string;
+  everyMs: number;
+  runs: number;
+  failures: number;
+  /** The latest run's start; null before the first. */
+  lastAt: number | null;
+  lastMs: number | null;
+  lastFailed: boolean;
+  running: boolean;
+}

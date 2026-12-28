@@ -15,6 +15,12 @@ import { Products } from "../src/services/products.ts";
 import { Barcodes } from "../src/services/barcodes.ts";
 import { startWebServer } from "../src/server/server.ts";
 import { loadConfig, type Config } from "../src/config.ts";
+import { Load } from "../src/ops/load.ts";
+import { LoadHistory } from "../src/ops/loadhistory.ts";
+import { Machine } from "../src/ops/machine.ts";
+import { JobLog, startJobs } from "../src/ops/scheduler.ts";
+import { Traffic } from "../src/ops/traffic.ts";
+import type { AdminLoadSample } from "../shared/api.ts";
 
 const port = Number(process.env.DEMO_PORT ?? 8082);
 // DEMO_HOST=127.0.0.1 for the Spotify test (RUNBOOK §13): Spotify doesn't send people back to localhost.
@@ -208,9 +214,48 @@ services.customProducts.save({ ean: "96385074", kind: "viini", name: "Kotiviini"
 services.customProducts.report("4006381333931", extra[1]!.id, "Prosentti on 5,2 eikä 4,6");
 services.customProducts.setTrusted(extra[0]!.id, true); // a verified adder
 
+// The admin page's Palvelin tab: three days made up, with a busy evening and a restart in them
+const demoLoad = new Load().watchLoop();
+const demoTraffic = new Traffic();
+const demoJobs = new JobLog();
+startJobs([{ name: "backup snapshot", everyMs: 6 * 3600_000, firstDelayMs: 0, run: () => Bun.sleep(180) }, { name: "announcements", everyMs: 300_000, firstDelayMs: 0, run: () => { throw new Error("demo"); } }], () => {}, demoJobs);
+const demoHistory = new LoadHistory({ traffic: demoTraffic, load: demoLoad, machine: new Machine(":memory:"), jobs: demoJobs, snapshotAt: () => now - 2 * 3600_000 });
+const madeUp = (): AdminLoadSample[] => {
+  let seed = 3;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const start = now - 72 * 3600_000;
+  return Array.from({ length: 431 }, (_, i) => start + (i + 1) * 600_000)
+    .filter((_, i) => i < 250 || i > 254)
+    .map((at, i): AdminLoadSample => {
+      const hour = new Date(at).getHours();
+      const busy = (hour >= 18 || hour < 2 ? 1 : hour > 8 ? 0.25 : 0.04) * (at > now - 34 * 3600_000 && at < now - 22 * 3600_000 ? 4 : 1);
+      const some = (n: number) => Math.round(n * busy * (0.6 + random() * 0.8));
+      const spread = (p95: number, n: number) => (n > 0 ? { n, p50: Math.round(p95) / 4, p95: Math.round(p95 * 10) / 10, p99: p95 * 1.6, max: p95 * 3 } : undefined);
+      const work = Object.entries({ request: spread(8 + 30 * busy * random(), some(400)), board: spread(6 + 20 * busy, some(150)), page: spread(1 + random(), some(90)), picture: random() < 0.3 ? spread(150 + 400 * random(), some(3)) : undefined, telegram: spread(40 + 90 * random(), some(60)), telegramApi: spread(35 + 40 * random(), some(80)), discord: spread(12 + 10 * random(), some(14)), discordWork: spread(180 + 200 * random(), some(9)) }).filter(([, v]) => v);
+      return {
+        at, ms: 600_000, startedAt: i < 250 ? start - 9e7 : start + 255 * 600_000, requests: some(400), refused: random() < 0.04 ? 6 : 0, failed: i === 200 ? 2 : 0, streams: some(30), stalled: random() < 0.05 ? 1 : 0,
+        loopMs: { p50: 0, p95: 1 + 3 * busy * random(), p99: Math.round(40 * busy * random() * 10) / 10, max: 30 + 190 * random() }, workMs: Object.fromEntries(work), counts: i === 200 ? { errors: 2 } : {},
+        machine: { botCpu: Math.round((0.6 + 6 * busy * random()) * 10) / 10, cpu: Math.round((2 + 7 * busy) * 10) / 10, steal: Math.round(random() * 4) / 10, iowait: Math.round(random() * 5) / 10, load: 0.2, rssMb: Math.round(100 + 40 * Math.min(busy, 3) + random() * 8), heapMb: 40, containerMb: 140, limitMb: 384, oomKills: 0, diskFreeMb: 12_300, diskUsed: 38, dbMb: 6.4, walMb: Math.round(random() * 40) / 10 },
+      };
+    });
+};
+const demoSamples = process.env.DEMO_LOAD === "0" ? [] : madeUp();
+const loadHistory: Pick<LoadHistory, "view" | "live"> = {
+  live: (streams) => ({ ...demoHistory.live(streams), limitMb: 384 }),
+  view: (streams) => {
+    const v = demoHistory.view(streams);
+    const { limitMb, diskFreeMb, diskUsed, dbMb, walMb } = demoSamples[0]?.machine ?? v.current.machine;
+    const routes = [{ route: "GET /api/groups/:group", failed: 2, refused: 0, slow: 1, maxMs: 740 }, { route: "GET /api/groups/:group/events", failed: 0, refused: 41, slow: 0, maxMs: 0 }, { route: "GET /api/groups/:group/chart.png", failed: 0, refused: 0, slow: 7, maxMs: 1320 }];
+    return { ...v, samples: demoSamples, routes: demoSamples.length ? routes : v.routes, current: { ...v.current, machine: { ...v.current.machine, limitMb, diskFreeMb, diskUsed, dbMb, walMb } } };
+  },
+};
+
 startWebServer({
   config,
   services,
+  traffic: demoTraffic,
+  load: demoLoad,
+  loadHistory,
   botUsername: "demo_bot",
   notifyAdmins: async (html) => console.log(`[to admins] ${html}`),
   messageAccount: async (accountId, html) => (console.log(`[to ${accountId}] ${html}`), true),

@@ -23,6 +23,7 @@ import { fmt, longDate, raw } from "../lib/format.ts";
 import { readText } from "../lib/readbody.ts";
 import { describeError } from "../lib/redact.ts";
 import type { ErrorReporter } from "../ops/errors.ts";
+import type { Load } from "../ops/load.ts";
 import { customServing, emojiFor, splitAmount } from "../lib/servings.ts";
 import type { Services } from "../services/index.ts";
 import { D, DISCORD_STRINGS, S } from "../strings.ts";
@@ -96,6 +97,8 @@ export interface DiscordBotOptions {
   notifyAdmins?: (html: string) => Promise<void>;
   /** Interactions that failed go to the admins (src/ops/errors.ts); without it they are only logged. */
   errors?: ErrorReporter;
+  /** Takes how long Discord waits for its answer, and how long the rest takes (src/ops/load.ts). */
+  load?: Load;
 }
 
 interface Option {
@@ -181,7 +184,7 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
     // before the acknowledgement is even written, and its synchronous work would delay it.
     const run = (queues.get(userId) ?? Promise.resolve())
       .then(() => Bun.sleep(0))
-      .then(task)
+      .then(() => (opts.load ? opts.load.timedAsync("discordWork", task) : task()))
       .catch((e) => reportFailure(i, e));
     queues.set(userId, run);
     void run.finally(() => {
@@ -461,7 +464,8 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
 
     const user = userOf(i);
     if (!user || user.bot || !/^\d{1,20}$/.test(user.id) || typeof i.token !== "string") return new Response("bad request", { status: 400 });
-    return withLocale(localeFor(i, user), () => dispatch(i, user));
+    const answered = async () => withLocale(localeFor(i, user), () => dispatch(i, user));
+    return opts.load ? opts.load.timedAsync("discord", answered) : answered();
   }
 
   /**

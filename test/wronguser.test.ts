@@ -9,6 +9,7 @@
 //   - last, the person it is for: the same request works, so the refusals above meant something
 
 import { afterEach, describe, expect, test } from "bun:test";
+import type { AdminLoadNow, AdminLoadView } from "../shared/api.ts";
 import { createWebApp, type WebAppOptions } from "../src/server/app.ts";
 import { memberRef } from "../src/server/boards.ts";
 import { GroupAdmins } from "../src/server/groupadmins.ts";
@@ -64,6 +65,7 @@ function options(services: WebAppOptions["services"]): WebAppOptions {
     groupAdmins: new GroupAdmins(services, { botToken: "1:x", fetch: offline }),
     groupJoin: new GroupJoin(services, { botToken: "1:x", fetch: inChat }),
     adminIds: [4],
+    loadHistory: { view: () => ({}) as AdminLoadView, live: () => ({}) as AdminLoadNow },
     prepareMessage: async () => "prepared",
     uploadPhoto: async () => "file",
     docs: { fi: { privacy: "x" }, en: { privacy: "x" }, sv: { privacy: "x" } },
@@ -404,6 +406,8 @@ const ROUTES: Record<string, Access> = {
 
   // The admin page
   "GET /api/admin": admins(),
+  "GET /api/admin/load": admins(),
+  "GET /api/admin/load/now": admins(),
   "PUT /api/admin/products/:ean": admins(() => ({ params: { ean: EAN }, body: product })),
   "DELETE /api/admin/products/:ean": admins(() => ({ params: { ean: EAN } })),
   "DELETE /api/admin/products/:ean/reports": admins(() => ({ params: { ean: EAN } })),

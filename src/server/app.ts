@@ -57,6 +57,9 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
+/** Left out of the numbers it shows, unless it fails. */
+const WATCHING = "GET /api/admin/load/now";
+
 const MODULES = [authRoutes, confirmRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, mixRoutes, hangoverRoutes, drinkRoutes, yearRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
@@ -145,8 +148,11 @@ export function createWebApp(opts: WebAppOptions) {
       const began = performance.now();
       const answer = (res: Response) => {
         const ms = performance.now() - began;
-        opts.traffic?.answered(where, res.status, ms);
-        opts.load?.took("request", ms);
+        // An open Palvelin tab asks every few seconds: counted, it would drown a quiet night's numbers.
+        if (where !== WATCHING || !res.ok) {
+          opts.traffic?.answered(where, res.status, ms);
+          opts.load?.took("request", ms);
+        }
         return withSecurityHeaders(res);
       };
       try {

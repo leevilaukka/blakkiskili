@@ -53,9 +53,15 @@ export class Traffic {
 
   /** The counts since the last time, which start again from zero; null when nothing was asked. `floods` are the routes over `floodAt`. */
   take(): { summary: TrafficSummary; floods: { route: string; refused: number }[] } | null {
-    const routes = this.routes;
-    if (routes.size === 0) return null;
+    const taken = this.peek();
     this.routes = new Map();
+    return taken;
+  }
+
+  /** The same without starting again. */
+  peek(): ReturnType<Traffic["take"]> {
+    const { routes } = this;
+    if (routes.size === 0) return null;
     const summary: TrafficSummary = { requests: 0, routes: {}, slow: {} };
     const floods: { route: string; refused: number }[] = [];
     for (const [name, r] of [...routes].sort(([a], [b]) => (a < b ? -1 : 1))) {

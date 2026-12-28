@@ -37,6 +37,8 @@ export interface ErrorReporterOptions {
   /** The build's short commit, shown in the message. */
   version?: string;
   now?: () => number;
+  /** Hears of every error, a repeated one too (the admin page's count). Not of browsers' reports, which anyone can send. */
+  counted?: () => void;
   /** A group is messaged again at most this often (with the count since). Default 6 h. */
   cooldownMs?: number;
   /** Messages per hour at most, server errors and browser reports each (a flood mustn't flood the admins). */
@@ -68,6 +70,7 @@ export class ErrorReporter {
   /** An error the server caught where nothing else handled it. `where`: a command, node or route pattern. Never throws. */
   report(source: Exclude<ErrorSource, "browser">, error: unknown, where?: string): void {
     try {
+      this.opts.counted?.();
       this.record(source, where ?? null, describeError(error), stackFrames(error));
     } catch (e) {
       console.error("Could not report an error:", describeError(e));

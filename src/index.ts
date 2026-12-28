@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { InputFile, webhookCallback } from "grammy";
 import { startPolling } from "./bot/polling.ts";
@@ -15,11 +15,13 @@ import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
 import { AdminNotices } from "./bot/adminnotice.ts";
 import { tellLoginChange } from "./bot/loginnotice.ts";
-import { writeSnapshot } from "./ops/backup.ts";
-import { startJobs, type Job } from "./ops/scheduler.ts";
+import { SNAPSHOT_NAME, writeSnapshot } from "./ops/backup.ts";
+import { JobLog, startJobs, type Job } from "./ops/scheduler.ts";
 import { CRASH_FILE, CrashLog } from "./ops/crashes.ts";
 import { ErrorReporter } from "./ops/errors.ts";
 import { Load } from "./ops/load.ts";
+import { LOAD_EVERY_MS, LOAD_FILE, LoadHistory } from "./ops/loadhistory.ts";
+import { Machine } from "./ops/machine.ts";
 import { Traffic } from "./ops/traffic.ts";
 import { onDrawn } from "./lib/render.ts";
 import { Products } from "./services/products.ts";
@@ -79,12 +81,14 @@ const toAdmins = async (html: string) => {
   await toDiscordAdmins?.(html);
 };
 // Errors nothing else handled, in the bots and the website, reach the admins too (ops/errors.ts).
-const errors = new ErrorReporter({ send: (html) => toAdmins(html), secrets, version: config.version?.commit.slice(0, 7) });
+const load = new Load();
+onDrawn((ms) => load.took("picture", ms));
+const errors = new ErrorReporter({ send: (html) => toAdmins(html), counted: () => load.count("errors"), secrets, version: config.version?.commit.slice(0, 7) });
 // People's own "/" menus, followed by the bot and by a language chosen on the website.
 const menus = new PersonalMenus(() => bot.api, config);
-const bot = createBot(config, services, { notifyAdmins: toAdmins, errors, menus });
+const bot = createBot(config, services, { notifyAdmins: toAdmins, errors, menus, load });
 toTelegramAdmins = (html) => notifyAdmins(bot.api, config.adminIds, html);
-const discordBot = discordApi ? createDiscordBot(config, services, { api: discordApi, notifyAdmins: toAdmins, errors }) : undefined;
+const discordBot = discordApi ? createDiscordBot(config, services, { api: discordApi, notifyAdmins: toAdmins, errors, load }) : undefined;
 const crashNews = crashLog.start();
 if (crashNews) void toAdmins(crashNews);
 if (discordBot) console.log("Discord bot: enabled (interactions at /api/discord/interactions)");
@@ -99,9 +103,15 @@ if (webPush) console.log("Web Push: enabled (VAPID keys set)");
 const alert = createAdminAlerts(bot.api, config, undefined, undefined, toDiscordAdmins);
 const jobs: Job[] = [];
 const traffic = new Traffic();
-const load = new Load();
-onDrawn((ms) => load.took("picture", ms));
-const TRAFFIC_EVERY_MS = 10 * 60_000;
+const jobLog = new JobLog();
+const loadHistory = new LoadHistory({
+  path: config.dbPath === ":memory:" ? undefined : join(dirname(config.dbPath), LOAD_FILE),
+  traffic,
+  load,
+  machine: new Machine(config.dbPath),
+  jobs: jobLog,
+  snapshotAt: () => (config.backup.dir ? (statSync(join(config.backup.dir, SNAPSHOT_NAME), { throwIfNoEntry: false })?.mtimeMs ?? null) : null),
+});
 if (config.backup.dir) {
   const dir = config.backup.dir;
   jobs.push({
@@ -143,17 +153,16 @@ if (config.web.enabled) {
   });
   jobs.push({
     name: "web traffic",
-    everyMs: TRAFFIC_EVERY_MS,
-    firstDelayMs: TRAFFIC_EVERY_MS,
+    everyMs: LOAD_EVERY_MS,
+    firstDelayMs: LOAD_EVERY_MS,
     run: async () => {
-      const taken = traffic.take();
-      const busy = load.take();
-      if (!taken) return;
-      const { rss, heapUsed } = process.memoryUsage();
-      const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
-      console.log(`[traffic] ${JSON.stringify({ ...taken.summary, streams: web?.streams(), ...busy, rssMb: mb(rss), heapMb: mb(heapUsed) })}`);
-      for (const f of taken.floods) {
-        await alert(`refused requests ${f.route}`, `${f.refused} requests to ${f.route} were refused as too many in ${TRAFFIC_EVERY_MS / 60_000} minutes: a page may be stuck repeating it (RUNBOOK §6).`);
+      const { period, asked, floods } = loadHistory.take(web?.streams() ?? { open: 0, stalled: 0 });
+      if (!asked) return;
+      const { requests, routes, slow, streams: open, stalled, loopMs, workMs, counts, machine } = period;
+      const { rssMb, heapMb, botCpu, cpu, steal } = machine;
+      console.log(`[traffic] ${JSON.stringify({ requests, routes, slow, streams: { open, stalled }, loopMs, workMs, counts, rssMb, heapMb, botCpu, cpu, steal })}`);
+      for (const f of floods) {
+        await alert(`refused requests ${f.route}`, `${f.refused} requests to ${f.route} were refused as too many in ${LOAD_EVERY_MS / 60_000} minutes: a page may be stuck repeating it (RUNBOOK §6).`);
       }
     },
   });
@@ -254,7 +263,7 @@ if (config.web.enabled) {
 }
 const stopJobs = startJobs(jobs, (job, err) => {
   void alert(job, describeError(err));
-});
+}, jobLog);
 
 // Owners hear of every login added to or removed from their account, on the site and in the bots.
 services.identities.onLoginChange = (change) => void tellLoginChange({ api: bot.api, services, push: webPush, discord: discordApi }, change);
@@ -301,6 +310,7 @@ if (config.web.enabled) {
       errors,
       traffic,
       load,
+      loadHistory,
       // Telegram first, then a Discord DM.
       messageAccount: async (accountId, html) =>
         (await messageAccount(bot.api, services, accountId, html)) || (discordApi ? (await dmAccount(discordApi, services, accountId, html)) === "ok" : false),

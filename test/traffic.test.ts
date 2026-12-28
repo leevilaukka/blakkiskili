@@ -85,7 +85,7 @@ describe("how busy the process has been, for the log", () => {
     expect(workMs.request).toEqual({ n: 1, p50: 0, p95: 0, p99: 0, max: 0 });
     expect(workMs.picture!.n).toBe(1);
     expect(loopMs).toBeUndefined();
-    expect(load.take()).toEqual({ workMs: {} });
+    expect(load.take()).toEqual({ workMs: {}, counts: {} });
   });
 
   test("a held up event loop shows, and what an error broke off is timed too", async () => {

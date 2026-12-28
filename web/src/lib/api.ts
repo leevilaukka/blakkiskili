@@ -74,8 +74,8 @@ export async function fetchConfirmed(go: () => Promise<Response>): Promise<Respo
   return (await confirmLogin(error === "passkey_needed")) ? go() : res;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetchConfirmed(() =>
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, quiet = false): Promise<T> {
+  const go = () =>
     fetch(path, {
       method,
       signal,
@@ -85,8 +85,8 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
         ...(method === "GET" ? {} : { "x-kili": "1" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-    }),
-  );
+    });
+  const res = await (quiet ? go() : fetchConfirmed(go));
   if (!res.ok) throw await responseError(res);
   return (await res.json().catch(() => ({}))) as T;
 }
@@ -105,19 +105,25 @@ async function postFile<T>(path: string, file: Blob): Promise<T> {
   return (await res.json().catch(() => ({}))) as T;
 }
 
+interface CallOptions {
+  signal?: AbortSignal;
+  quiet?: boolean;
+}
+
 /**
  * A call through the endpoint table (#shared/endpoints.ts): the path, its parameters, the body and
  * the answer are typed together. A body-less POST, PUT or PATCH sends `{}`, as the server expects JSON.
+ * `quiet`: what the page asks by itself on a timer fails instead of asking the person to confirm.
  * `signal`: the outbox aborts a send that gets no answer in time (#lib/drinks/outbox-core.ts).
  */
-function call<K extends EndpointKey>(key: K, ...[args]: {} extends CallArgs<K> ? [args?: CallArgs<K> & { signal?: AbortSignal }] : [args: CallArgs<K> & { signal?: AbortSignal }]): Promise<CallResult<K>> {
-  const { params, query, body, signal } = (args ?? {}) as { params?: Record<string, string | number>; query?: Record<string, unknown>; body?: unknown; signal?: AbortSignal };
+function call<K extends EndpointKey>(key: K, ...[args]: {} extends CallArgs<K> ? [args?: CallArgs<K> & CallOptions] : [args: CallArgs<K> & CallOptions]): Promise<CallResult<K>> {
+  const { params, query, body, signal, quiet } = (args ?? {}) as { params?: Record<string, string | number>; query?: Record<string, unknown>; body?: unknown } & CallOptions;
   const [method, template] = key.split(" ") as [string, string];
   const path = template.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(String(params?.[name])));
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== "") search.set(k, String(v));
   const url = search.size ? `${path}?${search}` : path;
-  return request(method, url, body === undefined && method !== "GET" && method !== "DELETE" ? {} : body, signal);
+  return request(method, url, body === undefined && method !== "GET" && method !== "DELETE" ? {} : body, signal, quiet);
 }
 
 // The same for everyone and fixed until a deploy (which the update banner tells of), and several
@@ -222,6 +228,8 @@ const server = {
   appInstallEvent: (body: AppInstallEventRequest) => call("POST /api/app/install-event", { body }),
 
   admin: () => call("GET /api/admin"),
+  adminLoad: () => call("GET /api/admin/load"),
+  adminLoadNow: (signal: AbortSignal) => call("GET /api/admin/load/now", { quiet: true, signal }),
   adminEditProduct: (ean: string, body: CustomProductRequest) => call("PUT /api/admin/products/:ean", { params: { ean }, body }),
   adminDeleteProduct: (ean: string) => call("DELETE /api/admin/products/:ean", { params: { ean } }),
   adminClearReports: (ean: string) => call("DELETE /api/admin/products/:ean/reports", { params: { ean } }),

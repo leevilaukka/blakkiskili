@@ -11,7 +11,7 @@ import { restrictionText } from "../../bot/restricted.ts";
 import { invitePathFromUrl } from "../../lib/sharetarget.ts";
 import { DAY_MS } from "../../lib/units.ts";
 import { TOP_DRINK_MIN_ACCOUNTS } from "../../services/stats.ts";
-import type { AdminAccount, AdminAdder, AdminGroup, AdminProduct, AdminView } from "../../../shared/api.ts";
+import type { AdminAccount, AdminAdder, AdminGroup, AdminLoadNow, AdminLoadView, AdminProduct, AdminView } from "../../../shared/api.ts";
 import { S } from "../../strings.ts";
 import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
@@ -75,6 +75,10 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
 
   return {
     "/api/admin": { GET: admin(overview) },
+
+    // How the bots and the site have been doing in the last days: numbers only, nobody's data.
+    "/api/admin/load": { GET: admin(() => (opts.loadHistory ? json(opts.loadHistory.view(live.viewers()) satisfies AdminLoadView) : fail(404, "not_found"))) },
+    "/api/admin/load/now": { GET: admin(() => (opts.loadHistory ? json(opts.loadHistory.live(live.viewers()) satisfies AdminLoadNow) : fail(404, "not_found"))) },
 
     "/api/admin/products/:ean": {
       // Fixes a product (after a report, say). Only one that still exists: this never adds one.

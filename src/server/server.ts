@@ -32,6 +32,8 @@ export interface WebServerOptions {
   traffic?: WebAppOptions["traffic"];
   /** See WebAppOptions.load. */
   load?: WebAppOptions["load"];
+  /** See WebAppOptions.loadHistory. */
+  loadHistory?: WebAppOptions["loadHistory"];
   /** Telegram messages to one account (see WebAppOptions.messageAccount). */
   messageAccount?: WebAppOptions["messageAccount"];
   /** Discord server icons (see WebAppOptions.guildIcons). */
@@ -87,7 +89,7 @@ function readOgBackground(distDir: string): Uint8Array | undefined {
   }
 }
 
-export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, uploadPhoto, telegramMenu, notifyAdmins, errors, traffic, load, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
+export function startWebServer({ config, services, botUsername, botMiniApp, prepareMessage, uploadPhoto, telegramMenu, notifyAdmins, errors, traffic, load, loadHistory, messageAccount, pushPublicKey, discordBot, discordActivity, guildIcons, discordMember, idleTimeout, live }: WebServerOptions) {
   const app = createWebApp({
     services,
     botToken: config.botToken,
@@ -108,6 +110,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     errors,
     traffic,
     load,
+    loadHistory,
     sourceMaps: new SourceMaps(config.web.distDir),
     messageAccount,
     docs: docsByLocale(config),

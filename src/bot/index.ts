@@ -1,5 +1,5 @@
 import { sequentialize } from "@grammyjs/runner";
-import { Bot, GrammyError, HttpError } from "grammy";
+import { Bot, GrammyError, HttpError, type Transformer } from "grammy";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
 import { displayName, fullName, type BotContext } from "./context.ts";
@@ -25,6 +25,7 @@ import { describeError } from "../lib/redact.ts";
 import { MINUTE_MS } from "../lib/units.ts";
 import type { PersonalMenus } from "./personalmenus.ts";
 import type { ErrorReporter } from "../ops/errors.ts";
+import type { Load } from "../ops/load.ts";
 import { miniAppLink } from "../../shared/startapp.ts";
 
 /**
@@ -48,12 +49,36 @@ export interface BotOptions extends InlineOptions {
   notifyAdmins?: (html: string) => Promise<void>;
   /** Errors no handler caught go to the admins (src/ops/errors.ts); without it they are only logged. */
   errors?: ErrorReporter;
+  /** Takes how long updates and calls to Telegram take (src/ops/load.ts). */
+  load?: Load;
+}
+
+/** Times the calls to Telegram, and counts those that failed for its reasons or on the way. */
+export function timedCalls(load: Load): Transformer {
+  return async (previous, method, payload, signal) => {
+    if (method === "getUpdates") return previous(method, payload, signal); // waits for updates, up to 30 s
+    try {
+      const answer = await load.timedAsync("telegramApi", () => previous(method, payload, signal));
+      // Not other refusals (someone has blocked the bot, a message is as it was): those are everyday.
+      if (!answer.ok && (answer.error_code === 429 || answer.error_code >= 500)) load.count("telegramFailed");
+      return answer;
+    } catch (e) {
+      load.count("telegramFailed");
+      throw e;
+    }
+  };
 }
 
 export function createBot(config: Config, services: Services, opts: BotOptions = {}): Bot<BotContext> {
   const limiter = opts.limiter ?? new RateLimiter(30, 60_000, undefined, BOT_ESCALATION);
   const bot = new Bot<BotContext>(config.botToken);
   const notifyAdmins = opts.notifyAdmins ?? ((html: string) => telegramNotifyAdmins(bot.api, config.adminIds, html));
+
+  const { load } = opts;
+  if (load) {
+    bot.use((_, next) => load.timedAsync("telegram", next));
+    bot.api.config.use(timedCalls(load));
+  }
 
   // Telegram sends an update again when it didn't hear that the first one got here (a webhook's
   // answer lost, a getUpdates answer too): handled once, or a drink would be logged twice. As the

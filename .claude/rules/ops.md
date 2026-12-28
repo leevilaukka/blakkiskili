@@ -12,6 +12,9 @@ paths:
   - "test/errors.test.ts"
   - "test/ops.test.ts"
   - "test/traffic.test.ts"
+  - "test/loadhistory.test.ts"
+  - "web/src/lib/components/pages/AdminServer.svelte"
+  - "web/src/lib/components/charts/LoadChart.svelte"
   - "test/redact.test.ts"
 ---
 
@@ -38,7 +41,9 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
 ## Counts (`src/ops/traffic.ts`, RUNBOOK §6)
 
 - Every API answer is counted in `toBun` (`app.ts`) by route pattern, status and time, and the "web traffic" job logs the counts every ten minutes (`[traffic]`, JSON) and tells the admins of a route with 300 refusals (429). Never add an account, address, id or anything from a request to it: a status of its own is how a new case becomes visible (a drink sent again is 200, a new one 201).
-- The same line has how long the event loop kept others waiting and how long requests, group boards, personal pages and pictures took (`src/ops/load.ts`, `loopMs` and `workMs`): numbers only, and as counts of how many took about so long, so it stays cheap. A new kind of heavy work can be timed with `load.timed`.
+- The same line has how long the event loop kept others waiting and how long requests, group boards, personal pages, pictures, Telegram updates and calls, and Discord interactions took (`src/ops/load.ts`, `loopMs`, `workMs`, `counts`): numbers only, and as counts of how many took about so long, so it stays cheap. A new kind of heavy work can be timed with `load.timed` or `timedAsync`.
+- `/admin` → Palvelin shows the last three days of it (`LoadHistory`, `src/ops/loadhistory.ts`; `GET /api/admin/load`), with the server's processor, memory and disk (`src/ops/machine.ts`, null where it can't be read) and the jobs' latest runs (`JobLog`). The periods are in `load.json` next to the database: not in it, so no migration and not in the backups. Its "Nyt" tiles ask `GET /api/admin/load/now` every 3 s while the tab is in sight: processor counters, from two of which the page takes the use (`web/src/lib/loadnow.ts`). That route is left out of the numbers unless it fails (`WATCHING` in `app.ts`), and it is a `quiet` call, so it stops when the passkey's ten minutes are over instead of asking for it. Raise `VERSION` there when old periods can't be shown any more. A number that matters gets a chart in `AdminServer.svelte`, whose limits are RUNBOOK §6's: change both. `DEMO_PORT=… PASSKEYS=0 bun run web:demo` has made-up days in it (`DEMO_LOAD=0`: none yet).
+- Reading a page must not change what is measured: `view` uses `peek`, only the job uses `take`.
 - A job still running after five more of its turns is reported as an error (`scheduler.ts`), as it would never run again.
 
 ## Logging

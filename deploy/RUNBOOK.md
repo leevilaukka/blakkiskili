@@ -178,6 +178,8 @@ Delete `restore/` when done. It contains the whole database.
 
 **🐞 "error in the …" (admin DM)**: an error nothing handled, in the Telegram bot, the Discord bot, the website's API or a browser (`src/ops/errors.ts`). The message says where (a command, a menu node, an API route's pattern or a page's route), the error and its stack. The same bug is one message; if it keeps happening, the next one comes after 6 h with the count. At most 10 messages an hour, plus 3 for browsers, so during a flood read `docker compose logs kili | grep '\[error:'`, where every occurrence is. Browser reports are unverified (anyone can send one). Their places are mapped back to source lines with the build's source maps, which the image holds but the site never serves; a page opened before a deploy names scripts the new build no longer has, and those places stay minified. Losing the connection, a person blocking the bot and pages left open over a deploy aren't reported.
 
+**How it has been doing lately**: `/admin` → Palvelin has the last three days as charts, in periods of ten minutes, with the limits below, the background jobs and the routes with trouble. It is kept in `load.json` next to the database (numbers only, not backed up; deleting it only empties the page). When the site is down, the same numbers are in the log:
+
 **What the site's API has been doing** is one line in the log every ten minutes, in counts only (`src/ops/traffic.ts`: a route's pattern, the answers' statuses, times; never who): `docker compose logs --no-log-prefix kili | grep -F '[traffic]' | tail -6 | sed 's/.*\[traffic\] //' | jq`. `routes` has the drinks' and streams' routes always, others when something was refused, failed or slow (over 500 ms, in `slow`; a slow phone's upload counts too). What to look for:
 
 | Signal | Means |
@@ -195,6 +197,10 @@ Delete `restore/` when done. It contains the whole database.
 | `workMs.board` | group boards read and built: `n` far above the changes and ticks, or `p95` over 100, means big groups are taking the CPU |
 | `workMs.picture` `p95` over 10,000, or `/api/…chart.png` 429 | pictures waiting for each other: they are drawn one at a time (`src/lib/render.ts`) |
 | `rssMb` near 350 | the memory limit (384 MB) is close: see Capacity (§7) |
+| `botCpu` over 70, `cpu` over 80, `steal` over 10 (%) | the bot, the whole server, or the provider's other customers are taking the processor |
+| `workMs.telegram` `p95` high while `telegramApi` is too | Telegram is slow, not the bot; `counts.telegramFailed`: calls it refused as too many, failed or never answered |
+| `workMs.discord` `max` near 3,000 | Discord gives up on an answer after 3 s, and the person sees an error |
+| `counts.errors` | errors nothing handled, repeated ones too: the 🐞 messages have what they were |
 
 A page that can't reach the server at all (no network, DevTools' Offline) shows nowhere here. Jobs that fail, or are still running after five more of their turns, are admin messages (`[alert:` in the log); a Telegram update that came twice is logged as "came again".
 

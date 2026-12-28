@@ -11,6 +11,8 @@ import type {
   AdminFindGroupRequest,
   AdminGroup,
   AdminGroupLimitRequest,
+  AdminLoadNow,
+  AdminLoadView,
   AdminRestrictRequest,
   AdminView,
   AnnouncementsView,
@@ -167,6 +169,8 @@ export interface Endpoints {
 
   // Admin
   "GET /api/admin": { res: AdminView };
+  "GET /api/admin/load": { res: AdminLoadView };
+  "GET /api/admin/load/now": { res: AdminLoadNow };
   "PUT /api/admin/products/:ean": { body: CustomProductRequest; res: Ok };
   "DELETE /api/admin/products/:ean": { res: Ok };
   "DELETE /api/admin/products/:ean/reports": { res: Ok };

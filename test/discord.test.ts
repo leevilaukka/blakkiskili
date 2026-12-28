@@ -2,6 +2,7 @@
 // with a key generated here, as Discord signs them; the bot's answers are the HTTP responses, and
 // everything it sends afterwards (filled-in answers, follow-ups, DMs) goes through the fake.
 
+import { Load } from "../src/ops/load.ts";
 import { describe, expect, test } from "bun:test";
 import { createDiscordBot } from "../src/discord/bot.ts";
 import { commandPayload } from "../src/discord/commands.ts";
@@ -191,7 +192,7 @@ function assertMarkdown(m: any, legacy = false) {
 }
 
 async function harness(
-  opts: { announcements?: Announcement[]; products?: boolean; photos?: Record<string, string | null>; discord?: Partial<NonNullable<Config["discord"]>>; web?: false } = {},
+  opts: { announcements?: Announcement[]; products?: boolean; photos?: Record<string, string | null>; discord?: Partial<NonNullable<Config["discord"]>>; web?: false; load?: Load } = {},
 ) {
   const { publicKey, privateKey } = await keys();
   const products = opts.products ? new Products() : undefined;
@@ -211,6 +212,7 @@ async function harness(
     api,
     limiter: new RateLimiter(10_000, 60_000),
     notifyAdmins: async (html) => void adminNotes.push(html),
+    load: opts.load,
     barcodeIO: {
       download: async (url) => new TextEncoder().encode(url.split("/").pop()),
       decode: async (bytes) => opts.photos?.[new TextDecoder().decode(bytes)] ?? null,
@@ -1212,4 +1214,14 @@ describe("Discord: English", () => {
     expect(listing.text).toContain("rippitaso");
     expect((await h.command("91", "komennot")).text).toContain("Commands");
   });
+});
+
+test("how long Discord waits for its answer is measured, and how long the result takes", async () => {
+  const load = new Load();
+  const h = await harness({ load });
+  h.services.accounts.register({ platform: "discord", platformUserId: "77" }, { name: "x", weight: 80, height: 180, gender: "mies" });
+  await h.command("77", "kalja033");
+  const { workMs } = load.take();
+  expect(workMs.discord!.n).toBe(1);
+  expect(workMs.discordWork!.n).toBe(1);
 });

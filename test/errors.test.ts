@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { InteractionType } from "discord-api-types/v10";
-import { createBot, updateLabel } from "../src/bot/index.ts";
+import { createBot, timedCalls, updateLabel } from "../src/bot/index.ts";
+import { Load } from "../src/ops/load.ts";
 import type { BotContext } from "../src/bot/context.ts";
 import { interactionLabel } from "../src/discord/bot.ts";
 import { CrashLog } from "../src/ops/crashes.ts";
@@ -270,6 +271,29 @@ describe("bots", () => {
     expect(sent[0]).toContain("TypeError: pending broke");
     expect(sent[0]).toMatch(/menu gm/);
     expect(sent[0]).not.toContain("987654");
+  });
+
+  test("how long updates and calls to Telegram take is measured, a failing one too, but not waiting for updates", async () => {
+    const w = setup();
+    w.services.accounts.register(tg(1), { name: "alice", weight: 70, height: 170, gender: "nainen" });
+    const load = new Load();
+    const bot = createBot(testConfig(), w.services, { load });
+    bot.botInfo = { id: 42, is_bot: true, first_name: "Kili", username: "kili_test_bot" } as typeof bot.botInfo;
+    bot.api.config.use(async () => (await Bun.sleep(20), { ok: true, result: true }) as never);
+    const from = { id: 1, is_bot: false, first_name: "alice" };
+    await bot.handleUpdate({ update_id: 1, message: { message_id: 5, date: 0, from, chat: { id: 1, type: "private", first_name: "a" }, text: "/kalja033", entities: [{ type: "bot_command", offset: 0, length: 9 }] } } as never);
+    const { workMs } = load.take();
+    expect(workMs.telegram!.n).toBe(1);
+    expect(workMs.telegram!.max).toBeGreaterThan(18);
+
+    const call = (answer: unknown, method = "sendMessage") => timedCalls(load)((async () => { if (answer instanceof Error) throw answer; return answer; }) as never, method as never, {} as never);
+    await call({ ok: true, result: true });
+    await call({ ok: false, error_code: 403, description: "blocked" });
+    await call({ ok: false, error_code: 429, description: "slow down" });
+    await call({ ok: false, error_code: 502, description: "Bad Gateway" });
+    await expect(call(new Error("no network"))).rejects.toThrow("no network");
+    await call({ ok: true, result: [] }, "getUpdates");
+    expect(load.take()).toMatchObject({ workMs: { telegramApi: { n: 5 } }, counts: { telegramFailed: 3 } });
   });
 
   test("Telegram updates are labelled by command or kind", () => {
