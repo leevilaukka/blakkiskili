@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { API_TOKEN_DAYS, type ApiTokenDays, type ApiTokenItem } from "#shared/api.ts";
+  import { API_TOKEN_DAYS, type ApiTokenDays, type ApiTokenItem, type Config } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { date } from "#lib/format.ts";
@@ -15,8 +15,11 @@
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
 
-  /** `count`: how many there are, for the page. */
-  let { count = $bindable(0) }: { count?: number } = $props();
+  /** `count`: how many there are, for the page. `version`: the running build's (Config.version). */
+  let { count = $bindable(0), version }: { count?: number; version: Config["version"] } = $props();
+
+  // docs/api.md as it was in the running build, beside its commit's page; none when the repository isn't known.
+  const docs = $derived(version?.url && /\/commit\/\w+$/.test(version.url) ? version.url.replace(/\/commit\/(\w+)$/, "/blob/$1/docs/api.md") : null);
 
   let tokens = $state<ApiTokenItem[]>(cached("apiTokens") ?? []);
   let busy = $state(false);
@@ -91,11 +94,18 @@
   }
 </script>
 
+{#snippet help()}
+  {#if docs}<a class="inline-flex items-center gap-1.5 text-sm" href={docs} target="_blank" rel="noopener" aria-label={T.settings.token_docs_label}>{T.settings.token_docs} <Icon name="external-link" /></a>{/if}
+{/snippet}
+
 <!-- the sheet outside the rows, or it would count as the last of them and get the dividing line -->
 <div>
   <div class="divide-y divide-line-soft">
     <SettingRow title={T.settings.tokens} hint={T.settings.tokens_text}>
-      <button class="btn btn-sm" disabled={busy} onclick={start}><Icon name="key" /> {T.settings.token_new}</button>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {@render help()}
+        <button class="btn btn-sm" disabled={busy} onclick={start}><Icon name="key" /> {T.settings.token_new}</button>
+      </div>
     </SettingRow>
     {#each tokens as t (t.ref)}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
@@ -129,7 +139,8 @@
           {/if}
         </div>
         {#if sheetError}<p class="m-0 text-danger" role="alert">{sheetError}</p>{/if}
-        <div class="flex flex-wrap justify-end gap-2">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span class="mr-auto">{@render help()}</span>
           <button class="btn" onclick={close}>{T.parts.close}</button>
           <button class="btn btn-primary" onclick={copy}><Icon name={copied ? "check" : "copy"} /> <span aria-live="polite">{copied ? T.settings.token_copied : T.settings.token_copy}</span></button>
         </div>

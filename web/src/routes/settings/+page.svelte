@@ -691,7 +691,7 @@
           </div>
         </SettingRow>
         {#if outError}<div class="px-4 py-2"><ErrorToast message={outError} /></div>{/if}
-        <ApiTokens bind:count={tokenCount} />
+        <ApiTokens bind:count={tokenCount} {version} />
       </div>
     </section>
   {/if}
