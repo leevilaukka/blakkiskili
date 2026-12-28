@@ -40,13 +40,12 @@
     try {
       if (method === "passkey") {
         if (await confirmWithPasskey()) closeStepUp(true);
-        busy = false;
       } else if (method === "telegram") await goToTelegram((await api.config()).botId, "confirm");
       else await goToProvider(method, "confirm");
     } catch (e) {
       error = errorText(e);
-      busy = false;
     }
+    busy = false; // done, failed, or the browser's back button came back from the login's page
   }
 
   function toSettings() {

@@ -36,6 +36,23 @@ export const LOGIN_ICONS: Record<LoginPlatform, IconName> = {
 };
 
 /**
+ * Leaves for another site's page. It settles only if the person comes back with the browser's back
+ * button and the browser shows this page as it was left (its back/forward cache): whatever was
+ * waiting for the page to go then has to let go, or it would wait for ever.
+ */
+function leaveFor(url: string): Promise<void> {
+  return new Promise((resolve) => {
+    const shown = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      window.removeEventListener("pageshow", shown);
+      resolve();
+    };
+    window.addEventListener("pageshow", shown);
+    location.href = url;
+  });
+}
+
+/**
  * Telegram sign-in is a redirect, not Telegram's widget script (it needs eval(), which our CSP
  * forbids): oauth.telegram.org asks the person to confirm, then sends them back to
  * `<page>?state=…#tgAuthResult=<base64url JSON>`, the same signed fields the widget would give.
@@ -55,7 +72,7 @@ export async function goToTelegram(botId: number, purpose: LoginPurpose) {
     request_access: "write",
     return_to: back.href,
   });
-  location.href = `https://oauth.telegram.org/auth?${q}`;
+  await leaveFor(`https://oauth.telegram.org/auth?${q}`);
 }
 
 /** What Telegram's page came back with (`data`: tgAuthResult) and the visit's state, off the address. Throws when it was cancelled. */
@@ -78,7 +95,7 @@ export const isOAuthProvider = (p: string | null | undefined): p is OAuthProvide
 /** Discord, Google, Microsoft or GitHub: the server gives the provider's address, and the browser goes there. */
 export async function goToProvider(platform: OAuthProvider, purpose: LoginPurpose) {
   const { url } = await api.oauthStart(platform, purpose, signupSource());
-  location.href = url;
+  await leaveFor(url);
 }
 
 export const passkeysSupported = () => typeof window !== "undefined" && browserSupportsWebAuthn();

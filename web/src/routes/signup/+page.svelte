@@ -84,8 +84,8 @@
       await goToTelegram(botId, "login"); // the browser leaves for Telegram's page
     } catch (e) {
       error = errorText(e);
-      busy = false;
     }
+    busy = false; // it failed, or the browser's back button came back here
   }
 
   async function submit(e: SubmitEvent) {

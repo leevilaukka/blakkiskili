@@ -183,10 +183,10 @@
   function addLogin(p: LoginProvider) {
     if (p === "passkey") return loginAction(addPasskey, T.settings.passkey_added);
     loginBusy = true;
-    (p === "telegram" ? goToTelegram(botId, "link") : goToProvider(p, "link")).catch((err) => {
-      loginError = errorText(err);
-      loginBusy = false;
-    });
+    // the browser leaves for the login's page: this ends if that failed, or its back button came back here
+    (p === "telegram" ? goToTelegram(botId, "link") : goToProvider(p, "link"))
+      .catch((err) => void (loginError = errorText(err)))
+      .finally(() => (loginBusy = false));
   }
 
   async function removeLogin(p: LoginPlatform) {

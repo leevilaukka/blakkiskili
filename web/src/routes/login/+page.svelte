@@ -104,11 +104,23 @@
     }
   }
 
+  /** Back from a provider's page with the browser's back button: the buttons again, or on if the sign-in went through after all. */
+  async function cameBack() {
+    try {
+      session.me = await api.me();
+    } catch {
+      working = false; // still signed out
+      return;
+    }
+    await done();
+  }
+
   async function toTelegram() {
     working = true;
     error = "";
     try {
       await goToTelegram(botId, "login"); // the browser leaves for Telegram's page
+      await cameBack();
     } catch (e) {
       error = errorText(e);
       working = false;
@@ -136,6 +148,7 @@
     try {
       noteLoginStart(platform);
       await goToProvider(platform, "login"); // the browser leaves for the provider's page
+      await cameBack();
     } catch (e) {
       error = errorText(e);
       working = false;
