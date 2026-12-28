@@ -125,7 +125,9 @@ export interface ApiTokenItem {
   /** What it is deleted by; not enough to use it. */
   ref: string;
   name: string;
-  /** It may log drinks, not only read. */
+  /** It shows the drinks, favourites and mixes too, not the estimate alone. */
+  canReadDrinks: boolean;
+  /** It may log drinks, and take back what it logged. */
   canLog: boolean;
   /** It may add and remove favourites. */
   canEditFavorites: boolean;
@@ -142,6 +144,8 @@ export interface CreateApiTokenRequest {
   canLog: boolean;
   /** Not sent by pages from before there was such a permission: no. */
   canEditFavorites?: boolean;
+  /** Not sent by older pages either: yes, as every token could then. Without it, no `canEditFavorites`. */
+  canReadDrinks?: boolean;
 }
 
 /** GET /api/auth/logins: the account's logins, for Settings. */

@@ -2,7 +2,7 @@
 // them too when local accounts are on (LOCAL_ACCOUNTS): a local account searches here and logs the
 // drink in the browser. Nothing a visitor sends is tied to a person.
 
-import { customCatalogDrink, eanOfCustomDrinkId, isAlkoProductId, resolveServing, servingDescription, type CatalogDrink } from "../../lib/servings.ts";
+import { customCatalogDrink, eanOfCustomDrinkId, isAlkoProductId, resolveServing, servingDescription, type CatalogDrink, type Serving } from "../../lib/servings.ts";
 import type { Services } from "../../services/index.ts";
 import type { ServingDrink } from "../../../shared/api.ts";
 import { fail, json, photoResponse } from "../http.ts";
@@ -22,7 +22,11 @@ export function findDrink(services: Services, id: string): CatalogDrink | undefi
 export function servingDrink(services: Services, id: string, servingKey: string): ServingDrink | null {
   const drink = findDrink(services, id);
   const serving = drink ? resolveServing(drink, servingKey) : undefined;
-  if (!drink || !serving) return null;
+  return drink && serving ? asLogged(drink, serving) : null;
+}
+
+/** What logging a serving of a drink stores. */
+export function asLogged(drink: CatalogDrink, serving: Serving): ServingDrink {
   return {
     description: servingDescription(drink, serving),
     alcoholMg: serving.mg,

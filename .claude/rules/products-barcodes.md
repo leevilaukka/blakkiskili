@@ -36,7 +36,7 @@ paths:
 - `src/lib/ean.ts` must accept what the Worker accepts (EAN-8/13; UPC-A is padded to 13).
 - Menu view is `barcodeView` in `menu.ts`; photo decoding is in `src/bot/barcode.ts` and replaced via `BotOptions.barcodeIO` in tests.
 - Lookup order in `barcodeView`: catalogue EAN, then user-added products, then the Worker.
-- The website does the same lookup in `src/server/api/barcodes.ts` (`/api/barcodes/<ean>`, `PUT`/`DELETE …/product`); keep it in step with `barcodeView`. It decodes camera frames and photos in the browser (`web/src/lib/drinks/barcode.ts`, `CodeReader`, which also reads QR invites on `/groups`) and sends only the number.
+- The website does the same lookup in `matchEan` in `src/server/api/barcodes.ts`, also for scripts (`/api/v1/drinks` with `ean`; `scannedServing` picks the amount) (`/api/barcodes/<ean>`, `PUT`/`DELETE …/product`); keep it in step with `barcodeView`. It decodes camera frames and photos in the browser (`web/src/lib/drinks/barcode.ts`, `CodeReader`, which also reads QR invites on `/groups`) and sends only the number.
 
 ## User-added products
 

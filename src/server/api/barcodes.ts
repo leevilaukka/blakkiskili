@@ -3,8 +3,9 @@
 // only the number.
 
 import { normalizeEan } from "../../lib/ean.ts";
-import { customCatalogDrink, isCustomKind } from "../../lib/servings.ts";
+import { customCatalogDrink, isCustomKind, type CatalogDrink } from "../../lib/servings.ts";
 import { ABV_MAX, ABV_MIN, alkoKnows, cleanProductName, SIZE_MAX_L, SIZE_MIN_L, type CustomProduct } from "../../services/customproducts.ts";
+import type { Services } from "../../services/index.ts";
 import { limitNotice, productReportNotice } from "../../bot/admin.ts";
 import type { BarcodeResult, CustomProductRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
@@ -25,6 +26,36 @@ export function productInput(data: Record<string, unknown> | null): CustomProduc
   if (typeof abv !== "number" || !(abv >= ABV_MIN && abv <= ABV_MAX)) return fail(422, "invalid_abv");
   if (kcal100 !== null && !(typeof kcal100 === "number" && kcal100 >= 0 && kcal100 < 1000)) return fail(422, "invalid_kcal");
   return { kind, name, sizeL, abv, kcal100 };
+}
+
+/** What a barcode is. */
+export type EanMatch =
+  | { status: "custom"; product: CustomProduct }
+  | { status: "found"; productId: string; drink: CatalogDrink; from: "catalogue" | "alko" }
+  | { status: "alcohol_free"; name: string }
+  | { status: "gone" } // discontinued at Alko, but maybe still sold elsewhere
+  | { status: "unknown" }
+  | { status: "invalid" | "rate-limited" | "unavailable" };
+
+/**
+ * Looks a valid code up: Alkometriikka's catalogue first, then the products users have added here,
+ * and only then the API Worker (which asks Alko). Hold the caller to `limits.barcode` before it.
+ */
+export async function matchEan({ products, barcodes, customProducts }: Services, ean: string): Promise<EanMatch> {
+  const listed = products.productIdByEan(ean);
+  let productId = listed ?? null;
+  if (!productId) {
+    const product = customProducts.get(ean);
+    if (product) return { status: "custom", product };
+    const hit = await barcodes.resolve(ean);
+    if (!hit.ok) return { status: hit.reason };
+    productId = hit.productId;
+  }
+  if (!productId) return { status: "unknown" };
+  const drink = products.get(productId);
+  if (drink) return { status: "found", productId, drink, from: listed !== undefined ? "catalogue" : "alko" };
+  const skipped = products.notDrinkable(productId);
+  return skipped ? { status: "alcohol_free", name: skipped.name } : { status: "gone" };
 }
 
 export function barcodeRoutes({ services, opts, limits }: Api): Routes {
@@ -57,34 +88,30 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
   async function lookup(c: Ctx, ean: string) {
     if (limits.barcode.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
     const count = (outcome: string) => services.stats.recordFeature("barcode", "web", outcome);
-    // Alkometriikka's catalogue first, then the products users have added here, and only then the
-    // API Worker (which asks Alko).
-    let productId = products.productIdByEan(ean) ?? null;
-    if (!productId) {
-      const custom = customProducts.get(ean);
-      if (custom) {
+    const match = await matchEan(services, ean);
+    switch (match.status) {
+      case "custom":
         count("custom");
-        return json(foundCustom(custom, c));
-      }
-      const hit = await barcodes.resolve(ean);
-      if (!hit.ok) {
-        count(hit.reason === "invalid" ? "invalid" : hit.reason === "rate-limited" ? "rate_limited" : "unavailable");
-        if (hit.reason === "invalid") return fail(422, "invalid_barcode");
-        return fail(hit.reason === "rate-limited" ? 429 : 503, hit.reason === "rate-limited" ? "barcode_rate_limited" : "barcode_unavailable");
-      }
-      productId = hit.productId;
+        return json(foundCustom(match.product, c));
+      case "invalid":
+        count("invalid");
+        return fail(422, "invalid_barcode");
+      case "rate-limited":
+        count("rate_limited");
+        return fail(429, "barcode_rate_limited");
+      case "unavailable":
+        count("unavailable");
+        return fail(503, "barcode_unavailable");
+      case "found":
+        count(match.from);
+        return json({ status: "found", ean, product: toProduct(match.drink), custom: null } satisfies BarcodeResult);
+      case "alcohol_free":
+        count("alcohol_free");
+        return json({ status: "alcohol_free", ean, name: match.name } satisfies BarcodeResult);
+      default:
+        count(match.status);
+        return json({ status: match.status, ean } satisfies BarcodeResult);
     }
-    const fromCatalogue = products.productIdByEan(ean) !== undefined;
-    const answer = (r: BarcodeResult) => {
-      count(r.status === "found" ? (fromCatalogue ? "catalogue" : "alko") : r.status);
-      return json(r);
-    };
-    if (!productId) return answer({ status: "unknown", ean });
-    const drink = products.get(productId);
-    if (drink) return answer({ status: "found", ean, product: toProduct(drink), custom: null });
-    const skipped = products.notDrinkable(productId);
-    if (skipped) return answer({ status: "alcohol_free", ean, name: skipped.name });
-    return answer({ status: "gone", ean }); // discontinued at Alko, but maybe still sold elsewhere
   }
 
   async function saveProduct(c: Ctx, ean: string) {

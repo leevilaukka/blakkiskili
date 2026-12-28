@@ -8,6 +8,9 @@ import { migrate } from "../src/db/index.ts";
 import { createCrypto } from "../src/lib/ids.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
 import { MAX_API_TOKENS } from "../src/services/apitokens.ts";
+import { Barcodes } from "../src/services/barcodes.ts";
+import { Products } from "../src/services/products.ts";
+import { catalogJson } from "./fixtures.ts";
 import { serveTestApp, setup, TEST_SECRET, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
@@ -15,7 +18,15 @@ const closing: (() => void)[] = [];
 afterEach(() => closing.splice(0).forEach((close) => close()));
 
 function world() {
-  const w = setup();
+  const products = new Products();
+  products.load(catalogJson());
+  const asked: string[] = [];
+  const worker = { status: 404, id: "" };
+  const barcodes = new Barcodes({
+    url: "https://worker.test",
+    fetch: (async (url: string) => (asked.push(url), new Response(JSON.stringify({ id: worker.id }), { status: worker.status }))) as unknown as typeof fetch,
+  });
+  const w = setup(undefined, [], products, barcodes);
   const person = (n: number, name: string) => w.services.accounts.register(tg(n), { name, weight: 75, height: 178, gender: "mies" }).profile;
   const alice = person(1, "alice");
   const bob = person(2, "bob");
@@ -39,7 +50,7 @@ function world() {
   const send = async (method: string, path: string, token: string, body?: unknown) =>
     answer(await app(new Request(ORIGIN + path, { method, headers: { authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) })));
   const log = (token: string, body: unknown) => send("POST", "/api/v1/drinks", token, body);
-  return { ...w, alice, bob, app, browser, script, token, log, send };
+  return { ...w, alice, bob, app, browser, script, token, log, send, asked, worker };
 }
 
 describe("making and deleting tokens", () => {
@@ -50,7 +61,7 @@ describe("making and deleting tokens", () => {
     expect(made.status).toBe(201);
     const { token, item } = made.data as { token: string; item: ApiTokenItem };
     expect(token).toMatch(/^kili_[\w-]{43}$/);
-    expect(item).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "Koti näyttö", canLog: false, canEditFavorites: false, createdAt: w.clock.now, expiresAt: w.clock.now + 90 * DAY_MS, lastUsedAt: null });
+    expect(item).toEqual({ ref: expect.stringMatching(/^[0-9a-f]{16}$/), name: "Koti näyttö", canReadDrinks: true, canLog: false, canEditFavorites: false, createdAt: w.clock.now, expiresAt: w.clock.now + 90 * DAY_MS, lastUsedAt: null });
     const listed = await site("GET", "/api/account/tokens");
     expect(listed.data).toEqual({ tokens: [item] });
     const row = JSON.stringify(w.db.query("SELECT * FROM api_tokens").all());
@@ -107,24 +118,26 @@ describe("making and deleting tokens", () => {
     const seen: unknown[] = [];
     w.services.apiTokens.onCreate = (c) => seen.push(c);
     await w.browser(w.alice.id)("POST", "/api/account/tokens", { name: "<b>Koti", days: 30, canLog: false });
-    expect(seen).toEqual([{ accountId: w.alice.id, name: "<b>Koti", canLog: false, canEditFavorites: false }]);
+    expect(seen).toEqual([{ accountId: w.alice.id, canReadDrinks: true, name: "<b>Koti", canLog: false, canEditFavorites: false }]);
     const sent: string[] = [];
     const api = { sendMessage: async (to: number, text: string) => void sent.push(`${to} ${text}`) } as never;
-    expect(await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "<b>Koti", canLog: false, canEditFavorites: false })).toBe(1);
+    expect(await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "<b>Koti", canLog: false, canEditFavorites: false })).toBe(1);
     expect(sent[0]).toStartWith("1 🔑 Tunnukseesi luotiin API-avain: <b>&lt;b&gt;Koti</b>.");
     expect(sent[0]).not.toContain("kirjata juomia");
-    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "Nappi", canLog: true, canEditFavorites: false });
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "Nappi", canLog: true, canEditFavorites: false });
     expect(sent[1]).toContain("kirjata juomia");
     expect(sent[1]).not.toContain("lisätä ja poistaa suosikkeja");
-    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, name: "Suosikit", canLog: false, canEditFavorites: true });
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: true, name: "Suosikit", canLog: false, canEditFavorites: true });
     expect(sent[2]).toContain("kirjautumatta. Sillä voi myös lisätä ja poistaa suosikkeja. Jos teit");
+    await tellApiToken({ api, services: w.services }, { accountId: w.alice.id, canReadDrinks: false, name: "Näyttö", canLog: false, canEditFavorites: false });
+    expect(sent[3]).toContain("mutta ei juomiasi. Jos teit");
   });
 
   test("the personal-data export lists them without the token", () => {
     const w = world();
     const token = w.token(w.alice.id);
     const logins = w.services.accounts.exportGdpr(w.alice.id)!["logins.json"] as { apiTokens: unknown[] };
-    expect(logins.apiTokens).toEqual([{ name: "Skripti", canLogDrinks: false, canEditFavorites: false, createdAt: new Date(w.clock.now).toISOString(), expiresAt: new Date(w.clock.now + 30 * DAY_MS).toISOString(), lastUsedAt: null }]);
+    expect(logins.apiTokens).toEqual([{ name: "Skripti", canReadDrinks: true, canLogDrinks: false, canEditFavorites: false, createdAt: new Date(w.clock.now).toISOString(), expiresAt: new Date(w.clock.now + 30 * DAY_MS).toISOString(), lastUsedAt: null }]);
     expect(JSON.stringify(logins)).not.toContain(w.crypto.webTokenKey(token));
   });
 });
@@ -429,5 +442,208 @@ describe("favourites with a token", () => {
     w.clock.now += 100 * DAY_MS;
     expect((await w.send("POST", PATH, token, BEER)).status).toBe(201);
     expect(active()).toEqual(before);
+  });
+});
+
+describe("a token for the estimate alone", () => {
+  test("shows the estimate and its curve, and nothing of the drinks", async () => {
+    const w = world();
+    const site = w.browser(w.alice.id);
+    const { token, item } = (await site("POST", "/api/account/tokens", { name: "Seinä", days: 30, canLog: false, canReadDrinks: false })).data;
+    expect(item).toMatchObject({ canReadDrinks: false, canLog: false, canEditFavorites: false });
+    w.services.drinks.add(w.alice.id, 15_000, "Salainen", { at: w.clock.now - 2 * HOUR_MS });
+    const estimate = await w.script("/api/v1/estimate", token);
+    expect(estimate).toMatchObject({ status: 200, data: { permille: expect.any(Number), session: null } });
+    expect(estimate.data.permille).toBeGreaterThan(0);
+    expect((await w.script("/api/v1/curve", token)).status).toBe(200);
+    for (const path of ["drinks", "favorites", "mixes", "totals"]) {
+      expect(await w.script(`/api/v1/${path}`, token)).toMatchObject({ status: 403, data: { error: "estimate_only" } });
+    }
+    expect((w.services.accounts.exportGdpr(w.alice.id)!["logins.json"] as { apiTokens: unknown[] }).apiTokens).toMatchObject([{ canReadDrinks: false }]);
+  });
+
+  test("it may log, but not change the favourites, which would show them", async () => {
+    const w = world();
+    const site = w.browser(w.alice.id);
+    const ask = (more: object) => site("POST", "/api/account/tokens", { name: "x", days: 30, canLog: true, canReadDrinks: false, ...more });
+    expect((await ask({ canEditFavorites: true })).status).toBe(400);
+    const { token } = (await ask({ canEditFavorites: false })).data;
+    expect((await w.log(token, { cl: 33, percent: 4.7 })).status).toBe(201);
+    expect((await w.script("/api/v1/drinks", token)).status).toBe(403);
+  });
+});
+
+describe("the curve and the totals", () => {
+  test("the curve is the home page's, and all zeros when there is nothing", async () => {
+    const w = world();
+    const token = w.token(w.alice.id);
+    const empty = (await w.script("/api/v1/curve", token)).data;
+    expect(empty.time).toBe(new Date(w.clock.now).toISOString());
+    expect(empty.points.length).toBeGreaterThan(140);
+    expect(new Set(empty.points.map((p: { permille: number }) => p.permille))).toEqual(new Set([0]));
+    w.clock.now += 5 * MINUTE_MS;
+    w.services.drinks.add(w.alice.id, 30_000, "Olut", { at: w.clock.now - 3 * HOUR_MS });
+    const { data } = await w.script("/api/v1/curve", token);
+    const line = (await w.browser(w.alice.id)("GET", "/api/dashboard")).data.chart.lines[0];
+    expect(data.points).toEqual(line.points.map(([t, v]: [number, number]) => ({ time: new Date(t).toISOString(), permille: v })));
+    expect(data.points.find((p: { time: string }) => p.time === data.time).permille).toBeGreaterThan(0);
+    expect(Date.parse(data.points[0].time)).toBeLessThanOrEqual(w.clock.now - DAY_MS);
+    expect(Date.parse(data.points.at(-1).time)).toBeGreaterThanOrEqual(w.clock.now + 12 * HOUR_MS);
+  });
+
+  test("totals by night, week and month: the current first, empty ones too", async () => {
+    const w = world(); // Friday 6 November 2026, 22:00 in Finland
+    const token = w.token(w.alice.id);
+    w.services.drinks.add(w.bob.id, 12_000, "Bobin");
+    for (const at of [
+      "2026-11-06T19:00:00Z", // Friday
+      "2026-11-05T23:00:00Z", // 1 a.m. on Friday: Thursday's night
+      "2026-11-06T09:59:59Z", // a second to noon on Friday: still Thursday's
+      "2026-11-02T10:00:00Z", // Monday noon
+      "2026-11-01T22:00:00Z", // midnight before Monday: Sunday, so last week's
+      "2026-10-25T00:30:00Z", // the night the clocks change: Saturday 24 October
+    ]) w.services.drinks.add(w.alice.id, 12_000, "Olut", { at: Date.parse(at) });
+    const totals = async (query: string) => {
+      const { data } = await w.script(`/api/v1/totals${query}`, token);
+      return data.totals.map((t: { from: string; drinks: number }) => `${t.from} ${t.drinks}`);
+    };
+    expect(await totals("?count=6")).toEqual(["2026-11-06 1", "2026-11-05 2", "2026-11-04 0", "2026-11-03 0", "2026-11-02 1", "2026-11-01 1"]);
+    expect(await totals("?by=week&count=3")).toEqual(["2026-11-02 4", "2026-10-26 1", "2026-10-19 1"]);
+    expect(await totals("?by=month&count=3")).toEqual(["2026-11-01 5", "2026-10-01 1", "2026-09-01 0"]);
+    expect(await totals("")).toHaveLength(30);
+    expect((await w.script("/api/v1/totals?count=2", token)).data).toEqual({
+      by: "day",
+      totals: [
+        { from: "2026-11-06", drinks: 1, alcoholGrams: 12, standardDrinks: 1 },
+        { from: "2026-11-05", drinks: 2, alcoholGrams: 24, standardDrinks: 2 },
+      ],
+    });
+    for (const bad of ["by=year", "by=", "count=0", "count=367", "count=x"]) expect(`${bad} ${(await w.script(`/api/v1/totals?${bad}`, token)).status}`).toBe(`${bad} 400`);
+  });
+});
+
+describe("taking a drink back", () => {
+  const BEER = { cl: 33, percent: 4.7 };
+  const KEY = "nappi-2026-11-06-3";
+
+  test("by its key, once, and it isn't logged again", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    w.services.drinks.add(w.alice.id, 12_000, "Muu");
+    expect((await w.log(token, { ...BEER, key: KEY })).status).toBe(201);
+    const back = (t: string, key = KEY) => w.send("DELETE", `/api/v1/drinks/key/${key}`, t);
+    expect(await back(w.token(w.alice.id))).toMatchObject({ status: 403, data: { error: "read_only" } });
+    expect(await back(w.token(w.bob.id, 30, true))).toMatchObject({ status: 200, data: { deleted: false } });
+    expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(2);
+    expect(await back(token)).toMatchObject({ status: 200, data: { ok: true, deleted: true } });
+    expect(await back(token)).toMatchObject({ status: 200, data: { ok: true, deleted: false } });
+    expect(w.services.drinks.since(w.alice.id, 0).map((d) => d.description)).toEqual(["Muu"]);
+    expect((await w.log(token, { ...BEER, key: KEY })).status).toBe(410);
+    expect((await back(token, "lyhyt")).status).toBe(404);
+  });
+
+  test("before it arrives: then it is never logged", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    expect((await w.send("DELETE", `/api/v1/drinks/key/${KEY}`, token)).data).toEqual({ ok: true, deleted: false });
+    expect((await w.log(token, { ...BEER, key: KEY })).status).toBe(410);
+  });
+
+  test("not an old one: keys can be guessed", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 365, true);
+    await w.log(token, { ...BEER, key: KEY, time: new Date(w.clock.now - 7 * DAY_MS).toISOString() });
+    await w.log(token, { ...BEER, key: `${KEY}-b`, time: new Date(w.clock.now - 7 * DAY_MS).toISOString() });
+    expect((await w.send("DELETE", `/api/v1/drinks/key/${KEY}`, token)).data.deleted).toBe(true);
+    w.clock.now += DAY_MS + MINUTE_MS;
+    expect(await w.send("DELETE", `/api/v1/drinks/key/${KEY}-b`, token)).toMatchObject({ status: 409, data: { error: "too_old" } });
+    expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(1);
+  });
+});
+
+describe("logging mixes and barcodes", () => {
+  test("a mix by its id", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    const part = { name: "Gin", cl: 4, percent: 40, kcal100: 220, productId: null };
+    const saved = w.services.mixes.save(w.alice.id, { name: "Gin tonic", parts: [part, { ...part, name: "Tonic", cl: 16, percent: 0, kcal100: 0 }] });
+    if (saved.result !== "saved") throw new Error("mix");
+    const { mix } = saved;
+    const listed = (await w.script("/api/v1/mixes", token)).data;
+    expect(listed).toEqual({ mixes: [{ id: mix.id, name: "Gin tonic", cl: 20, alcoholGrams: mix.alcoholMg / 1000, standardDrinks: expect.any(Number), kcal: mix.kcal }] });
+    expect(await w.log(token, { mixId: mix.id })).toMatchObject({ status: 201, data: { description: "Gin tonic", alcoholGrams: mix.alcoholMg / 1000, kcal: mix.kcal } });
+    expect(await w.log(token, { mixId: mix.id, favoriteId: 1 })).toMatchObject({ status: 400 });
+    // as the favourites' ids: never given to another
+    w.services.mixes.remove(w.alice.id, mix.id);
+    const next = w.services.mixes.save(w.alice.id, { name: "Toinen", parts: [part] });
+    expect(next.result === "saved" && next.mix.id).toBeGreaterThan(mix.id);
+    expect(await w.log(token, { mixId: mix.id })).toMatchObject({ status: 404, data: { error: "not_found" } });
+  });
+
+  test("a can by its barcode is one drink, as picked on the site", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    const { data } = await w.log(token, { ean: "4006381333931" });
+    const site = await w.browser(w.bob.id)("POST", "/api/drinks", { kind: "product", productId: "700004", serving: "c50" });
+    expect(site.status).toBe(201);
+    expect(data).toMatchObject({ description: site.data.description, alcoholGrams: site.data.alcoholMg / 1000, kcal: 350 });
+    expect(w.services.drinks.get(w.alice.id, data.id)!.productId).toBe("700004");
+    expect((await w.log(token, { ean: "4006381333931", cl: 25 })).data.description).toContain("(25 cl)");
+    expect(w.asked).toEqual([]); // the catalogue knew it
+  });
+
+  test("from the Worker, a bottle needs the amount; a retry asks nobody", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    Object.assign(w.worker, { status: 200, id: "700010" });
+    const ean = "6410405060457";
+    expect(await w.log(token, { ean })).toMatchObject({ status: 422, data: { error: "size_needed" } });
+    const sent = { ean, cl: 12, key: "skanneri-2026-11-06" };
+    const first = await w.log(token, sent);
+    expect(first).toMatchObject({ status: 201, data: { description: "🍷 Château Testi 2022 (12 cl)" } });
+    const { asked } = w;
+    asked.length = 0;
+    w.clock.now += 2 * DAY_MS;
+    w.worker.status = 503;
+    expect(await w.log(token, sent)).toMatchObject({ status: 200, data: first.data });
+    expect(asked).toEqual([]);
+    expect(await w.log(token, { ean, cl: 0 })).toMatchObject({ status: 422, data: { error: "invalid_amount" } });
+    expect(w.services.drinks.since(w.alice.id, 0)).toHaveLength(1);
+  });
+
+  test("a user-added product, and what can't be logged", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    const refused = async (body: object) => {
+      const { status, data } = await w.log(token, body);
+      return `${status} ${data.error}`;
+    };
+    expect(await refused({ ean: "6410405060457" })).toBe("404 unknown_barcode");
+    w.services.customProducts.save({ ean: "6410405060457", kind: "olut", name: "Kotiolut", sizeL: 0.33, abv: 5, kcal100: null }, w.bob.id, false);
+    const { data } = await w.log(token, { ean: "6410405060457" });
+    expect(data.description).toContain("Kotiolut (33 cl)");
+    expect(w.services.drinks.get(w.alice.id, data.id)!.productId).toBeNull();
+    expect(await refused({ ean: "123" })).toBe("422 invalid_barcode");
+    Object.assign(w.worker, { status: 200, id: "700040" });
+    expect(await refused({ ean: "96385074" })).toBe("422 alcohol_free");
+    w.worker.status = 429;
+    expect(await refused({ ean: "0036000291452" })).toBe("429 barcode_rate_limited");
+    w.worker.status = 500;
+    expect(await refused({ ean: "0036000291452" })).toBe("503 barcode_unavailable");
+    for (const bad of [{ ean: 96385074 }, { ean: "96385074", percent: 5 }, { ean: "96385074", name: "x" }]) expect(await refused(bad)).toBe("400 bad_request");
+  });
+
+  test("migration 63 keeps the mixes there were, and older tokens see what they saw", () => {
+    const db = new Database(":memory:");
+    const crypto = createCrypto(TEST_SECRET);
+    migrate(db, { to: 62, crypto });
+    db.run("INSERT INTO users (id, name_enc, body_enc, created_at, last_active_at) VALUES ('u', '', '', 1, 1)");
+    db.run("INSERT INTO mixes (id, user_id, name_enc, parts_enc, alcohol_mg, kcal, created_at, updated_at) VALUES (4, 'u', 'n', 'p', 12000, NULL, 5, 6)");
+    db.run("INSERT INTO api_tokens (token_hash, account_id, name_enc, can_log, created_at, expires_at) VALUES ('h', 'u', '', 1, 1, 2)");
+    const before = db.query("SELECT * FROM mixes").all();
+    migrate(db, { crypto });
+    expect(db.query("SELECT * FROM mixes").all()).toEqual(before);
+    expect(db.query("SELECT can_read_drinks, can_log, can_edit_favorites FROM api_tokens").all()).toEqual([{ can_read_drinks: 1, can_log: 1, can_edit_favorites: 0 }]);
+    db.close();
   });
 });

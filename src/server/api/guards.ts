@@ -152,6 +152,9 @@ export const apiToken: Guard = (h) => withApiToken(h);
  */
 export const loggingApiToken: Guard = (h) => external(withApiToken(h, "canLog"));
 
+/** As `apiToken`, for what tells more than the estimate: not a token that shows it alone. */
+export const readingApiToken: Guard = (h) => withApiToken(h, "canReadDrinks");
+
 /** As `loggingApiToken`, for adding and removing favourites. */
 export const favoritesApiToken: Guard = (h) => external(withApiToken(h, "canEditFavorites"));
 
@@ -162,8 +165,9 @@ const withApiToken = (h: Handler, needs?: keyof ApiTokenRights): Handler => (c) 
   if (!p) return limitByIp("signIn", "api-token:")(() => json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" }))(c);
   if (c.api.limits.api.hit(`api-token:${p.id}`) !== "ok") return fail(429, "rate_limited");
   if (c.api.services.restrictions.blocking(p.id, "all")) return fail(403, "suspended");
-  if (needs && !access[needs]) return fail(403, "read_only");
+  if (needs && !access[needs]) return fail(403, needs === "canReadDrinks" ? "estimate_only" : "read_only");
   c.user = p;
+  c.tokenRights = access;
   return withLocale(p.locale ?? DEFAULT_LOCALE, () => h(c));
 };
 

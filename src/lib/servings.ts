@@ -246,6 +246,21 @@ export function customServing(
   return { serving: s };
 }
 
+/**
+ * What a scanned package holds (`productId`, one of the drink's variants): `litres` of it, or
+ * without them the whole of a can or a small bottle. Null when that isn't one drink (a bottle of
+ * wine, a keg): the amount must be told.
+ */
+export function scannedServing(drink: CatalogDrink, productId: string, litres?: number): { serving: Serving } | { error: "invalid" | "too_much" } | null {
+  const listed = (l: number) => drink.servings.find((s) => Math.abs(s.litres - l) < 0.00005);
+  if (litres !== undefined) {
+    const serving = listed(litres);
+    return serving ? { serving } : customServing(drink, litres);
+  }
+  const [only, ...more] = servingsFor(drink.variants.find((v) => v.id === productId) ?? drink.product);
+  return only && more.length === 0 ? { serving: listed(only.litres) ?? only } : null;
+}
+
 /** A listed serving by key, or a custom one ("x3" = 3 cl). */
 export function resolveServing(drink: CatalogDrink, key: string): Serving | undefined {
   const listed = drink.servings.find((s) => s.key === key);

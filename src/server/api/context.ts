@@ -22,6 +22,7 @@ import type { UsedLogins } from "../usedlogins.ts";
 import type { InlineQueryResult } from "grammy/types";
 import type { Profile } from "../../services/accounts.ts";
 import type { Services } from "../../services/index.ts";
+import type { ApiTokenRights } from "../../services/apitokens.ts";
 import type { WebSession } from "../../services/websessions.ts";
 import type { z } from "zod";
 import { readJsonBody, type Cookies } from "../http.ts";
@@ -251,6 +252,8 @@ export class Ctx {
   sessionToken: string | null = null;
   /** Set by user. */
   admin = false;
+  /** What the token may do. Set by the apiToken guards. */
+  tokenRights?: ApiTokenRights;
   #session?: WebSession;
   #user?: Profile;
   #body?: Promise<Record<string, unknown> | null>;

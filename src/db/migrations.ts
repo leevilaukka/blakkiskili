@@ -856,6 +856,27 @@ export const MIGRATIONS: Migration[] = [
   DROP TABLE favorites;
   ALTER TABLE favorites_new RENAME TO favorites;
   `,
+
+  /* 63: a personal API token may show the estimate alone; a removed mix's id is never given to another */ `
+  ALTER TABLE api_tokens ADD COLUMN can_read_drinks INTEGER NOT NULL DEFAULT 1 CHECK (can_read_drinks IN (0, 1));
+
+  -- As the favourites' in 62: scripts log mixes by id too.
+  CREATE TABLE mixes_new (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name_enc   TEXT NOT NULL,                    -- sealed (src/lib/sealed.ts)
+    parts_enc  TEXT NOT NULL,                    -- sealed JSON: [{name, cl, percent, kcal100, productId}]
+    alcohol_mg INTEGER NOT NULL CHECK (alcohol_mg > 0),
+    kcal       INTEGER,                          -- NULL when a part's energy is unknown
+    created_at INTEGER NOT NULL,                 -- epoch ms
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+  INSERT INTO mixes_new (id, user_id, name_enc, parts_enc, alcohol_mg, kcal, created_at, updated_at)
+    SELECT id, user_id, name_enc, parts_enc, alcohol_mg, kcal, created_at, updated_at FROM mixes;
+  DROP TABLE mixes;
+  ALTER TABLE mixes_new RENAME TO mixes;
+  CREATE INDEX mixes_user ON mixes (user_id, created_at);
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

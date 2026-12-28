@@ -28,6 +28,7 @@
   let open = $state(false);
   let name = $state("");
   let days = $state<ApiTokenDays>(90);
+  let canReadDrinks = $state(true);
   let canLog = $state(false);
   let canEditFavorites = $state(false);
   let made = $state(""); // the new token, while the sheet shows it
@@ -46,6 +47,7 @@
   function start() {
     name = made = sheetError = "";
     days = 90;
+    canReadDrinks = true;
     copied = canLog = canEditFavorites = false;
     open = true;
   }
@@ -55,7 +57,7 @@
     busy = true;
     sheetError = "";
     try {
-      const { token, item } = await api.createApiToken({ name, days, canLog, canEditFavorites });
+      const { token, item } = await api.createApiToken({ name, days, canReadDrinks, canLog, canEditFavorites: canReadDrinks && canEditFavorites });
       made = token;
       show([...tokens, item]);
     } catch (err) {
@@ -112,7 +114,7 @@
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
         <strong class="min-w-0 break-words">{t.name}</strong>
         <span class="text-sm text-secondary">
-          {t.canLog ? T.settings.token_logs : ""}{t.canEditFavorites ? T.settings.token_edits_favorites : ""}{fill(T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
+          {t.canReadDrinks ? "" : T.settings.token_only_estimate}{t.canLog ? T.settings.token_logs : ""}{t.canEditFavorites ? T.settings.token_edits_favorites : ""}{fill(T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
         </span>
         <button class="btn btn-ghost btn-sm ml-auto" disabled={busy} onclick={() => remove(t)} aria-label={`${T.settings.remove}: ${t.name}`}><Icon name="trash" /> {T.settings.remove}</button>
       </div>
@@ -132,14 +134,15 @@
           <code class="break-all">Authorization: Bearer kili_…</code>
           <span class="mt-1.5">{T.settings.token_estimate}</span>
           <code class="break-all">{location.origin}/api/v1/estimate</code>
-          <span class="mt-1.5">{T.settings.token_drinks}</span>
-          <code class="break-all">{location.origin}/api/v1/drinks</code>
-          <span class="mt-1.5">{T.settings.token_favorites}</span>
-          <code class="break-all">{location.origin}/api/v1/favorites</code>
+          {#if canReadDrinks}
+            <span class="mt-1.5">{T.settings.token_drinks}</span>
+            <code class="break-all">{location.origin}/api/v1/drinks</code>
+          {/if}
           {#if canLog}
             <span class="mt-1.5">{T.settings.token_log}</span>
             <code class="break-all">{location.origin}/api/v1/drinks<br />{'{ "cl": 33, "percent": 4.7 }'}</code>
           {/if}
+          {#if docs}<span class="mt-1.5">{T.settings.token_more}</span>{/if}
         </div>
         {#if sheetError}<p class="m-0 text-danger" role="alert">{sheetError}</p>{/if}
         <div class="flex flex-wrap items-center justify-end gap-2">
@@ -160,9 +163,16 @@
             {#each API_TOKEN_DAYS as d (d)}<option value={d}>{T.settings.token_days_n(d)}</option>{/each}
           </select>
         </label>
+        <label class="grid gap-1.25">{T.settings.token_sees}
+          <select bind:value={canReadDrinks}>
+            <option value={true}>{T.settings.token_sees_all}</option>
+            <option value={false}>{T.settings.token_sees_estimate}</option>
+          </select>
+        </label>
         <div class="grid gap-2.5">
           <label class="flex cursor-pointer items-center gap-2.5"><input type="checkbox" bind:checked={canLog} /> {T.settings.token_can_log}</label>
-          <label class="flex cursor-pointer items-center gap-2.5"><input type="checkbox" bind:checked={canEditFavorites} /> {T.settings.token_can_edit_favorites}</label>
+          <!-- changing the favourites shows them -->
+          {#if canReadDrinks}<label class="flex cursor-pointer items-center gap-2.5"><input type="checkbox" bind:checked={canEditFavorites} /> {T.settings.token_can_edit_favorites}</label>{/if}
         </div>
         {#if sheetError}<p class="m-0 text-danger" role="alert">{sheetError}</p>{/if}
         <div class="flex flex-wrap justify-end gap-2">

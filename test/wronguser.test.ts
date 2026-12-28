@@ -427,12 +427,16 @@ const ROUTES: Record<string, Access> = {
 
   // Tokens
   "GET /api/v1/estimate": { for: "token", holder: (w) => w.his.apiToken },
+  "GET /api/v1/curve": { for: "token", holder: (w) => w.his.apiToken },
+  "GET /api/v1/totals": { for: "token", holder: (w) => w.his.apiToken },
+  "GET /api/v1/mixes": { for: "token", holder: (w) => w.his.apiToken },
+  "DELETE /api/v1/drinks/key/:key": { for: "token", holder: (w) => w.his.apiToken, send: { params: { key: "client-key-nobodys" } } },
   "GET /api/v1/drinks": { for: "token", holder: (w) => w.his.apiToken },
   "POST /api/v1/drinks": {
     for: "token",
     holder: (w) => w.his.apiToken,
     send: { body: { cl: 33, percent: 4.7 } },
-    hers: (w) => [{ body: { favoriteId: w.hers.favorite } }, { body: { favoriteId: NO_ID } }],
+    hers: (w) => [{ body: { mixId: w.hers.mix } }, { body: { mixId: NO_ID } }],
   },
   "GET /api/v1/favorites": { for: "token", holder: (w) => w.his.apiToken },
   "POST /api/v1/favorites": {
@@ -604,6 +608,18 @@ describe("every route as the wrong user", () => {
       expectWorks(await asBob(w, "POST /api/drinks", body(w.his[id])), undefined);
     });
   }
+
+  test("taking back someone else's drink with a token answers as for a key nobody has", async () => {
+    const w = world();
+    const holder = { authorization: `Bearer ${w.his.apiToken}` };
+    await sameAsNobodys(w, "DELETE /api/v1/drinks/key/:key", [{ params: { key: w.hers.clientKey } }, { params: { key: "client-key-nobodys" } }], holder, true);
+  });
+
+  test("logging someone else's favourite with a token", async () => {
+    const w = world();
+    const holder = { authorization: `Bearer ${w.his.apiToken}` };
+    await sameAsNobodys(w, "POST /api/v1/drinks", [{ body: { favoriteId: w.hers.favorite } }, { body: { favoriteId: NO_ID } }], holder);
+  });
 
   test("someone else's export can't be imported", async () => {
     for (const key of ["POST /api/account/import", "POST /api/account/import-zip"]) {

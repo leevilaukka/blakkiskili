@@ -92,24 +92,31 @@ export const activityDrinkRequest = z.union(
     .map((o) => o.extend({ at: z.undefined().optional() })) as unknown as [z.ZodType<ActivityDrinkRequest>, z.ZodType<ActivityDrinkRequest>],
 );
 
-/** A personal API token; the route checks the name (422 invalid_name). */
+/** A personal API token; the route checks the name (422 invalid_name). Changing the favourites shows them, so it can't go with the estimate alone. */
 export const createApiTokenRequest = z.object({
   name: z.string(),
   days: z.custom<ApiTokenDays>((v) => (API_TOKEN_DAYS as readonly unknown[]).includes(v)),
   canLog: z.boolean(),
   canEditFavorites: z.boolean().optional(),
-}) satisfies z.ZodType<CreateApiTokenRequest>;
+  canReadDrinks: z.boolean().optional(),
+}).refine((r) => r.canReadDrinks !== false || !r.canEditFavorites) satisfies z.ZodType<CreateApiTokenRequest>;
 
 const v1Amount = { cl: z.number(), percent: z.number(), name: z.string().optional() };
+const absent = z.undefined().optional();
+const v1Id = z.number().refine(Number.isSafeInteger);
+const v1NoAmount = { cl: absent, percent: absent, name: absent };
 const v1DrinkExtras = { time: z.string().optional(), key: drinkExtras.key };
 
 /**
- * A drink from someone's own script (api/v1.ts): a favourite of theirs, or an amount; both at once
- * is refused, as it wouldn't be clear which. The amounts' limits, the name and the time are the route's 422s.
+ * A drink from someone's own script (api/v1.ts): an amount, a favourite or a mix of theirs, or a
+ * barcode; two at once is refused, as it wouldn't be clear which. The amounts' limits, the name, the
+ * barcode and the time are the route's 422s.
  */
 export const v1DrinkRequest = z.union([
-  z.object({ favoriteId: z.number().refine(Number.isSafeInteger), ...v1DrinkExtras }).strict(),
-  z.object({ ...v1Amount, ...v1DrinkExtras, favoriteId: z.undefined().optional() }),
+  z.object({ ...v1Amount, ...v1DrinkExtras, favoriteId: absent, mixId: absent, ean: absent }),
+  z.object({ ...v1NoAmount, ...v1DrinkExtras, favoriteId: v1Id, mixId: absent, ean: absent }),
+  z.object({ ...v1NoAmount, ...v1DrinkExtras, favoriteId: absent, mixId: v1Id, ean: absent }),
+  z.object({ ...v1NoAmount, ...v1DrinkExtras, favoriteId: absent, mixId: absent, ean: z.string().max(40), cl: z.number().optional() }),
 ]);
 
 /** A favourite from someone's own script: a drink of theirs, or an amount. */
