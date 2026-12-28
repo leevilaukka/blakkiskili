@@ -14,6 +14,8 @@ import { downloadRoutes } from "./api/downloads.ts";
 import { Downloads } from "./downloads.ts";
 import { adminRoutes } from "./api/admin.ts";
 import { appRoutes } from "./api/app.ts";
+import { apiTokenRoutes } from "./api/apitokens.ts";
+import { v1Routes } from "./api/v1.ts";
 import { announcementRoutes } from "./api/announcements.ts";
 import { authRoutes, siteConfig } from "./api/auth.ts";
 import { barcodeRoutes } from "./api/barcodes.ts";
@@ -60,7 +62,7 @@ export type { WebAppOptions } from "./api/context.ts";
 /** Left out of the numbers it shows, unless it fails. */
 const WATCHING = "GET /api/admin/load/now";
 
-const MODULES = [authRoutes, confirmRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, announcementRoutes, docsRoutes, favoriteRoutes, mixRoutes, hangoverRoutes, drinkRoutes, yearRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
+const MODULES = [authRoutes, confirmRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, apiTokenRoutes, v1Routes, announcementRoutes, docsRoutes, favoriteRoutes, mixRoutes, hangoverRoutes, drinkRoutes, yearRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
 
 type BunHandler = (req: BunRequest, server: Server<unknown>) => Promise<Response>;
 

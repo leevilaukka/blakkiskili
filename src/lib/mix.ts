@@ -39,7 +39,7 @@ export const MAX_MIXES = 20;
 export type MixError = "invalid_mix" | "no_alcohol" | "too_much";
 
 /** One line of text: control characters and runs of spaces become one space. */
-function cleanText(raw: unknown): string | null {
+export function cleanText(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const s = raw.replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim();
   return s && [...s].length <= MIX_LIMITS.name ? s : null;

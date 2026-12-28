@@ -627,6 +627,12 @@ export class Accounts {
         .all(userId) as { expires_at: number; platform: string | null }[]
     ).map((l) => ({ loginPlatform: l.platform, expiresAt: iso(l.expires_at) }));
 
+    const apiTokens = (
+      this.deps.db
+        .query("SELECT token_hash, name_enc, can_log, created_at, expires_at, last_used_at FROM api_tokens WHERE account_id = ? ORDER BY created_at, rowid")
+        .all(userId) as { token_hash: string; name_enc: string; can_log: number; created_at: number; expires_at: number; last_used_at: number | null }[]
+    ).map((t) => ({ name: this.deps.crypto.open("api_tokens.name_enc", t.token_hash, t.name_enc), canLogDrinks: t.can_log === 1, createdAt: iso(t.created_at), expiresAt: iso(t.expires_at), lastUsedAt: iso(t.last_used_at) }));
+
     const linkCodes = (
       this.deps.db.query("SELECT expires_at FROM link_codes WHERE account_id = ?").all(userId) as { expires_at: number }[]
     ).map((c) => ({ expiresAt: iso(c.expires_at) }));
@@ -795,6 +801,7 @@ export class Accounts {
         unusedWebLoginLinks: loginLinks,
         activeAccountLinkCodes: linkCodes,
         activitySignIns,
+        apiTokens,
       },
       "drinks.json": { drinks, deletedDrinkIdentifiers },
       "favorites.json": { favorites },

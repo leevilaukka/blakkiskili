@@ -16,12 +16,14 @@ import type {
   AdminRestrictRequest,
   AdminView,
   AnnouncementsView,
+  ApiTokenItem,
   AppInstallEventRequest,
   AssignableRole,
   BacModelChoice,
   BarcodeResult,
   CalibrationView,
   ChartData,
+  CreateApiTokenRequest,
   Config,
   CustomProductRequest,
   Dashboard,
@@ -128,6 +130,11 @@ export interface Endpoints {
   "PUT /api/account/old-drinks": { body: { months: OldDrinksMonths | null }; res: OldDrinksResult };
   "DELETE /api/account": { body: { confirm: true }; res: Ok };
   "POST /api/account/local-import": { body: LocalImportRequest; res: LocalImportResult };
+
+  "GET /api/account/tokens": { res: { tokens: ApiTokenItem[] } };
+  /** `token` is in this answer only. */
+  "POST /api/account/tokens": { body: CreateApiTokenRequest; res: { token: string; item: ApiTokenItem } };
+  "DELETE /api/account/tokens/:ref": { res: Ok };
 
   // Sign-in
   "POST /api/auth/telegram/start": { res: { state: string } };

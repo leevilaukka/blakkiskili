@@ -37,6 +37,40 @@ const LOG_PAGE_MAX = 200;
 /** How far back a forgotten drink may be dated (the estimate only looks 3 days back anyway). */
 const MAX_BACKDATE_MS = 7 * 24 * HOUR_MS;
 
+/** Logs so much of so strong a drink, called `name` or by its size, or answers why not. */
+export function addCustom({ drinks }: Services, id: string, cl: number, percent: number, { at, name }: { at?: number; name?: string } = {}): Drink | Response {
+  if (!Number.isFinite(cl) || cl <= 0 || cl > 250 || !Number.isFinite(percent) || percent <= 0 || percent >= 100) return fail(422, "invalid_amount");
+  const mg = alcoholMgFromClPercent(cl, percent);
+  if (isAlcoholAmountOutOfLimits(mg)) return fail(422, "too_much");
+  return drinks.add(id, mg, name ?? plainText(S.juo.oma.description, { cl: String(cl), vol: String(percent) }), { at });
+}
+
+/**
+ * Logs a drink with what any request for one may carry, or answers why not. `key`: the same drink
+ * sent again (the site's offline outbox, a script's retry) is the one already logged, `created` false.
+ * `at`: when it was drunk, by default now.
+ */
+export function logOnce({ drinks, deps }: Services, id: string, { key, at }: { key?: string; at?: number }, add: (at?: number) => Drink | Response): { drink: Drink; created: boolean } | Response {
+  if (key) {
+    // Also when it was logged more than a week ago and only the answer comes this late.
+    const logged = drinks.byKey(id, key);
+    if (logged) return { drink: logged, created: false };
+    // Logged once and deleted since, or taken back before it got here: not again.
+    if (drinks.wasDeleted(id, key)) return fail(410, "taken_back");
+  }
+  // A forgotten drink: at most a week back, never ahead of the clock.
+  const t = deps.now();
+  if (at !== undefined && (!Number.isSafeInteger(at) || at < t - MAX_BACKDATE_MS || at > t + MINUTE_MS)) return fail(422, "invalid_time");
+  // Nothing awaited since the lookup above: no other request in between. In one transaction: a drink left
+  // without its key (a crash, a full disk) would be logged again when it is sent again.
+  return deps.db.transaction(() => {
+    const drink = add(at === undefined ? undefined : Math.min(at, t));
+    if (drink instanceof Response) return drink;
+    if (key) drinks.setKey(id, drink.id, key);
+    return { drink, created: true };
+  })();
+}
+
 /** Logs what the request asks for to the account, or answers why not. Also the Discord Activity's (activitydrinks.ts). */
 export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?: number): Drink | Response {
   const { drinks, favorites, mixes } = services;
@@ -56,12 +90,7 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
     case "custom": {
       const { cl, percent } = r;
       if (typeof cl !== "number" || typeof percent !== "number") return fail(400, "bad_request");
-      if (!Number.isFinite(cl) || cl <= 0 || cl > 250 || !Number.isFinite(percent) || percent <= 0 || percent >= 100) {
-        return fail(422, "invalid_amount");
-      }
-      const mg = alcoholMgFromClPercent(cl, percent);
-      if (isAlcoholAmountOutOfLimits(mg)) return fail(422, "too_much");
-      return drinks.add(id, mg, plainText(S.juo.oma.description, { cl: String(cl), vol: String(percent) }), { at });
+      return addCustom(services, id, cl, percent, { at });
     }
     case "repeat": {
       const last = drinks.last(id);
@@ -157,32 +186,8 @@ export function drinkRoutes(api: Api): Routes {
     if (!r) return fail(400, "bad_request");
     const id = c.user.id;
     if (r.owner !== undefined && r.owner !== outboxTag(id)) return fail(409, "other_account");
-    // The website's key (its offline outbox): the same drink sent again answers with the one logged,
-    // also when it was logged more than a week ago and only the answer comes this late.
-    const key = r.key;
-    if (key) {
-      const logged = drinks.byKey(id, key);
-      if (logged) return json(toItem(logged), 200);
-      // Logged once and deleted since, or taken back before it got here: not again.
-      if (drinks.wasDeleted(id, key)) return fail(410, "taken_back");
-    }
-    // A forgotten drink: dated now by default, at most a week back, never ahead of the clock.
-    let at: number | undefined;
-    if (r.at !== undefined) {
-      const t = services.deps.now();
-      if (!Number.isSafeInteger(r.at) || r.at < t - MAX_BACKDATE_MS || r.at > t + MINUTE_MS) {
-        return fail(422, "invalid_time");
-      }
-      at = Math.min(r.at, t);
-    }
-    // Nothing awaited since the lookup above: no other request in between. In one transaction: a drink left
-    // without its key (a crash, a full disk) would be logged again when the outbox tries again.
-    const added = services.deps.db.transaction(() => {
-      const drink = addDrink(services, id, r, at);
-      if (key && !(drink instanceof Response)) drinks.setKey(id, drink.id, key);
-      return drink;
-    })();
-    return added instanceof Response ? added : json(toItem(added), 201);
+    const logged = logOnce(services, id, r, (at) => addDrink(services, id, r, at));
+    return logged instanceof Response ? logged : json(toItem(logged.drink), logged.created ? 201 : 200);
   }
 
   /** A session's curve: from an hour before the first drink until the estimate is long gone (at most 12 h after the last), never past now. */

@@ -116,6 +116,30 @@ export type LoginProvider = "telegram" | "discord" | "google" | "microsoft" | "g
 /** Every kind of login an account can have: the sign-in methods, plus chat platforms without one. */
 export type LoginPlatform = LoginProvider;
 
+/** How many days a personal API token can last. */
+export const API_TOKEN_DAYS = [30, 90, 365] as const;
+export type ApiTokenDays = (typeof API_TOKEN_DAYS)[number];
+
+/** A personal API token as Settings lists it: the token itself is shown only when it is made. */
+export interface ApiTokenItem {
+  /** What it is deleted by; not enough to use it. */
+  ref: string;
+  name: string;
+  /** It may log drinks, not only read. */
+  canLog: boolean;
+  createdAt: number;
+  expiresAt: number;
+  /** To within a few minutes; null: never used. */
+  lastUsedAt: number | null;
+}
+
+/** POST /api/account/tokens */
+export interface CreateApiTokenRequest {
+  name: string;
+  days: ApiTokenDays;
+  canLog: boolean;
+}
+
 /** GET /api/auth/logins: the account's logins, for Settings. */
 export interface LoginsView {
   logins: {

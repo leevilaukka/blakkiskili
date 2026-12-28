@@ -16,7 +16,7 @@ import type { LoginProvider } from "../../../shared/api.ts";
 import { HOUR_MS, MINUTE_MS } from "../../lib/units.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
-import { fail } from "../http.ts";
+import { fail, json } from "../http.ts";
 import type { Api, Ctx, Handler } from "./context.ts";
 
 export type Guard = (h: Handler) => Handler;
@@ -136,6 +136,32 @@ export const userOrVisitor =
     if (token && c.api.services.webSessions.authenticate(token)) return user(h)(c);
     return visitors ? limitByIp(limit, "visitor:")(h)(c) : fail(401, "unauthorized");
   };
+
+/**
+ * A personal API token (services/apitokens.ts), sent as `Authorization: Bearer kili_…`: only for
+ * /api/v1 (v1.ts). No other guard takes one, and this one takes no session. Its account is
+ * `c.user`; there is no `c.session`. An account's tokens share one budget, apart from the site's.
+ */
+export const apiToken: Guard = (h) => withApiToken(h, false);
+
+/**
+ * As `apiToken`, for logging a drink: the token must have been made for that. Scripts send no
+ * origin, and need none: the token is a credential the script holds, which no page can make a
+ * browser send. The outermost guard, for `external` to be seen.
+ */
+export const loggingApiToken: Guard = (h) => external(withApiToken(h, true));
+
+const withApiToken = (h: Handler, logs: boolean): Handler => (c) => {
+  const bearer = /^Bearer +(\S{1,200})$/i.exec(c.req.headers.get("authorization") ?? "")?.[1];
+  const access = bearer ? c.api.services.apiTokens.authenticate(bearer) : null;
+  const p = access && c.api.services.accounts.get(access.accountId);
+  if (!p) return limitByIp("signIn", "api-token:")(() => json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" }))(c);
+  if (c.api.limits.api.hit(`api-token:${p.id}`) !== "ok") return fail(429, "rate_limited");
+  if (c.api.services.restrictions.blocking(p.id, "all")) return fail(403, "suspended");
+  if (logs && !access.canLog) return fail(403, "read_only");
+  c.user = p;
+  return withLocale(p.locale ?? DEFAULT_LOCALE, () => h(c));
+};
 
 /** How long a sign-in or a confirmation covers what the `confirmed` and `admin` guards protect. */
 export const CONFIRM_MS = 10 * MINUTE_MS;

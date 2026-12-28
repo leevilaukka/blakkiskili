@@ -1,0 +1,158 @@
+<!--
+  Settings' personal API tokens (docs/api.md): a row to make one, and a row each to delete them.
+  Making one opens a sheet: what to call it and how long it lasts, then the token itself, this once.
+-->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { API_TOKEN_DAYS, type ApiTokenDays, type ApiTokenItem } from "#shared/api.ts";
+  import { api, errorText } from "#lib/api.ts";
+  import { cached, keep } from "#lib/cache.ts";
+  import { date } from "#lib/format.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
+  import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
+  import Icon from "#lib/components/ui/Icon.svelte";
+  import SettingRow from "#lib/components/ui/SettingRow.svelte";
+  import Sheet from "#lib/components/ui/Sheet.svelte";
+
+  /** `count`: how many there are, for the page. */
+  let { count = $bindable(0) }: { count?: number } = $props();
+
+  let tokens = $state<ApiTokenItem[]>(cached("apiTokens") ?? []);
+  let busy = $state(false);
+  let error = $state("");
+
+  let open = $state(false);
+  let name = $state("");
+  let days = $state<ApiTokenDays>(90);
+  let canLog = $state(false);
+  let made = $state(""); // the new token, while the sheet shows it
+  let copied = $state(false);
+  let sheetError = $state(""); // in the sheet: toasts are under it
+
+  $effect(() => {
+    count = tokens.length;
+  });
+
+  const show = (list: ApiTokenItem[]) => (tokens = keep("apiTokens", list));
+  onMount(() => {
+    api.apiTokens().then((r) => show(r.tokens), () => undefined);
+  });
+
+  function start() {
+    name = made = sheetError = "";
+    days = 90;
+    copied = canLog = false;
+    open = true;
+  }
+
+  async function create(e: SubmitEvent) {
+    e.preventDefault();
+    busy = true;
+    sheetError = "";
+    try {
+      const { token, item } = await api.createApiToken({ name, days, canLog });
+      made = token;
+      show([...tokens, item]);
+    } catch (err) {
+      sheetError = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function copy() {
+    sheetError = "";
+    try {
+      await navigator.clipboard.writeText(made);
+      copied = true;
+    } catch {
+      sheetError = T.settings.token_copy_failed;
+    }
+  }
+
+  function close() {
+    if (busy) return;
+    open = false;
+  }
+
+  async function remove(t: ApiTokenItem) {
+    if (!(await ask({ text: fill(T.settings.token_remove_ask, { name: t.name }), ok: T.settings.remove, danger: true }))) return;
+    busy = true;
+    error = "";
+    try {
+      await api.revokeApiToken(t.ref);
+      show(tokens.filter((x) => x.ref !== t.ref));
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<!-- the sheet outside the rows, or it would count as the last of them and get the dividing line -->
+<div>
+  <div class="divide-y divide-line-soft">
+    <SettingRow title={T.settings.tokens} hint={T.settings.tokens_text}>
+      <button class="btn btn-sm" disabled={busy} onclick={start}><Icon name="key" /> {T.settings.token_new}</button>
+    </SettingRow>
+    {#each tokens as t (t.ref)}
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+        <strong class="min-w-0 break-words">{t.name}</strong>
+        <span class="text-sm text-secondary">
+          {t.canLog ? T.settings.token_logs : ""}{fill(T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
+        </span>
+        <button class="btn btn-ghost btn-sm ml-auto" disabled={busy} onclick={() => remove(t)} aria-label={`${T.settings.remove}: ${t.name}`}><Icon name="trash" /> {T.settings.remove}</button>
+      </div>
+    {/each}
+    {#if error}<div class="px-4 py-2"><ErrorToast message={error} /></div>{/if}
+  </div>
+  <Sheet {open} ondismiss={close} labelledby="token-title">
+    {#if made}
+      <div class="grid gap-4 px-5 pt-3 pb-5 min-[40rem]:pt-5">
+        <h2 id="token-title" class="m-0">{T.settings.token_made}</h2>
+        <p class="m-0 text-secondary">{T.settings.token_once}</p>
+        <label class="grid gap-1.25"><span class="sr-only">{T.settings.tokens}</span>
+          <input class="font-mono text-sm" type="text" readonly value={made} onfocus={(e) => e.currentTarget.select()} />
+        </label>
+        <div class="grid gap-1 text-sm text-secondary">
+          <span>{T.settings.token_use}</span>
+          <code class="break-all">Authorization: Bearer kili_…</code>
+          <span class="mt-1.5">{T.settings.token_estimate}</span>
+          <code class="break-all">{location.origin}/api/v1/estimate</code>
+          <span class="mt-1.5">{T.settings.token_drinks}</span>
+          <code class="break-all">{location.origin}/api/v1/drinks</code>
+          {#if canLog}
+            <span class="mt-1.5">{T.settings.token_log}</span>
+            <code class="break-all">{location.origin}/api/v1/drinks<br />{'{ "cl": 33, "percent": 4.7 }'}</code>
+          {/if}
+        </div>
+        {#if sheetError}<p class="m-0 text-danger" role="alert">{sheetError}</p>{/if}
+        <div class="flex flex-wrap justify-end gap-2">
+          <button class="btn" onclick={close}>{T.parts.close}</button>
+          <button class="btn btn-primary" onclick={copy}><Icon name={copied ? "check" : "copy"} /> <span aria-live="polite">{copied ? T.settings.token_copied : T.settings.token_copy}</span></button>
+        </div>
+      </div>
+    {:else}
+      <form class="grid gap-4 px-5 pt-3 pb-5 min-[40rem]:pt-5" onsubmit={create}>
+        <h2 id="token-title" class="m-0">{T.settings.token_new_title}</h2>
+        <p class="m-0 text-secondary">{T.settings.token_warning}</p>
+        <label class="grid gap-1.25">{T.settings.token_name}
+          <input type="text" bind:value={name} maxlength="40" placeholder={T.settings.token_name_placeholder} autocomplete="off" required />
+        </label>
+        <label class="grid gap-1.25">{T.settings.token_days}
+          <select bind:value={days}>
+            {#each API_TOKEN_DAYS as d (d)}<option value={d}>{T.settings.token_days_n(d)}</option>{/each}
+          </select>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2.5"><input type="checkbox" bind:checked={canLog} /> {T.settings.token_can_log}</label>
+        {#if sheetError}<p class="m-0 text-danger" role="alert">{sheetError}</p>{/if}
+        <div class="flex flex-wrap justify-end gap-2">
+          <button class="btn" type="button" disabled={busy} onclick={close}>{T.settings.token_cancel}</button>
+          <button class="btn btn-primary" type="submit" disabled={busy || !name.trim()}><Icon name="key" /> {T.settings.token_create}</button>
+        </div>
+      </form>
+    {/if}
+  </Sheet>
+</div>

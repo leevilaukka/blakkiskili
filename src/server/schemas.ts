@@ -11,7 +11,7 @@ import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { isOldDrinksMonths, type OldDrinksMonths } from "../../shared/olddrinks.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -91,3 +91,19 @@ export const activityDrinkRequest = z.union(
     .filter((o) => ["preset", "custom", "repeat", "favorite"].includes(o.shape.kind.value))
     .map((o) => o.extend({ at: z.undefined().optional() })) as unknown as [z.ZodType<ActivityDrinkRequest>, z.ZodType<ActivityDrinkRequest>],
 );
+
+/** A personal API token; the route checks the name (422 invalid_name). */
+export const createApiTokenRequest = z.object({
+  name: z.string(),
+  days: z.custom<ApiTokenDays>((v) => (API_TOKEN_DAYS as readonly unknown[]).includes(v)),
+  canLog: z.boolean(),
+}) satisfies z.ZodType<CreateApiTokenRequest>;
+
+/** A drink from someone's own script (api/v1.ts). The amounts' limits, the name and the time are the route's 422s. */
+export const v1DrinkRequest = z.object({
+  cl: z.number(),
+  percent: z.number(),
+  name: z.string().optional(),
+  time: z.string().optional(),
+  key: drinkExtras.key,
+});

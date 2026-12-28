@@ -17,6 +17,7 @@
   import { installMethod, openPopup, separateStorage } from "#lib/app/install.svelte.ts";
   import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, telegramReturn } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
+  import ApiTokens from "#lib/components/pages/ApiTokens.svelte";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
   import { movedText, moveToAccount, setMoving } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
@@ -66,6 +67,7 @@
   // Browsers signed in to this account (this one included); null until known.
   // As last seen until the fresh answers are in (#lib/cache.ts), so the page doesn't grow as they come.
   let sessions = $state<number | null>(cached("sessions") ?? null);
+  let tokenCount = $state(0); // API tokens, which signing out everywhere deletes too
   let outBusy = $state(false);
   let outError = $state("");
 
@@ -285,7 +287,7 @@
   async function logoutEverywhere() {
     await sendBeforeLeaving(); // drinks waiting for a connection: sent first if they can be
     const waiting = outbox.waiting.length ? T.settings.logout_all_waiting : "";
-    if (!(await ask({ text: T.settings.logout_all_ask + waiting, ok: T.settings.sign_out, danger: true }))) return;
+    if (!(await ask({ text: T.settings.logout_all_ask + (tokenCount ? T.settings.logout_all_tokens : "") + waiting, ok: T.settings.sign_out, danger: true }))) return;
     outBusy = true;
     outError = "";
     try {
@@ -689,6 +691,7 @@
           </div>
         </SettingRow>
         {#if outError}<div class="px-4 py-2"><ErrorToast message={outError} /></div>{/if}
+        <ApiTokens bind:count={tokenCount} />
       </div>
     </section>
   {/if}

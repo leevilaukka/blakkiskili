@@ -125,6 +125,9 @@ describe("the encrypted columns", () => {
 });
 
 describe("migration 58", () => {
+  /** The columns there were then: API tokens came in migration 60. */
+  const COLUMNS_58 = COLUMNS.filter((c) => !c.startsWith("api_tokens."));
+
   /** A database file as the release before it left it, in use. */
   function before58(path: string) {
     const db = new Database(path, { create: true, strict: true });
@@ -149,17 +152,19 @@ describe("migration 58", () => {
   test("seals everything again: the same data for this release and the one before, and nothing of the old values left in the file", () => {
     inFile((path) => {
       const old = before58(path);
-      // This release's code also reads a column that came after (migration 59).
+      // This release's code also reads a column and a table that came after (migrations 59 and 60).
       old.db.run("ALTER TABLE users ADD COLUMN delete_old_months INTEGER");
+      old.db.run("CREATE TABLE api_tokens (token_hash, account_id, name_enc, can_log, created_at, expires_at, last_used_at)");
       const before = read(old.services, old.people);
       old.db.run("ALTER TABLE users DROP COLUMN delete_old_months");
-      const values = COLUMNS.flatMap((c) => valuesOf(old.db, c)).map((v) => v.value);
-      expect(values.length).toBeGreaterThan(COLUMNS.length);
+      old.db.run("DROP TABLE api_tokens");
+      const values = COLUMNS_58.flatMap((c) => valuesOf(old.db, c)).map((v) => v.value);
+      expect(values.length).toBeGreaterThan(COLUMNS_58.length);
       expect(values.some(isV1)).toBe(false);
       old.db.close();
 
       const db = openDatabase(path, v1);
-      for (const column of COLUMNS) {
+      for (const column of COLUMNS_58) {
         const now = valuesOf(db, column);
         expect(`${column} ${now.length > 0}`).toBe(`${column} true`);
         for (const { row, value } of now) {

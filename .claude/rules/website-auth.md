@@ -15,6 +15,12 @@ paths:
   - "src/services/websessions.ts"
   - "src/services/identities.ts"
   - "src/services/passkeys.ts"
+  - "src/services/apitokens.ts"
+  - "src/server/api/apitokens.ts"
+  - "src/server/api/v1.ts"
+  - "web/src/lib/components/pages/ApiTokens.svelte"
+  - "docs/api.md"
+  - "test/apitokens.test.ts"
   - "src/services/accounts.ts"
   - "web/src/routes/login/**"
   - "web/src/routes/signup/**"
@@ -35,6 +41,7 @@ paths:
 - **Confirming again** (`confirmed` in `api/guards.ts`): exports, deleting the account and adding or removing a login need a sign-in or confirmation at most 10 minutes old in this session (`web_sessions.verified_at`), or get 403 `confirm_needed`. Wrap any new route that takes out all of someone's data or changes how they sign in. `api/confirm.ts` has the ways: the account's own passkey, Telegram, or a provider (`/api/auth/<p>/confirm`, through the usual callback), each bound to this session and purpose; another account's login answers `confirm_other_login`. A Mini App launch confirms as of when Telegram signed it. All of it works while suspended, and an account none of whose logins the site offers any more is let through, so nobody is locked out of their data.
   - In the browser `api.ts` turns the refusal into a question (`#lib/auth/stepup.svelte.ts`, the layout's `ConfirmLogin.svelte`) and sends the call again after a passkey; the other ways leave the page, so the person starts again from Settings. A download goes through `fetchConfirmed` for the same reason, never a plain link.
 - Adding or removing a login, on the site or in a bot, tells the owner everywhere they can be reached (`Identities.onLoginChange` → `src/bot/loginnotice.ts`), the login just removed included.
+- **Personal API tokens** (`src/services/apitokens.ts`, table `api_tokens`, made in Settings): for people's own scripts. One reads, and logs drinks only if made for it (`can_log`, guard `loggingApiToken`); it never changes or deletes anything. Good for `/api/v1/*` alone (`src/server/api/v1.ts`, guard `apiToken`), which takes no session; no other guard may take one. Making one is `confirmed`, tells the owner (`ApiTokens.onCreate`), and lasts at most a year. "Sign out everywhere" deletes them. Reading with one doesn't `touch` the account; logging a drink does. The site's `POST /api/drinks` and v1's share `logOnce` and `addCustom` (`api/drinks.ts`). Answers of `/api/v1` are a promise to scripts we can't see (`docs/api.md`): add fields, never change or remove one, and never put groups' data there.
 - Removing a passkey ends the sessions signed in with it; the one this browser signed in with can't be removed (`current_login`).
 - Discord, Google, Microsoft, GitHub and passkeys are optional sign-in methods, each on only when configured (`Config.auth`, from `DISCORD_CLIENT_*`, `GOOGLE_*`, `MICROSOFT_*`, `GITHUB_*`, `PASSKEYS`). `Api.auth.providers` is the one list the login page (`Config.loginProviders`), the routes (unconfigured ones aren't registered) and the privacy text (`webPrivacyText`) follow.
 - They are identities like Telegram (`google`, `microsoft`, `github`, `passkey` in `PLATFORMS`, no contact stored; Discord keeps one for the bot's DMs). OIDC is `src/server/oidc.ts` (only `sub` is used, never email); Discord and GitHub are plain OAuth (`src/server/discord.ts`, `src/server/github.ts`: no scope beyond `identify` / none, only the numeric user id is kept, the access token is dropped), routes in `src/server/api/logins.ts` and `passkeys.ts` (credentials in table `passkeys` under the account's one passkey identity), in-flight state in memory (`src/server/authflows.ts`).

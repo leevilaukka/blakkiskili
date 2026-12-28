@@ -8,6 +8,7 @@ import type {
   AppInstallEventRequest,
   BacModelChoice,
   Config,
+  CreateApiTokenRequest,
   CustomProductRequest,
   DocPage,
   Locale,
@@ -318,6 +319,11 @@ const server = {
   deleteAllObservations: () => call("DELETE /api/calibration", { body: { confirm: true } }),
   chooseModel: (model: BacModelChoice, anyway = false) => call("PUT /api/calibration/model", { body: { model, anyway } }),
   researchConsent: (consent: boolean, version?: string) => call("PUT /api/research/consent", { body: { consent, version } }),
+
+  // Personal API tokens (Settings).
+  apiTokens: () => call("GET /api/account/tokens"),
+  createApiToken: (body: CreateApiTokenRequest) => call("POST /api/account/tokens", { body }),
+  revokeApiToken: (ref: string) => call("DELETE /api/account/tokens/:ref", { params: { ref } }),
 
   /** A local account's data joining the signed-in account (#lib/local/migrate.ts). */
   localImport: (body: LocalImportRequest) => call("POST /api/account/local-import", { body }),

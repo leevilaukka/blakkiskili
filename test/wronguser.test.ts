@@ -102,7 +102,10 @@ function world() {
     s.passkeys.add(id, { id: `cGFzc2tleS${mark}`, publicKey: new Uint8Array([1]), counter: 0 });
     s.push.upsert(id, { endpoint: `https://fcm.googleapis.com/fcm/send/${mark}`, p256dh: "p", auth: "a" });
     s.screens.create({ accountId: id }, id);
+    const { token, item } = made(s.apiTokens.create(id, `Näyttö ${mark}`, 90, true));
     return {
+      apiToken: token,
+      apiTokenRef: item.ref,
       drink: drink.id,
       favorite: s.favorites.list(id)[0]!.id,
       mix: mix.mix.id,
@@ -316,6 +319,10 @@ const ROUTES: Record<string, Access> = {
   "POST /api/push/subscribe": own({ body: { endpoint: "https://fcm.googleapis.com/fcm/send/new", keys: { p256dh: "p", auth: "a" } } }),
   "POST /api/push/unsubscribe": own((w) => ({ body: { endpoint: w.his.endpoint } }), { hers: (w) => [{ body: { endpoint: w.hers.endpoint } }, { body: { endpoint: "https://fcm.googleapis.com/fcm/send/nobodys" } }] }),
 
+  "GET /api/account/tokens": own(),
+  "POST /api/account/tokens": own({ body: { name: "Kotinäyttö", days: 30, canLog: false } }),
+  "DELETE /api/account/tokens/:ref": thing((w) => [w.hers.apiTokenRef, NO_REF], "ref"),
+
   // Drinks
   "GET /api/drinks": own(),
   "POST /api/drinks": own({ body: { kind: "repeat" } }),
@@ -419,6 +426,13 @@ const ROUTES: Record<string, Access> = {
   "DELETE /api/admin/accounts/:ref/restrictions/:scope": admins((w) => ({ params: { ref: w.accountRef(w.carol.id), scope: "products" } })),
 
   // Tokens
+  "GET /api/v1/estimate": { for: "token", holder: (w) => w.his.apiToken },
+  "GET /api/v1/drinks": { for: "token", holder: (w) => w.his.apiToken },
+  "POST /api/v1/drinks": {
+    for: "token",
+    holder: (w) => w.his.apiToken,
+    send: { body: { cl: 33, percent: 4.7 } },
+  },
   "POST /api/screen/open": anyone(404, { body: { token: "x" } }),
   "GET /api/screen": { for: "token", holder: (w) => w.bobGroup.token },
   "GET /api/screen/events": { for: "token", holder: (w) => w.bobGroup.token },
@@ -554,6 +568,19 @@ describe("every route as the wrong user", () => {
   });
 
   for (const [key, access] of Object.entries(ROUTES)) test(`${key}: ${access.for}`, () => attempt(key, access));
+
+  test("a personal API token opens nothing but /api/v1", async () => {
+    const w = world();
+    const others = served.filter((key) => ROUTES[key]!.for !== "anyone" && !key.includes(" /api/v1/"));
+    expect(others.length).toBeGreaterThan(100);
+    const before = notBobs(w);
+    for (const key of others) {
+      const params = Object.fromEntries([...key.matchAll(/:(\w+)/g)].map((m) => [m[1]!, "1"]));
+      const origin = key.includes(" /api/discord/") ? ACTIVITY_ORIGIN : ORIGIN;
+      expect(`${key} ${(await send(w, key, { params, body: {} }, { authorization: `Bearer ${w.hers.apiToken}`, origin })).status}`).toBe(`${key} 401`);
+    }
+    expect(notBobs(w)).toEqual(before);
+  });
 
   // Ids in the body, by the kind of drink.
   for (const [kind, field, id] of [

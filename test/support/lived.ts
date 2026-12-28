@@ -36,6 +36,8 @@ export function lived(services: Services, db: Database) {
     s.identities.createLinkCode(id);
     s.webSessions.createLoginLink(id, identity);
     s.webSessions.createSession(id, identity);
+    // (not in a database from before migration 60, test/sealed.test.ts)
+    if (db.query("SELECT 1 FROM sqlite_master WHERE name = 'api_tokens'").get()) s.apiTokens.create(id, "Kotinäyttö", 90);
     s.announcements.markSeen(id, [1]);
     s.customProducts.setTrusted(id, true);
     const web = s.groups.createWeb(id, `Bileet ${id.slice(0, 4)}`);

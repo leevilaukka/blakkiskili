@@ -818,6 +818,21 @@ export const MIGRATIONS: Migration[] = [
   -- (services/olddrinks.ts); null: never.
   ALTER TABLE users ADD COLUMN delete_old_months INTEGER CHECK (delete_old_months >= 12);
   `,
+
+  /* 60: personal API tokens */ `
+  -- For people's own scripts (services/apitokens.ts): they read, and may log drinks if their maker said so.
+  CREATE TABLE api_tokens (
+    token_hash   TEXT PRIMARY KEY,               -- Crypto.webTokenKey
+    account_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name_enc     TEXT NOT NULL,                  -- sealed (src/lib/sealed.ts): what the person calls it
+    can_log      INTEGER NOT NULL CHECK (can_log IN (0, 1)),
+    created_at   INTEGER NOT NULL,               -- epoch ms
+    expires_at   INTEGER NOT NULL,               -- epoch ms
+    last_used_at INTEGER                         -- epoch ms, to within a few minutes; null: never used
+  ) STRICT;
+  CREATE INDEX api_tokens_account ON api_tokens (account_id);
+  CREATE INDEX api_tokens_expires ON api_tokens (expires_at);
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */
