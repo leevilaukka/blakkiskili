@@ -68,6 +68,14 @@ describe("the server's numbers", () => {
     ]);
   });
 
+  test("an empty period saved by the first version is dropped", () => {
+    const w = world();
+    w.next(1);
+    w.history.take({ open: 2, stalled: 0 });
+    w.next(3);
+    expect(world(path, w.clock).history.view(0).samples.map((s) => s.streams)).toEqual([1, 3]);
+  });
+
   test("outlive a restart, for three days", () => {
     const w = world();
     for (let i = 0; i < 3; i += 1) w.next(i + 1);

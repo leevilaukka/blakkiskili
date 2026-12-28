@@ -120,7 +120,8 @@ export class LoadHistory {
     try {
       const { version, periods } = JSON.parse(readFileSync(this.opts.path, "utf8")) as { version: number; periods: Period[] };
       const from = this.startedAt - LOAD_KEEP_MS;
-      return version === VERSION ? periods.filter((p) => p.at >= from && p.at <= this.startedAt) : [];
+      // The first version ended a second, empty period right after each start's first one.
+      return version === VERSION ? periods.filter((p) => p.at >= from && p.at <= this.startedAt && p.ms >= 1000) : [];
     } catch {
       return []; // the first start, or a file cut short: it begins anew
     }

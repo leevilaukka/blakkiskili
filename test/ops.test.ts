@@ -102,4 +102,22 @@ describe("scheduler", () => {
     stop();
     release();
   });
+
+  test("the first run waits for its delay however often the job runs, and comes once", async () => {
+    const at: Record<string, number[]> = { rare: [], often: [], same: [], stopped: [] };
+    const start = performance.now();
+    const job = (name: string, everyMs: number, firstDelayMs: number) => ({ name, everyMs, firstDelayMs, run: () => void at[name]!.push(performance.now() - start) });
+    const stop = startJobs([job("rare", 10_000, 20), job("often", 40, 200), job("same", 200, 200)], () => {});
+    startJobs([job("stopped", 10, 50)], () => {})();
+    await Bun.sleep(330);
+    stop();
+    expect(at.rare).toHaveLength(1);
+    expect(at.often![0]).toBeGreaterThanOrEqual(198);
+    expect(at.often!.length).toBeGreaterThan(1);
+    expect(at.same).toHaveLength(1); // its delay and its interval don't both end in a run
+    expect(at.stopped).toEqual([]);
+    const runs = at.often!.length;
+    await Bun.sleep(100);
+    expect(at.often).toHaveLength(runs); // the repeating stops too
+  });
 });

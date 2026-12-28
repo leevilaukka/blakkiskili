@@ -27,7 +27,7 @@ export class JobLog {
   }
 }
 
-/** Starts the jobs. A run never overlaps the previous one. Returns a stop function. */
+/** Starts the jobs: each first after its `firstDelayMs`, then every `everyMs` from there. A run never overlaps the previous one. Returns a stop function. */
 export function startJobs(jobs: Job[], onError: (job: string, err: unknown) => void, log = new JobLog()): () => void {
   const timers: Timer[] = [];
   for (const job of jobs) {
@@ -57,7 +57,12 @@ export function startJobs(jobs: Job[], onError: (job: string, err: unknown) => v
         seen.lastMs = Math.round(performance.now() - start);
       }
     };
-    timers.push(setTimeout(tick, job.firstDelayMs), setInterval(tick, job.everyMs));
+    timers.push(
+      setTimeout(() => {
+        timers.push(setInterval(tick, job.everyMs));
+        void tick();
+      }, job.firstDelayMs),
+    );
   }
   return () => timers.forEach((t) => clearTimeout(t));
 }
