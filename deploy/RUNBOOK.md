@@ -15,6 +15,7 @@ At least **two maintainers**, so the bot never depends on one person. Keep every
 | `DISCORD_BOT_TOKEN` (if the Discord bot is used) | `.env` | Developer Portal → the application → *Bot* → *Reset Token* | Reset it there, update `.env`. With it someone can post as the bot, read who is on the servers it is on and fetch its DMs, but not read our database |
 | `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` (if used) | `.env` | Create a new secret in the provider's console | Delete it there, create a new one, update `.env`. Only our sign-in can be faked with it, not anyone's Google or Microsoft account |
 | `VAPID_PRIVATE_KEY` (if Web Push used) | `.env` | Generate a new pair (`bun run scripts/vapid.ts`); existing subscriptions break, so people turn notifications on again | Delete the pair, generate a new one, update `.env`. Without the subscription endpoints (only in the DB) it lets someone sign pushes for our site, not read anything |
+| `ALKOMETRIIKKA_API_TOKEN` | `.env`, and `LOOKUP_TOKEN` in Alkometriikka's API Worker | Set a new one on both sides: §6 "Every new barcode is "rate limited"" | The same. With it a script can look barcodes up through Alkometriikka, within the Worker's limits, and nothing of ours |
 | SSH private keys | maintainers' laptops | Use the other maintainer's key | Remove it from `~/.ssh/authorized_keys` |
 
 Turn on **2FA** for:
@@ -220,6 +221,22 @@ A page that can't reach the server at all (no network, DevTools' Offline) shows 
 **Someone asks for access to an account** (a lost phone, a new Telegram account, "I can't sign in", by email, Telegram or from someone you know): never add a login, move data or tell what an account holds because of a message, however convincing. We can't check who is writing, and a login added for the wrong person hands over their health data. The only way in is a login the account already has; the person adds others themselves in Settings. If none is left, the account can't be recovered: they can make a new one, and import a `/data` export if they have one. The same goes for a request to send or delete someone's data: point them to `/tiedot` and Settings → Delete account. Someone who can't sign in still gets an answer (GDPR gives a month), but we act only once we can tell the account is theirs (art. 12(6)).
 
 **Backups failing** (healthchecks email or admin DM): check `docker compose logs backup`. Usual causes are an expired or rotated key, a full bucket, or the bot being down, which shows as "snapshot is older than…". `The object is locked by the bucket policy` means the storage refused to delete something: compare the bucket's lock rules with §2 step 4. Backups still go to the repository in use meanwhile.
+
+**Every new barcode is "rate limited"**, on the site and in the bots, and products can't be added: Alkometriikka's API Worker answers 429 to every server without its token, not only over its limits (10 lookups a minute from us, 200 a day from everyone, until midnight UTC). To see which, on the server in `~/blakkiskili` (the token isn't printed):
+
+```sh
+curl -s -H @<(sed -n 's/^ALKOMETRIIKKA_API_TOKEN=/Authorization: Bearer /p' .env) https://api.alkometriikka.fi/gtin/4006381333931
+```
+
+`rate_limited` and `daily_limit` pass by themselves, and `not_found` or an `id` means that it works. `scripted_client` means that `ALKOMETRIIKKA_API_TOKEN` in `.env` is missing or isn't the Worker's `LOOKUP_TOKEN`. To set a new one on both sides, on your own computer, in bash, in Alkometriikka's checkout (nothing prints it):
+
+```sh
+token="$(openssl rand -hex 32)"
+printf %s "$token" | bunx wrangler@4 secret put LOOKUP_TOKEN -c workers/api/wrangler.jsonc
+printf 'ALKOMETRIIKKA_API_TOKEN=%s\n' "$token" | ssh kili@blakkiskili 'cd ~/blakkiskili && cp -p .env .env.new &&
+  sed -i -e "/^ALKOMETRIIKKA_API_TOKEN=/d" -e "\$a\\" .env.new && cat >> .env.new && mv .env.new .env && docker compose up -d kili'
+unset token
+```
 
 **A wrong or offensive user-added barcode product:** users add products for barcodes Alko doesn't know, and everyone sees them. As an admin (in `ADMIN_IDS`), send the barcode to the bot and press 🗑 Poista tuote (or ✏️ Muokkaa tuotetta). Additions and deletions are logged (`docker compose logs kili | grep "Custom barcode"`). To list them all: `docker compose exec kili bun -e 'import {Database} from "bun:sqlite"; console.table(new Database("/app/data/kili.sqlite").query("SELECT ean, kind, name, size_l, abv, created_at FROM custom_products ORDER BY created_at DESC").all())'`
 

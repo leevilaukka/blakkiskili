@@ -28,6 +28,7 @@ export interface Config {
   /** GROUP_EVENTS: web groups can have an event (its countdown, calendar file and recap). Off, those set earlier stay stored but show nowhere. */
   groupEvents?: boolean;
   barcodesUrl?: string; // Alkometriikka API Worker for barcode lookups; undefined = only barcodes in the catalogue
+  barcodesToken?: string; // the Worker's LOOKUP_TOKEN, without which it refuses servers
   /** METRICS_PORT: serves the bot's own numbers to Prometheus (ops/metrics.ts); undefined = off. */
   metricsPort?: number;
   web: {
@@ -261,6 +262,7 @@ export function configSecrets(config: Config): string[] {
     auth.microsoft?.clientSecret,
     auth.github?.clientSecret,
     config.web.push?.privateKey,
+    config.barcodesToken,
   ].filter((s): s is string => !!s);
 }
 
@@ -294,6 +296,7 @@ export function loadConfig(): Config {
     accountLinking: isOn("ACCOUNT_LINKING"),
     groupEvents: isOn("GROUP_EVENTS"),
     barcodesUrl: process.env.ALKOMETRIIKKA_API_URL || undefined,
+    barcodesToken: (process.env.ALKOMETRIIKKA_API_TOKEN ?? "").trim() || undefined,
     backup: {
       dir: process.env.BACKUP_DIR || undefined,
       everyMinutes: Math.max(1, intEnv("BACKUP_EVERY_MINUTES", 60)),

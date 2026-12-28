@@ -69,7 +69,7 @@ const products = new Products({
   cachePath: config.dbPath === ":memory:" ? undefined : join(dirname(config.dbPath), "alkometriikka-cache.json"),
 });
 if (products.enabled && products.loadCache()) console.log(`Alko catalogue: ${products.count} products from cache`);
-const barcodes = new Barcodes({ url: config.barcodesUrl });
+const barcodes = new Barcodes({ url: config.barcodesUrl, token: config.barcodesToken });
 const services = createServices({ db, crypto, now: () => Date.now() }, { products, barcodes, groupEvents: config.groupEvents });
 
 // The Discord bot (optional): answers interactions on the website's server, sends DMs.

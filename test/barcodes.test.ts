@@ -55,6 +55,17 @@ describe("Barcodes", () => {
     expect(calls).toBe(3);
   });
 
+  test("sends the Worker's token when there is one, and only the barcode otherwise", async () => {
+    const sent: Headers[] = [];
+    const fetchFn = (async (_: string, init: RequestInit) => {
+      sent.push(new Headers(init.headers));
+      return new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+    await new Barcodes({ url: "https://api.test", token: "worker-token", fetch: fetchFn }).resolve("4006381333931");
+    await new Barcodes({ url: "https://api.test", fetch: fetchFn }).resolve("4006381333931");
+    expect(sent.map((h) => h.get("authorization"))).toEqual(["Bearer worker-token", null]);
+  });
+
   test("rejects bad numbers locally, treats junk answers as unavailable, and needs a URL to ask", async () => {
     const service = new Barcodes({ url: "https://api.test", fetch: respond(200, { id: "not-a-number" }) });
     expect(await service.resolve("12345")).toEqual({ ok: false, reason: "invalid" });

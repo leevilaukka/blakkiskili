@@ -3,13 +3,16 @@
 // Alko's own API has no barcodes. The Worker looks each new one up from Alko's mobile app API once
 // and keeps the answer; Alkometriikka's sync then writes the known ones into data.minimal.json's EAN
 // column, which `Products.productIdByEan` reads. This is only the fallback for barcodes that
-// haven't made it there yet. The request is just the barcode number: nothing about the user.
+// haven't made it there yet. The request is the barcode number and our server's token: nothing about
+// the user.
 
 import { normalizeEan } from "../lib/ean.ts";
 
 export interface BarcodesOptions {
   /** Alkometriikka API Worker, e.g. https://api.alkometriikka.fi. Unset = no lookups beyond the catalogue. */
   url?: string;
+  /** The Worker's LOOKUP_TOKEN: without it the Worker refuses anything but its own site's pages (429). */
+  token?: string;
   fetch?: typeof fetch;
   now?: () => number;
 }
@@ -49,7 +52,7 @@ export class Barcodes {
 
     try {
       const res = await this.fetchFn(`${this.opts.url!.replace(/\/+$/, "")}/gtin/${ean}`, {
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", ...(this.opts.token ? { Authorization: `Bearer ${this.opts.token}` } : {}) },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (res.status === 404) return this.remember(ean, null);

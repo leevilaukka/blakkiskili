@@ -32,7 +32,7 @@ paths:
 
 ## Barcodes
 
-- The catalogue's EAN column first (`Products.productIdByEan`), then `src/services/barcodes.ts`, which asks Alkometriikka's API Worker (`GET /gtin/{ean}` → `{id}`, 404 unknown, 429 rate limited per IP, see alkometriikka `docs/api-worker.md`) and caches answers in memory. Nothing user-specific is sent; if you change what is sent to the Worker, update the privacy text in `src/strings.ts`.
+- The catalogue's EAN column first (`Products.productIdByEan`), then `src/services/barcodes.ts`, which asks Alkometriikka's API Worker (`GET /gtin/{ean}` → `{id}`, 404 unknown, 429 rate limited per IP, see alkometriikka `docs/api-worker.md`) and caches answers in memory. The request carries `ALKOMETRIIKKA_API_TOKEN` as a bearer token: without the right one the Worker answers 429 to everything but its own site's pages, which looks the same as the rate limit. Nothing user-specific is sent; if you change what is sent to the Worker, update the privacy text in `src/strings.ts`.
 - `src/lib/ean.ts` must accept what the Worker accepts (EAN-8/13; UPC-A is padded to 13).
 - Menu view is `barcodeView` in `menu.ts`; photo decoding is in `src/bot/barcode.ts` and replaced via `BotOptions.barcodeIO` in tests.
 - Lookup order in `barcodeView`: catalogue EAN, then user-added products, then the Worker.
