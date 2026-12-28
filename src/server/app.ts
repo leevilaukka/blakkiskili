@@ -42,6 +42,7 @@ import type { OAuthPlatform } from "./api/context.ts";
 import type { LoginProvider } from "../../shared/api.ts";
 import { HOUR_MS, MINUTE_MS } from "../lib/units.ts";
 import { describeError } from "../lib/redact.ts";
+import { RenderBusyError } from "../lib/render.ts";
 import { errorRoutes } from "./api/errors.ts";
 import { meRoutes } from "./api/me.ts";
 import { productRoutes } from "./api/products.ts";
@@ -155,6 +156,7 @@ export function createWebApp(opts: WebAppOptions) {
       } catch (e) {
         // Deleted while its own request was still arriving: there is nothing left to write to, and no fault to report.
         if (c.hasUser && !services.accounts.get(c.user.id)) return answer(fail(401, "unauthorized"));
+        if (e instanceof RenderBusyError) return answer(fail(429, "rate_limited"));
         if (opts.errors) opts.errors.report("web", e, where);
         else console.error(`Web request failed (${where}):`, describeError(e));
         return answer(fail(500, "server_error"));
