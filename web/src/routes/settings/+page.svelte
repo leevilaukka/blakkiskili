@@ -607,7 +607,7 @@
         </div>
       </SettingRow>
       {#if !session.local}
-        <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere a checkbox -->
+        <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere app.css does -->
         <SettingRow label title={T.settings.announcements_messages} hint={T.settings.announcements_text}>
           <input type="checkbox" switch checked={session.me?.announcementMessages !== false} disabled={announceBusy} onchange={(e) => toggleAnnouncements(e.currentTarget)} />
         </SettingRow>
