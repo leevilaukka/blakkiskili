@@ -17,6 +17,7 @@ paths:
   - "web/src/lib/components/ui/CodeReader.svelte"
   - "web/src/lib/components/drinks/CustomProductForm.svelte"
   - "web/src/lib/components/drinks/ProductCard.svelte"
+  - "web/src/lib/components/pages/AdminProducts.svelte"
   - "test/barcodes.test.ts"
   - "test/products.test.ts"
 ---

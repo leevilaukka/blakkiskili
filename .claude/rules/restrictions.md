@@ -9,6 +9,7 @@ paths:
   - "src/server/api/guards.ts"
   - "web/src/lib/components/layout/Suspended.svelte"
   - "web/src/routes/admin/**"
+  - "web/src/lib/components/pages/AdminRestrictions.svelte"
   - "test/restrictions.test.ts"
   - "test/alerts.test.ts"
 ---
