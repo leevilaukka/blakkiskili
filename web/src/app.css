@@ -576,6 +576,17 @@ html {
   --link-more: #0a4a30;
   --link-more-dark: #9be8c6;
 }
+:root[data-site][data-accent="kilju"],
+:root[data-screen][data-screen-accent="kilju"],
+:root[data-cast="tv"][data-screen-accent="kilju"] {
+  --color-brand-1: #a08a1c;
+  --color-brand-2: #786612;
+  --color-brand-3: #5f500d;
+  --color-brand-4: #665610;
+  --link-dark: #e3cf63;
+  --link-more: #4d410a;
+  --link-more-dark: #f0e29a;
+}
 /* Peltimansikka's bright top would glare over the dark page: a deeper red there. */
 @media (prefers-color-scheme: dark) {
   :root[data-site][data-accent="peltimansikka"]:where(:not([data-theme="light"])),
