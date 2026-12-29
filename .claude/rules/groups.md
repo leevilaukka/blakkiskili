@@ -31,6 +31,8 @@ paths:
   - "test/groupyear.test.ts"
   - "src/lib/eventrecap.ts"
   - "web/src/lib/newyear*.ts"
+  - "web/src/lib/components/screen/ScreenRemote.svelte"
+  - "web/src/lib/screen/remote.ts"
   - "web/src/lib/components/screen/NewYear.svelte"
   - "web/src/lib/components/groups/EventCard.svelte"
   - "web/src/lib/components/screen/EventClosing.svelte"
@@ -157,6 +159,9 @@ A Telegram group's name is the chat's title, cut to `GROUP_NAME_MAX`: `Groups.se
 ## Screen links
 
 - The screen's QR code opens the group's page, which in a web group only members can open. Its maker may choose a jam instead (`invite` in `POST …/screens`, `screen_tokens.jam_hash`; the answer's `ScreenView.invite` is its code), never by default: anyone who sees the screen can then join. It can be changed while the screen is on (`PATCH …/screens/:ref`, `Screens.setJam`: who may invite, on their own screens or, owner and admins, any): from the group's page, and on `/screen` and in the Cast menu by `ScreenQr.svelte`, which shows only when someone allowed is signed in to that browser (`ScreenView.ref` names the link; the token alone never can). When the jam ends, the screen goes back to the group's page by itself. Casting with one turns the TV's QR switch on (`qr=1` to the sender page).
+- *Ohjaa* beside an open link on the group's page (`ScreenRemote.svelte`, loaded when first pressed) controls the screens it is open on, as the Cast menu does a TV: `PATCH …/screens/:ref/look` by the link's maker or a web group's owner and admins, never by the token, and not for a cast. The picks are in `screen_tokens.remote` (`ScreenRemote`: each with its time, not who) and reach the screen in `ScreenView.remote`.
+  - What has a button on `/screen` (theme, colour, board, scrolling, sounds) follows each new pick once, as if that button were pressed (`newPicks` in `#lib/screen/remote.ts`, `kili-screen-remote`), so the screen's own buttons still work. Language, large text and hidden names are simply as last picked. The phone isn't told what is pressed on the screen: it shows only what was picked there (a switch nobody has touched is off, the user's choice over off/on buttons, 2026-12-29).
+  - An embed view (OBS) ignores it: its link says how it looks. Full screen can't be offered, as browsers allow it only from a press on the screen itself. A new choice goes in `ScreenLook`, `screenLookRequest`, the sheet, the screen and the privacy text (*Näyttölinkit*).
 - The event screen has the site's look in a scope of its own (`data-screen` on `<html>`, as `data-cast` in `cast.md`): red top, the chart and the board each on a card. `bg=transparent` (an OBS overlay) never gets it (`bare` in `routes/screen`): no red, cards or `card` line colours, so people's overlays stay as they were. Its accent colour is the screen's own (`data-screen-accent`, `kili-screen-accent` in its browser, or `color=` in the link), never the person's from Asetukset: others look at it. The QR codes stay dark red.
 - Screen links are credentials their creator holds: when a membership ends (`Groups.leave`, `leaveGroup`) the leaver's links of that group are revoked, and so are the jams they started.
 - On screens every line has its own handle (`screenRef` in `src/server/boards.ts`), never `memberRef`, which members see next to names on the group page: nothing about a "Nimetön n" line (its id, its colour, which is a public hash of its key, or its number's order) may be derivable from that.

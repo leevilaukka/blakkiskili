@@ -7,7 +7,7 @@ import { memberRef } from "../boards.ts";
 import type { Api, Ctx, Handler, Routes } from "./context.ts";
 import type { Services } from "../../services/index.ts";
 import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
-import { codeRequest, groupEventRequest, groupNoteRequest, groupOrderRequest, memberRoleRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
+import { codeRequest, groupEventRequest, groupNoteRequest, groupOrderRequest, memberRoleRequest, screenLookRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
 import { FIRST_YEAR, MIN_PEOPLE, groupYear, groupYearBounds, previousBounds, sharedDrinks } from "../../lib/groupyear.ts";
@@ -465,6 +465,20 @@ export function groupRoutes(api: Api): Routes {
         if (!allowed) return fail(403, "not_admin");
         screens.revoke({ groupId: g.id }, ref);
         return json({ ok: true });
+      }),
+    },
+
+    // Controls an open screen from the group's page: whoever made its link, or a web group's owner or
+    // admin. The link itself can't, as anyone near the screen may have it. A cast has its own menu.
+    "/api/groups/:group/screens/:ref/look": {
+      PATCH: member(async (c, g) => {
+        const ref = c.param("ref", /^[0-9a-f]{1,64}$/);
+        const link = screens.list({ groupId: g.id }).find((l) => l.ref === ref);
+        if (!ref || !link || link.cast) return fail(404, "not_found");
+        if (!canManage(g.role) && link.createdBy !== c.user.id) return fail(403, "not_admin");
+        const look = await c.parse(screenLookRequest);
+        if (!look) return fail(400, "bad_request");
+        return screens.setLook(g.id, ref, look) ? view(c, g) : fail(404, "not_found");
       }),
     },
 

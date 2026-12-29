@@ -13,8 +13,8 @@
   //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
   //   color=lonkero     the accent colour (an id in #lib/ui/accents.ts; otherwise the one chosen on this screen, and
   //                     Punaviini in the embed view); nothing to colour on a transparent background
-  import { onMount, type Snippet } from "svelte";
-  import type { ScreenView } from "#shared/api.ts";
+  import { onMount, type Snippet, untrack } from "svelte";
+  import type { ScreenRemote, ScreenView } from "#shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
   import { canCast, castPage } from "#lib/screen/cast.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
@@ -23,6 +23,7 @@
   import CountTo from "#lib/components/ui/CountTo.svelte";
   import SeriesKey, { slotsByName } from "#lib/components/charts/SeriesKey.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
+  import { followedUntil, newPicks, noteFollowed } from "#lib/screen/remote.ts";
   import { rowKeys } from "#lib/screen/rowkeys.ts";
   import { GLIDE_MAX, BOARD_MS, rankWatcher, REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
   import EventClosing from "#lib/components/screen/EventClosing.svelte";
@@ -36,7 +37,7 @@
   import ScreenQr from "#lib/components/screen/ScreenQr.svelte";
   import { showError } from "#lib/ui/toasts.svelte.ts";
   import { clock, decimal1, permille } from "#lib/format.ts";
-  import { around, fill, T } from "#lib/i18n.svelte.ts";
+  import { around, fill, isLocale, lang, type Locale, showLocale, T } from "#lib/i18n.svelte.ts";
   import { follow, type Live } from "#lib/live.ts";
   import { type Accent, ACCENTS, accentOf, DEFAULT_ACCENT } from "#lib/ui/accents.ts";
   import { applyTheme as applySiteTheme, paintBars, setScreenAccent } from "#lib/ui/theme.ts";
@@ -75,7 +76,10 @@
   }
   function toggleSound() {
     if (soundOn && soundBlocked) return sound.unlock();
-    setSound(!soundOn);
+    chooseSound(!soundOn);
+  }
+  function chooseSound(on: boolean) {
+    setSound(on);
     try {
       localStorage.setItem("kili-screen-sound", soundOn ? "on" : "off");
     } catch {}
@@ -89,6 +93,42 @@
   });
   $effect(() => sound.count(newYear.now, eventClock.now));
   $effect(() => () => sound.close());
+  /** From the search parameters (see the top of this file). */
+  let embed = $state(false);
+  // Controlled from the group's page (ScreenRemote.svelte). What has a button here follows each pick
+  // once, as if the button had been pressed; the rest is as last picked. An embed view shows what its link says.
+  const remote = $derived<ScreenRemote>((!embed && view?.remote) || {});
+  const hideNames = $derived(remote.hideNames?.value ?? false);
+  const chart = $derived(view && hideNames ? { ...view.chart, lines: view.chart.lines.map((l) => ({ ...l, name: "" })) } : view?.chart);
+  let followed: number | undefined;
+  $effect(() => {
+    const ref = view?.ref;
+    if (!ref) return;
+    const picks = remote;
+    untrack(() => {
+      followed ??= followedUntil(ref);
+      const { look, since } = newPicks(picks, followed);
+      if (since === followed) return;
+      followed = since;
+      noteFollowed(ref, since);
+      if (look.theme) applyTheme(look.theme);
+      if (look.accent) applyAccent(accentOf(look.accent).id);
+      if (look.board !== undefined) chooseBoard(look.board);
+      if (look.scroll !== undefined) chooseAutoScroll(look.scroll);
+      if (look.sounds !== undefined && !music) chooseSound(look.sounds);
+    });
+  });
+  // The language isn't saved: this browser's own is back when the page is left.
+  let ownLocale: Locale | undefined;
+  $effect(() => {
+    const picked = remote.locale?.value;
+    if (!isLocale(picked)) return;
+    ownLocale ??= untrack(() => lang.current);
+    showLocale(picked);
+  });
+  $effect(() => () => {
+    if (ownLocale) showLocale(ownLocale);
+  });
   let status = $state<"loading" | "live" | "ended" | "reconnecting">("loading");
   let theme = $state<Theme>("auto");
   let accent = $state<Accent>(DEFAULT_ACCENT);
@@ -131,8 +171,7 @@
   const slots = $derived(slotsByName(view?.chart.lines ?? []));
   const boardIsLegend = $derived(showBoard && boardRows.length > 0 && boardRows.every((m) => slots.has(m.name)));
 
-  /** From the search parameters (see the top of this file). */
-  let embed = $state(false);
+  // The rest of the search parameters (see the top of this file).
   let showTitle = $state(true);
   let showLegend = $state(true);
   let qrParam = $state(false);
@@ -159,7 +198,7 @@
    * Text and chart details grow gently on displays bigger than 1280×800, so a TV stays readable:
    * half as fast as the window (2560×1440 gives 1.4), at most 2×.
    */
-  const scale = $derived(Math.min(1 + Math.max(Math.min(innerWidth / 1280, innerHeight / 800) - 1, 0) / 2, 2));
+  const scale = $derived((remote.large?.value ? 1.35 : 1) * Math.min(1 + Math.max(Math.min(innerWidth / 1280, innerHeight / 800) - 1, 0) / 2, 2));
 
   /**
    * The mouse pointer (and the chart's hover tooltip) hides after a few seconds without moving,
@@ -224,9 +263,10 @@
   /** The board opens and closes with motion only after a click (not as the page loads). */
   let boardMotion = $state(false);
   const boardMs = $derived(boardMotion ? BOARD_MS : 0);
-  function toggleBoard() {
+  const toggleBoard = () => chooseBoard(showSide || !boardOpen);
+  function chooseBoard(open: boolean) {
     boardMotion = !reducedMotion();
-    boardOpen = showSide || !boardOpen;
+    boardOpen = open;
     sideOpen = false;
     try {
       localStorage.setItem("kili-screen-board", boardOpen ? "open" : "closed");
@@ -237,8 +277,9 @@
     boardMotion = !reducedMotion();
     sideOpen = !showSide;
   }
-  function toggleAutoScroll() {
-    autoScroll = !autoScroll;
+  const toggleAutoScroll = () => chooseAutoScroll(!autoScroll);
+  function chooseAutoScroll(on: boolean) {
+    autoScroll = on;
     try {
       localStorage.setItem("kili-screen-autoscroll", autoScroll ? "on" : "off");
     } catch {}
@@ -570,8 +611,8 @@
       <section class={[fit && "min-h-0", !bare && "card px-[calc(1.1rem*var(--k,1))] pt-[calc(1rem*var(--k,1))] pb-[calc(0.5rem*var(--k,1))]"]}>
         {#if view.closing && !bare}
           <EventClosing recap={view.closing} />
-        {:else if view.chart.lines.length}
-          <Chart data={view.chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate onCard={!bare} />
+        {:else if chart?.lines.length}
+          <Chart data={chart} big legend={showLegend && !boardIsLegend} fill={fit} {scale} {mouseIdle} animate onCard={!bare} />
         {:else}
           <p class="flex h-full items-center justify-center text-center text-[calc(1.6rem*var(--k,1))] text-secondary">{T.screen.no_drinks}</p>
         {/if}
@@ -604,7 +645,7 @@
                 >
                   <span class="text-muted tabular-nums">{i + 1}</span>
                   <!-- the key beside the name, and the portions under the value, leave the name room -->
-                  <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} onCard={!bare} />{/if}<span class="min-w-0 wrap-anywhere">{m.name}</span></span>
+                  <span class="flex min-w-0 items-center gap-[0.4em]">{#if slots.has(m.name)}<SeriesKey slot={slots.get(m.name)!} onCard={!bare} />{/if}<span class="min-w-0 wrap-anywhere">{hideNames ? "" : m.name}</span></span>
                   <span class="grid justify-items-end leading-tight">
                     <span class="font-bold tabular-nums"><CountTo value={m.permille} format={permille} {still} /><small class="ml-[0.1em] text-[0.6em] text-secondary">‰</small></span>
                     <span class="text-[0.6em] whitespace-nowrap text-secondary"><CountTo value={m.standardDrinks12h} format={decimal1} {still} /> {T.screen.std}</span>

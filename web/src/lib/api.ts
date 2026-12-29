@@ -24,6 +24,7 @@ import type {
   PushRenewRequest,
   PushSubscriptionRequest,
   RestrictionScope,
+  ScreenLook,
   ScreenPresence,
   ServingDrink,
   SignupRequest,
@@ -308,6 +309,7 @@ const server = {
   downloadLink: (path: string) => request<{ url: string; fileName: string }>("POST", path),
   createGroupScreen: (id: string, body: { hours: number; cast?: true; invite?: string }) => call("POST /api/groups/:id/screens", { params: { id }, body }),
   setScreenInvite: (id: string, ref: string, invite: string | null) => call("PATCH /api/groups/:id/screens/:ref", { params: { id, ref }, body: { invite } }),
+  setScreenLook: (id: string, ref: string, look: Partial<ScreenLook>) => call("PATCH /api/groups/:id/screens/:ref/look", { params: { id, ref }, body: look }),
   revokeGroupScreen: (id: string, ref: string) => call("DELETE /api/groups/:id/screens/:ref", { params: { id, ref } }),
 
   myScreens: () => call("GET /api/screens"),

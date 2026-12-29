@@ -11,8 +11,9 @@ import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { isOldDrinksMonths, type OldDrinksMonths } from "../../shared/olddrinks.ts";
 import { SPEED_DEVICES, SPEED_METRICS, SPEED_PAGES, type PageSpeedRequest } from "../../shared/pagespeed.ts";
+import { LOCALES } from "../i18n.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenPresence, type LocalAccountEventRequest, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenLook, type ScreenPresence, type LocalAccountEventRequest, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -62,6 +63,20 @@ export const screenOpenRequest = z.object({ token: z.string().max(200) });
 export const loginLinkRequest = z.object({ token: z.string().max(200) });
 /** `invite`: a pikakutsu's ref, or null for the group's page. */
 export const updateScreenRequest = z.object({ invite: z.string().max(64).nullable() });
+/** At least one choice. The colour's id is the browser's to know (#lib/ui/accents.ts). */
+export const screenLookRequest = z
+  .object({
+    locale: oneOf(LOCALES),
+    theme: oneOf<ScreenLook["theme"]>(["auto", "dark", "light"]),
+    accent: z.string().regex(/^[a-z]{1,20}$/),
+    board: z.boolean(),
+    scroll: z.boolean(),
+    large: z.boolean(),
+    hideNames: z.boolean(),
+    sounds: z.boolean(),
+  })
+  .partial()
+  .refine((look) => Object.values(look).some((v) => v !== undefined)) satisfies z.ZodType<Partial<ScreenLook>>;
 export const screenPresenceRequest = z.object({ screen: oneOf<ScreenPresence>(SCREEN_PRESENCES) });
 /** Ids that aren't the account's groups are passed over (Groups.setOrder). */
 export const groupOrderRequest = z.object({ ids: z.array(z.string().max(64)).max(2000) });

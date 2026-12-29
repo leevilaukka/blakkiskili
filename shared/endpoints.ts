@@ -68,6 +68,7 @@ import type {
   ResearchConsentView,
   RestrictionScope,
   ScreenLinkItem,
+  ScreenLook,
   ScreenPresence,
   ScreenView,
   StartJamRequest,
@@ -230,6 +231,8 @@ export interface Endpoints {
   /** `invite`: the ref of the pikakutsu whose QR code the screen shows from now on; null: the group's page. */
   "PATCH /api/groups/:id/screens/:ref": { body: { invite: string | null }; res: GroupView };
   "DELETE /api/groups/:id/screens/:ref": { res: Ok };
+  /** Changes how the open screen looks; what is left out stays. */
+  "PATCH /api/groups/:id/screens/:ref/look": { body: Partial<ScreenLook>; res: GroupView };
   "GET /api/screens": { res: { screens: ScreenLinkItem[] } };
   "POST /api/screens": { body: { hours: number }; res: { token: string; expiresAt: number } };
   "DELETE /api/screens/:ref": { res: Ok };

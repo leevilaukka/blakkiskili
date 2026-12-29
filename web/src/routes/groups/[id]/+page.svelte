@@ -220,6 +220,22 @@
     });
   /** Changes the QR code of a screen, also one that is on. */
   const setScreenInvite = (ref: string, invite: string | null) => run(async () => (view = await api.setScreenInvite(id, ref, invite)));
+  // The controls of a screen that is on: their code and texts load with the first press.
+  let ScreenRemote = $state.raw<typeof import("#lib/components/screen/ScreenRemote.svelte").default>();
+  let controlled = $state<string | null>(null);
+  let controlling = $state(false);
+  /** Gone when the link is revoked or expires, which takes the sheet away. */
+  const controlledLink = $derived(view?.screens.find((s) => s.ref === controlled));
+  const control = async (ref: string) => {
+    try {
+      ScreenRemote ??= (await import("#lib/components/screen/ScreenRemote.svelte")).default;
+    } catch (e) {
+      error = errorText(e);
+      return;
+    }
+    controlled = ref;
+    controlling = true;
+  };
   const revokeScreen = (ref: string) =>
     run(async () => {
       await api.revokeGroupScreen(id, ref);
@@ -476,6 +492,9 @@
                 {#each view.screens as s (s.ref)}
                   <li class="flex flex-wrap items-center justify-between gap-2 border-t border-line py-1.5">
                     <span class="min-w-0 flex-1 wrap-anywhere">{fill(s.cast ? T.group.screen_item_cast : T.group.screen_item, { who: s.mine ? T.group.own : (s.createdBy ?? T.group.former_member), until: dayClock(s.expiresAt, view.now) })}</span>
+                    {#if (s.mine || manages) && !s.cast}
+                      <button class="btn btn-sm shrink-0" aria-haspopup="dialog" onclick={() => control(s.ref)}>{T.group.screen_control}</button>
+                    {/if}
                     {#if s.mine || manages || view.isTelegramAdmin}
                       <button class="btn btn-sm shrink-0" disabled={busy} onclick={() => revokeScreen(s.ref)}>{T.group.revoke}</button>
                     {/if}
@@ -538,6 +557,10 @@
     <Loading text={T.loading.group} tall />
   {/if}
 </main>
+
+{#if ScreenRemote && controlledLink}
+  <ScreenRemote open={controlling} group={id} link={controlledLink} onview={(next) => (view = next)} ondismiss={() => (controlling = false)} />
+{/if}
 
 {#snippet freshLink(intro: string, label: string, url: string)}
   <div class="mt-3 grid gap-2 rounded-sm border border-dashed border-axis bg-surface-1 p-3">

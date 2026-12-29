@@ -921,6 +921,12 @@ export const MIGRATIONS: Migration[] = [
     PRIMARY KEY (day, event)
   ) STRICT;
   `,
+
+  /* 69: event screens controlled from a phone */ `
+  -- What was picked for the screen on the group's page (shared/api.ts ScreenRemote, JSON): how it
+  -- looks, when each was picked, never who picked it. NULL until something is.
+  ALTER TABLE screen_tokens ADD COLUMN remote TEXT;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

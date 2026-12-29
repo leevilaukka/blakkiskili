@@ -166,6 +166,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     cast: l.cast,
     createdBy,
     invite: jams.find((j) => l.jamHash?.startsWith(j.ref))?.ref ?? null,
+    remote: l.remote,
   });
   /** The account's own links. */
   const screenItems = (links: readonly ScreenLink[], p: Profile): ScreenLinkItem[] => links.map((l) => screenItem(l, p.id, chartLabel(p)));
@@ -293,6 +294,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
         groupId: access.groupId,
         ref: access.ref,
         invite: access.jamHash && services.groups.jamCode(access.jamHash),
+        remote: access.remote,
         ...screenExtras(access.groupId),
       };
       return { now: now(), board: b, rest };
@@ -300,7 +302,7 @@ export function createViews(services: Services, now: () => number, hasPicture: (
     const p = access.accountId ? services.accounts.get(access.accountId) : null;
     if (!p) return null;
     const b = board(`p:${p.id}`, p.id, () => [personAsMember(p)], false);
-    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null, note: null, startsAt: null, closing: null };
+    return { now: now(), title: chartLabel(p), kind: "person", chart: b.chart, members: [], expiresAt: access.expiresAt, photo: false, groupId: null, ref: null, invite: null, remote: {}, note: null, startsAt: null, closing: null };
   }
 
   return { dashboard, summary, screenItems, groupView, groupBoardView, screenView, screenBoardView };

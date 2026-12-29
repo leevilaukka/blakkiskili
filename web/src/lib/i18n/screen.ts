@@ -166,6 +166,11 @@ const fi = {
     off: "Näytölle lähettäminen ei ole käytössä.",
     waiting: "Odotetaan näytettävää…",
   },
+  remote: {
+    title: "Ohjaa näyttöä",
+    lead: "Valinta vaihtuu heti näytöille, joilla linkki on auki. Mitä et valitse, sen näyttö päättää itse. Näytön omat painikkeet toimivat edelleen. OBS-upotukseen tämä ei vaikuta.",
+    sounds: "Selain voi pyytää napauttamaan näyttöä ennen kuin ääni kuuluu.",
+  },
   cast_send: {
     title: "Lähetä näytölle",
     unsupported: "Tämä selain ei voi lähettää näytölle. Käytä Chromea tietokoneella tai Android-puhelimella, tai avaa näyttölinkki suoraan näytön selaimessa.",
@@ -353,6 +358,11 @@ const en: typeof fi = {
     off: "Casting to a screen isn't available.",
     waiting: "Waiting for something to show…",
   },
+  remote: {
+    title: "Control the screen",
+    lead: "A choice changes at once on the screens where the link is open. What you don't choose is up to the screen. The screen's own buttons still work. This doesn't affect an OBS embed.",
+    sounds: "The browser may ask for a tap on the screen before any sound is heard.",
+  },
   cast_send: {
     title: "Cast to a screen",
     unsupported: "This browser can't cast to a screen. Use Chrome on a computer or an Android phone, or open the screen link directly in the screen's browser.",
@@ -539,6 +549,11 @@ const sv: typeof fi = {
     ended: "Skärmlänken har upphört.",
     off: "Att skicka till skärm är inte i bruk.",
     waiting: "Väntar på något att visa…",
+  },
+  remote: {
+    title: "Styr skärmen",
+    lead: "Ett val ändras genast på de skärmar där länken är öppen. Det du inte väljer bestämmer skärmen själv. Skärmens egna knappar fungerar fortfarande. Det här påverkar inte en OBS-inbäddning.",
+    sounds: "Webbläsaren kan be om ett tryck på skärmen innan ljudet hörs.",
   },
   cast_send: {
     title: "Skicka till skärm",

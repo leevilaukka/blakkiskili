@@ -9,7 +9,7 @@ export interface Change {
   accountId?: string;
   /** A group's membership or name changed. */
   groupId?: string;
-  /** A screen link was revoked: its open screens must stop. */
+  /** A screen link was revoked (its open screens must stop), or how its screens look was changed. */
   screenHash?: string;
 }
 

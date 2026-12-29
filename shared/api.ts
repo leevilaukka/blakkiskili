@@ -778,6 +778,26 @@ export interface BoardRow {
   role: GroupRole;
 }
 
+/** What can be picked for an open event screen (/screen) from the group's page. */
+export interface ScreenLook {
+  locale: Locale;
+  theme: "auto" | "dark" | "light";
+  /** An id in #lib/ui/accents.ts; one the screen doesn't know is the site's red. */
+  accent: string;
+  /** The leaderboard beside the chart, and whether it scrolls by itself. */
+  board: boolean;
+  scroll: boolean;
+  large: boolean;
+  hideNames: boolean;
+  sounds: boolean;
+}
+
+/**
+ * What was picked and when, each choice by itself. A choice acts like a press of the screen's own
+ * button: the screen follows one newer than the last it followed, so its buttons keep working.
+ */
+export type ScreenRemote = { [K in keyof ScreenLook]?: { value: ScreenLook[K]; at: number } };
+
 export interface ScreenLinkItem {
   ref: string;
   createdAt: number;
@@ -790,6 +810,8 @@ export interface ScreenLinkItem {
   createdBy: string | null;
   /** The ref of the pikakutsu whose QR code it shows; null: the group's page (or the viewer may not invite). */
   invite: string | null;
+  /** What was picked for the screen on the group's page. */
+  remote: ScreenRemote;
 }
 
 export interface GroupView {
@@ -1000,6 +1022,8 @@ export interface ScreenView {
   ref: string | null;
   /** The code of the pikakutsu to show as a QR code instead of the group's page, if the screen's maker chose one that still goes. */
   invite: string | null;
+  /** What was picked for it on the group's page; empty for a person's and the Discord Activity's. */
+  remote: ScreenRemote;
   /** The group's note, when it was pinned for the screens too. */
   note: string | null;
   /** When the group's event begins, on the last day before it. */

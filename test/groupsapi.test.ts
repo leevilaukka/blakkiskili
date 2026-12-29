@@ -313,10 +313,46 @@ describe("event screens", () => {
     const view = await w.json(await w.call("GET", "/api/screen", { cookie }));
     expect(view).toMatchObject({ title: "Bileet", kind: "group" });
     expect(view.expiresAt).toBe(link.expiresAt);
-    expect(Object.keys(view).sort()).toEqual(["chart", "closing", "expiresAt", "groupId", "invite", "kind", "members", "note", "now", "photo", "ref", "startsAt", "title"]);
+    expect(Object.keys(view).sort()).toEqual(["chart", "closing", "expiresAt", "groupId", "invite", "kind", "members", "note", "now", "photo", "ref", "remote", "startsAt", "title"]);
     expect(view.photo).toBe(false); // a web group has no Telegram photo
     expect(view.groupId).toBe(w.services.groups.listFor(w.alice.id)[0]!.id); // for the QR code to the group page
     expect((await w.call("GET", "/api/screen/photo", { cookie })).status).toBe(404);
+  });
+
+  test("its maker and a web group's admins control how the open screen looks", async () => {
+    const w = world();
+    const { id, link, cookie } = await screen(w);
+    const shown = async () => (await w.json(await w.call("GET", "/api/screen", { cookie }))).remote;
+    expect(await shown()).toEqual({});
+    const { ref } = (await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).screens[0];
+    const look = (body: object, as: { id: string } | undefined = w.alice, to = ref) => w.call("PATCH", `/api/groups/${id}/screens/${to}/look`, { as, body });
+
+    const told: unknown[] = [];
+    w.services.bus.subscribe((change) => told.push(change));
+    const answer = await w.json(await look({ board: true, accent: "minttu" }));
+    expect(told).toHaveLength(1); // only this screen is woken, not everyone's group page
+    const first = await shown();
+    expect(first).toEqual({ board: { value: true, at: expect.any(Number) }, accent: { value: "minttu", at: first.board.at } });
+    expect(answer.screens[0].remote).toEqual(first);
+
+    // The same again counts as a new press, and what isn't sent stays, even with the clock standing still.
+    expect((await look({ board: true })).status).toBe(200);
+    const second = await shown();
+    expect(second.board.at).toBeGreaterThan(first.board.at);
+    expect(second.accent).toEqual(first.accent);
+
+    for (const bad of [{}, { board: "yes" }, { theme: "pink" }, { accent: "x\"]" }, { locale: "de" }]) expect((await look(bad)).status).toBe(400);
+    expect((await look({ board: false }, w.bob)).status).toBe(403); // a plain member
+    expect((await look({ board: false }, w.alice, "0".repeat(16))).status).toBe(404);
+    // Holding the link is not enough.
+    expect((await w.call("PATCH", `/api/groups/${id}/screens/${ref}/look`, { cookie, body: { board: false } })).status).toBe(401);
+    expect(await shown()).toEqual(second);
+
+    // A cast is controlled over Google Cast, not here.
+    await w.call("POST", `/api/groups/${id}/screens`, { as: w.alice, body: { cast: true } });
+    const cast = (await w.json(await w.call("GET", `/api/groups/${id}`, { as: w.alice }))).screens.find((s: { cast: boolean }) => s.cast);
+    expect((await look({ board: true }, w.alice, cast.ref)).status).toBe(404);
+    expect(link.token).toBeString();
   });
 
   test("a Telegram group's photo comes from the Bot API through the server, cached", async () => {

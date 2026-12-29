@@ -417,6 +417,7 @@ const ROUTES: Record<string, Access> = {
   "DELETE /api/groups/:group/invite": members({ refused: "not_owner" }),
   "POST /api/groups/:group/screens": members({ send: { body: { hours: 2 } }, invite: true, refused: "not_inviter" }),
   "PATCH /api/groups/:group/screens/:ref": members({ ref: { name: "ref", of: "screen" }, send: { body: { invite: null } }, invite: true, refused: "not_inviter" }),
+  "PATCH /api/groups/:group/screens/:ref/look": members({ ref: { name: "ref", of: "screen" }, send: { body: { board: true } }, refused: "not_admin" }),
   "DELETE /api/groups/:group/screens/:ref": members({ ref: { name: "ref", of: "screen" }, refused: "not_admin" }),
 
   // The admin page

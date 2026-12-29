@@ -4,6 +4,7 @@
 // (which deletes it, ending open screens within a second).
 
 import { randomBytes } from "node:crypto";
+import type { ScreenLook, ScreenRemote } from "../../shared/api.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../lib/units.ts";
 import { ChangeBus } from "./changebus.ts";
 import type { Deps } from "./index.ts";
@@ -37,6 +38,8 @@ export interface ScreenAccess {
   expiresAt: number;
   /** The group's pikakutsu whose QR code it shows (Groups.jamCode), when its maker chose one that hasn't ended. */
   jamHash: string | null;
+  /** What was picked for it on the group's page. */
+  remote: ScreenRemote;
 }
 
 export interface ScreenLink {
@@ -49,9 +52,12 @@ export interface ScreenLink {
   jamHash: string | null;
   /** Made by casting: it ends with the cast. */
   cast: boolean;
+  remote: ScreenRemote;
 }
 
 const REF_LENGTH = 16;
+
+const remoteOf = (json: string | null): ScreenRemote => (json ? (JSON.parse(json) as ScreenRemote) : {});
 
 export class Screens {
   constructor(
@@ -86,14 +92,14 @@ export class Screens {
   byHash(hash: string): ScreenAccess | null {
     const now = this.deps.now();
     const row = this.deps.db
-      .query("SELECT group_id, account_id, expires_at, jam_hash FROM screen_tokens WHERE token_hash = ? AND expires_at > ?")
-      .get(hash, now) as { group_id: string | null; account_id: string | null; expires_at: number; jam_hash: string | null } | null;
-    if (row) return { hash, ref: hash.slice(0, REF_LENGTH), groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at, jamHash: row.jam_hash };
+      .query("SELECT group_id, account_id, expires_at, jam_hash, remote FROM screen_tokens WHERE token_hash = ? AND expires_at > ?")
+      .get(hash, now) as { group_id: string | null; account_id: string | null; expires_at: number; jam_hash: string | null; remote: string | null } | null;
+    if (row) return { hash, ref: hash.slice(0, REF_LENGTH), groupId: row.group_id, accountId: row.account_id, expiresAt: row.expires_at, jamHash: row.jam_hash, remote: remoteOf(row.remote) };
     const activity = this.deps.db.query("SELECT group_id, expires_at FROM activity_screens WHERE token_hash = ? AND expires_at > ?").get(hash, now) as {
       group_id: string;
       expires_at: number;
     } | null;
-    return activity ? { hash, ref: null, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at, jamHash: null } : null;
+    return activity ? { hash, ref: null, groupId: activity.group_id, accountId: null, expiresAt: activity.expires_at, jamHash: null, remote: {} } : null;
   }
 
   /**
@@ -141,14 +147,30 @@ export class Screens {
     const [column, id] = "groupId" in target ? ["group_id", target.groupId] : ["account_id", target.accountId];
     return (
       this.deps.db
-        .query(`SELECT token_hash, created_by, created_at, expires_at, jam_hash, cast_seen_at FROM screen_tokens WHERE ${column} = ? AND expires_at > ? ORDER BY created_at, rowid`)
-        .all(id, this.deps.now()) as { token_hash: string; created_by: string; created_at: number; expires_at: number; jam_hash: string | null; cast_seen_at: number | null }[]
-    ).map((r) => ({ ref: r.token_hash.slice(0, REF_LENGTH), createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at, jamHash: r.jam_hash, cast: r.cast_seen_at !== null }));
+        .query(`SELECT token_hash, created_by, created_at, expires_at, jam_hash, cast_seen_at, remote FROM screen_tokens WHERE ${column} = ? AND expires_at > ? ORDER BY created_at, rowid`)
+        .all(id, this.deps.now()) as { token_hash: string; created_by: string; created_at: number; expires_at: number; jam_hash: string | null; cast_seen_at: number | null; remote: string | null }[]
+    ).map((r) => ({ ref: r.token_hash.slice(0, REF_LENGTH), createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at, jamHash: r.jam_hash, cast: r.cast_seen_at !== null, remote: remoteOf(r.remote) }));
   }
 
   /** Changes whose QR code a group's screen shows: a pikakutsu's (Groups.jamHash), or with null the group's page. */
   setJam(groupId: string, ref: string, jamHash: string | null): boolean {
     return this.deps.db.query(`UPDATE screen_tokens SET jam_hash = ? WHERE group_id = ? AND substr(token_hash, 1, ${REF_LENGTH}) = ?`).run(jamHash, groupId, ref).changes > 0;
+  }
+
+  /** Picks how a group's open screen looks; its screens hear of it at once. What `look` leaves out stays. */
+  setLook(groupId: string, ref: string, look: Partial<ScreenLook>): boolean {
+    const row = this.deps.db.query(`SELECT token_hash, remote FROM screen_tokens WHERE group_id = ? AND substr(token_hash, 1, ${REF_LENGTH}) = ? AND expires_at > ?`).get(groupId, ref, this.deps.now()) as {
+      token_hash: string;
+      remote: string | null;
+    } | null;
+    if (!row) return false;
+    const remote = remoteOf(row.remote);
+    // always later than the picks before it, also within a millisecond or after the clock was set back
+    const at = Math.max(this.deps.now(), ...Object.values(remote).map((pick) => pick.at + 1));
+    for (const [key, value] of Object.entries(look)) if (value !== undefined) Object.assign(remote, { [key]: { value, at } });
+    this.deps.db.query("UPDATE screen_tokens SET remote = ? WHERE token_hash = ?").run(JSON.stringify(remote), row.token_hash);
+    this.bus.emit({ screenHash: row.token_hash });
+    return true;
   }
 
   /** Revokes one link of the target by its ref. The open screens are told to stop. */
