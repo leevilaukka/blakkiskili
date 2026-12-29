@@ -519,9 +519,16 @@ html {
 
 /* The accent colours (Asetukset, #lib/ui/accents.ts), on the site only: the four brand steps, and the
    links' colour in the dark and with "increase contrast" on. Without data-accent the site is red
-   (Peltimansikka). What means something keeps its own colour: danger, positive, the charts' lines.
+   (Punaviini). What means something keeps its own colour: danger, positive, the charts' lines.
    White text goes on steps 2-4 (4.5:1), and step 2 is the links' colour on the light page
    (test/accents.test.ts). */
+:root[data-site][data-accent="peltimansikka"] {
+  --color-brand-1: #e51b15;
+  --color-brand-2: #c8161d;
+  --color-brand-3: #ab1118;
+  --color-brand-4: #a10f14;
+  --link-dark: #f87171;
+}
 :root[data-site][data-accent="lonkero"] {
   --color-brand-1: #3b82b5;
   --color-brand-2: #2a6690;
@@ -557,6 +564,21 @@ html {
   --link-dark: #5fcf9f;
   --link-more: #0a4a30;
   --link-more-dark: #9be8c6;
+}
+/* Peltimansikka's bright top would glare over the dark page: a deeper red there. */
+@media (prefers-color-scheme: dark) {
+  :root[data-site][data-accent="peltimansikka"]:where(:not([data-theme="light"])) {
+    --color-brand-1: #e51b15;
+    --color-brand-2: #c4151b;
+    --color-brand-3: #a01016;
+    --color-brand-4: #7d0c12;
+  }
+}
+:root[data-site][data-accent="peltimansikka"][data-theme="dark"] {
+  --color-brand-1: #e51b15;
+  --color-brand-2: #c4151b;
+  --color-brand-3: #a01016;
+  --color-brand-4: #7d0c12;
 }
 /* Near black would vanish into the dark page and its cards: Salmari is a little purple there. */
 @media (prefers-color-scheme: dark) {

@@ -20,7 +20,7 @@
         if (t === "light" || t === "dark" || t === "superdark") document.documentElement.setAttribute("data-theme", t === "light" ? t : "dark");
         if (t === "superdark") document.documentElement.setAttribute("data-superdark", "");
         // the accent colours' page tops, light and dark (#lib/ui/accents.ts)
-        var tops = { lonkero: ["#1d3a50", "#1d3a50"], jallu: ["#874800", "#874800"], salmari: ["#1c1a21", "#2e2840"], minttu: ["#06382a", "#06382a"] };
+        var tops = { peltimansikka: ["#a10f14", "#7d0c12"], lonkero: ["#1d3a50", "#1d3a50"], jallu: ["#874800", "#874800"], salmari: ["#1c1a21", "#2e2840"], minttu: ["#06382a", "#06382a"] };
         var accent = localStorage.getItem("kili-accent");
         var accentTop = Object.prototype.hasOwnProperty.call(tops, accent) ? tops[accent] : null;
         if (accentTop) document.documentElement.setAttribute("data-accent", accent);

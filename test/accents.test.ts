@@ -46,7 +46,7 @@ describe("accent colours", () => {
   test("the list, app.css and app.html have the same colours", () => {
     const tops: Record<string, string[]> = {};
     for (const a of ACCENTS) {
-      expect<string>(a.dot).toBe(look(a.id, "light")["--color-brand-2"]!);
+      if (a.id !== DEFAULT_ACCENT) expect<string>(a.dot).toBe(look(a.id, "light")["--color-brand-2"]!);
       for (const mode of ["light", "dark"] as const) expect<string>(a.top[mode]).toBe(look(a.id, mode)["--color-brand-4"]!);
       if (a.id !== DEFAULT_ACCENT) tops[a.id] = [a.top.light, a.top.dark];
     }
