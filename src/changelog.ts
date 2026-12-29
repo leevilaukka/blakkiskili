@@ -41,10 +41,10 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Valitse sivustolle väri: Peltimansikka, Lonkero, Jallu, Salmari tai Minttu. Uusi Pikimusta-ulkoasu on täysin musta.",
-        en: "Pick a colour for the site: Peltimansikka, Lonkero, Jallu, Salmari or Minttu. The new Superdark appearance is completely black.",
-        sv: "Välj en färg för webbplatsen: Peltimansikka, Lonkero, Jallu, Salmari eller Minttu. Det nya utseendet Kolsvart är helt svart.",
-        commits: ["3612b74"],
+        fi: "Valitse sivustolle väri: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari tai Minttu. Uusi Pikimusta-ulkoasu on täysin musta.",
+        en: "Pick a colour for the site: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari or Minttu. The new Superdark appearance is completely black.",
+        sv: "Välj en färg för webbplatsen: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari eller Minttu. Det nya utseendet Kolsvart är helt svart.",
+        commits: ["3612b74", "e5edbb0"],
       },
       {
         kind: "new",
