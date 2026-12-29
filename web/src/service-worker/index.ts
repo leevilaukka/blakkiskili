@@ -13,6 +13,7 @@ import { version } from "$app/env";
 import { ANSWER_MS, OUTBOX_LOCK, sendInBackground } from "../lib/drinks/outbox-core.ts";
 import { SHARE_CACHE, SHARED_PHOTO } from "../lib/app/sharedphoto.ts";
 import { dequeue, queued } from "../lib/drinks/outbox-store.ts";
+import { subscriptionChanged } from "../lib/app/push-core.ts";
 
 const CACHE = `kili-${version}`;
 const SHELL = "/";
@@ -202,6 +203,36 @@ self.addEventListener("notificationclick", (event) => {
       }
       await self.clients.openWindow(url);
     })(),
+  );
+});
+
+// The browser changed or dropped its push subscription: without this the server would go on sending to
+// the old one. Signed out, the server refuses it, and the app sends it when next opened signed in
+// (renewPush in #lib/app/push.ts).
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const change = event as PushSubscriptionChangeEvent;
+  if (Notification.permission !== "granted") return;
+  change.waitUntil(
+    subscriptionChanged(
+      { old: change.oldSubscription ?? null, now: change.newSubscription ?? null },
+      {
+        current: () => self.registration.pushManager.getSubscription(),
+        subscribe: (applicationServerKey) => self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }),
+        serverKey: async () => {
+          const res = await fetch("/api/push/key", { credentials: "same-origin", signal: AbortSignal.timeout(ANSWER_MS) });
+          return res.ok ? ((await res.json()) as { key: string | null }).key : null;
+        },
+        renew: async (body) => {
+          await fetch("/api/push/renew", {
+            method: "POST",
+            credentials: "same-origin",
+            signal: AbortSignal.timeout(ANSWER_MS),
+            headers: { "content-type": "application/json", "x-kili": "1" },
+            body: JSON.stringify(body),
+          });
+        },
+      },
+    ),
   );
 });
 

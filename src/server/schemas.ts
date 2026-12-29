@@ -11,7 +11,7 @@ import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { isOldDrinksMonths, type OldDrinksMonths } from "../../shared/olddrinks.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -72,6 +72,7 @@ export const subscribeRequest = z.object({
   endpoint: z.string().max(2000).refine(isPushEndpoint), // only a browser's own push service
   keys: z.object({ p256dh: z.string().max(300), auth: z.string().max(300) }),
 });
+export const renewPushRequest = subscribeRequest.extend({ replaces: z.string().max(2000).optional() }) satisfies z.ZodType<PushRenewRequest>;
 export const installEventRequest = z.object({
   event: oneOf(APP_INSTALL_EVENTS),
   source: oneOf(APP_INSTALL_SOURCES),

@@ -21,6 +21,7 @@ import type {
   GroupNote,
   LogDrinkRequest,
   LoginPlatform,
+  PushRenewRequest,
   PushSubscriptionRequest,
   RestrictionScope,
   ScreenPresence,
@@ -240,6 +241,8 @@ const server = {
   // Web Push (Settings): the key to subscribe with, then the browser's subscription.
   pushKey: () => call("GET /api/push/key"),
   pushSubscribe: (body: PushSubscriptionRequest) => call("POST /api/push/subscribe", { body }),
+  /** Sent by the browser itself (#lib/app/push.ts), so it never asks the person anything. */
+  pushRenew: (body: PushRenewRequest) => call("POST /api/push/renew", { body, quiet: true }),
   pushUnsubscribe: (endpoint: string) => call("POST /api/push/unsubscribe", { body: { endpoint } }),
 
   // Announcements (the banner): unseen ones, and dismissing them so the bot doesn't repeat them.

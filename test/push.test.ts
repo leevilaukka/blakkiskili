@@ -194,6 +194,31 @@ describe("push API", () => {
     expect(services.push.has(accountId)).toBe(false);
   });
 
+  test("a browser renews its own subscription, never another account's", () => {
+    const { services } = setup();
+    const alice = services.accounts.register(tg(1), profile).profile.id;
+    const bob = services.accounts.register(tg(2), profile).profile.id;
+    const at = (n: string) => browserSubscription(`https://fcm.googleapis.com/fcm/send/${n}`).target;
+    const endpoints = (id: string) => services.push.list(id).map((s) => s.endpoint.split("/").pop()!).sort();
+    services.push.upsert(alice, at("old"));
+    services.push.upsert(alice, at("laptop"));
+
+    // The browser changed it: the new one takes the old one's place, the other browser's stays.
+    expect(services.push.renew(alice, at("new"), at("old").endpoint)).toBe(true);
+    expect(endpoints(alice)).toEqual(["laptop", "new"]);
+    // The app opened: the same one again, or one the server had lost.
+    expect(services.push.renew(alice, at("new"))).toBe(true);
+    services.push.removeEndpoint(alice, at("new").endpoint);
+    expect(services.push.renew(alice, at("new"))).toBe(true);
+    expect(endpoints(alice)).toEqual(["laptop", "new"]);
+
+    // Bob signed in to the same browser: the warnings Alice turned on there stay hers.
+    expect(services.push.renew(bob, at("new"))).toBe(false);
+    expect(services.push.renew(bob, at("newer"), at("new").endpoint)).toBe(false);
+    expect(endpoints(bob)).toEqual([]);
+    expect(endpoints(alice)).toEqual(["laptop", "new"]);
+  });
+
   test("needs a signed-in account and a valid subscription", async () => {
     const { services } = setup();
     const accountId = services.accounts.register(tg(1), profile).profile.id;

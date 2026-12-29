@@ -5,7 +5,7 @@
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { signedIn, user } from "./guards.ts";
-import { subscribeRequest, unsubscribeRequest } from "../schemas.ts";
+import { renewPushRequest, subscribeRequest, unsubscribeRequest } from "../schemas.ts";
 
 export function pushRoutes({ services, opts }: Api): Routes {
   return {
@@ -19,6 +19,17 @@ export function pushRoutes({ services, opts }: Api): Routes {
         const sub = await c.parse(subscribeRequest);
         if (!sub) return fail(400, "bad_request");
         services.push.upsert(c.user.id, { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth });
+        return json({ ok: true });
+      }),
+    },
+
+    // Sent by the browser itself, not a tap in Settings: never moves another account's subscription
+    // here (this browser may have had notifications turned on by it), and doesn't tell of it either.
+    "/api/push/renew": {
+      POST: user(async (c) => {
+        const sub = await c.parse(renewPushRequest);
+        if (!sub) return fail(400, "bad_request");
+        services.push.renew(c.user.id, { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth }, sub.replaces);
         return json({ ok: true });
       }),
     },

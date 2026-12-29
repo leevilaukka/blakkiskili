@@ -11,7 +11,7 @@
   // groups page's join sheet.
   import { onDestroy, tick } from "svelte";
   import { type CodeKind, readFrame, readPhoto, warmUpDecoder } from "#lib/drinks/barcode.ts";
-  import { mainBackCamera, nextCamera } from "#lib/drinks/camera.ts";
+  import { hasLight, mainBackCamera, nextCamera } from "#lib/drinks/camera.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { haptic } from "#lib/app/miniapp.ts";
 
@@ -51,6 +51,8 @@
   let stream: MediaStream | null = null;
   /** Every camera's deviceId, once permission has made them known; more than one shows "Vaihda". */
   let cameras = $state<string[]>([]);
+  /** The camera's light: on or off, or null when it has none (or the browser can't tell). */
+  let light = $state<boolean | null>(null);
   /** Bumped whenever the camera stops, so a scan loop of an earlier start ends. */
   let generation = 0;
 
@@ -128,6 +130,9 @@
       if (!video) throw new Error("no video element");
       video.srcObject = s;
       await video.play();
+      if (gen !== generation) return; // closed meanwhile
+      // asked once it plays: Chrome on Android doesn't know of the light before
+      if (hasLight(s.getVideoTracks()[0])) light = false;
       void scan(gen);
     } catch (e) {
       stop();
@@ -135,6 +140,20 @@
     } finally {
       starting = false;
     }
+  }
+
+  async function toggleLight() {
+    const track = stream?.getVideoTracks()[0];
+    if (!track || light === null) return;
+    const on = !light;
+    let now: boolean | null = on;
+    try {
+      // alone: Chrome refuses the light together with the picture's size
+      await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }); // TypeScript's DOM doesn't know torch
+    } catch {
+      now = null; // it said it had one: the button goes
+    }
+    if (stream?.getVideoTracks()[0] === track) light = now;
   }
 
   function switchCamera() {
@@ -147,7 +166,8 @@
   function stop() {
     generation++;
     stream?.getTracks().forEach((t) => t.stop());
-    stream = null;
+    stream = null; // its light goes out with it
+    light = null;
     active = false;
     if (video) video.srcObject = null;
   }
@@ -230,6 +250,7 @@
 <div class="flex flex-wrap gap-2">
   {#if active}
     <button class="btn" onclick={stop}><Icon name="x" /> {T.products.scanner.close}</button>
+    {#if light !== null}<button class="btn aria-pressed:border-brand-4 aria-pressed:bg-brand-4 aria-pressed:text-white" aria-pressed={light} onclick={toggleLight}><Icon name="zap" /> {T.products.scanner.light}</button>{/if}
     {#if cameras.length > 1}<button class="btn" onclick={switchCamera}><Icon name="repeat" /> {T.products.scanner.switch}</button>{/if}
   {:else if hasCamera}
     <button class={["btn", kind === "ean" && "btn-primary"]} disabled={disabled || starting} onclick={() => start()}><Icon name="camera" /> {starting ? T.products.scanner.opening : texts.open}</button>

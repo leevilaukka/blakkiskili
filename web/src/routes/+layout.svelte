@@ -26,7 +26,7 @@
   import { logout } from "#lib/auth/logout.ts";
   import { dismissAnnouncements, loadAnnouncements } from "#lib/app/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
-  import { loadLocal } from "#lib/local/store.ts";
+  import { loadLocal, watchTabs } from "#lib/local/store.ts";
   import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/app/miniapp.ts";
   import { registerServiceWorker } from "#lib/app/serviceworker.ts";
   import { installErrorReporting } from "#lib/app/errorreport.ts";
@@ -172,6 +172,19 @@
     void owner;
     forgetAll();
     tabScroll.clear();
+  });
+
+  // A local account open in several tabs: what one changes, the others show (an online account's
+  // pages have the server's stream). Deleted or moved online in another, this one starts over.
+  $effect(() => {
+    if (!session.local) return;
+    return watchTabs(async (news) => {
+      const data = news === "changed" ? await loadLocal() : null;
+      if (!session.local) return;
+      if (!data) return location.reload();
+      session.me = localMe(data);
+      window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "other-tab" }));
+    });
   });
 
   // The estimate in the header (#lib/ui/headerestimate.svelte.ts), asked for while the page is seen;
@@ -481,6 +494,10 @@
     if (session.me) {
       if (!session.local) await finishConfirm(); // back from confirming on a provider's page
       void keepStorage();
+      // Notifications are on in this browser: the server hears of a subscription the browser has changed.
+      if (!session.local && !session.miniApp && "Notification" in window && Notification.permission === "granted") {
+        void import("#lib/app/push.ts").then((m) => m.renewPush()).catch(() => {});
+      }
       // Back where the app was left, before a page is drawn (no flash of home); / stays under it for Back.
       if (resumeTo && !session.miniApp && !session.me.restrictions.some((r) => r.scope === "all") && page.url.pathname === "/") {
         await goto(resumeTo).catch(() => {});

@@ -15,7 +15,7 @@
   import { logout } from "#lib/auth/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/app/miniapp.ts";
   import { installMethod, openPopup, separateStorage } from "#lib/app/install.svelte.ts";
-  import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, telegramReturn } from "#lib/auth/logins.ts";
+  import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, signalPasskeyGone, telegramReturn } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import ApiTokens from "#lib/components/pages/ApiTokens.svelte";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
@@ -204,7 +204,10 @@
 
   async function removePasskey(id: string) {
     if (!(await ask({ text: T.settings.remove_passkey_ask, ok: T.settings.remove, danger: true }))) return;
-    void loginAction(() => api.removePasskey(id), T.settings.passkey_removed);
+    void loginAction(async () => {
+      await api.removePasskey(id);
+      signalPasskeyGone(id);
+    }, T.settings.passkey_removed);
   }
 
   // Back from adding a login: OAuth providers through the server (#linked=… or #error=…),

@@ -317,6 +317,12 @@ const ROUTES: Record<string, Access> = {
   "POST /api/app/opened": own(),
   "GET /api/push/key": own(),
   "POST /api/push/subscribe": own({ body: { endpoint: "https://fcm.googleapis.com/fcm/send/new", keys: { p256dh: "p", auth: "a" } } }),
+  "POST /api/push/renew": own({ body: { endpoint: "https://fcm.googleapis.com/fcm/send/new", keys: { p256dh: "p", auth: "a" } } }, {
+    hers: (w) => [
+      { body: { endpoint: w.hers.endpoint, keys: { p256dh: "p", auth: "a" } } },
+      { body: { endpoint: "https://fcm.googleapis.com/fcm/send/nobodys", keys: { p256dh: "p", auth: "a" } } },
+    ],
+  }),
   "POST /api/push/unsubscribe": own((w) => ({ body: { endpoint: w.his.endpoint } }), { hers: (w) => [{ body: { endpoint: w.hers.endpoint } }, { body: { endpoint: "https://fcm.googleapis.com/fcm/send/nobodys" } }] }),
 
   "GET /api/account/tokens": own(),

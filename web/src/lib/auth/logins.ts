@@ -3,6 +3,7 @@
 
 import {
   browserSupportsWebAuthn,
+  sendSignal,
   startAuthentication,
   startRegistration,
   WebAuthnError,
@@ -116,12 +117,31 @@ async function browserStep<T>(step: () => Promise<T>): Promise<T | null> {
   }
 }
 
+/**
+ * Tells the password manager that the site no longer knows a passkey, so that it stops offering it
+ * (the WebAuthn Signal API, where the browser has it). The passkeys' site is this host (`rpId` in
+ * src/server/app.ts). Best effort: nothing waits for it or shows it failing.
+ */
+export function signalPasskeyGone(credentialID: string): void {
+  if (passkeysSupported()) void sendSignal({ signalName: "unknownCredential", rpID: location.hostname, credentialID }).catch(() => {});
+}
+
+/** Sends a passkey's answer to the server; one it doesn't know was removed there. */
+async function answer<R extends { id: string }>(response: R, send: (response: R) => Promise<unknown>): Promise<void> {
+  try {
+    await send(response);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "unknown_passkey") signalPasskeyGone(response.id);
+    throw e;
+  }
+}
+
 /** Signs in with a passkey; false if the person cancelled. */
 export async function signInWithPasskey(): Promise<boolean> {
   const options = (await api.passkeyLoginOptions()) as unknown as PublicKeyCredentialRequestOptionsJSON;
   const response = await browserStep(() => startAuthentication({ optionsJSON: options }));
   if (!response) return false;
-  await api.passkeyLogin(response);
+  await answer(response, api.passkeyLogin);
   return true;
 }
 
@@ -130,7 +150,7 @@ export async function confirmWithPasskey(): Promise<boolean> {
   const options = (await api.confirmPasskeyOptions()) as unknown as PublicKeyCredentialRequestOptionsJSON;
   const response = await browserStep(() => startAuthentication({ optionsJSON: options }));
   if (!response) return false;
-  await api.confirmPasskey(response);
+  await answer(response, api.confirmPasskey);
   return true;
 }
 

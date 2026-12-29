@@ -61,6 +61,7 @@ import type {
   PersonalModelView,
   ProductItem,
   PushKey,
+  PushRenewRequest,
   PushSubscriptionRequest,
   ResearchConsentView,
   RestrictionScope,
@@ -168,6 +169,7 @@ export interface Endpoints {
   // Notifications and the installed app
   "GET /api/push/key": { res: PushKey };
   "POST /api/push/subscribe": { body: PushSubscriptionRequest; res: Ok };
+  "POST /api/push/renew": { body: PushRenewRequest; res: Ok };
   "POST /api/push/unsubscribe": { body: { endpoint: string }; res: Ok };
   "GET /api/announcements": { res: AnnouncementsView };
   "POST /api/announcements/seen": { res: Ok };

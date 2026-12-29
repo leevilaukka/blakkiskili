@@ -37,6 +37,7 @@ paths:
 - Menu view is `barcodeView` in `menu.ts`; photo decoding is in `src/bot/barcode.ts` and replaced via `BotOptions.barcodeIO` in tests.
 - Lookup order in `barcodeView`: catalogue EAN, then user-added products, then the Worker.
 - The website does the same lookup in `matchEan` in `src/server/api/barcodes.ts`, also for scripts (`/api/v1/drinks` with `ean`; `scannedServing` picks the amount) (`/api/barcodes/<ean>`, `PUT`/`DELETE …/product`); keep it in step with `barcodeView`. It decodes camera frames and photos in the browser (`web/src/lib/drinks/barcode.ts`, `CodeReader`, which also reads QR invites on `/groups`) and sends only the number.
+- The camera's light (*Valo* in `CodeReader`) shows only where the open camera says it has one (`hasLight` in `web/src/lib/drinks/camera.ts`), asked once the video plays. Set `torch` alone: Chrome refuses it together with the picture's size.
 
 ## User-added products
 

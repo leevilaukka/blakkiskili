@@ -7,6 +7,7 @@
   In the Telegram Mini App the bot prepares it as a photo message (POST …/chart/share) for
   Telegram's share dialog; if Telegram refuses (the bot may not message them), Telegram downloads
   the picture instead (#lib/app/download.ts).
+  On a computer "Kopioi kuva" also puts the picture on the clipboard, to paste into a chat.
 -->
 <script lang="ts">
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -18,6 +19,10 @@
 
   let { url, title }: { url: string; title: string } = $props();
   let busy = $state(false);
+  let copying = $state(false);
+  let copied = $state(false);
+  /** A mouse, and a browser that takes pictures (phones have the share sheet). */
+  const canCopy = typeof ClipboardItem === "function" && !!navigator.clipboard?.write && !canSendPrepared() && matchMedia("(pointer: fine)").matches;
   let ready = $state<File | null>(null);
 
   async function share() {
@@ -35,6 +40,35 @@
     }
   }
 
+  async function copy() {
+    if (copying) return;
+    copying = true;
+    copied = false;
+    let problem: unknown = null;
+    let nothing = false;
+    // The clipboard is given the picture as a promise: Safari takes it only straight from the tap.
+    const picture = draw().then(
+      (file) => {
+        if (file) return file;
+        nothing = true; // told already
+        throw new Error("nothing to draw");
+      },
+      (e) => {
+        problem = e;
+        throw e;
+      },
+    );
+    picture.catch(() => {}); // the clipboard's own refusal may come first
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]);
+      copied = true;
+      setTimeout(() => (copied = false), 2500);
+    } catch {
+      if (!nothing) showError(problem ? errorText(problem) : T.parts.share.copy_failed);
+    } finally {
+      copying = false;
+    }
+  }
 
   async function shareInTelegram() {
     try {
@@ -76,3 +110,8 @@
 <button class="btn btn-ghost btn-sm" disabled={busy} onclick={share}>
   <Icon name="share" />{ready ? T.parts.share.ready : busy ? T.parts.share.drawing : T.parts.share.share}
 </button>
+{#if canCopy}
+  <button class="btn btn-ghost btn-sm" disabled={copying} onclick={copy}>
+    <Icon name={copied ? "check" : "copy"} /><span aria-live="polite">{copied ? T.parts.share.copied : copying ? T.parts.share.drawing : T.parts.share.copy}</span>
+  </button>
+{/if}

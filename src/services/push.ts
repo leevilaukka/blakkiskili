@@ -55,6 +55,27 @@ export class PushSubscriptions {
     })();
   }
 
+  /**
+   * Stores the subscription a browser has now, in place of the one it had (`replaces`), without a
+   * person having asked: false, with nothing changed, when either belongs to another account.
+   */
+  renew(accountId: string, sub: PushSubscriptionInput, replaces?: string): boolean {
+    return this.deps.db.transaction(() => {
+      for (const endpoint of [sub.endpoint, replaces]) {
+        const owner = endpoint === undefined ? null : this.ownerOf(endpoint);
+        if (owner !== null && owner !== accountId) return false;
+      }
+      if (replaces !== undefined && replaces !== sub.endpoint) this.removeEndpoint(accountId, replaces);
+      this.upsert(accountId, sub);
+      return true;
+    })();
+  }
+
+  private ownerOf(endpoint: string): string | null {
+    const row = this.deps.db.query("SELECT account_id FROM push_subscriptions WHERE endpoint_hash = ?").get(this.deps.crypto.webTokenKey(endpoint)) as { account_id: string } | null;
+    return row?.account_id ?? null;
+  }
+
   /** The account's subscriptions, newest first. Rows that can't be decrypted are skipped. */
   list(accountId: string): StoredPushSubscription[] {
     const rows = this.deps.db

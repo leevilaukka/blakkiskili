@@ -1,8 +1,13 @@
 // Web Push from the browser side (Settings). The server warns an inactive account before it is
 // deleted by a push (src/bot/inactivity.ts); a subscription only exists while notifications are
 // on in this browser. The push service's endpoint and keys are the browser's own.
+//
+// A browser may change its subscription by itself, and the old one then reaches nobody: the service
+// worker sends the new one (`pushsubscriptionchange`), and since browsers fire that unevenly, and it
+// needs a session, opening the app sends what the browser has too (`renewPush`).
 
 import { api } from "../api.ts";
+import { renewDue, renewRequest } from "./push-core.ts";
 
 /** Whether this browser can do Web Push at all (and the page is on a secure origin). */
 export function pushSupported(): boolean {
@@ -36,6 +41,28 @@ async function save(sub: PushSubscription): Promise<boolean> {
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return false;
   await api.pushSubscribe({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } });
   return true;
+}
+
+const RENEWED_KEY = "kili-push-renewed";
+
+/**
+ * Tells the server of the subscription this browser has, if any (the layout calls it when the app
+ * opens): at most daily unless it changed. The server leaves another account's alone.
+ */
+export async function renewPush(): Promise<void> {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  const sub = await (await registration()).pushManager.getSubscription();
+  const body = sub && renewRequest(sub);
+  if (!body) return;
+  let last: { endpoint: string; at: number } | null = null;
+  try {
+    last = JSON.parse(localStorage.getItem(RENEWED_KEY) || "null");
+  } catch {}
+  if (!renewDue(last, body.endpoint, Date.now())) return;
+  await api.pushRenew(body);
+  try {
+    localStorage.setItem(RENEWED_KEY, JSON.stringify({ endpoint: body.endpoint, at: Date.now() }));
+  } catch {}
 }
 
 /** This browser's current state, from the permission and the existing subscription. */
@@ -78,5 +105,8 @@ export async function disablePush(): Promise<PushState> {
     await api.pushUnsubscribe(sub.endpoint).catch(() => undefined);
     await sub.unsubscribe();
   }
+  try {
+    localStorage.removeItem(RENEWED_KEY);
+  } catch {}
   return "off";
 }

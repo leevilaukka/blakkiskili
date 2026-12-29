@@ -2,7 +2,8 @@
 // anywhere; it leaves the device only when the person moves it online (migrate.ts).
 //
 // Every change reads the record fresh, changes it and writes it back, one change at a time, so two
-// open tabs don't overwrite each other's drinks with stale copies.
+// open tabs don't overwrite each other's drinks with stale copies: `queue` keeps this tab's changes
+// in order and a Web Lock keeps the tabs'. The others hear of a change (`watchTabs`).
 
 import { isLocalData, type LocalData } from "./core.ts";
 
@@ -63,20 +64,65 @@ export function saveLocal(data: LocalData): Promise<unknown> {
 }
 
 export async function clearLocal(): Promise<void> {
-  await run("readwrite", (s) => s.delete(KEY)).catch(() => {});
+  // under the lock, or a change under way in another tab would write the account back
+  await alone(() => run("readwrite", (s) => s.delete(KEY)).then(() => tell("gone"), () => {}));
+}
+
+/** A tab holding the lock this long is stuck (frozen by the phone, or its network is): the others go on without it. */
+export const LOCK_WAIT_MS = 10_000;
+
+/** Runs `work` while no other tab changes the account; at once where there are no Web Locks. */
+async function alone<T>(work: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) return work();
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), LOCK_WAIT_MS);
+  let started = false;
+  try {
+    return (await navigator.locks.request("kili-local", { signal: patience.signal }, () => {
+      started = true;
+      clearTimeout(timer);
+      return work();
+    })) as T;
+  } catch (e) {
+    if (started) throw e; // the work's own error
+    return work();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What another tab did to the account: changed it, or took it away (deleted, or moved online). */
+export type TabNews = "changed" | "gone";
+
+// One channel per tab: it doesn't hear what it says itself.
+let tabs: BroadcastChannel | null = null;
+const channel = () => (tabs ??= typeof BroadcastChannel === "function" ? new BroadcastChannel("kili-local") : null);
+const tell = (news: TabNews) => channel()?.postMessage(news);
+
+/** Calls `hear` when another tab changes the local account or takes it away; returns how to stop. */
+export function watchTabs(hear: (news: TabNews) => void): () => void {
+  const c = channel();
+  const heard = (e: MessageEvent) => {
+    if (e.data === "changed" || e.data === "gone") hear(e.data);
+  };
+  c?.addEventListener("message", heard);
+  return () => c?.removeEventListener("message", heard);
 }
 
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Changes the stored account with `change` and saves it; changes run one after another. */
 export function mutate<T>(change: (data: LocalData) => T | Promise<T>): Promise<T> {
-  const next = queue.then(async () => {
-    const data = await loadLocal();
-    if (!data) throw new Error("no local account");
-    const result = await change(data);
-    await saveLocal(data);
-    return result;
-  });
+  const next = queue.then(() =>
+    alone(async () => {
+      const data = await loadLocal();
+      if (!data) throw new Error("no local account");
+      const result = await change(data);
+      await saveLocal(data);
+      tell("changed");
+      return result;
+    }),
+  );
   queue = next.catch(() => {});
   return next;
 }

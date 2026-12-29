@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mainBackCamera, nextCamera } from "../web/src/lib/drinks/camera.ts";
+import { hasLight, mainBackCamera, nextCamera } from "../web/src/lib/drinks/camera.ts";
 
 const cam = (deviceId: string, label: string, kind = "videoinput") => ({ deviceId, label, kind });
 
@@ -26,4 +26,11 @@ describe("barcode scanner camera", () => {
     expect(nextCamera(["a", "b"], null)).toBe("a");
     expect(nextCamera(["a"], "a")).toBeNull();
   });
+});
+
+test("the light is offered only where the camera says it has one", () => {
+  const camera = (torch?: unknown) => ({ getCapabilities: () => ({ width: { max: 1 }, ...(torch === undefined ? {} : { torch }) }) });
+  expect(hasLight(camera(true))).toBe(true);
+  expect(hasLight(camera([false, true]))).toBe(true);
+  for (const none of [camera(false), camera([false]), camera(), {}, undefined]) expect(hasLight(none)).toBe(false);
 });

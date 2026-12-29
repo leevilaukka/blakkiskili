@@ -268,10 +268,24 @@
     }
   }
 
+  async function loadLists() {
+    await Promise.all([
+      api.favorites().then(takeFavorites, () => {}),
+      api.mixes().then((m) => {
+        mixes = keep("mixes", m.mixes);
+        maxMixes = m.max;
+      }, () => {}),
+    ]);
+  }
+
   // A drink logged or taken back elsewhere (the tab bar's quick drinks, the note's Kumoa) changes
-  // what "Toista" repeats.
+  // what "Toista" repeats; another tab of a local account may have changed the lists too.
   onMount(() => {
-    const changed = (e: Event) => (e as CustomEvent).detail !== "log" && void loadLast();
+    const changed = (e: Event) => {
+      const from = (e as CustomEvent).detail;
+      if (from !== "log") void loadLast();
+      if (from === "other-tab") void loadLists();
+    };
     window.addEventListener("kili:drinks", changed);
     return () => window.removeEventListener("kili:drinks", changed);
   });
@@ -287,11 +301,7 @@
       );
     }
     void loadLast();
-    void api.favorites().then(takeFavorites, () => {});
-    void api.mixes().then((m) => {
-      mixes = keep("mixes", m.mixes);
-      maxMixes = m.max;
-    }, () => {});
+    void loadLists();
     try {
       config = keep("config", await api.config());
       if (sharedEan && (session.local || !config.barcodes)) error = T.log.barcode_needs_account;

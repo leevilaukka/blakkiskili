@@ -8,11 +8,14 @@ paths:
   - "web/src/lib/components/layout/InstallArt.svelte"
   - "web/src/lib/components/layout/UpdateBanner.svelte"
   - "web/src/routes/share/**"
+  - "web/src/lib/app/push.ts"
+  - "web/src/lib/app/push-core.ts"
   - "web/src/lib/app/resume.ts"
   - "web/src/lib/app/resume-core.ts"
   - "src/server/api/app.ts"
   - "src/lib/sharetarget.ts"
   - "scripts/pwa-*.ts"
+  - "test/pushrenew.test.ts"
   - "test/pwa.test.ts"
   - "test/sharetarget.test.ts"
 ---
@@ -34,6 +37,7 @@ paths:
 - **Background Sync** (Chromium): the outbox (`website-frontend.md`) registers the `kili-outbox` sync; the worker's `sync` handler tells an open page to send, or with none sends the signed-in account's waiting drinks and undo items itself (`/api/me`'s `outboxTag`), throwing on a network failure or a 5xx so the browser tries again; one the server refuses stays for the page to tell of and the rest go (`sendInBackground` in `outbox-core.ts`). It sends one pass at a time and holds the same `kili-outbox` Web Lock as the pages (skipping if a page holds it); the server's key logs a drink once whatever overlaps.
 - **Icon badge** (`#lib/app/badge.ts`, opt-in in Asetukset, this browser only): the session's drink count while the estimate is above zero, set when the app opens, a drink is logged or taken back (`kili:drinks`) and when the home page's estimate updates, cleared at the sober time while open and on sign-out. Offered only in the installed app where `setAppBadge` exists and not on Android (its Chrome has `setAppBadge` but it does nothing); iPhones need notification permission for it. Closed, the app can't change it, so it keeps the last number until opened. The privacy text says who can see it.
 - **Notifications** (the worker's `push`/`notificationclick`): the payload's `actions` (`PushMessage.actions`, at most two, Chromium) become buttons, each opening its own page of the site; any page in the payload must be a path of this site. A tap with a window of the site open sends it `kili-open` (the layout `goto`s there without a reload) and focuses it, never a screen, Cast or Activity page; otherwise it opens a window there. The inactivity warning has Pidä tunnus (/) and Lataa tiedot (`/settings#tietosi`).
+- **A subscription the browser changes by itself** (`#lib/app/push-core.ts`, `test/pushrenew.test.ts`): the worker's `pushsubscriptionchange` sends the new one to `POST /api/push/renew` with the old endpoint (`replaces`), and since browsers fire that unevenly and it needs a session, the layout's `renewPush` sends what the browser has when the app opens (daily, or at once when it changed; `kili-push-renewed` in localStorage). Unlike `/api/push/subscribe` (a tap in Settings), renewing never takes over a subscription another account turned on in this browser, and the answer doesn't tell. Signed out, a changed one waits for the next signed-in visit.
 - **Reopening where it was left** (`#lib/app/resume.ts`, decision in `resume-core.ts`, `test/resume.test.ts`): iOS (and Android short of memory) ends a backgrounded app, and the next start is `/`. The installed app notes its page in localStorage when hidden; a start at exactly `/` within `RESUME_MS` (30 min) goes there with `/` under it, before a page is drawn. Never sign-in, invite, screen, Cast, Activity or Mini App entry pages, and not when launched elsewhere (a shortcut, a share, a file, a notification's page).
 - **Storage**: the installed app asks `navigator.storage.persist()` once signed in (the outbox and a local account are in IndexedDB); not in Firefox, which would prompt.
 - **iOS status bar**: no `black-translucent`: its white text would vanish on the light theme's header, and iOS reads the style only when the app is added.

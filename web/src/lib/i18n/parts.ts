@@ -23,6 +23,9 @@ export default messages(
       ready: "Kuva valmis: jaa",
       drawing: "Piirretään…",
       share: "Jaa kuvana",
+      copy: "Kopioi kuva",
+      copied: "Kopioitu",
+      copy_failed: "Kopiointi ei onnistunut. Jaa tai lataa kuva sen sijaan.",
     },
     float: {
       hint: "Näyttää kuvaajan pienessä ikkunassa muiden ikkunoiden päällä.",
@@ -111,6 +114,9 @@ export default messages(
       ready: "Picture ready: share",
       drawing: "Drawing…",
       share: "Share as picture",
+      copy: "Copy picture",
+      copied: "Copied",
+      copy_failed: "Copying didn't work. Share or download the picture instead.",
     },
     float: {
       hint: "Shows the chart in a small window on top of other windows.",
@@ -199,6 +205,9 @@ export default messages(
       ready: "Bilden är klar: dela",
       drawing: "Ritar…",
       share: "Dela som bild",
+      copy: "Kopiera bilden",
+      copied: "Kopierad",
+      copy_failed: "Det gick inte att kopiera. Dela eller ladda ner bilden i stället.",
     },
     float: {
       hint: "Visar diagrammet i ett litet fönster ovanpå andra fönster.",

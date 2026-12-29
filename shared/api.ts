@@ -186,6 +186,14 @@ export interface PushSubscriptionRequest {
   keys: { p256dh: string; auth: string };
 }
 
+/**
+ * POST /api/push/renew: the subscription this browser has now, sent without anyone asking (the app
+ * opened, or the browser changed it). `replaces` is the endpoint it had before, if known.
+ */
+export interface PushRenewRequest extends PushSubscriptionRequest {
+  replaces?: string;
+}
+
 /** GET /api/push/key: the application server key to subscribe with, or null when Web Push is off. */
 export interface PushKey {
   key: string | null;

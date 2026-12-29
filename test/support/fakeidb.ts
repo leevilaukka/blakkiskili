@@ -1,4 +1,4 @@
-// A small IndexedDB for tests of the website's outbox: one database per name, one store per
+// A small IndexedDB for tests of the website's outbox and local account: one database per name, one store per
 // transaction, answers in microtasks, and it can be made to fail or never answer.
 
 export type IdbMode = "ok" | "read-only" | "broken" | "silent";
@@ -41,9 +41,11 @@ export function fakeIndexedDB() {
             };
             const ops = {
               getAll: () => later(() => [...rows.values()].map((v) => structuredClone(v))),
-              put: (v: { key: string }) => {
+              get: (key: string) => later(() => structuredClone(rows.get(key))),
+              /** `at`: the key, in a store whose records don't hold their own. */
+              put: (v: { key: string }, at?: string) => {
                 const copy = structuredClone(v); // throws on what can't be stored, as the real one
-                return later(() => void rows.set(copy.key, copy));
+                return later(() => void rows.set(at ?? copy.key, copy));
               },
               delete: (key: string) => later(() => void rows.delete(key)),
             };

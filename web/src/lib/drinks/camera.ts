@@ -28,6 +28,12 @@ export function mainBackCamera(devices: CameraInfo[]): string | null {
   return best?.id ?? null;
 }
 
+/** Whether a camera's track has a light the browser can turn on (phones' back cameras; not in Firefox, which can't tell). */
+export function hasLight(track: { getCapabilities?(): object } | undefined): boolean {
+  const { torch } = (track?.getCapabilities?.() ?? {}) as { torch?: unknown };
+  return torch === true || (Array.isArray(torch) && torch.includes(true)); // Chrome says true, the standard's form is a list
+}
+
 /** The camera after `current` among `cameras`, round the list, for the "switch camera" button. */
 export function nextCamera(cameras: string[], current: string | null): string | null {
   if (cameras.length < 2) return null;
