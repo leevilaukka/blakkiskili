@@ -170,7 +170,7 @@
               </p>
             {/if}
           </div>
-          <a class="btn border-white bg-white px-4.5 py-2.5 text-lg font-bold text-brand-4 hover:bg-[#f3f4f6] max-[30rem]:flex-[1_1_100%]" href="/log"
+          <a class="btn border-cta bg-cta px-4.5 py-2.5 text-lg font-bold text-cta-fg hover:bg-cta-hover max-[30rem]:flex-[1_1_100%]" href="/log"
             ><Icon name="plus" /> {T.home.add_drink}</a
           >
         </section>

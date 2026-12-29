@@ -56,7 +56,7 @@
   {:else if drink === "wine"}
     <clipPath id="glass-{id}"><path d="M8 3h16c2 9 .5 17-8 17S6 12 8 3z" /></clipPath>
     <g clip-path="url(#glass-{id})">
-      <rect class="animate-swirl fill-brand-2 [transform-origin:16px_11px]" style:animation-delay={at()} x="-8" y="11" width="48" height="24" />
+      <rect class="animate-swirl fill-wine [transform-origin:16px_11px]" style:animation-delay={at()} x="-8" y="11" width="48" height="24" />
     </g>
     <path d="M8 3h16c2 9 .5 17-8 17S6 12 8 3zM16 20v16M10 37h12" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
   {:else if drink === "flute"}
@@ -67,7 +67,7 @@
     <path d="M10 3h12l-1.2 17c-.3 3.5-2 5-4.8 5s-4.5-1.5-4.8-5zM16 25v11M10 37h12" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
   {:else if drink === "shots"}
     {@render shot(0, "fill-star", 0, 1)}
-    {@render shot(16.5, "fill-brand-2", 200, 2)}
+    {@render shot(16.5, "fill-wine", 200, 2)}
     {@render shot(33, "fill-ok-border", 400, 3)}
   {:else}
     {@render toasting(1)}

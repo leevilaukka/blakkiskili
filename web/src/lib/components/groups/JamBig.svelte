@@ -36,7 +36,7 @@
 <!-- lying down on a phone, the texts go beside the code -->
 <dialog
   bind:this={dialog}
-  class="m-0 h-dvh max-h-none w-full max-w-none animate-fade-in overflow-y-auto border-0 bg-brand-4 p-0 text-white"
+  class="brand-red m-0 h-dvh max-h-none w-full max-w-none animate-fade-in overflow-y-auto border-0 bg-brand-4 p-0 text-white"
   aria-labelledby="jam-big-name"
   {onclose}
 >

@@ -12,12 +12,18 @@
     <!-- the browser bar matches the header, or the page where there is none (#lib/ui/theme.ts BARS) -->
     <meta name="theme-color" content="#eceef1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0d0f" media="(prefers-color-scheme: dark)" />
-    <!-- light or dark as chosen in Asetukset (#lib/ui/theme.ts), before the first paint so a dark
+    <!-- light, dark or superdark and the accent colour as chosen in Asetukset (#lib/ui/theme.ts), before the first paint so a dark
          choice doesn't flash white; the server's CSP lists the hash of each inline script it serves -->
     <script>
       try {
         var t = localStorage.getItem("kili-theme");
-        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        if (t === "light" || t === "dark" || t === "superdark") document.documentElement.setAttribute("data-theme", t === "light" ? t : "dark");
+        if (t === "superdark") document.documentElement.setAttribute("data-superdark", "");
+        // the accent colours' page tops, light and dark (#lib/ui/accents.ts)
+        var tops = { lonkero: ["#1d3a50", "#1d3a50"], jallu: ["#874800", "#874800"], salmari: ["#1c1a21", "#2e2840"], minttu: ["#06382a", "#06382a"] };
+        var accent = localStorage.getItem("kili-accent");
+        var accentTop = Object.prototype.hasOwnProperty.call(tops, accent) ? tops[accent] : null;
+        if (accentTop) document.documentElement.setAttribute("data-accent", accent);
       } catch (e) {}
       // The site's own look (app.css, data-site) from the first paint, except on the Discord
       // Activity (also / with its launch parameters, src/hooks.ts); the layout keeps it afterwards.
@@ -56,7 +62,10 @@
           var asked = (/[?&]lang=([^&]*)/.exec(location.search) || [])[1];
           var lang = [localStorage.getItem("kili-lang"), asked, sessionStorage.getItem("kili-lang-tab")].filter(function (l) { return known.test(l); })[0] || "fi";
           document.documentElement.setAttribute("data-intro", lang);
-          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = "#52000a"; });
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            var dark = t === "dark" || (t !== "light" && /dark/.test(m.getAttribute("media") || ""));
+            m.content = t === "superdark" ? "#000000" : accentTop ? accentTop[dark ? 1 : 0] : "#52000a";
+          });
           // The home page would only send them on, once its code had come too. An address with
           // something in it (?lang=, #...) goes the long way: the layout reads it first.
           if (path === "/" && !location.search && !location.hash) history.replaceState(null, "", "/login");

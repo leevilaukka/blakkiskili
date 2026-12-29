@@ -23,19 +23,22 @@
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/app/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
-  import { chooseTheme, type ThemeChoice, themeChoice } from "#lib/ui/theme.ts";
+  import { type Accent, ACCENTS } from "#lib/ui/accents.ts";
+  import { accentChoice, chooseAccent, chooseTheme, type ThemeChoice, themeChoice } from "#lib/ui/theme.ts";
   import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/drinks/outbox.svelte.ts";
   import { badgeNeedsPermission, badgeOn, badgeSupported, chooseBadge, clearBadge } from "#lib/app/badge.ts";
 
   const me = session.me!;
 
-  // Light or dark, or the device's (in the Mini App, Telegram's): this browser only, applied at once.
+  // Light, dark or superdark, or the device's (in the Mini App, Telegram's): this browser only, applied at once.
   let theme = $state<ThemeChoice>(themeChoice());
   const themes: { id: ThemeChoice; label: string }[] = $derived([
     { id: "auto", label: session.miniApp ? T.settings.themes.auto_telegram : T.settings.themes.auto },
     { id: "light", label: T.settings.themes.light },
     { id: "dark", label: T.settings.themes.dark },
+    { id: "superdark", label: T.settings.themes.superdark },
   ]);
+  let accent = $state<Accent>(accentChoice());
 
   // The language: the account's, for the site and the bots (a local account's is this browser's).
   const LANGUAGES: { id: Locale; label: string }[] = LOCALES.map((id) => ({ id, label: LANGUAGE_NAMES[id] }));
@@ -588,6 +591,17 @@
           {#each themes as t (t.id)}
             <label class={CHIP}>
               <input type="radio" name="theme" value={t.id} bind:group={theme} onchange={() => chooseTheme(t.id)} /> {t.label}
+            </label>
+          {/each}
+        </div>
+      </SettingRow>
+      <SettingRow title={T.settings.accent} hint={T.settings.accent_text}>
+        <!-- the names are Finnish in every language (#lib/ui/accents.ts) -->
+        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T.settings.accent} lang="fi">
+          {#each ACCENTS as a (a.id)}
+            <label class={CHIP}>
+              <input type="radio" name="accent" value={a.id} bind:group={accent} onchange={() => chooseAccent(a.id)} />
+              <span class="size-3 flex-none rounded-full bg-(--dot) forced-color-adjust-none" style:--dot={a.dot} aria-hidden="true"></span>{a.name}
             </label>
           {/each}
         </div>

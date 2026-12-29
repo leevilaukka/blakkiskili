@@ -1,0 +1,21 @@
+// The site's accent colours, chosen in Asetukset and kept in this browser (#lib/ui/theme.ts). app.css
+// has each one's tokens under :root[data-site][data-accent]; what is repeated here is what CSS can't
+// give: the names, the dot beside a name, and the browser bar's colour (the page top's,
+// --color-header) in light and dark. app.html repeats the bar colours for the first paint. Change
+// them together: test/accents.test.ts compares the three.
+//
+// The names are the same in every language, as they are Finnish drinks and jokes about them.
+
+export const ACCENTS = [
+  { id: "peltimansikka", name: "Peltimansikka", dot: "#bf1616", top: { light: "#52000a", dark: "#52000a" } },
+  { id: "lonkero", name: "Lonkero", dot: "#2a6690", top: { light: "#1d3a50", dark: "#1d3a50" } },
+  { id: "jallu", name: "Jallu", dot: "#a65300", top: { light: "#874800", dark: "#874800" } },
+  { id: "salmari", name: "Salmari", dot: "#4d4a57", top: { light: "#1c1a21", dark: "#2e2840" } },
+  { id: "minttu", name: "Minttu", dot: "#14704b", top: { light: "#06382a", dark: "#06382a" } },
+] as const;
+
+export type Accent = (typeof ACCENTS)[number]["id"];
+/** The site's own red: no data-accent, nothing saved. */
+export const DEFAULT_ACCENT: Accent = "peltimansikka";
+
+export const accentOf = (id: string | null | undefined) => ACCENTS.find((a) => a.id === id) ?? ACCENTS[0];

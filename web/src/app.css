@@ -51,6 +51,11 @@
   --color-brand-2: #bf1616;
   --color-brand-3: #960f0f;
   --color-brand-4: #52000a;
+  --color-header: var(--color-brand-4); /* the header and the page top, one surface; black in superdark */
+  --color-cta: #ffffff; /* the main button on the page top (Lisää juoma) */
+  --color-cta-hover: #f3f4f6;
+  --color-cta-fg: var(--color-brand-4);
+  --color-wine: #bf1616; /* in a glass (LoadingGlass): red whatever the accent */
 
   --color-page: var(--color-surface-1); /* behind the cards; tinted on the site (data-site below) */
   --color-surface-1: #ffffff; /* cards, chart */
@@ -435,7 +440,7 @@ html {
     --color-secondary: #a1a1aa;
     --color-muted: #8f8f99;
     --color-wordmark: #ffffff;
-    --color-link: #f87171;
+    --color-link: var(--link-dark, #f87171); /* --link-dark: the accent's */
     --color-danger: #f87171;
     --color-ok-bg: #052e16;
     --color-ok-border: #166534;
@@ -457,7 +462,7 @@ html {
   --color-secondary: #a1a1aa;
   --color-muted: #8f8f99;
   --color-wordmark: #ffffff;
-  --color-link: #f87171;
+  --color-link: var(--link-dark, #f87171); /* --link-dark: the accent's */
   --color-danger: #f87171;
   --color-ok-bg: #052e16;
   --color-ok-border: #166534;
@@ -510,6 +515,94 @@ html {
   --color-muted: #9797a1;
   --shadow-card: inset 0 1px 0 rgb(255 255 255 / 5%), 0 8px 20px -10px rgb(0 0 0 / 80%);
   --shadow-red: 0 3px 12px rgb(0 0 0 / 70%);
+}
+
+/* The accent colours (Asetukset, #lib/ui/accents.ts), on the site only: the four brand steps, and the
+   links' colour in the dark and with "increase contrast" on. Without data-accent the site is red
+   (Peltimansikka). What means something keeps its own colour: danger, positive, the charts' lines.
+   White text goes on steps 2-4 (4.5:1), and step 2 is the links' colour on the light page
+   (test/accents.test.ts). */
+:root[data-site][data-accent="lonkero"] {
+  --color-brand-1: #3b82b5;
+  --color-brand-2: #2a6690;
+  --color-brand-3: #1f4f72;
+  --color-brand-4: #1d3a50;
+  --link-dark: #7dbbe6;
+  --link-more: #1f4f72;
+  --link-more-dark: #a9d5f2;
+}
+:root[data-site][data-accent="jallu"] {
+  --color-brand-1: #c2740a;
+  --color-brand-2: #a65300;
+  --color-brand-3: #8a4500;
+  --color-brand-4: #874800;
+  --link-dark: #fbb550;
+  --link-more: #6e3700;
+  --link-more-dark: #fdd08f;
+}
+:root[data-site][data-accent="salmari"] {
+  --color-brand-1: #6b6875;
+  --color-brand-2: #4d4a57;
+  --color-brand-3: #35333d;
+  --color-brand-4: #1c1a21;
+  --link-dark: #c4b8e2;
+  --link-more: #35333d;
+  --link-more-dark: #dcd4f0;
+}
+:root[data-site][data-accent="minttu"] {
+  --color-brand-1: #1c8a5e;
+  --color-brand-2: #14704b;
+  --color-brand-3: #0f5839;
+  --color-brand-4: #06382a;
+  --link-dark: #5fcf9f;
+  --link-more: #0a4a30;
+  --link-more-dark: #9be8c6;
+}
+/* Near black would vanish into the dark page and its cards: Salmari is a little purple there. */
+@media (prefers-color-scheme: dark) {
+  :root[data-site][data-accent="salmari"]:where(:not([data-theme="light"])) {
+    --color-brand-1: #7d7396;
+    --color-brand-2: #5d5478;
+    --color-brand-3: #40385a;
+    --color-brand-4: #2e2840;
+  }
+}
+:root[data-site][data-accent="salmari"][data-theme="dark"] {
+  --color-brand-1: #7d7396;
+  --color-brand-2: #5d5478;
+  --color-brand-3: #40385a;
+  --color-brand-4: #2e2840;
+}
+
+/* Superdark: the dark theme (data-theme is "dark" too) on true black, the page top included. Cards are
+   told apart by an edge instead of a shadow, and the accent is left to the buttons, links and the tab
+   bar. The attributes put it over the dark block above. */
+:root[data-site][data-theme="dark"][data-superdark] {
+  --color-page: #000000;
+  --color-header: #000000;
+  --color-surface-1: #0b0b0d;
+  --color-surface-2: #151518;
+  --color-raised: #18181b;
+  --color-line: #38383f;
+  --color-line-soft: #222226;
+  --color-cta: var(--color-brand-2);
+  --color-cta-hover: var(--color-brand-3);
+  --color-cta-fg: #ffffff;
+  --card-line: #29292e;
+  --shadow-card: 0 0 #0000;
+  --shadow-red: 0 1px 0 #29292e; /* the scrolled header's edge */
+}
+:root[data-site][data-superdark] .page-red {
+  box-shadow: none;
+}
+
+/* The brand's own red whatever the accent: what is printed or shown to others (the invite's poster and
+   its full-screen code, whose QR code is drawn in the red). */
+.brand-red {
+  --color-brand-1: #e51b15;
+  --color-brand-2: #bf1616;
+  --color-brand-3: #960f0f;
+  --color-brand-4: #52000a;
 }
 
 /* On a TV (the event screen, the Cast receiver) the dark forecast stays darker than the card, as it
@@ -744,7 +837,7 @@ html {
     flex: 1;
   }
 
-  /* The top of a page: its heading (and what belongs to it) in white on brand-4, one with the
+  /* The top of a page: its heading (and what belongs to it) in white on --color-header, one with the
      header above. The red is the .page-red in it (an element, so the layout can slide it between pages): behind, across the window. It runs --over past the gap below,
      so the first card overlaps its edge; page-top-low ends it before the first card. It reaches far
      up, behind the layout's notices. Text in it is white or text-white/80, fields keep their own. */
@@ -761,7 +854,7 @@ html {
       bottom: calc(-1 * (var(--gap) + var(--over)));
       left: -100vw;
       right: -100vw;
-      background: var(--color-brand-4);
+      background: var(--color-header);
       box-shadow: var(--shadow-red);
     }
     & :is(input, select) {
@@ -1197,9 +1290,9 @@ html {
       --color-fg: light-dark(#000000, #ffffff) !important;
       --color-secondary: light-dark(#1f2937, #e4e4e7) !important;
       --color-muted: light-dark(#374151, #d4d4d8) !important;
-      --color-link: light-dark(#960f0f, #fca5a5) !important;
+      --color-link: light-dark(var(--link-more, #960f0f), var(--link-more-dark, #fca5a5)) !important;
       --color-danger: light-dark(#960f0f, #fca5a5) !important;
-      --color-accent: light-dark(#960f0f, #fca5a5) !important;
+      --color-accent: light-dark(var(--link-more, #960f0f), var(--link-more-dark, #fca5a5)) !important;
       --color-positive: light-dark(#14532d, #15803d) !important; /* also under white text */
       --card-line: var(--color-line) !important;
     }

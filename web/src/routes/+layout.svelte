@@ -149,11 +149,11 @@
   // white cards would otherwise turn the red pink. Solid during a page change, whose picture of the header
   // has no blur behind it. Clear of the Mini App's full-screen buttons.
   const header =
-    "sticky top-0 z-20 flex items-center gap-3 bg-brand-4 px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 text-white backdrop-blur-md backdrop-brightness-55 backdrop-saturate-140 transition-[background-color,box-shadow] duration-200 select-none [-webkit-touch-callout:none] scrolled:not-navigating:bg-brand-4/82 scrolled:shadow-(--shadow-red) navigating:transition-none navigating:[view-transition-name:site-header] [&_:focus-visible]:outline-white";
+    "sticky top-0 z-20 flex items-center gap-3 bg-header px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 text-white backdrop-blur-md backdrop-brightness-55 backdrop-saturate-140 transition-[background-color,box-shadow] duration-200 select-none [-webkit-touch-callout:none] scrolled:not-navigating:bg-header/82 scrolled:shadow-(--shadow-red) navigating:transition-none navigating:[view-transition-name:site-header] [&_:focus-visible]:outline-white";
   let headerHeight = $state(0);
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
 
-  // The site's own look (app.css), and the browser's bars in the header's red where there is one.
+  // The site's own look (app.css), and the browser's bars in the header's colour where there is one.
   const hasHeader = $derived(!onScreen && (!!session.me || loadingFrame || (session.ready && onDocs)));
   $effect.pre(() => {
     const root = document.documentElement;
@@ -164,7 +164,7 @@
     root.toggleAttribute("data-screen", screen);
     if (path === "/cast" || path === "/cast/send") root.setAttribute("data-cast", path === "/cast" ? "tv" : "send");
     else root.removeAttribute("data-cast");
-    setBar(hasHeader || screen || path === "/cast/send" || path === "/login" || intro ? "red" : onScreen ? "plain" : "page");
+    setBar(hasHeader || screen || path === "/cast/send" || path === "/login" || intro ? "red" : onScreen ? "plain" : "page", !onScreen);
   });
 
   // The pages' kept answers (#lib/cache.ts) belong to the account they were asked for: signing

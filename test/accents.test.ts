@@ -1,0 +1,78 @@
+// The accent colours and superdark: the list (web/src/lib/ui/accents.ts), app.css and app.html's
+// inline script repeat the same colours, and text on them stays readable.
+
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { ACCENTS, accentOf, DEFAULT_ACCENT } from "../web/src/lib/ui/accents.ts";
+
+const css = readFileSync("web/src/app.css", "utf8");
+const html = readFileSync("web/src/app.html", "utf8");
+
+/** The hex colours a rule sets, by property; `selector` as written in app.css. */
+function tokens(selector: string): Record<string, string> {
+  const at = css.indexOf(`${selector} {`);
+  if (at < 0) throw new Error(`no rule ${selector}`);
+  const body = css.slice(at + selector.length + 2, css.indexOf("}", at));
+  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]));
+}
+
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+const RED = tokens("@theme static");
+const SITE = tokens(':root[data-site],\n:root[data-screen],\n:root[data-cast]');
+const DARK = tokens(':root[data-cast][data-theme="dark"]');
+const SUPERDARK = tokens(':root[data-site][data-theme="dark"][data-superdark]');
+
+/** An accent's tokens in light or dark. */
+function look(id: string, mode: "light" | "dark") {
+  if (id === DEFAULT_ACCENT) return { ...RED, "--link-dark": "#f87171" };
+  const base = { ...RED, ...tokens(`:root[data-site][data-accent="${id}"]`) };
+  const dark = `:root[data-site][data-accent="${id}"][data-theme="dark"]`;
+  return mode === "dark" && css.includes(`${dark} {`) ? { ...base, ...tokens(dark) } : base;
+}
+
+describe("accent colours", () => {
+  test("an unknown or missing choice is the site's red", () => {
+    for (const id of [null, undefined, "", "toString"]) expect(accentOf(id).id).toBe(DEFAULT_ACCENT);
+  });
+
+  test("the list, app.css and app.html have the same colours", () => {
+    const tops: Record<string, string[]> = {};
+    for (const a of ACCENTS) {
+      expect<string>(a.dot).toBe(look(a.id, "light")["--color-brand-2"]!);
+      for (const mode of ["light", "dark"] as const) expect<string>(a.top[mode]).toBe(look(a.id, mode)["--color-brand-4"]!);
+      if (a.id !== DEFAULT_ACCENT) tops[a.id] = [a.top.light, a.top.dark];
+    }
+    const inPage = /var tops = \{(.*?)\};/.exec(html)![1]!;
+    expect(Object.fromEntries([...inPage.matchAll(/(\w+): \["(#\w+)", "(#\w+)"\]/g)].map((m) => [m[1]!, [m[2]!, m[3]!]]))).toEqual(tops);
+  });
+
+  test("a dark accent is the same whether the system or Asetukset made it dark", () => {
+    for (const a of ACCENTS) {
+      if (!css.includes(`:root[data-site][data-accent="${a.id}"][data-theme="dark"] {`)) continue;
+      expect(tokens(`:root[data-site][data-accent="${a.id}"]:where(:not([data-theme="light"]))`)).toEqual(tokens(`:root[data-site][data-accent="${a.id}"][data-theme="dark"]`));
+    }
+  });
+
+  for (const a of ACCENTS) {
+    test(`${a.name}: text on it and links in it are readable`, () => {
+      for (const mode of ["light", "dark"] as const) {
+        const t = look(a.id, mode);
+        for (const step of [2, 3, 4]) expect(contrast("#ffffff", t[`--color-brand-${step}`]!)).toBeGreaterThanOrEqual(4.5);
+      }
+      const light = look(a.id, "light");
+      expect(contrast(light["--color-brand-2"]!, SITE["--color-page"]!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(light["--color-brand-1"]!, "#ffffff")).toBeGreaterThanOrEqual(3); // the focus ring
+      for (const surface of [DARK["--color-page"]!, DARK["--color-surface-1"]!, SUPERDARK["--color-page"]!, SUPERDARK["--color-surface-1"]!]) {
+        expect(contrast(look(a.id, "dark")["--link-dark"]!, surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});

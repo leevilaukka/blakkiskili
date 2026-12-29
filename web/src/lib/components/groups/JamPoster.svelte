@@ -89,7 +89,7 @@
   <img class={[size, "mono:hidden"]} src="/kili-256.jpg" alt="" /><img class={[size, "hidden bg-black mono:block"]} src={QR_GOAT} alt="" />
 {/snippet}
 
-<article bind:this={poster} data-poster data-mono={mono ? "" : undefined} class="hidden bg-white text-center font-brand text-[#18181b] mono:text-black print:block">
+<article bind:this={poster} data-poster data-mono={mono ? "" : undefined} class="brand-red hidden bg-white text-center font-brand text-[#18181b] mono:text-black print:block">
   {#if layout === "poster"}
     <!-- landscape: the name and texts on the left, the code on the right, over the red's edge as in portrait -->
     <div class="landscape:relative landscape:h-[209mm] landscape:w-[297mm] landscape:overflow-hidden">
