@@ -786,6 +786,7 @@
       {:else}
         <code>{version.commit.slice(0, 7)}</code>
       {/if}
+      · <a href="/changelog">{T.settings.changelog}</a>
     </p>
   {/if}
 </div>

@@ -471,6 +471,13 @@ export const EN: Strings = {
     nothing_to_import: "The archive had no files to import (user.csv, drinks.csv or groups.csv).",
   },
 
+  changelog: {
+    button: "What's new",
+    title: "What's new",
+    intro: "Bläkkiskili's main changes, newest first. The links in brackets show the change's code on GitHub.",
+    more: "\n\nAll changes: {url}",
+    kinds: { new: "New", better: "Better", fixed: "Fixed" },
+  },
   help: {
     button: "ℹ Help",
     title: "Help",

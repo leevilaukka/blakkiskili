@@ -87,7 +87,7 @@ export interface WebAppOptions {
   sourceMaps?: SourceMaps;
   /** Sends a Telegram HTML message to an account, in private (an adder was verified). False if it couldn't. Never throws. */
   messageAccount?: (accountId: string, html: string) => Promise<boolean>;
-  /** The help, terms and privacy texts as Telegram HTML in each language (bot/context.ts docsByLocale), shown at /help, /terms and /privacy. */
+  /** The help, terms, privacy and changelog texts as Telegram HTML in each language (bot/context.ts docsByLocale), shown at /help, /terms, /privacy and /changelog. */
   docs?: Record<Locale, Record<string, string>>;
   /** Sign-in methods besides Telegram (Config.auth); none when left out. */
   auth?: Config["auth"];

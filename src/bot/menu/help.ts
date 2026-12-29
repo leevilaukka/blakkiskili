@@ -3,10 +3,12 @@
 
 import { fmt } from "../../lib/format.ts";
 import { S } from "../../strings.ts";
-import { contactExtras, privacyPages, privacySummaryHtml } from "../context.ts";
+import { changelogText, contactExtras, privacyPages, privacySummaryHtml } from "../context.ts";
 import { back, btn, type View } from "../ui.ts";
 import { type Handler, header } from "./shared.ts";
 
+/** What's new: a few of the newest posts, short enough to read in a chat. */
+const CHANGELOG_MAX = 1800;
 /** A privacy text page, header included: what one Telegram message shows (clip's limit). */
 const PRIVACY_PAGE_MAX = 4000;
 
@@ -22,6 +24,7 @@ export const HELP_NODES: Record<string, Handler> = {
     text: header(S.help.title) + S.help.on_select,
     keyboard: [
       [btn(S.help.general.button, "hg"), btn(S.help.faq.button, "hf"), btn(S.help.privacy.button, "hp")],
+      [btn(S.changelog.button, "hu")],
       back("s"),
     ],
   }),
@@ -40,6 +43,7 @@ export const HELP_NODES: Record<string, Handler> = {
     ];
     return { text: top + pages[page]!, keyboard: [...(turn.length ? [turn] : []), back("h")] };
   },
+  hu: (ctx) => textNode(S.changelog.title, changelogText(ctx.kili.config, CHANGELOG_MAX), "h"),
   hf: () => ({
     text: header(S.help.faq.title) + S.help.faq.on_select,
     keyboard: [

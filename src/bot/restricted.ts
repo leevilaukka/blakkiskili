@@ -19,8 +19,8 @@ export const restrictionText = (r: Restriction) => fmt(S.restricted[r.scope], { 
  */
 export const SUSPENSION_EXEMPT_COMMANDS: ReadonlySet<string> = new Set(["tiedot", "data", "whoami", "poistu", "help", "komennot", "terms", "about"]);
 
-/** Menu nodes a suspended account may still open: deleting the account, and help with the privacy text. */
-export const SUSPENSION_EXEMPT_NODES: ReadonlySet<string> = new Set(["ad", "ad1", "ad2", "h", "hg", "hf", "hp"]);
+/** Menu nodes a suspended account may still open: deleting the account, and help with the privacy text and what's new. */
+export const SUSPENSION_EXEMPT_NODES: ReadonlySet<string> = new Set(["ad", "ad1", "ad2", "h", "hg", "hf", "hp", "hu"]);
 
 /** The answer to anything else a suspended account tries. */
 export function suspendedView(r: Restriction): View {

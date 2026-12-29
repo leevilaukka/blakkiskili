@@ -476,6 +476,13 @@ export const SV: Strings = {
     nothing_to_import: "Paketet innehöll inga filer som kan importeras (user.csv, drinks.csv eller groups.csv).",
   },
 
+  changelog: {
+    button: "Nyheter",
+    title: "Nyheter",
+    intro: "Bläkkiskilis viktigaste ändringar, nyaste först. Länkarna inom parentes visar ändringens kod på GitHub.",
+    more: "\n\nAlla ändringar: {url}",
+    kinds: { new: "Nytt", better: "Bättre", fixed: "Fixat" },
+  },
   help: {
     button: "ℹ Help",
     title: "Help",

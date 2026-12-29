@@ -551,6 +551,14 @@ const FI = {
     nothing_to_import: "Paketissa ei ollut tuotavia tiedostoja (user.csv, drinks.csv tai groups.csv).",
   },
 
+  /** What's new (src/changelog.ts): the website's /changelog and the bots' Help → Mitä uutta. */
+  changelog: {
+    button: "Mitä uutta",
+    title: "Mitä uutta",
+    intro: "Bläkkiskilin tärkeimmät muutokset, uusin ensin. Suluissa olevista linkeistä näet muutoksen koodin GitHubissa.",
+    more: "\n\nKaikki muutokset: {url}",
+    kinds: { new: "Uutta", better: "Parempaa", fixed: "Korjattu" },
+  },
   help: {
     button: E.info + " Help",
     title: "Help",

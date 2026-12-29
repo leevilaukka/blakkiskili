@@ -34,6 +34,7 @@ Each area's details are in `.claude/rules/`. A rule file loads by itself when yo
 | `pwa.md` | manifest, service worker, install prompt, share target, update banner |
 | `link-previews.md` | Open Graph tags and cards |
 | `privacy-texts.md` | privacy, help and terms texts and what must stay in step with them |
+| `changelog.md` | what's new: `src/changelog.ts`, `/changelog`, Help → Mitä uutta |
 | `restrictions.md` | suspensions, restriction scopes, flood cooldowns |
 | `ops.md` | error reporting, crashes, log redaction |
 | `data-io.md` | CSV import, export, account deletion, old drinks deleted automatically |
@@ -41,6 +42,7 @@ Each area's details are in `.claude/rules/`. A rule file loads by itself when yo
 ## Conventions that apply everywhere
 
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, the scope optional (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`). CI checks new ones (`scripts/check-commits.sh`); older history doesn't follow it and stays as it is.
+- What people read as "what's new" is written by hand in `src/changelog.ts`, never filled from commits. When a change is one people notice, propose an entry; add one only when asked (`changelog.md`).
 - Use Bun APIs: `bun:sqlite`, `Bun.serve`, `bun test`. Bun loads `.env` automatically.
 - `src/lib/alcomath.ts` must stay numerically identical to the original Bläkkisvuohi's `alcomath.js`. Users compare estimates, and the height-in-cm quirk is compensated by `MAGIC_NUMBER`.
 - Every estimate of an account goes through `estimateFor(body, drinks, now)` (`src/lib/bac.ts`), never `calculateEbac` directly, and the body comes from the account (`PersonBody`), never built from weight, height and gender by hand (see `calibration.md`).

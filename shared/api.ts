@@ -669,7 +669,7 @@ export interface DocBlock {
   inline: Inline[];
 }
 
-export type DocPage = "help" | "terms" | "privacy";
+export type DocPage = "help" | "terms" | "privacy" | "changelog";
 
 /** POST /api/account/import: what happened to one CSV file. */
 export interface ImportOutcome {

@@ -73,7 +73,7 @@
   const onMusic = $derived(page.url.pathname === MUSIC_PATH && spotifyClientId() !== null);
   const onScreen = $derived(onMusic || ["/screen", "/cast", "/cast/send"].includes(page.url.pathname) || page.route.id === "/discord" || (page.route.id === "/tg" && framed));
   // The help, terms and privacy texts can be read before signing in.
-  const onDocs = $derived(["/help", "/terms", "/privacy"].includes(page.url.pathname));
+  const onDocs = $derived(["/help", "/terms", "/privacy", "/changelog"].includes(page.url.pathname));
 
   // The app's frame (header, tab bar) is drawn at once while the session loads, as an app's own
   // would, when this browser was signed in last time: a flag, nothing about the account. A cold
@@ -765,6 +765,7 @@
       <a href="/help">{T.layout.help}</a>
       <a href="/terms">{T.layout.terms}</a>
       <a href="/privacy">{T.layout.privacy}</a>
+      <a href="/changelog">{T.layout.changelog}</a>
       <span>{T.layout.product_data} <a href="https://alkometriikka.fi" rel="noopener">Alkometriikka</a></span>
     </span>
   </footer>

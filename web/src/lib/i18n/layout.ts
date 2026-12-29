@@ -24,6 +24,7 @@ export default messages(
     help: "Ohje",
     terms: "Käyttöehdot",
     privacy: "Yksityisyys",
+    changelog: "Mitä uutta",
     product_data: "Tuotetiedot:",
   },
   {
@@ -48,6 +49,7 @@ export default messages(
     help: "Help",
     terms: "Terms of use",
     privacy: "Privacy",
+    changelog: "What's new",
     product_data: "Product data:",
   },
   {
@@ -72,6 +74,7 @@ export default messages(
     help: "Hjälp",
     terms: "Användarvillkor",
     privacy: "Integritet",
+    changelog: "Nyheter",
     product_data: "Produktuppgifter:",
   },
 );

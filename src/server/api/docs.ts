@@ -1,4 +1,4 @@
-// The help, terms and privacy texts for the public pages. The texts are the bot's (Telegram
+// The help, terms, privacy and changelog texts for the public pages. The texts are the bot's (Telegram
 // HTML), so the two can't drift apart; they are turned into plain blocks here and the pages
 // draw them themselves, so no HTML ever reaches the browser.
 

@@ -1017,6 +1017,7 @@ describe("restrictions", () => {
 
     expect((await h.command("41", "tiedot")).text).toContain("/login#t=");
     expect((await h.press("41", "m:hp")).text).toContain("Rekisterinpitäjä");
+    expect((await h.press("41", "m:hu")).text).toContain("Mitä uutta");
     await h.press("41", "m:ad");
     await h.press("41", "m:ad1");
     await h.press("41", "m:ad2");

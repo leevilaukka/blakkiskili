@@ -7,7 +7,9 @@ import type { ImportResult, ZipImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
 import { fmt, raw } from "../lib/format.ts";
 import { PLATFORM_NAMES, S } from "../strings.ts";
-import { LOCALES, withLocale, type Locale } from "../i18n.ts";
+import { CHANGELOG, commitUrl, type ChangelogPost } from "../changelog.ts";
+import { currentLocale, INTL_LOCALES, LOCALES, withLocale, type Locale } from "../i18n.ts";
+import type { DocPage } from "../../shared/api.ts";
 
 export interface KiliFlavor {
   /**
@@ -186,11 +188,11 @@ export function privacyPages(config: Config, max: number): string[] {
 }
 
 /**
- * The texts of the website's help, terms and privacy pages (Telegram HTML, plus <h2> lines for
- * the help page's sections): the bot's own texts, so the two can't drift apart. Help opens with the
+ * The texts of the website's help, terms, privacy and changelog pages (Telegram HTML, plus <h2> lines for
+ * the help page's and the changelog's sections): the bot's own texts, so the two can't drift apart. Help opens with the
  * site's own part, for someone who has never used the bot, and what is true of both.
  */
-export function docsHtml(config: Config): Record<"help" | "terms" | "privacy", string> {
+export function docsHtml(config: Config): Record<DocPage, string> {
   const { help } = S;
   const extras = contactExtras(config);
   const faq = [
@@ -208,11 +210,40 @@ export function docsHtml(config: Config): Record<"help" | "terms" | "privacy", s
     ].join("\n\n"),
     terms: termsHtml(config).replace(/^<b>[^<]*<\/b>\n+/, ""),
     privacy: privacyHtml(config),
+    changelog: `${S.changelog.intro}\n\n${CHANGELOG.map((post) => `<h2>${changelogDate(post)}</h2>\n${changelogItems(post, true)}`).join("\n\n")}`,
   };
 }
 
+/** A post's day in the language in force, e.g. "29. joulukuuta 2026". */
+const changelogDate = (post: ChangelogPost) =>
+  new Date(`${post.date}T12:00:00Z`).toLocaleDateString(INTL_LOCALES[currentLocale()], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** A post's items as a list (Telegram HTML), with links to their commits when `commits`. */
+const changelogItems = (post: ChangelogPost, commits: boolean) =>
+  post.items
+    .map((item) => {
+      const links = commits ? (item.commits ?? []).map((hash) => fmt('<a href="{url}">{short}</a>', { url: commitUrl(hash), short: hash.slice(0, 7) })) : [];
+      return fmt("- <b>{kind}:</b> {text}", { kind: S.changelog.kinds[item.kind], text: item[currentLocale()] }) + (links.length ? ` (${links.join(", ")})` : "");
+    })
+    .join("\n");
+
+/**
+ * The bots' "what's new": the newest posts that fit in `max` characters (at least one), without the
+ * commit links, which are on the website's /changelog, linked at the end when the site is on.
+ */
+export function changelogText(config: Config, max: number, posts: readonly ChangelogPost[] = CHANGELOG): string {
+  const more = config.web.enabled ? fmt(S.changelog.more, { url: `${config.web.origin}/changelog` }) : "";
+  let text = "";
+  for (const post of posts) {
+    const next = `${text ? "\n\n" : ""}<b>${changelogDate(post)}</b>\n${changelogItems(post, false)}`;
+    if (text && text.length + next.length + more.length > max) break;
+    text += next;
+  }
+  return text + more;
+}
+
 /** docsHtml in each language, for the website's pages. */
-export const docsByLocale = (config: Config): Record<Locale, Record<"help" | "terms" | "privacy", string>> =>
+export const docsByLocale = (config: Config): Record<Locale, Record<DocPage, string>> =>
   Object.fromEntries(LOCALES.map((l) => [l, withLocale(l, () => docsHtml(config))])) as Record<Locale, ReturnType<typeof docsHtml>>;
 
 /** The reply to one imported CSV file. */

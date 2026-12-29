@@ -1679,6 +1679,7 @@ describe("restrictions", () => {
     expect(textOf(await h.send(A, "/whoami"))).not.toContain("estänyt");
     expect(textOf(await h.send(A, "/tiedot"))).toContain("/login#t=");
     expect(textOf(await h.press(A, "m:hp"))).toContain("Rekisterinpitäjä");
+    expect(textOf(await h.press(A, "m:hu"))).toContain("Mitä uutta");
     expect(textOf(await h.send(A, "/poistu", group))).not.toContain("estänyt");
 
     // Lifted: back to normal

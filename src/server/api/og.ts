@@ -15,7 +15,7 @@
 // Search engines: /robots.txt, /sitemap.xml, and per page a robots tag, a canonical link and, on the
 // front page, structured data (PUBLIC_PAGES; everything else is noindex).
 //
-// Only pikakutsu links (/liity/<code>) and the public pages (/, /login, /help, /terms, /privacy) get
+// Only pikakutsu links (/liity/<code>) and the public pages (/, /login, /help, /terms, /privacy, /changelog) get
 // their own previews. Group pages, screen links and personal pages keep the site's card on purpose:
 // they are private, and a preview would show their contents to whoever the link reaches.
 
@@ -43,6 +43,7 @@ const TEXTS = {
     },
     help: { title: "Ohje", description: "Näin Bläkkiskili toimii: juomien kirjaaminen, promillearvio, ryhmät ja komennot Telegramissa, Discordissa ja verkossa." },
     terms: { title: "Käyttöehdot", description: "Bläkkiskilin käyttöehdot: Telegram- ja Discord-botit sekä verkkosivu." },
+    changelog: { title: "Mitä uutta", description: "Bläkkiskilin uudet ominaisuudet ja parannukset, uusin ensin." },
     privacy: { title: "Tietosuoja", description: "Mitä tietoja Bläkkiskili tallentaa, mihin niitä käytetään ja miten ne poistetaan." },
     jam: "Pikakutsu",
     jamTitle: (name: string, group: string) => `${name} kutsuu sinut ryhmään ${group}`,
@@ -61,6 +62,7 @@ const TEXTS = {
     },
     help: { title: "Help", description: "How Bläkkiskili works: logging drinks, the blood alcohol estimate, groups and commands on Telegram, Discord and the web." },
     terms: { title: "Terms of use", description: "Bläkkiskili's terms of use: the Telegram and Discord bots and the website." },
+    changelog: { title: "What's new", description: "Bläkkiskili's new features and improvements, newest first." },
     privacy: { title: "Privacy", description: "What Bläkkiskili stores, what it is used for and how it is deleted." },
     jam: "Quick invite",
     jamTitle: (name: string, group: string) => `${name} invites you to join ${group}`,
@@ -79,6 +81,7 @@ const TEXTS = {
     },
     help: { title: "Hjälp", description: "Så fungerar Bläkkiskili: loggning av drycker, promilleuppskattningen, grupper och kommandon på Telegram, Discord och webben." },
     terms: { title: "Användarvillkor", description: "Bläkkiskilis användarvillkor: Telegram- och Discord-botarna samt webbplatsen." },
+    changelog: { title: "Nyheter", description: "Bläkkiskilis nya funktioner och förbättringar, nyaste först." },
     privacy: { title: "Integritet", description: "Vilka uppgifter Bläkkiskili lagrar, vad de används till och hur de raderas." },
     jam: "Snabbinbjudan",
     jamTitle: (name: string, group: string) => `${name} bjuder in dig till gruppen ${group}`,
@@ -101,6 +104,7 @@ const PUBLIC_PAGES: Record<string, (l: Locale) => { title: string; description: 
   "/help": (l) => ({ title: `${TEXTS[l].help.title} · ${SITE_TITLE}`, description: TEXTS[l].help.description }),
   "/terms": (l) => ({ title: `${TEXTS[l].terms.title} · ${SITE_TITLE}`, description: TEXTS[l].terms.description }),
   "/privacy": (l) => ({ title: `${TEXTS[l].privacy.title} · ${SITE_TITLE}`, description: TEXTS[l].privacy.description }),
+  "/changelog": (l) => ({ title: `${TEXTS[l].changelog.title} · ${SITE_TITLE}`, description: TEXTS[l].changelog.description }),
 };
 /** In the sitemap: the public pages except /, which sends a signed-out visitor on to /login. */
 const SITEMAP_PAGES = Object.keys(PUBLIC_PAGES).filter((p) => p !== "/");

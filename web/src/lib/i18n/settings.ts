@@ -159,6 +159,7 @@ export default messages(
     delete_local: "Poistaa tältä laitteelta kaikki tiedot: juomat, suosikit ja kehon tiedot. Sitä ei voi perua.",
     delete_account: "Tunnuksen poistaminen poistaa kaiken sinuun liittyvän tiedon heti: juomat, suosikit, ryhmäjäsenyydet ja kirjautumiset. Sitä ei voi perua. Lataa tietosi ensin talteen, jos haluat pitää ne.",
     version: "Bläkkiskili, versio",
+    changelog: "Mitä uutta",
   },
   {
     title: "Settings",
@@ -317,6 +318,7 @@ export default messages(
     delete_local: "Deletes all the data on this device: drinks, favourites and body details. It can't be undone.",
     delete_account: "Deleting your account deletes everything about you at once: drinks, favourites, group memberships and sign-ins. It can't be undone. Download your data first if you want to keep it.",
     version: "Bläkkiskili, version",
+    changelog: "What's new",
   },
   {
     title: "Inställningar",
@@ -475,5 +477,6 @@ export default messages(
     delete_local: "Tar bort alla uppgifter på den här enheten: drycker, favoriter och kroppsuppgifter. Det kan inte ångras.",
     delete_account: "Att ta bort kontot raderar genast allt som rör dig: drycker, favoriter, gruppmedlemskap och inloggningar. Det kan inte ångras. Ladda först ner dina uppgifter om du vill spara dem.",
     version: "Bläkkiskili, version",
+    changelog: "Nyheter",
   },
 );

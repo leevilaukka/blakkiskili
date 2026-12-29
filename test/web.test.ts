@@ -1230,7 +1230,7 @@ describe("API: language", () => {
     expect(first(await blocks("/api/docs/privacy?lang=en"))).toBe("Controller");
     expect(first(await blocks("/api/docs/privacy"))).toBe("Rekisterinpitäjä");
     expect(first(await blocks("/api/docs/privacy?lang=xx"))).toBe("Rekisterinpitäjä");
-    for (const page of ["help", "terms", "privacy"]) {
+    for (const page of ["help", "terms", "privacy", "changelog"]) {
       const text = (await blocks(`/api/docs/${page}?lang=en`)).flatMap((b) => b.inline.map((i) => i.text)).join("");
       expect(text).not.toMatch(/[<>{}]/);
       expect(text).not.toMatch(/\b(ja|tai|että|kun|joka|voit)\b/); // no Finnish left in the English pages
@@ -1258,7 +1258,7 @@ describe("API: catalogue", () => {
 
   test("the help, terms and privacy texts are public and come as blocks", async () => {
     const { call } = world();
-    for (const page of ["help", "terms", "privacy"]) {
+    for (const page of ["help", "terms", "privacy", "changelog"]) {
       const res = await call("GET", `/api/docs/${page}`);
       expect(res.status).toBe(200);
       const { blocks } = (await res.json()) as { blocks: { type: string; inline: { text: string; href?: string }[] }[] };

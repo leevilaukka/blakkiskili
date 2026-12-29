@@ -144,7 +144,7 @@ describe("link previews", () => {
 
   test("search engines: only the public pages are indexed, with a canonical link; private ones say noindex", async () => {
     const w = world();
-    for (const path of ["/", "/login", "/help", "/terms", "/privacy"]) {
+    for (const path of ["/", "/login", "/help", "/terms", "/privacy", "/changelog"]) {
       const html = await (await w.get(path)).text();
       expect({ path, robots: (await w.tags(path))["robots"] }).toEqual({ path, robots: "index, follow, max-image-preview:large" });
       expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${path}" />`);
@@ -177,7 +177,7 @@ describe("link previews", () => {
     expect(sitemap.headers.get("content-type")).toStartWith("application/xml");
     const xml = await sitemap.text();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy"].flatMap((p) => [`${p}?lang=fi`, `${p}?lang=en`, `${p}?lang=sv`, p]).map((p) => `${ORIGIN}${p}`));
+    expect(locs).toEqual(["/login", "/help", "/terms", "/privacy", "/changelog"].flatMap((p) => [`${p}?lang=fi`, `${p}?lang=en`, `${p}?lang=sv`, p]).map((p) => `${ORIGIN}${p}`));
     expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/help"/>`);
     expect((await w.get("/api/me")).headers.get("x-robots-tag")).toBe("noindex");
     expect((await w.get("/api/nothing")).headers.get("x-robots-tag")).toBeNull(); // the fallback isn't wrapped; it is a 404 anyway

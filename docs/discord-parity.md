@@ -112,7 +112,7 @@ Discord (marked *modal*).
 | `r` | register | *modal* (weight, height, gender, terms) |
 | `r:g`, `r:t` | gender, terms | ported: pressed by the registration modal's choice and checkbox |
 | `i`, `i:y` | import | adapted: `/tuo tiedosto:` (see `/tuo`) |
-| `h`, `hg`, `hp`, `hf`, `hfj`, `hfr`, `hfk` | help | ported |
+| `h`, `hg`, `hp`, `hf`, `hfj`, `hfr`, `hfk`, `hu` | help and what's new | ported |
 
 ## Typed input (`src/bot/flows.ts`, `PendingState`)
 
