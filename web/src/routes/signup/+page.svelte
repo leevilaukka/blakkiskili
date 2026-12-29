@@ -192,13 +192,12 @@
       <!-- Accounts are never merged: someone who already uses the bot should add this login to that
            account in Settings, not make a second one. The waiting sign-up simply expires. -->
       {#if method !== "local" && method !== "telegram"}
-      <div class="notice mt-4">
-        <div>
-        <p class="mt-0"><strong>{T.auth.signup.has_bot}</strong>
-          {fill(T.auth.signup.has_bot_text, { name: method === "passkey" || !method ? T.auth.signup.passkey_lower : loginName(method) })}</p>
+      <!-- one line for the many who have never used the bot -->
+      <details class="notice mt-4 block">
+        <summary class="cursor-pointer font-bold">{T.auth.signup.has_bot}</summary>
+        <p class="mt-2">{fill(T.auth.signup.has_bot_text, { name: method === "passkey" || !method ? T.auth.signup.passkey_lower : loginName(method) })}</p>
         <button class="btn" type="button" disabled={!botId || busy} onclick={withTelegram}>{T.auth.signup.telegram_button}</button>
-        </div>
-      </div>
+      </details>
       {/if}
 
       <form class="card card-panel mt-4 grid gap-4" onsubmit={submit} oninput={() => (touched = true)}>

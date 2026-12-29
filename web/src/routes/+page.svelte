@@ -10,7 +10,8 @@
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import type { Dashboard } from "#shared/api.ts";
+  import type { Dashboard, DrinkItem } from "#shared/api.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { follow } from "#lib/live.ts";
@@ -24,6 +25,7 @@
   import Stat from "#lib/components/ui/Stat.svelte";
   import { clock, dayClock, decimal1, permille } from "#lib/format.ts";
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
+  import { stillRising } from "#lib/drinks/rising.ts";
   import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
   import { homeCardYear, wasSeen } from "#lib/year/year.ts";
 
@@ -38,6 +40,10 @@
   // (A first visit fades the page in when it arrives; a kept one is there from the start.)
   let error = $state("");
   let busy = $state(false);
+  /** No drinks tonight or in the chart's day: a new account, or a quiet week. */
+  const quiet = $derived(!!dash && !dash.session.drinks.length && !dash.chart.lines.length);
+  /** Where a drink not yet absorbed takes the estimate: without it a drink just logged seems not to count. */
+  const rising = $derived(dash && stillRising(dash.chart, dash.permille));
 
   async function load() {
     try {
@@ -94,8 +100,10 @@
 
   // The row folds away at once, as a phone's own lists do; the estimate follows the server's
   // answer, and the drink comes back if it couldn't be deleted.
-  async function remove(id: number) {
-    if (!dash) return;
+  async function remove(d: DrinkItem) {
+    // The logbook's question (T.logbook.delete_ask): asked here too, as there is no undo.
+    if (!dash || !(await ask({ text: fill(T.home.delete_ask, { drink: d.description, when: dayClock(d.createdAt, dash.now) }), ok: T.home.delete, danger: true }))) return;
+    const { id } = d;
     const before = dash;
     haptic("light");
     const without = (dash = { ...dash, session: { ...dash.session, drinks: dash.session.drinks.filter((d) => d.id !== id) } });
@@ -127,7 +135,7 @@
   {#if error}<ErrorToast message={error} />{/if}
 
   {#if dash}
-    <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:gap-6", !kept && "animate-fade-in"]}>
+    <div class={["grid items-start gap-4 min-[62rem]:gap-6", quiet ? "grid-cols-[minmax(0,1fr)]" : "min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]", !kept && "animate-fade-in"]}>
       <div class="grid min-w-0 gap-4">
         <!-- the page's red top: the same in light and dark -->
         <section class="page-top mb-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-4" aria-live="polite"><span class="page-red" aria-hidden="true"></span>
@@ -141,8 +149,12 @@
               <!-- counts to each new estimate in step with the chart; screen readers get the value once -->
               <span class="sr-only">{permille(dash.permille)}</span><span aria-hidden="true"><CountTo value={dash.permille} format={permille} /></span><span class="ml-[0.12em] text-[0.42em] tracking-normal text-white/80">‰</span>
             </p>
-            <p class="mt-2 mb-0 text-lg text-white/85">
-              {#if dash.soberAt}{fill(T.home.sober_at, { when: dayClock(dash.soberAt, dash.now) })}{:else}{T.home.no_alcohol}{/if}
+            {#if rising}
+              <p class="mt-2 mb-0 text-lg font-bold">{fill(T.home.rising, { peak: permille(rising.peak), time: clock(rising.at) })}</p>
+            {/if}
+            <!-- of the estimate only, never that someone is sober: it knows just the drinks logged -->
+            <p class={["mb-0 text-lg text-white/85", rising ? "mt-0.5" : "mt-2"]}>
+              {#if dash.soberAt}{fill(T.home.sober_at, { when: dayClock(dash.soberAt, dash.now) })}{:else if dash.session.drinks.length || dash.chart.lines.length}{T.home.at_zero}{:else}{T.home.nothing_logged}{/if}
             </p>
             {#if dash.calibration}
               <p class="mt-1 mb-0 text-sm text-white/80">
@@ -184,11 +196,13 @@
               </div>
             {/if}
           {:else}
-            <p class="text-secondary">{T.home.no_drinks_day}</p>
+            <p class="text-secondary">{T.home.chart_empty}</p>
           {/if}
         </section>
       </div>
 
+      <!-- nothing to tell before a drink: the chart's card says what to do -->
+      {#if !quiet}
       <section class="grid min-w-0 gap-2.5" aria-labelledby="tonight">
         <h2 id="tonight" class="min-[62rem]:text-white">{T.home.tonight}</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
@@ -209,7 +223,7 @@
                   <span class="whitespace-nowrap text-secondary tabular-nums">{clock(d.createdAt)}</span>
                   <span class="wrap-anywhere">{d.description}</span>
                   <span class="whitespace-nowrap text-secondary tabular-nums">{fill(T.home.std_short, { n: decimal1(d.standardDrinks) })}</span>
-                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d.id)} aria-label={fill(T.home.delete_drink, { drink: d.description })} title={T.home.delete}>
+                  <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => remove(d)} aria-label={fill(T.home.delete_drink, { drink: d.description })} title={T.home.delete}>
                     <Icon name="trash" />
                   </button>
                 </li>
@@ -218,9 +232,11 @@
           {:else}
             <p class="my-3 text-secondary">{T.home.no_drinks_tonight}</p>
           {/if}
+          <!-- in the card: below it the link lay on the red or off it on wide screens, by how many drinks there were -->
+          <p class="m-0 border-t border-line-soft py-2 text-right"><a class="inline-flex items-center gap-0.75" href="/logbook">{T.home.all_drinks} <Icon name="chevron-right" /></a></p>
         </div>
-        <a class="inline-flex items-center gap-0.75 justify-self-end" href="/logbook">{T.home.all_drinks} <Icon name="chevron-right" /></a>
       </section>
+      {/if}
     </div>
   {:else if !error}
     <!-- the red top is there at once, as high as the estimate it waits for -->

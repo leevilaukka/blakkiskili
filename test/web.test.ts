@@ -1267,6 +1267,13 @@ describe("API: catalogue", () => {
     expect(privacy.blocks.some((b: any) => b.type === "item")).toBe(true);
     const help = (await (await call("GET", "/api/docs/help")).json()) as any;
     expect(help.blocks.some((b: any) => b.type === "section")).toBe(true);
+    // The site's own part first, without the bot's commands; those come under the bot's heading.
+    const texts: string[] = help.blocks.map((b: any) => b.inline.map((i: any) => i.text).join(""));
+    const bot = texts.indexOf("Telegram-botti");
+    expect(texts[0]).toBe("Näin pääset alkuun");
+    expect(bot).toBeGreaterThan(0);
+    expect(texts.slice(0, bot).filter((x) => /(^|\s)\/[a-z]/.test(x))).toEqual([]);
+    expect(texts.slice(bot).some((x) => x.includes("/jalkikellotus"))).toBe(true);
     // Links come from <a> and from bare URLs, and only http(s) ones.
     expect(help.blocks.flatMap((b: any) => b.inline).some((i: any) => i.href === "https://alkometriikka.fi")).toBe(true);
     expect((await call("GET", "/api/docs/nonsense")).status).toBe(404);

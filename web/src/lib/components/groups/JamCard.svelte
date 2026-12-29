@@ -17,7 +17,8 @@
   import { session } from "#lib/session.svelte.ts";
   import { fieldOf } from "#lib/ui/timefield.ts";
 
-  let { view, onview }: { view: GroupView; onview: (view: GroupView) => void } = $props();
+  /** `first`: a new group with nobody else in it yet: an open card at the top of the page, asking only how long. */
+  let { view, onview, first = false }: { view: GroupView; onview: (view: GroupView) => void; first?: boolean } = $props();
   const id = $derived(view.group.id);
 
   let busy = $state(false);
@@ -185,12 +186,21 @@
     });
 </script>
 
-<FoldRow icon="link" title={T.group.jam} {status}>
+{#if first}
+  <section class="card card-panel">
+    <h2 class="flex items-center gap-2"><Icon name="link" /> {T.group.jam_first}</h2>
+    {@render content()}
+  </section>
+{:else}
+  <FoldRow icon="link" title={T.group.jam} {status}>{@render content()}</FoldRow>
+{/if}
+
+{#snippet content()}
   {#if error}<ErrorToast message={error} />{/if}
   {#if !view.canInvite}
     <p class="m-0 text-secondary">{T.group.jam_not_allowed}</p>
   {:else}
-    <p class="m-0 text-secondary">{T.group.jam_intro}</p>
+    <p class="m-0 text-secondary">{first ? T.group.jam_first_intro : T.group.jam_intro}</p>
     {#if nearlyFull}<p class="notice mt-3 mb-0" role="status">{roomText}</p>{/if}
     {#if view.jams.length}
       <ul class="mt-3 border-b border-line">
@@ -203,7 +213,7 @@
       <button class="btn mt-3" onclick={() => (adding = true)}><Icon name="plus" /> {T.group.new_jam}</button>
     {:else}
       <form class="mt-3 grid gap-3" onsubmit={create}>
-        {@render fields(made)}
+        {@render fields(made, !first || view.jams.length > 0)}
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-primary" disabled={busy} type="submit"><Icon name="plus" /> {T.group.start_jam}</button>
           {#if view.jams.length}<button class="btn btn-ghost" type="button" onclick={() => (adding = false)}>{T.group.jam_cancel}</button>{/if}
@@ -211,13 +221,15 @@
       </form>
     {/if}
   {/if}
-</FoldRow>
+{/snippet}
 
-{#snippet fields(f: Form)}
-  <label class="grid gap-1.25">{T.group.jam_name}
-    <input type="text" bind:value={f.name} maxlength="40" placeholder={T.group.jam_name_placeholder} autocomplete="off" />
-    <span class="text-sm text-secondary">{T.group.jam_name_note}</span>
-  </label>
+{#snippet fields(f: Form, named = true)}
+  {#if named}
+    <label class="grid gap-1.25">{T.group.jam_name}
+      <input type="text" bind:value={f.name} maxlength="40" placeholder={T.group.jam_name_placeholder} autocomplete="off" />
+      <span class="text-sm text-secondary">{T.group.jam_name_note}</span>
+    </label>
+  {/if}
   <div class="flex flex-wrap items-end gap-3">
     <label class="grid min-w-[9rem] gap-1.25">{T.group.valid}
       <select bind:value={f.length}>

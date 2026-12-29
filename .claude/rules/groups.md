@@ -58,6 +58,7 @@ paths:
 ## The group's page
 
 - What is going on comes first, tools last (the user's choice, 2026-12-25): the note and a fresh recap link, the chart, the members, then the year review's link, *Näytä ruudulla*, last night, and one list of rows. On wide screens the note's part and everything after the members share the right column.
+- While a web group has one member who may invite, `JamCard` with `first` is an open card at the top (under the note), asking only how long, and *Näytä ruudulla*'s button isn't green: a new group is no use alone. Settled once a visit (`inviteFirst`), so the QR code stays on screen when the first friend joins.
 - *Näytä ruudulla* is used more than the event and pikakutsut, so it keeps a card with its buttons in view; how long and which QR code are behind one line. A regular member of a web group with no screens on gets a row instead (`screenCard`).
 - The rest are rows that open in place (`#lib/components/ui/FoldRow.svelte`), each saying how it stands now while closed: `EventCard`, `JamCard` (also that the group is nearly full), one's visibility on screens, the group's settings (name, leaving, deleting). Without a note, the owner and admins write one from a row there too (`NoteCard`); once written it is the card at the top. A new tool goes there as a row, not a new card.
 - A finished event's recap is linked under the note for a week (`RECAP_SHOWN_MS`), after that only from the event's row.

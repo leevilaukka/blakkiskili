@@ -87,8 +87,14 @@
 
   let favorites = $state<FavoriteItem[]>(cached("favorites") ?? []);
   let maxFavorites = $state(8);
+  /** The favourites have come (or were kept), so an empty list means there are none. */
+  let favoritesKnown = $state(!!cached("favorites"));
+  /** Phones: the favourites' ✕ shown (Muokkaa); a tap then doesn't log. */
+  let editingFavorites = $state(false);
   const takeFavorites = (f: Favorites) => {
     favorites = keep("favorites", f.favorites);
+    favoritesKnown = true;
+    if (!favorites.length) editingFavorites = false;
     maxFavorites = f.max;
   };
   /** The latest drink's favourite, when it is pinned already: its star is filled and takes it off. */
@@ -365,6 +371,22 @@
     }
   }
 
+  // Phones have no room for the favourites' card before there is one, so what the star does is told
+  // on one line, on one visit only: when the page opens with a drink to pin, never right after a
+  // tap, as the drinks would move from under the finger.
+  const STAR_HINT = "kili-star-hint";
+  let starHint = $state<boolean>();
+  $effect(() => {
+    if (starHint !== undefined || last === undefined || !favoritesKnown) return;
+    starHint = false;
+    if (!last || favorites.length || !matchMedia("(width < 40rem)").matches) return;
+    try {
+      if (localStorage.getItem(STAR_HINT)) return;
+      localStorage.setItem(STAR_HINT, "1");
+      starHint = true;
+    } catch {} // no storage: it would come every time
+  });
+
   /** The star button: pins the latest drink, or takes it off when it is pinned already. */
   async function toggleLast(e: MouseEvent) {
     if (!last) return;
@@ -438,7 +460,7 @@
   <!-- Phones: one row (narrower select, Toista takes what is left, the star and Kumoa as icons), unless the date fields are open. -->
   <div class={["flex items-end gap-2", when === "custom" ? "flex-wrap" : "flex-wrap max-[40rem]:flex-nowrap"]}>
     <label class="grid w-[12.5rem] shrink-0 gap-1.25 max-[40rem]:w-[7.5rem]">{T.log.when}
-      <select bind:value={when} onchange={startCustom}>
+      <select class={[when !== "0" && "font-bold ring-2 ring-star"]} bind:value={when} onchange={startCustom}>
         {#each AGO as a (a.minutes)}<option value={String(a.minutes)}>{a.label}</option>{/each}
         <option value="custom">{T.log.pick_time}</option>
       </select>
@@ -452,8 +474,10 @@
         </div>
       </div>
     {/if}
+    <!-- Nothing to repeat, pin or undo before the first drink. -->
+    {#if last !== null}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy || last === null} onclick={() => log(repeatLast(), last?.description ?? T.log.repeat)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy} onclick={() => log(repeatLast(), last?.description ?? T.log.repeat)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? fill(T.log.repeat_drink, { drink: last.description }) : T.log.repeat_last}</span>
     </button>
     <!-- The latest drink to the favourites, or off them when it is there already. -->
@@ -468,7 +492,11 @@
       {#if lastFavorite}<Icon name="star-filled" class="text-star" />{:else}<Icon name="star" />{/if}
     </button>
     <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label={T.log.undo_last} title={T.log.undo_last}><Icon name="undo" /> <span class="max-[40rem]:hidden">{T.log.undo_last}</span></button>
+    {/if}
   </div>
+  {#if starHint && last && !favorites.length}<p class="mt-2 mb-0 text-sm text-white/80 min-[40rem]:hidden">{T.log.star_hint}</p>{/if}
+  <!-- The time stays for the next drinks too (several forgotten ones): said, so it isn't left on by accident. -->
+  <div role="status">{#if when !== "0"}<p class="mt-2 mb-0 animate-fade-in text-sm font-bold">{T.log.when_stays}</p>{/if}</div>
   </div>
 
   <!-- What was logged shows in the note above the tab bar (#lib/components/layout/DrinkNote.svelte, in the layout). -->
@@ -490,18 +518,21 @@
     <div class="mb-2 flex items-center justify-between gap-2">
       <h2 class="m-0">{T.log.favorites}</h2>
       <!-- a local account's favourites are in this browser only -->
-      {#if favorites.length && !session.local}<button class="btn btn-ghost btn-sm" onclick={() => (linksOpen = true)}><Icon name="qr" /> {T.log.links}</button>{/if}
+      <div class="flex gap-1">
+        {#if favorites.length && !session.local}<button class="btn btn-ghost btn-sm" onclick={() => (linksOpen = true)}><Icon name="qr" /> {T.log.links}</button>{/if}
+        {#if favorites.length}<button class="btn btn-ghost btn-sm min-[40rem]:hidden" aria-pressed={editingFavorites} onclick={() => (editingFavorites = !editingFavorites)}><Icon name={editingFavorites ? "check" : "edit"} /> {editingFavorites ? T.log.edit_done : T.log.edit}</button>{/if}
+      </div>
     </div>
     {#if favorites.length}
-      <!-- Phones: two to a row, the name over its amount; holding one takes it off (its ✕ stays for screen readers). -->
+      <!-- Phones: two to a row, the name over its amount; holding one takes it off, or its ✕ once Muokkaa is pressed (always there for screen readers). -->
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
         {#each favorites as f (f.id)}
           <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => void askUnpin(f)} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <!-- Wider screens: one line, a long name cut short (the title has it in full). -->
-            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
+            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy || editingFavorites} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
               <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(f.standardDrinks) })}</span>
             </button>
-            <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => unpin(f)} aria-label={fill(T.log.unpin_drink, { drink: f.description })} title={T.log.unpin}>
+            <button class={["btn btn-ghost btn-sm btn-icon", !editingFavorites && "max-[40rem]:sr-only"]} disabled={busy} onclick={() => unpin(f)} aria-label={fill(T.log.unpin_drink, { drink: f.description })} title={T.log.unpin}>
               <Icon name="x" />
             </button>
           </li>
@@ -519,14 +550,14 @@
         <h2 id="mixes-heading" class="m-0">{T.mixes.section}</h2>
         <button class="btn btn-ghost btn-sm" disabled={busy} onclick={newMix}><Icon name="plus" /> {T.mixes.new_title}</button>
       </div>
-      <!-- As the favourites: two to a row on phones; holding one opens it for editing (its pencil stays for screen readers). -->
+      <!-- As the favourites: two to a row on phones; its pencil, or holding it, opens it for editing. -->
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
         {#each mixes as m (m.id)}
           <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => (builder = { mix: m })} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "mix", id: m.id }, m.name)} title={m.name}>
               <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">🍹 {m.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(m.standardDrinks) })}</span>
             </button>
-            <button class="btn btn-ghost btn-sm btn-icon max-[40rem]:sr-only" disabled={busy} onclick={() => (builder = { mix: m })} aria-label={fill(T.mixes.edit, { name: m.name })} title={fill(T.mixes.edit, { name: m.name })}>
+            <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => (builder = { mix: m })} aria-label={fill(T.mixes.edit, { name: m.name })} title={fill(T.mixes.edit, { name: m.name })}>
               <Icon name="edit" />
             </button>
           </li>

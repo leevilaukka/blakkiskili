@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LanguageLinks from "#lib/components/ui/LanguageLinks.svelte";
   import Loading from "#lib/components/ui/Loading.svelte";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
@@ -64,6 +65,8 @@
 
 <main class="page">
   <div class="mx-auto max-w-[30rem] pt-6">
+    <!-- the first page of the site for someone invited; an account has its own language -->
+    {#if !session.me}<LanguageLinks class="mb-2 justify-center" />{/if}
     {#if preview}
       <section class="card card-panel text-center">
         <span class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-brand-4 text-white [&_svg]:size-7" aria-hidden="true"><Icon name="users" /></span>

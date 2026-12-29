@@ -1,6 +1,6 @@
 <script lang="ts">
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
-  import { fill, LANGUAGE_LINKS, lang, LOCALES, setLocale, T } from "#lib/i18n.svelte.ts";
+  import { fill, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { LoginProvider, TelegramReturn } from "#shared/api.ts";
@@ -8,6 +8,7 @@
   import { api, ApiError, configInPage, errorText } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
+  import LanguageLinks from "#lib/components/ui/LanguageLinks.svelte";
   import Loading from "#lib/components/ui/Loading.svelte";
   import { goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, passkeysSupported, signInWithPasskey, telegramReturn, type OAuthProvider } from "#lib/auth/logins.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
@@ -286,6 +287,7 @@
     </div>
 
     <section class="front-sign card card-panel p-5 sm:p-7">
+      <LanguageLinks class="-mt-2 mb-2" />
       {#if working}
         <!-- about as tall as the buttons it stands in for, so the page doesn't jump -->
         <div class="grid min-h-[27rem] place-content-center min-[52rem]:min-h-[25.75rem]" role="status"><Loading text={T.auth.signing_in} bare /></div>
@@ -366,12 +368,6 @@
       </ul>
       <p class="mb-0 mt-4 text-sm text-secondary">
         {T.auth.estimates} <a href="/help">{T.auth.help}</a>.
-      </p>
-      <!-- Signed out, the site follows the browser's languages; this switches it (remembered here). -->
-      <p class="mb-0 mt-auto flex flex-wrap gap-x-4 pt-3 text-sm">
-        {#each LOCALES.filter((l) => l !== lang.current) as l (l)}
-          <button class="btn btn-ghost btn-sm px-0" lang={l} onclick={() => setLocale(l)}>🌐 {LANGUAGE_LINKS[l]}</button>
-        {/each}
       </p>
     </section>
   </div>

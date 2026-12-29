@@ -187,20 +187,21 @@ export function privacyPages(config: Config, max: number): string[] {
 
 /**
  * The texts of the website's help, terms and privacy pages (Telegram HTML, plus <h2> lines for
- * the help page's sections): the bot's own texts, so the two can't drift apart.
+ * the help page's sections): the bot's own texts, so the two can't drift apart. Help opens with the
+ * site's own part, for someone who has never used the bot, and what is true of both.
  */
 export function docsHtml(config: Config): Record<"help" | "terms" | "privacy", string> {
   const { help } = S;
   const extras = contactExtras(config);
   const faq = [
-    [help.faq.juominen.title, help.faq.juominen.text],
     [help.faq.ryhmat.title, help.faq.ryhmat.text + (config.web.enabled ? help.faq.ryhmat.web : "")],
     [help.faq.koodi.title, fmt(help.faq.koodi.text, extras)],
   ] as const;
   return {
     help: [
-      help.web_note,
-      `<h2>${help.general.button}</h2>\n${help.general.text}`,
+      `<h2>${help.site.title}</h2>\n${help.site.text}`,
+      `<h2>${help.faq.juominen.title}</h2>\n${help.faq.juominen.text}`,
+      `<h2>${help.bot_title}</h2>\n${help.web_note}\n\n${help.general.text}${help.faq.juominen.bot}`,
       ...faq.map(([title, text]) => `<h2>${title}</h2>\n${text}`),
       // The about text ends with a pointer to /terms, which the site links in its own footer.
       `<h2>${help.about_title}</h2>\n${fmt(S.about, extras).replace(/\n+[^\n]*: \/terms\s*$/, "")}`,

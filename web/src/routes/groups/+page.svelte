@@ -295,7 +295,10 @@
     {#if groups === null}
       <Loading text={T.loading.groups} />
     {:else if groups.length === 0}
-      <p class={["card text-secondary", !kept && "animate-fade-in"]}>{T.groups.none}</p>
+      <div class={["card text-secondary", !kept && "animate-fade-in"]}>
+        <p class="m-0">{T.groups.none}</p>
+        {#if telegramInvite || discordInvite}<p class="mt-2 mb-0 text-sm">{@html T.groups.none_bot_html}</p>{/if}
+      </div>
     {:else}
       {#if filters || editing}
         <section class={["card card-panel mb-3 grid gap-3 p-3", !kept && "animate-fade-in"]} role="search">

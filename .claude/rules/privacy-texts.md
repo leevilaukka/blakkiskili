@@ -37,4 +37,4 @@ The same texts exist in English (`src/strings.en.ts`) and Swedish (`src/strings.
 
 ## On the website
 
-Help, terms and privacy pages (`/help`, `/terms`, `/privacy`, public) are the bot's own texts from `src/strings.ts`, built by `docsHtml` in `src/bot/context.ts` (so bot and site can't drift apart), turned into blocks by `src/server/api/docs.ts` (`GET /api/docs/:page`) and drawn by `web/src/lib/components/pages/DocPage.svelte`; no HTML reaches the browser.
+Help, terms and privacy pages (`/help`, `/terms`, `/privacy`, public) are the bot's own texts from `src/strings.ts`, built by `docsHtml` in `src/bot/context.ts` (so bot and site can't drift apart), turned into blocks by `src/server/api/docs.ts` (`GET /api/docs/:page`) and drawn by `web/src/lib/components/pages/DocPage.svelte`; no HTML reaches the browser. Help opens with the site's own part (`S.help.site`, with the site's button names: change it with them) and the questions true of both (`faq.juominen.text`); then comes the bot's (`bot_title`, `web_note`, general, `faq.juominen.bot`, the rest).

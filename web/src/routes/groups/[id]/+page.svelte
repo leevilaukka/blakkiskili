@@ -174,6 +174,12 @@
   /** A regular member of a web group can only read that others make screen links: that is a row. */
   const screenCard = $derived(!!view && (view.canMakeScreens || view.screens.length > 0));
 
+  /** A web group with nobody else in it yet: inviting comes first. Settled once a visit, so the QR code being shown stays when the first friend joins. */
+  let inviteFirst = $state<boolean>();
+  $effect.pre(() => {
+    if (view && inviteFirst === undefined) inviteFirst = view.group.kind === "web" && view.group.memberCount === 1 && view.canInvite;
+  });
+
   const origin = () => location.origin;
 
   async function copy(text: string) {
@@ -319,7 +325,7 @@
     {:else}
     <!-- Phones: what is going on first, the tools last. Wide: the first and last part share the right column. -->
     <div class={["grid items-start gap-4 min-[62rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[62rem]:grid-rows-[auto_1fr] min-[62rem]:gap-x-6", !kept && "animate-fade-in"]}>
-      {#if recapFresh || view.note}
+      {#if recapFresh || view.note || inviteFirst}
         <div class="grid min-w-0 gap-4 min-[62rem]:col-start-2">
           {#if view.note}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
           {#if recapFresh && view.event}
@@ -332,6 +338,7 @@
               <Icon name="chevron-right" />
             </a>
           {/if}
+          {#if inviteFirst}<JamCard first {view} onview={(next) => (view = next)} />{/if}
         </div>
       {/if}
 
@@ -430,7 +437,7 @@
                 {T.group.screen_intro}
               </p>
               <div class="mt-3 flex flex-wrap gap-2 max-[480px]:*:flex-[1_1_0]">
-                <button class="btn btn-primary" disabled={busy} onclick={makeScreen}><Icon name="link" /> {T.group.make_screen}</button>
+                <button class={["btn", !inviteFirst && "btn-primary"]} disabled={busy} onclick={makeScreen}><Icon name="link" /> {T.group.make_screen}</button>
                 {#if castOffered}
                 <button class="btn" disabled={busy} onclick={castNow} title={T.group.cast_title}>
                   <Icon name="cast" /> {T.group.cast}
@@ -489,7 +496,7 @@
           {#if view.group.kind === "web"}
             {#if !view.note}<NoteCard {view} {manages} onview={(next) => (view = next)} />{/if}
             {#if view.events}<EventCard {view} {manages} onview={(next) => (view = next)} />{/if}
-            <JamCard {view} onview={(next) => (view = next)} />
+            {#if !inviteFirst}<JamCard {view} onview={(next) => (view = next)} />{/if}
           {/if}
           {#if !screenCard}
             <FoldRow icon="monitor" title={T.group.screen} status={T.group.screen_makers}><p class="m-0 text-secondary">{T.group.screen_not_allowed}</p></FoldRow>
