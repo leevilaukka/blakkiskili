@@ -10,6 +10,7 @@ import type { Api, Ctx, Routes, SignupTicket } from "./context.ts";
 import { loginLinkRequest } from "../schemas.ts";
 import { limitByIp, user, whileSuspended } from "./guards.ts";
 import { withHeaders } from "./logins.ts";
+import { endCurrentSession, startSession } from "./signin.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
 /**
@@ -54,8 +55,7 @@ export function siteConfig({ services, opts, auth }: Pick<Api, "services" | "opt
 export function authRoutes(api: Api): Routes {
   const { services, opts, cookies, live, now, auth } = api;
   const signInLimit = limitByIp("signIn");
-  const signedIn = (sessionToken: string, expiresAt: number) =>
-    json({ ok: true }, 200, { "set-cookie": cookies.set(cookies.session, sessionToken, expiresAt) });
+  const signedIn = (cookie: string) => json({ ok: true }, 200, { "set-cookie": cookie });
   // Telegram has said who they are, but they have no account: the sign-up form (POST
   // /api/auth/signup) may make one for this login, named as the bot would name them.
   const notRegistered = (telegramId: number, names: SignupTicket["names"], headers = new Headers()) => {
@@ -74,19 +74,14 @@ export function authRoutes(api: Api): Routes {
       services.webSessions.confirm(services.webSessions.tokenHash(current!), { at: check.authAt });
       return json({ ok: true });
     }
-    if (current) {
-      services.webSessions.revoke(current);
-      live.endSession(current);
-    }
     // Someone without an account sees nobody's data, not the last person's in this webview, and
     // may create one.
     if (!accountId) {
       const headers = new Headers();
-      if (current) headers.append("set-cookie", cookies.clear(cookies.session));
+      if (endCurrentSession(c)) headers.append("set-cookie", cookies.clear(cookies.session));
       return notRegistered(check.telegramId, check.names, headers);
     }
-    const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId, { at: check.authAt });
-    return signedIn(sessionToken, expiresAt);
+    return signedIn(startSession(c, accountId, identityId, { at: check.authAt }));
   };
   const signedOut = (data: object) => json({ ok: true, ...data }, 200, { "set-cookie": cookies.clear(cookies.session) });
 
@@ -105,8 +100,7 @@ export function authRoutes(api: Api): Routes {
         const identityId = services.identities.key({ platform: "telegram", platformUserId: check.telegramId });
         const accountId = services.identities.accountOf(identityId);
         if (!accountId) return notRegistered(check.telegramId, check.names);
-        const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId);
-        return signedIn(sessionToken, expiresAt);
+        return signedIn(startSession(c, accountId, identityId));
       }),
     },
 
@@ -153,11 +147,8 @@ export function authRoutes(api: Api): Routes {
         if (!redeemed) return fail(401, "invalid_link");
         if (!redeemed.session) return json({ ok: true });
         // Signed in here as someone else until now: that session ends, as in the Mini App.
-        if (current) {
-          services.webSessions.revoke(current);
-          live.endSession(current);
-        }
-        return signedIn(redeemed.session.sessionToken, redeemed.session.expiresAt);
+        endCurrentSession(c);
+        return signedIn(cookies.set(cookies.session, redeemed.session.sessionToken, redeemed.session.expiresAt));
       }),
     },
 

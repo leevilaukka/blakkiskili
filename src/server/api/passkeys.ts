@@ -27,6 +27,7 @@ import { Passkeys, PASSKEYS_PER_ACCOUNT, type Passkey } from "../../services/pas
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, PasskeyFlow, Routes } from "./context.ts";
 import { adminPasskey, confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import { startSession } from "./signin.ts";
 
 const RP_NAME = "Bläkkiskili";
 
@@ -142,8 +143,7 @@ export function passkeyRoutes(api: Api): Routes {
         if (flow?.kind !== "login") return fail(401, "passkey_expired");
         const passkey = await checkPasskey(api, data?.response, flow.challenge);
         if (passkey instanceof Response) return passkey;
-        const { sessionToken, expiresAt } = services.webSessions.createSession(passkey.accountId, passkey.identityId, { passkeyId: passkey.id });
-        return json({ ok: true }, 200, { "set-cookie": cookies.set(cookies.session, sessionToken, expiresAt) });
+        return json({ ok: true }, 200, { "set-cookie": startSession(c, passkey.accountId, passkey.identityId, { passkeyId: passkey.id }) });
       }),
     },
 

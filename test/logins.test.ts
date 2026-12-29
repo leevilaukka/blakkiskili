@@ -601,6 +601,70 @@ describe("Google and Microsoft", () => {
   });
 });
 
+describe("a sign-in ends the session the browser had", () => {
+  type World = ReturnType<typeof world>;
+  type Browser = ReturnType<World["browser"]>;
+  /** A browser signed in as alice, and her session on another device. */
+  const signedIn = (w: World) => {
+    const session = () => w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken;
+    const [old, elsewhere] = [session(), session()];
+    const b = w.browser();
+    b.jar.set("__Host-kili", old);
+    return { b, old, elsewhere };
+  };
+  const expectReplaced = async (w: World, { b, old, elsewhere }: ReturnType<typeof signedIn>, name: string) => {
+    expect(b.cookie("__Host-kili")).not.toBe(old);
+    expect(w.services.webSessions.authenticate(old)).toBeNull();
+    expect(w.services.webSessions.authenticate(elsewhere)).not.toBeNull();
+    expect(((await (await b.call("GET", "/api/me")).json()) as { name: string }).name).toBe(name);
+  };
+  const viaTelegram = async (w: World, b: Browser, id: number) => {
+    const { state } = (await (await b.call("POST", "/api/auth/telegram/start")).json()) as { state: string };
+    return b.call("POST", "/api/auth/telegram", { state, user: telegramUser(w, { id, first_name: "X" }) });
+  };
+
+  test("Telegram, to the same account; one that fails ends nothing", async () => {
+    const w = world();
+    const s = signedIn(w);
+    expect((await s.b.call("POST", "/api/auth/telegram", { state: "x", user: telegramUser(w, { id: 1, first_name: "X" }) })).status).toBe(401);
+    expect(w.services.webSessions.authenticate(s.old)).not.toBeNull();
+    expect((await viaTelegram(w, s.b, 1)).status).toBe(200);
+    await expectReplaced(w, s, "alice");
+    expect(w.services.webSessions.count(w.alice.id)).toBe(2);
+  });
+
+  test("a provider, and a sign-up through one to another account", async () => {
+    const w = world();
+    w.services.identities.link(w.alice.id, { platform: "google", platformUserId: "g-alice" });
+    w.provider.claims = w.googleClaims("g-alice");
+    const s = signedIn(w);
+    expect((await s.b.viaProvider("google")).location).toBe("/login#signedin");
+    await expectReplaced(w, s, "alice");
+
+    w.provider.claims = w.googleClaims("g-kalle");
+    const t = signedIn(w);
+    expect((await t.b.viaProvider("google")).location).toBe("/signup");
+    expect(w.services.webSessions.authenticate(t.old)).not.toBeNull(); // not signed in as anyone else yet
+    expect((await t.b.call("POST", "/api/auth/signup", PROFILE)).status).toBe(200);
+    await expectReplaced(w, t, PROFILE.name);
+  });
+
+  test("a passkey, signing up and signing in", async () => {
+    const w = world();
+    const key = authenticator();
+    const s = signedIn(w);
+    const create = (await (await s.b.call("POST", "/api/auth/passkey/signup/options", { name: "Kalle" })).json()) as { challenge: string; user: { id: string } };
+    const credential = key.create(create);
+    expect((await s.b.call("POST", "/api/auth/signup", { ...PROFILE, passkey: credential })).status).toBe(200);
+    await expectReplaced(w, s, PROFILE.name);
+
+    const t = signedIn(w);
+    const get = (await (await t.b.call("POST", "/api/auth/passkey/login/options", {})).json()) as { challenge: string };
+    expect((await t.b.call("POST", "/api/auth/passkey/login", { response: key.get(get, credential.id) })).status).toBe(200);
+    await expectReplaced(w, t, PROFILE.name);
+  });
+});
+
 describe("linking and removing logins", () => {
   const signInAlice = (w: ReturnType<typeof world>) => {
     const b = w.browser();

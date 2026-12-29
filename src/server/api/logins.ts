@@ -32,6 +32,7 @@ import type { Api, Ctx, FlowPurpose, Handler, OAuthPlatform, Routes } from "./co
 import { ownerOf } from "./confirm.ts";
 import { confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
 import { finishPasskeySignup } from "./passkeys.ts";
+import { startSession } from "./signin.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
 /** A 303 to a page of the site, setting and clearing cookies on the way. */
@@ -67,10 +68,6 @@ export function loginRoutes(api: Api): Routes {
   const changeLimit = limitByAccount("loginChange");
   const usable = (p: Platform) => (auth.providers as readonly string[]).includes(p);
 
-  const sessionCookie = (accountId: string, identityId: string, passkeyId?: string) => {
-    const { sessionToken, expiresAt } = services.webSessions.createSession(accountId, identityId, { passkeyId });
-    return cookies.set(cookies.session, sessionToken, expiresAt);
-  };
   const flowCookie = (name: string, key: string, ttlMs: number) => cookies.set(name, key, now() + ttlMs);
 
   // ---------- OAuth providers ----------
@@ -126,7 +123,7 @@ export function loginRoutes(api: Api): Routes {
 
       const identityId = services.identities.key(ref);
       const accountId = services.identities.accountOf(identityId);
-      if (accountId) return redirect("/login#signedin", [...clear, sessionCookie(accountId, identityId)]);
+      if (accountId) return redirect("/login#signedin", [...clear, startSession(c, accountId, identityId)]);
       // Signed in fine, but nobody has this login yet: the sign-up form may create an account for it.
       const ticket = flows.signup.put({ ref });
       return redirect(`/signup${from}`, [...clear, flowCookie(cookies.signup, ticket, flows.signup.ttlMs)]);
@@ -154,7 +151,7 @@ export function loginRoutes(api: Api): Routes {
       const r = await finishPasskeySignup(api, c, data!.passkey, checked.profile);
       if (!r.ok) return fail(r.status, r.error);
       if (source) services.stats.recordSourcedAccount(source, "passkey");
-      return json({ ok: true }, 200, { "set-cookie": sessionCookie(r.accountId, r.identityId, r.passkeyId) });
+      return json({ ok: true }, 200, { "set-cookie": startSession(c, r.accountId, r.identityId, { passkeyId: r.passkeyId }) });
     }
 
     const ticket = flows.signup.take(c.req.cookies.get(cookies.signup));
@@ -165,7 +162,7 @@ export function loginRoutes(api: Api): Routes {
     const accountId = existing ?? services.accounts.register(ticket.ref, checked.profile).profile.id;
     if (!existing && source) services.stats.recordSourcedAccount(source, ticket.ref.platform);
     const headers = new Headers();
-    headers.append("set-cookie", sessionCookie(accountId, identityId));
+    headers.append("set-cookie", startSession(c, accountId, identityId));
     headers.append("set-cookie", cookies.clear(cookies.signup));
     return withHeaders(json({ ok: true }), headers);
   };
