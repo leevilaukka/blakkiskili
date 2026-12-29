@@ -9,12 +9,17 @@ export const LOOK = { large: false, qr: false, hideNames: false, sounds: false, 
 export type CastLook = typeof LOOK;
 export const LOOK_KEYS = Object.keys(LOOK) as (keyof CastLook)[];
 
+/** Dark until someone picks: a TV is mostly looked at in the evening, and light wears an OLED more. */
+export type CastTheme = "dark" | "light";
+
 /** How the TV shows the screen. A switch left out is as in LOOK (a sender or TV from before it). */
 export interface CastOptions extends Partial<CastLook> {
   /** The TV's language; without it the TV's own (it has no account to take one from). */
   locale?: Locale;
   /** The TV's accent colour; without it the site's red. */
   accent?: Accent;
+  /** Without it dark. */
+  theme?: CastTheme;
 }
 
 /**
@@ -55,13 +60,18 @@ export function accentIn(data: unknown): Accent {
   return accentOf(typeof id === "string" ? id : null).id;
 }
 
+/** Light or dark from a message or from storage: anything but "light" is dark. */
+export function themeIn(data: unknown): CastTheme {
+  return (data as { theme?: unknown } | null | undefined)?.theme === "light" ? "light" : "dark";
+}
+
 /** The choices as this browser saved them; the language only when it was picked for the TV. */
-export function parseChoices(raw: string | null): { look: CastLook; accent: Accent; locale: unknown } {
+export function parseChoices(raw: string | null): { look: CastLook; accent: Accent; theme: CastTheme; locale: unknown } {
   let data: unknown = null;
   try {
     data = JSON.parse(raw ?? "null");
   } catch {
     // not ours: the defaults
   }
-  return { look: lookOf(data), accent: accentIn(data), locale: (data as { locale?: unknown } | null)?.locale };
+  return { look: lookOf(data), accent: accentIn(data), theme: themeIn(data), locale: (data as { locale?: unknown } | null)?.locale };
 }

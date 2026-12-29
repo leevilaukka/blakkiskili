@@ -7,7 +7,7 @@
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/screen/activity.ts";
   import { CAST_NAMESPACE, endCast, loadScript } from "#lib/screen/cast.ts";
-  import { type CastState, accentIn, LOOK, lookOf, shownScreen } from "#lib/screen/cast-core.ts";
+  import { type CastState, type CastTheme, accentIn, LOOK, lookOf, shownScreen, themeIn } from "#lib/screen/cast-core.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import EventClosing from "#lib/components/screen/EventClosing.svelte";
   import NewYear from "#lib/components/screen/NewYear.svelte";
@@ -63,6 +63,9 @@
   let minutes = $state(0);
   /** The sender's switches. */
   let look = $state({ ...LOOK });
+  /** Dark, unless the sender picked light. */
+  let theme = $state<CastTheme>("dark");
+  $effect(() => document.documentElement.setAttribute("data-theme", theme));
   /** The sender's colour for the TV. */
   let accent = $state<Accent>(DEFAULT_ACCENT);
   $effect(() => setScreenAccent(accent));
@@ -82,7 +85,6 @@
   const qrUrl = $derived(look.qr && view?.groupId ? `${location.origin}${view.invite ? `/liity/${view.invite}` : `/groups/${view.groupId}`}` : null);
 
   onMount(() => {
-    document.documentElement.setAttribute("data-theme", "dark");
     let context: any;
     let shown: string | undefined;
     let stopWatching: (() => void) | undefined;
@@ -131,7 +133,7 @@
         const { type, token, locale } = e.data ?? {};
         if (type === "ask") {
           const showing = shownScreen(view?.groupId, view?.ref);
-          const state: CastState = { type: "state", locale: lang.current, accent, ...look, same: !!shown && token === shown, ...(showing && { showing }) };
+          const state: CastState = { type: "state", locale: lang.current, accent, theme, ...look, same: !!shown && token === shown, ...(showing && { showing }) };
           context.sendCustomMessage(CAST_NAMESPACE, e.senderId, state);
           return;
         }
@@ -140,6 +142,7 @@
         if (isLocale(locale)) showLocale(locale);
         look = lookOf(e.data);
         accent = accentIn(e.data);
+        theme = themeIn(e.data);
         if (screen && screen !== shown) show(screen);
       });
       // stopped by a sender, the remote or another app, or by the timers here

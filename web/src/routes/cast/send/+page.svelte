@@ -8,7 +8,7 @@
   import { api } from "#lib/api.ts";
   import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/screen/cast.ts";
   import { screenWith } from "#lib/screen/activity.ts";
-  import { accentIn, type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen } from "#lib/screen/cast-core.ts";
+  import { accentIn, type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen, themeIn } from "#lib/screen/cast-core.ts";
   import { ACCENTS, accentOf } from "#lib/ui/accents.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import ScreenQr from "#lib/components/screen/ScreenQr.svelte";
@@ -35,6 +35,7 @@
   let locale = $state<Locale>(isLocale(saved.locale) ? saved.locale : lang.current);
   let look = $state(saved.look);
   let accent = $state(saved.accent);
+  let theme = $state(saved.theme);
   /** Picked here since the page opened: the TV's answer to "ask" no longer changes the controls. */
   let picked = false;
   /** The popup's <iframe> (same origin), when this is in it. */
@@ -54,6 +55,7 @@
     once = hash.has("once");
     if (hash.has("qr")) look.qr = true; // chosen for this cast, so not remembered
     if (hash.has("color")) accent = accentOf(hash.get("color")).id; // the event screen's, the same
+    if (hash.has("theme")) theme = themeIn({ theme: hash.get("theme") });
     hasToken = !!token;
     if (token) {
       history.replaceState(history.state, "", location.pathname);
@@ -136,6 +138,7 @@
         if (isLocale(state.locale)) locale = state.locale;
         look = lookOf(state);
         accent = accentIn(state);
+        theme = themeIn(state);
       }
       if (!token) showing = shownScreen(state.showing?.group, state.showing?.screen);
       if (state.same) live(cast);
@@ -147,11 +150,11 @@
   async function changed() {
     picked = true;
     // the page's own language isn't a choice: the next cast follows the account's
-    saveChoices({ ...look, accent, ...(locale !== lang.current ? { locale } : {}) });
+    saveChoices({ ...look, accent, theme, ...(locale !== lang.current ? { locale } : {}) });
     if (status !== "casting") return;
     message = "";
     try {
-      await post(context.getCurrentSession(), { type: "options", locale, accent, ...look });
+      await post(context.getCurrentSession(), { type: "options", locale, accent, theme, ...look });
     } catch {
       message = T.screen.cast_send.change_failed;
     }
@@ -165,7 +168,7 @@
     try {
       if (!context.getCurrentSession()) await context.requestSession();
       const cast = context.getCurrentSession();
-      await post(cast, { type: "screen", token, locale, accent, ...look });
+      await post(cast, { type: "screen", token, locale, accent, theme, ...look });
       live(cast);
     } catch (e) {
       if (e !== "cancel") message = T.screen.cast_send.failed;
@@ -202,6 +205,16 @@
       {#each LOCALES as l (l)}
         <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent" lang={l}>
           <input type="radio" name="language" value={l} bind:group={locale} onchange={changed} /> {LANGUAGE_NAMES[l]}
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+  <fieldset class="m-0 grid gap-2 border-0 p-0">
+    <legend class="mb-2 p-0 font-medium">{T.screen.theme}</legend>
+    <div class="flex flex-wrap gap-1.5">
+      {#each [["dark", T.screen.dark], ["light", T.screen.light]] as [value, label] (value)}
+        <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent">
+          <input type="radio" name="theme" {value} bind:group={theme} onchange={changed} /> {label}
         </label>
       {/each}
     </div>

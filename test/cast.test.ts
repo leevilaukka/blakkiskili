@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { webPrivacyText } from "../src/bot/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { StaticSite } from "../src/server/static.ts";
-import { accentIn, LOOK, lookOf, parseChoices } from "../web/src/lib/screen/cast-core.ts";
+import { accentIn, LOOK, lookOf, parseChoices, themeIn } from "../web/src/lib/screen/cast-core.ts";
 import { testConfig } from "./helpers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kili-cast-"));
@@ -82,9 +82,15 @@ describe("the cast menu's choices", () => {
 
   test("are read back as saved, and broken storage is the defaults", () => {
     const look = { large: true, qr: true, hideNames: true, sounds: true, oledSaver: false };
-    expect(parseChoices(JSON.stringify({ ...look, locale: "sv" }))).toEqual({ look, accent: "punaviini", locale: "sv" });
+    expect(parseChoices(JSON.stringify({ ...look, locale: "sv" }))).toEqual({ look, accent: "punaviini", theme: "dark", locale: "sv" });
     expect(parseChoices(JSON.stringify({ accent: "lonkero" })).accent).toBe("lonkero");
-    for (const raw of [null, "", "{", "null", "7"]) expect(parseChoices(raw)).toEqual({ look: LOOK, accent: "punaviini", locale: undefined });
+    for (const raw of [null, "", "{", "null", "7"]) expect(parseChoices(raw)).toEqual({ look: LOOK, accent: "punaviini", theme: "dark", locale: undefined });
+  });
+
+  test("the TV is dark unless light was picked", () => {
+    expect(themeIn({ type: "options", theme: "light" })).toBe("light");
+    expect(parseChoices(JSON.stringify({ theme: "light" })).theme).toBe("light");
+    for (const odd of [null, undefined, "light", {}, { theme: "auto" }, { theme: 1 }]) expect(themeIn(odd)).toBe("dark");
   });
 
   test("a colour missing or unknown (another version's) is the site's red", () => {

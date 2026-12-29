@@ -541,7 +541,7 @@
               </button>
             {:else if castOffered && linkToken}
               <!-- a new tab: only that page may load Google's SDK, and this screen stays -->
-              <a class={headerButton} href={castPage(linkToken, { accent })} target="_blank" rel="noopener" title={T.screen.cast_title}>
+              <a class={headerButton} href={castPage(linkToken, { accent, theme: theme === "auto" ? undefined : theme })} target="_blank" rel="noopener" title={T.screen.cast_title}>
                 <Icon name="cast" /> {T.screen.cast}
               </a>
             {/if}
