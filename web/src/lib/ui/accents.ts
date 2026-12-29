@@ -19,3 +19,6 @@ export type Accent = (typeof ACCENTS)[number]["id"];
 export const DEFAULT_ACCENT: Accent = "peltimansikka";
 
 export const accentOf = (id: string | null | undefined) => ACCENTS.find((a) => a.id === id) ?? ACCENTS[0];
+
+/** A token's colour as #rrggbb: the build shortens #ffffff to #fff, which Telegram doesn't take. */
+export const longHex = (color: string) => color.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, "#$1$1$2$2$3$3");

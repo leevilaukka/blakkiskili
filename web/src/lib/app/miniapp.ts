@@ -14,6 +14,7 @@
 // don't reach us, so there the page only offers to open the site in a browser (routes/tg).
 
 import { startPath } from "#shared/startapp.ts";
+import { longHex } from "../ui/accents.ts";
 import { barColor, barIsRed, onThemeChange, setPlatformTheme } from "../ui/theme.ts";
 
 const TELEGRAM_WEB = "https://web.telegram.org";
@@ -162,7 +163,7 @@ function applyTheme(theme: ThemeParams | null) {
 /** Paints Telegram's header as ours (red, or the page's where there is none), its background as the page, its bottom bar as the tab bar. */
 function paintTelegram() {
   const style = getComputedStyle(document.documentElement);
-  const [red, back, surface] = ["--color-header", "--color-page", "--color-surface-1"].map((name) => style.getPropertyValue(name).trim()) as [string, string, string];
+  const [red, back, surface] = ["--color-header", "--color-page", "--color-surface-1"].map((name) => longHex(style.getPropertyValue(name))) as [string, string, string];
   if ([red, back, surface].every((color) => /^#[0-9a-f]{6}$/i.test(color))) {
     // darker while a sheet is open (theme.ts dimBars); the background stays the page's own
     postEvent("web_app_set_header_color", { color: barColor(barIsRed() ? red : back) });
