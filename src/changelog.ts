@@ -41,10 +41,10 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Valitse sivustolle väri: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari tai Minttu. Uusi Pikimusta-ulkoasu on täysin musta. Ryhmän näytölle ja tv:hen lähetettyyn kuvaajaan voi valita värin.",
-        en: "Pick a colour for the site: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari or Minttu. The new Superdark appearance is completely black. You can pick a colour for a group's screen and for a chart cast to a TV.",
-        sv: "Välj en färg för webbplatsen: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari eller Minttu. Det nya utseendet Kolsvart är helt svart. Du kan välja en färg för gruppens skärm och för ett diagram som skickas till en tv.",
-        commits: ["3612b74", "e5edbb0", "b1a306e"],
+        fi: "Valitse sivustolle väri: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari tai Minttu. Uusi Pikimusta-ulkoasu on täysin musta. Ryhmän näytölle ja tv:hen lähetettyyn kuvaajaan voi valita värin, ja tv:hen myös vaalean teeman.",
+        en: "Pick a colour for the site: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari or Minttu. The new Superdark appearance is completely black. You can pick a colour for a group's screen and for a chart cast to a TV, and a light theme for the TV too.",
+        sv: "Välj en färg för webbplatsen: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari eller Minttu. Det nya utseendet Kolsvart är helt svart. Du kan välja en färg för gruppens skärm och för ett diagram som skickas till en tv, och för tv:n även ett ljust tema.",
+        commits: ["3612b74", "e5edbb0", "b1a306e", "b8bb280"],
       },
       {
         kind: "new",
