@@ -42,6 +42,11 @@
   let busy = $state(false);
   /** No drinks tonight or in the chart's day: a new account, or a quiet week. */
   const quiet = $derived(!!dash && !dash.session.drinks.length && !dash.chart.lines.length);
+  /** The page has been quiet on this visit: the chart and the evening then come in gently with the first drink, not when a page opens with them. */
+  let wasQuiet = $state(false);
+  $effect(() => {
+    if (quiet) wasQuiet = true;
+  });
   /** Where a drink not yet absorbed takes the estimate: without it a drink just logged seems not to count. */
   const rising = $derived(dash && stillRising(dash.chart, dash.permille));
 
@@ -187,6 +192,7 @@
 
         <section class="card" aria-label={T.home.chart}>
           {#if dash.chart.lines.length}
+            <div class={[wasQuiet && "animate-fade-in"]}>
             <Chart data={dash.chart} animate />
             <!-- sharing: not a local account (the server has none of its drinks); in the Mini App through Telegram (8.0+), and no floating window there -->
             {#if !session.miniApp || canSendPrepared()}
@@ -195,6 +201,7 @@
                 {#if !session.local}<ShareChart url="/api/chart.png" title={T.home.chart} />{/if}
               </div>
             {/if}
+            </div>
           {:else}
             <p class="text-secondary">{T.home.chart_empty}</p>
           {/if}
@@ -203,7 +210,7 @@
 
       <!-- nothing to tell before a drink: the chart's card says what to do -->
       {#if !quiet}
-      <section class="grid min-w-0 gap-2.5" aria-labelledby="tonight">
+      <section class={["grid min-w-0 gap-2.5", wasQuiet && "animate-rise-in"]} aria-labelledby="tonight">
         <h2 id="tonight" class="min-[62rem]:text-white">{T.home.tonight}</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
           <Stat label={T.home.standard_drinks} value={dash.session.standardDrinks} format={decimal1} />
