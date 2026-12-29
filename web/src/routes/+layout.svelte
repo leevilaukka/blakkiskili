@@ -748,9 +748,10 @@
   {@render children()}
 {/if}
 
-<!-- not on the way to the sign-in: alone on the empty page it would jump down once that is drawn -->
+<!-- not on the way to the sign-in: alone on the empty page it would jump down once that is drawn.
+     Hidden likewise while a page waits for what decides its length (data-awaiting, the logbook) -->
 {#if !onScreen && session.ready && !toLogin}
-  <footer class={["mx-auto flex w-[calc(100%-2rem)] flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line-soft pt-5 pb-6 text-xs text-muted [&_a]:text-inherit", page.url.pathname === "/login" ? "max-w-[64rem]" : "max-w-[74rem]"]}>
+  <footer class={["[:root:has([data-awaiting])_&]:invisible mx-auto flex w-[calc(100%-2rem)] flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line-soft pt-5 pb-6 text-xs text-muted [&_a]:text-inherit", page.url.pathname === "/login" ? "max-w-[64rem]" : "max-w-[74rem]"]}>
     <span>{T.layout.disclaimer}</span>
     <span class="flex flex-wrap gap-x-6 gap-y-1">
       <a href="/help">{T.layout.help}</a>

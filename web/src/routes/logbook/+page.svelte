@@ -560,9 +560,13 @@
         </dl>
         {#if notes.length}<p class="m-0 mt-2 px-2 text-center text-xs text-muted">{notes.join(" · ")}</p>{/if}
       </section>
+    {:else if loading}
+      <!-- in the place of the totals and the list both: inside the list's grid, the totals arriving above pushed it down -->
+      <Loading text={T.loading.drinks} tall class="mt-4" />
     {/if}
 
-    <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]}>
+    <!-- data-awaiting: the layout's footer stays hidden until the first answer tells how long the page is -->
+    <div class={["grid gap-3 transition-opacity", loading && totals && "opacity-55"]} data-awaiting={loading && !totals ? "" : undefined}>
       {#each sessions as s, i (s.key)}
         {@const night = mornings.get(s.key)}
         {#if byMonth && (i === 0 || monthOf(sessions[i - 1]!.start) !== monthOf(s.start))}
@@ -672,8 +676,6 @@
           {:else}
             <a class="btn btn-primary justify-self-start no-underline" href="/log"><Icon name="plus" /> {T.logbook.log_drink}</a>
           {/if}
-        {:else if loading}
-          <Loading text={T.loading.drinks} tall class="mt-4" />
         {/if}
       {/each}
 
