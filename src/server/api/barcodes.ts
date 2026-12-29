@@ -1,4 +1,4 @@
-// Barcodes: the same lookup as the bot's barcodeView (src/bot/menu.ts), and the products users add
+// Barcodes: the same lookup as the bot's barcodeView (src/bot/menu/products.ts), and the products users add
 // for codes nobody knows. The camera image never leaves the browser, which decodes it and sends
 // only the number.
 

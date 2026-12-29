@@ -9,6 +9,8 @@ paths:
   - "src/lib/ean.ts"
   - "src/bot/inline.ts"
   - "src/bot/barcode.ts"
+  - "src/bot/menu/products.ts"
+  - "src/bot/menu/customproducts.ts"
   - "src/server/api/barcodes.ts"
   - "src/server/api/products.ts"
   - "web/src/lib/drinks/barcode.ts"
@@ -35,7 +37,7 @@ paths:
 
 - The catalogue's EAN column first (`Products.productIdByEan`), then `src/services/barcodes.ts`, which asks Alkometriikka's API Worker (`GET /gtin/{ean}` → `{id}`, 404 unknown, 429 rate limited per IP, see alkometriikka `docs/api-worker.md`) and caches answers in memory. The request carries `ALKOMETRIIKKA_API_TOKEN` as a bearer token: without the right one the Worker answers 429 to everything but its own site's pages, which looks the same as the rate limit. Nothing user-specific is sent; if you change what is sent to the Worker, update the privacy text in `src/strings.ts`.
 - `src/lib/ean.ts` must accept what the Worker accepts (EAN-8/13; UPC-A is padded to 13).
-- Menu view is `barcodeView` in `menu.ts`; photo decoding is in `src/bot/barcode.ts` and replaced via `BotOptions.barcodeIO` in tests.
+- Menu view is `barcodeView` in `src/bot/menu/products.ts` (adding and reporting products: `customproducts.ts` there); photo decoding is in `src/bot/barcode.ts` and replaced via `BotOptions.barcodeIO` in tests.
 - Lookup order in `barcodeView`: catalogue EAN, then user-added products, then the Worker.
 - The website does the same lookup in `matchEan` in `src/server/api/barcodes.ts`, also for scripts (`/api/v1/drinks` with `ean`; `scannedServing` picks the amount) (`/api/barcodes/<ean>`, `PUT`/`DELETE …/product`); keep it in step with `barcodeView`. It decodes camera frames and photos in the browser (`web/src/lib/drinks/barcode.ts`, `CodeReader`, which also reads QR invites on `/groups`) and sends only the number.
 - The camera's light (*Valo* in `CodeReader`) shows only where the open camera says it has one (`hasLight` in `web/src/lib/drinks/camera.ts`), asked once the video plays. Set `torch` alone: Chrome refuses it together with the picture's size.

@@ -3,7 +3,7 @@
   import { plainNumber } from "#lib/format.ts";
   import { fill, T } from "#lib/i18n.svelte.ts";
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
-  // A barcode, and what it leads to: the same answers as the bot's barcodeView (src/bot/menu.ts).
+  // A barcode, and what it leads to: the same answers as the bot's barcodeView (src/bot/menu/products.ts).
   import type { BarcodeResult, CustomProductItem, LogDrinkRequest } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import BarcodeScanner from "#lib/components/drinks/BarcodeScanner.svelte";

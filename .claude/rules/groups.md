@@ -83,7 +83,7 @@ paths:
 
 ## Web groups in the bots
 
-- *Web → Ryhmät* in both bots' private menu (node `g` under `w`, `groupsView` in `src/bot/menu.ts`): the account's web groups, each with its `/promillet` listing (`src/bot/grouplisting.ts`) and a button to its page. It stays out of the start view (the user's choice, 2026-12-25). Telegram and Discord groups are left out: they have their listings in the chat, and the platform says who still belongs there. The bots never send anything about a web group unasked.
+- *Web → Ryhmät* in both bots' private menu (node `g` under `w`, `groupsView` in `src/bot/menu/web.ts`): the account's web groups, each with its `/promillet` listing (`src/bot/grouplisting.ts`) and a button to its page. It stays out of the start view (the user's choice, 2026-12-25). Telegram and Discord groups are left out: they have their listings in the chat, and the platform says who still belongs there. The bots never send anything about a web group unasked.
 - The members' names and ‰ then pass through Telegram or Discord, which the privacy text (website part) says.
 
 ## Pikakutsu ("jam" in code)

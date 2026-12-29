@@ -1,7 +1,7 @@
 # Telegram → Discord feature parity
 
 Every feature of the Telegram bot and what the Discord bot (`src/discord/`) does instead. Built
-from the code: `COMMANDS` in `src/bot/commands.ts`, `NODES` in `src/bot/menu.ts`, the typed-input
+from the code: `COMMANDS` in `src/bot/commands.ts`, `NODES` in `src/bot/menu.ts` (from `src/bot/menu/`), the typed-input
 steps in `src/bot/flows.ts` (`PendingState` in `src/services/pending.ts`), and the other handlers in
 `src/bot/`.
 

@@ -9,7 +9,7 @@ paths:
 
 # Telegram bot
 
-- Menu nodes live in `NODES` in `src/bot/menu.ts`. Callback data is `m:<node>[:<arg>]`, max 64 bytes. Any navigation clears the pending typed-input state unless the node is in `KEEPS_PENDING`.
+- Menu nodes live in `src/bot/menu/`, a file for each area with its views and its `*_NODES`; `src/bot/menu.ts` puts them together (`NODES`), finds a button's node, and re-exports what the rest of the bots use. The areas import each other one way only (`shared` ← `drinks` ← `products` ← `customproducts`, `register` ← `settings`), never `menu.ts`. Callback data is `m:<node>[:<arg>]`, max 64 bytes. Any navigation clears the pending typed-input state unless the node is in `KEEPS_PENDING`.
 - Menu nodes (`pressNode`/`routeNode` in `menu.ts`) and typed-input steps (`flowStep` in `flows.ts`) run on `MenuCtx` and are shared with the Discord bot, and so are the exported `*Text` functions in `src/bot/commands.ts`. A change there reaches both bots; keep anything grammY-specific out of them (see `discord.md`).
 - Updates are handled concurrently (`src/bot/polling.ts`, `@grammyjs/runner`), one user's updates in order (`sequentialize` in `createBot`). Never block on slow I/O assuming nothing else runs, but also never assume two handlers of the same user overlap. `test/concurrency.test.ts` guards this; don't switch back to `bot.start()`, which handles one update at a time and froze the bot during a `/data` upload.
 - Telegram may send an update again: `createBot` handles an `update_id` once (15 min, in memory), and `startPolling`'s `stop()` waits for the updates being handled (5 s at most) and tells Telegram which ones were taken, or the next process would log their drinks a second time. Stop the bot with it, not by closing the runner.
