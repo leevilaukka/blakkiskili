@@ -113,7 +113,7 @@ export class Drinks {
     // The same drink in the same millisecond (e.g. late-logging identical drinks over 0 h)
     // would hit the natural-key constraint; nudge it by a millisecond instead.
     for (let t = opts.at ?? this.deps.now(); ; t += 1) {
-      const row = insert.get(userId, mg, description, t, opts.productId ?? null, kcal);
+      const row = insert.get(userId, mg, description, t, opts.productId ?? null, kcal) as DrinkRow | null;
       if (row) {
         this.bus.emit({ accountId: userId });
         return toDrink(row);
@@ -123,7 +123,7 @@ export class Drinks {
 
   /** The drink the website logged under this key (its offline outbox sends a drink again after a lost answer). */
   byKey(userId: string, key: string): Drink | null {
-    const row = this.deps.db.query("SELECT * FROM drinks WHERE user_id = ? AND client_key = ?").get(userId, key);
+    const row = this.deps.db.query("SELECT * FROM drinks WHERE user_id = ? AND client_key = ?").get(userId, key) as DrinkRow | null;
     return row ? toDrink(row) : null;
   }
 
@@ -192,14 +192,14 @@ export class Drinks {
   last(userId: string): Drink | null {
     const row = this.deps.db
       .query("SELECT * FROM drinks WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1")
-      .get(userId);
+      .get(userId) as DrinkRow | null;
     return row ? toDrink(row) : null;
   }
 
   get(userId: string, drinkId: number): Drink | null {
     const row = this.deps.db
       .query("SELECT * FROM drinks WHERE user_id = ? AND id = ?")
-      .get(userId, drinkId);
+      .get(userId, drinkId) as DrinkRow | null;
     return row ? toDrink(row) : null;
   }
 
@@ -213,7 +213,7 @@ export class Drinks {
   /** Deletes one of the user's drinks by id. False if it doesn't exist or belongs to someone else. */
   delete(userId: string, drinkId: number): boolean {
     const deleted = this.deps.db.transaction(() => {
-      const row = this.deps.db.query("DELETE FROM drinks WHERE user_id = ? AND id = ? RETURNING client_key").get(userId, drinkId);
+      const row = this.deps.db.query("DELETE FROM drinks WHERE user_id = ? AND id = ? RETURNING client_key").get(userId, drinkId) as { client_key: string | null } | null;
       if (row?.client_key) this.keepDeletedKey(userId, row.client_key);
       return row !== null;
     })();
@@ -229,7 +229,7 @@ export class Drinks {
     const update = this.deps.db.query("UPDATE OR IGNORE drinks SET created_at = ? WHERE user_id = ? AND id = ? RETURNING *");
     if (!this.get(userId, drinkId)) return null;
     for (let t = at; ; t += 1) {
-      const row = update.get(t, userId, drinkId);
+      const row = update.get(t, userId, drinkId) as DrinkRow | null;
       if (row) {
         this.bus.emit({ accountId: userId });
         return toDrink(row);
@@ -242,7 +242,7 @@ export class Drinks {
     return (
       this.deps.db
         .query("SELECT * FROM drinks WHERE user_id = ? AND created_at > ? ORDER BY created_at, id")
-        .all(userId, sinceMs)
+        .all(userId, sinceMs) as DrinkRow[]
     ).map(toDrink);
   }
 
@@ -251,7 +251,7 @@ export class Drinks {
     return (
       this.deps.db
         .query("SELECT * FROM drinks WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at, id")
-        .all(userId, from, to)
+        .all(userId, from, to) as DrinkRow[]
     ).map(toDrink);
   }
 
@@ -260,7 +260,7 @@ export class Drinks {
    * zones' offsets are whole hours, so an hour lies in one calendar year anywhere it matters.
    */
   drinkHours(userId: string): number[] {
-    const rows = this.deps.db.query("SELECT DISTINCT created_at / 3600000 AS h FROM drinks WHERE user_id = ?").all(userId);
+    const rows = this.deps.db.query("SELECT DISTINCT created_at / 3600000 AS h FROM drinks WHERE user_id = ?").all(userId) as { h: number }[];
     return rows.map((r) => r.h * HOUR_MS);
   }
 
@@ -286,7 +286,7 @@ export class Drinks {
     const later = this.deps.db.query("SELECT created_at AS t FROM drinks WHERE user_id = ? AND created_at > ? ORDER BY created_at");
     const edge = (query: typeof earlier, from: number) => {
       let t = from;
-      for (const next of query.iterate(profile.id, from)) {
+      for (const next of query.iterate(profile.id, from) as Iterable<{ t: number }>) {
         if (Math.abs(next.t - t) > SESSION_GAP_MS) break;
         t = next.t;
       }
@@ -331,7 +331,7 @@ export class Drinks {
    * through all the person had ever drunk.
    */
   recentUnique(userId: string, n: number, excludeDescriptionPrefixes: readonly string[] = []): Drink[] {
-    const rows = this.deps.db.query("SELECT * FROM drinks WHERE user_id = ? ORDER BY created_at DESC, id DESC").iterate(userId);
+    const rows = this.deps.db.query("SELECT * FROM drinks WHERE user_id = ? ORDER BY created_at DESC, id DESC").iterate(userId) as Iterable<DrinkRow>;
     const found = new Map<string, Drink>();
     for (const row of rows) {
       if (found.has(row.description) || excludeDescriptionPrefixes.some((p) => row.description.startsWith(p))) continue;
@@ -397,7 +397,7 @@ export class Drinks {
                 coalesce(sum(kcal), 0) AS kcal, count(*) - count(kcal) AS unknown
          FROM drinks WHERE user_id = ? AND created_at > ?`,
       )
-      .get(userId, since)!; // totals are always one row
+      .get(userId, since) as { mg: number; first: number | null; count: number; kcal: number; unknown: number };
     const dayCount = days ?? Math.max(1, Math.ceil((now - (row.first ?? now)) / DAY_MS));
     return {
       grams: row.mg / 1000,
