@@ -1,12 +1,12 @@
 // The numbers for Prometheus: src/ops/metrics.ts and the totals behind it.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { loadConfig } from "../src/config.ts";
 import { HISTOGRAM_STEPS, Load } from "../src/ops/load.ts";
 import { LoadHistory } from "../src/ops/loadhistory.ts";
 import { Machine } from "../src/ops/machine.ts";
-import { Metrics, serveMetrics, type MetricsOptions } from "../src/ops/metrics.ts";
+import { Metrics, serveMetrics, USAGE_EVERY_MS, type MetricsOptions } from "../src/ops/metrics.ts";
 import { JobLog } from "../src/ops/scheduler.ts";
 import { Traffic } from "../src/ops/traffic.ts";
 import { serveTestApp, setup, tg } from "./helpers.ts";
@@ -150,6 +150,69 @@ describe("numbers for Prometheus", () => {
     }
   });
 
+  test("how much the bots and the site are used: counts, and nothing of who", () => {
+    const s = setup();
+    const w = world({ usage: () => s.services.stats.usage() });
+    const { id } = s.services.accounts.register(tg(1), { name: "Alice", weight: 80, height: 180, gender: "mies" }).profile;
+    s.services.accounts.register(tg(2), { name: "Bob", weight: 80, height: 180, gender: "mies" });
+    const group = s.services.groups.createWeb(id, "Salainen") as { id: string };
+    s.services.drinks.add(id, 12_000, "Kotiviini");
+    s.services.stats.recordCommand("start");
+    s.services.stats.recordFeature("search", "web", "chosen");
+    s.services.stats.recordLocalAccount("started");
+    expect(Object.fromEntries(w.read())).toMatchObject({
+      kili_accounts: 2,
+      'kili_accounts_by_login{login="telegram"}': 2,
+      'kili_active_accounts{days="1"}': 1,
+      'kili_active_accounts{days="30"}': 1,
+      'kili_groups{kind="web"}': 1,
+      'kili_groups{kind="discord"}': 0,
+      'kili_active_groups{days="7"}': 1,
+      kili_group_members: 1,
+      kili_drinks: 1,
+      'kili_recent_drinks{days="1"}': 1,
+      'kili_commands_total{command="start"}': 1,
+      'kili_feature_uses_total{feature="search",surface="web",outcome="chosen"}': 1,
+      'kili_local_account_events_total{event="started"}': 1,
+    });
+    for (const secret of [id, "Alice", "Salainen", "Kotiviini", group.id]) expect(w.metrics.text()).not.toContain(secret);
+    // The same as on the admin page.
+    const usage = s.services.stats.usage();
+    const admin = s.services.stats.global();
+    const days = (counts: { days: number; n: number }[], d: number) => counts.find((c) => c.days === d)!.n;
+    expect([days(usage.activeAccounts, 7), days(usage.activeAccounts, 30), days(usage.activeGroups, 7), days(usage.activeGroups, 30)]).toEqual([admin.activeUsers7, admin.activeUsers30, admin.activeGroups7, admin.activeGroups30]);
+  });
+
+  test("the usage is asked only now and then, and failing to doesn't take the rest away", () => {
+    const s = setup();
+    let at = START;
+    let asked = 0;
+    let broken = false;
+    const usage = () => {
+      asked += 1;
+      if (broken) throw new Error("database is locked");
+      return s.services.stats.usage();
+    };
+    const w = world({ usage, now: () => at });
+    w.read();
+    at += USAGE_EVERY_MS - 1;
+    expect(w.read().get("kili_accounts")).toBe(0);
+    expect(asked).toBe(1);
+    broken = true;
+    at += 1;
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const read = w.read();
+      expect([read.has("kili_accounts"), read.has("process_resident_memory_bytes")]).toEqual([false, true]);
+      expect(error).toHaveBeenCalledTimes(1);
+    } finally {
+      error.mockRestore();
+    }
+    broken = false;
+    at += USAGE_EVERY_MS;
+    expect(w.read().get("kili_accounts")).toBe(0);
+  });
+
   test("served at /metrics and nowhere else, to be read only", async () => {
     const { metrics } = world();
     const server = serveMetrics(metrics, 0);
@@ -171,7 +234,11 @@ describe("numbers for Prometheus", () => {
     Object.assign(jobs.add({ name: "x", everyMs: 1, firstDelayMs: 1, run: () => {} }), { lastAt: START, lastMs: 1 });
     // With a database file, as it has the disk's numbers.
     const machine = new Machine(new URL(import.meta.url).pathname, (path) => FILES[path] ?? (path.endsWith("memory.current") ? "1000\n" : null));
-    const w = world({ load, jobs, machine, streams: () => ({ open: 1, stalledTotal: 0 }), snapshotAt: () => START });
+    const s = setup();
+    s.services.accounts.register(tg(1), { name: "A", weight: 80, height: 180, gender: "mies" });
+    s.services.stats.recordCommand("start");
+    s.services.stats.recordFeature("search", "web", "chosen");
+    const w = world({ load, jobs, machine, streams: () => ({ open: 1, stalledTotal: 0 }), snapshotAt: () => START, usage: () => s.services.stats.usage() });
     w.traffic.answered("GET /api/me", 200, 1);
     const served = new Set([...w.metrics.text().matchAll(/^([a-z_0-9]+)[{ ]/gm)].map((m) => m[1]!));
     const file = (path: string) => readFileSync(new URL(`../deploy/${path}`, import.meta.url), "utf8");

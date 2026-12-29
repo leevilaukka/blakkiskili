@@ -346,7 +346,7 @@ if (config.web.enabled) {
 let metrics: ReturnType<typeof serveMetrics> | undefined;
 if (config.metricsPort) {
   try {
-    metrics = serveMetrics(new Metrics({ traffic, load, machine, jobs: jobLog, streams: () => web?.streamTotals() ?? null, snapshotAt, version: config.version?.commit.slice(0, 7) }), config.metricsPort);
+    metrics = serveMetrics(new Metrics({ traffic, load, machine, jobs: jobLog, streams: () => web?.streamTotals() ?? null, usage: () => services.stats.usage(), snapshotAt, version: config.version?.commit.slice(0, 7) }), config.metricsPort);
   } catch (e) {
     console.error("Metrics: could not start, continuing without them:", describeError(e));
     await alert("metrics", `Could not start: ${describeError(e)}`);

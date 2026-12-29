@@ -581,6 +581,40 @@ export class Stats {
       .slice(0, limit);
   }
 
+  /**
+   * How much the bots and the site are used, for Prometheus (src/ops/metrics.ts): the admin page's
+   * counts that are worth following over time. Totals without who, and nothing from which one
+   * account could be told: no largest drink counts, drink names or readings. Changes nothing.
+   */
+  usage() {
+    const now = this.deps.now();
+    const { db } = this.deps;
+    const one = (sql: string, ...params: number[]) => (db.query(sql).get(...params) as { n: number }).n;
+    /** The same count over each of these many days back. */
+    const within = (days: number[], sql: string) => days.map((d) => ({ days: d, n: one(sql, now - d * DAY_MS) }));
+    const kinds = db.query("SELECT kind, count(*) AS n FROM groups GROUP BY kind").all() as { kind: AdminGroupKind; n: number }[];
+    return {
+      accounts: one("SELECT count(*) AS n FROM users"),
+      languages: this.usersByLocale(),
+      logins: db.query("SELECT platform, count(*) AS n FROM identities GROUP BY platform ORDER BY platform").all() as { platform: string; n: number }[],
+      activeAccounts: within([1, 7, 14, 30], "SELECT count(DISTINCT user_id) AS n FROM drinks WHERE created_at > ?"),
+      groups: (["telegram", "discord", "web"] as const).map((kind) => ({ kind, n: kinds.find((k) => k.kind === kind)?.n ?? 0 })),
+      activeGroups: within([1, 7, 14, 30], "SELECT count(DISTINCT group_id) AS n FROM group_members WHERE user_id IN (SELECT user_id FROM drinks WHERE created_at > ?)"),
+      groupMembers: one("SELECT count(*) AS n FROM group_members"),
+      drinks: one("SELECT count(*) AS n FROM drinks"),
+      recentDrinks: within([1, 7, 30], "SELECT count(*) AS n FROM drinks WHERE created_at > ?"),
+      favorites: one("SELECT count(*) AS n FROM favorites"),
+      siteSessions: one("SELECT count(*) AS n FROM web_sessions WHERE expires_at > ?", now),
+      activeSiteAccounts: within([1, 7, 30], "SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE last_seen_at > ?"),
+      activeAppAccounts: within([1, 7, 30], "SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE app_seen_at > ?"),
+      screenLinks: one("SELECT count(*) AS n FROM screen_tokens WHERE expires_at > ?", now),
+      jams: one("SELECT count(*) AS n FROM group_jams WHERE expires_at IS NULL OR expires_at > ?", now),
+      commands: this.commandUsage(),
+      features: db.query("SELECT feature, surface, outcome, SUM(uses) AS n FROM feature_usage GROUP BY feature, surface, outcome").all() as { feature: Feature; surface: Surface; outcome: string; n: number }[],
+      localAccounts: (["started", "used", "moved"] as const).map((event) => ({ event, n: one(`SELECT coalesce(SUM(uses), 0) AS n FROM local_account_usage WHERE event = '${event}'`) })),
+    };
+  }
+
   /** Bot-wide numbers for /admin_stats. */
   global() {
     const now = this.deps.now();

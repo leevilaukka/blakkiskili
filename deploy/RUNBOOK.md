@@ -446,7 +446,7 @@ A private test: a Spotify player on the event screen, at `/screen/music`, for th
 
 ## 14. Numbers for Prometheus and Grafana
 
-The bot serves its own numbers at `:9464/metrics` for Prometheus: the ones of `/admin` → Palvelin (§6), as totals since the start. Counts, times, route patterns and job names only, nothing about people. The port asks for no password, so it is published on the server's `127.0.0.1` only and Tailscale hands it to the tailnet. The website and its tunnel don't lead to it, and the bot starts whether or not Tailscale is up.
+The bot serves its own numbers at `:9464/metrics` for Prometheus: the ones of `/admin` → Palvelin (§6), as totals since the start, and how much the bots and the site are used (accounts, groups, drinks, commands), read from the database at most every five minutes. Counts, times, route patterns, command and job names only, never who. The port asks for no password, so it is published on the server's `127.0.0.1` only and Tailscale hands it to the tailnet. The website and its tunnel don't lead to it, and the bot starts whether or not Tailscale is up.
 
 **On the server**, once:
 
@@ -486,6 +486,10 @@ Read it from one Prometheus only: the event loop's delay is that since the last 
 | Whole server's processor by use | `rate(kili_server_cpu_seconds_total[1m])` |
 | Memory of its limit | `process_resident_memory_bytes{job="blakkiskili"} / on (instance) kili_container_memory_limit_bytes` |
 | Event loop, p99 | `kili_event_loop_delay_seconds{stat="p99"}` |
+| Accounts, and those with a drink in 7 days | `kili_accounts`, `kili_active_accounts{days="7"}` |
+| New accounts in a week, deleted ones taken off | `delta(kili_accounts[7d])` |
+| Groups by kind | `kili_groups` |
+| Commands used in a day | `sort_desc(sum by (command) (increase(kili_commands_total[1d])))` |
 | Errors in an hour | `increase(kili_errors_total[1h])` |
 | Hours since the backup snapshot | `(time() - kili_backup_snapshot_timestamp_seconds) / 3600` |
 

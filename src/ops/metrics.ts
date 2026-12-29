@@ -5,9 +5,14 @@
 // reading them changes nothing for the admin page or the log. Served on a port of its own
 // (METRICS_PORT), never on the website's: the tunnel's way in must not lead here.
 //
-// Numbers, route patterns and job names only: never whose request, group or picture it was.
+// How much the bots and the site are used comes from the database (`Stats.usage`), as it is now.
+//
+// Numbers, route patterns, command and job names only: never whose request, group or picture it was.
 
 import { monitorEventLoopDelay } from "node:perf_hooks";
+import { errorText } from "../lib/errortext.ts";
+import { MINUTE_MS } from "../lib/units.ts";
+import type { Stats } from "../services/stats.ts";
 import { HISTOGRAM_STEPS, LOOK_EVERY_MS, type Load } from "./load.ts";
 import type { Machine } from "./machine.ts";
 import type { JobLog } from "./scheduler.ts";
@@ -20,6 +25,8 @@ export interface MetricsOptions {
   jobs: JobLog;
   /** Live streams open now, and those given up on since the start; null while the website isn't running. */
   streams?: () => { open: number; stalledTotal: number } | null;
+  /** How much the bots and the site are used; left out: not served. */
+  usage?: () => Usage;
   /** When the latest backup snapshot was written, null when there is none. */
   snapshotAt?: () => number | null;
   /** The commit, short. */
@@ -27,6 +34,7 @@ export interface MetricsOptions {
   now?: () => number;
 }
 
+type Usage = ReturnType<Stats["usage"]>;
 type Labels = Record<string, string | number>;
 type Sample = [value: number | null | undefined, labels?: Labels, suffix?: string];
 
@@ -41,7 +49,14 @@ const seconds = (ms: number) => Number((ms / 1000).toPrecision(6));
 /** A window of the event loop's delays shorter than this is left to grow: someone looking by hand must not take it from Prometheus. */
 const LOOP_WINDOW_MS = 10_000;
 
+/**
+ * The usage counts are asked from the database this seldom: Prometheus reads every 15 seconds, they
+ * change slowly, and the queries go through every drink while everything else waits.
+ */
+export const USAGE_EVERY_MS = 5 * MINUTE_MS;
+
 export class Metrics {
+  private lastUsage: { at: number; usage: Usage | null } | undefined;
   private readonly startedAt: number;
   private readonly loop = monitorEventLoopDelay({ resolution: LOOK_EVERY_MS });
   private loopSince = performance.now();
@@ -109,7 +124,47 @@ export class Metrics {
     metric("gauge", "kili_task_last_duration_seconds", "How long it took.", tasks.map((j) => [j.lastMs === null ? null : seconds(j.lastMs), { task: j.name }]));
     const snapshot = snapshotAt?.() ?? null;
     metric("gauge", "kili_backup_snapshot_timestamp_seconds", "When the latest backup snapshot was written.", [[snapshot === null ? null : seconds10(snapshot)]]);
+
+    const usage = this.usage();
+    if (usage) {
+      const within = (counts: { days: number; n: number }[]) => counts.map(({ days, n }): Sample => [n, { days }]);
+      metric("gauge", "kili_accounts", "Accounts.", [[usage.accounts]]);
+      metric("gauge", "kili_accounts_by_language", "Accounts by chosen language. none: not chosen.", Object.entries(usage.languages).map(([language, n]) => [n, { language }]));
+      metric("gauge", "kili_accounts_by_login", "Accounts by sign-in method; one with several is in each.", usage.logins.map(({ platform, n }) => [n, { login: platform }]));
+      metric("gauge", "kili_active_accounts", "Accounts with a drink in the last days.", within(usage.activeAccounts));
+      metric("gauge", "kili_groups", "Groups by where they are.", usage.groups.map(({ kind, n }) => [n, { kind }]));
+      metric("gauge", "kili_active_groups", "Groups with a member who had a drink in the last days.", within(usage.activeGroups));
+      metric("gauge", "kili_group_members", "Memberships in all groups.", [[usage.groupMembers]]);
+      // Not a counter: drinks are deleted too.
+      metric("gauge", "kili_drinks", "Drinks stored now.", [[usage.drinks]]);
+      metric("gauge", "kili_recent_drinks", "Of them, those of the last days.", within(usage.recentDrinks));
+      metric("gauge", "kili_favorites", "Favourite drinks stored now.", [[usage.favorites]]);
+      metric("gauge", "kili_site_sessions", "Sessions signed in to the site.", [[usage.siteSessions]]);
+      metric("gauge", "kili_active_site_accounts", "Accounts that used the site in the last days.", within(usage.activeSiteAccounts));
+      metric("gauge", "kili_active_app_accounts", "Of them, as the installed app.", within(usage.activeAppAccounts));
+      metric("gauge", "kili_screen_links", "Screen links in force.", [[usage.screenLinks]]);
+      metric("gauge", "kili_jams", "Quick groups open now.", [[usage.jams]]);
+      metric("counter", "kili_commands_total", "Uses of the bots' commands since they have been counted.", usage.commands.map(({ name, count }) => [count, { command: name }]));
+      metric("counter", "kili_feature_uses_total", "Product searches and barcode lookups by where they were made and how they ended.", usage.features.map(({ n, ...labels }) => [n, labels]));
+      metric("counter", "kili_local_account_events_total", "Local accounts begun and moved to an account, and used (once a day each).", usage.localAccounts.map(({ event, n }) => [n, { event }]));
+    }
     return `${lines.join("\n")}\n`;
+  }
+
+  /** Null when they can't be read: the server's numbers are wanted then more than ever. */
+  private usage(): Usage | null {
+    if (!this.opts.usage) return null;
+    const at = (this.opts.now ?? Date.now)();
+    if (!this.lastUsage || at - this.lastUsage.at >= USAGE_EVERY_MS) {
+      let usage: Usage | null = null;
+      try {
+        usage = this.opts.usage();
+      } catch (e) {
+        console.error("Metrics: could not read the usage counts:", errorText(e));
+      }
+      this.lastUsage = { at, usage };
+    }
+    return this.lastUsage.usage;
   }
 
   private loopDelay(): Sample[] {
