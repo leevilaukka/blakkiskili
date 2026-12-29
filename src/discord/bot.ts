@@ -551,8 +551,6 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
   };
 }
 
-export type DiscordBot = ReturnType<typeof createDiscordBot>;
-
 /**
  * What an interaction was, for an error report: the command, the menu node or the form, never
  * the options typed or a button's argument (which can hold ids).

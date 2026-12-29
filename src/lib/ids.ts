@@ -27,9 +27,6 @@ export const isPlatform = (s: string): s is Platform => (PLATFORMS as readonly s
 
 /** Platforms with a bot that can message the person; only their identities keep a contact. */
 export const CHAT_PLATFORMS: readonly Platform[] = ["telegram", "discord"];
-/** The website's sign-in methods besides Telegram. */
-export const WEB_PLATFORMS = ["discord", "google", "microsoft", "github", "passkey"] as const satisfies readonly Platform[];
-export type WebPlatform = (typeof WEB_PLATFORMS)[number];
 
 export interface Crypto {
   /** Key of one platform login (an identity). Discord ids exceed 2^53, so pass them as strings. */

@@ -718,14 +718,6 @@ export type BarcodeResult =
   /** Alko's product, but under 1 %: can't be logged. */
   | { status: "alcohol_free"; ean: string; name: string };
 
-/**
- * POST /api/barcodes/<ean>/report: "Ilmoita virheestä" on a user-added product; the admins are
- * told. Errors: 404 not_found, 422 invalid_report, 429 too_many_reports.
- */
-export interface ProductReportRequest {
-  message: string;
-}
-
 /** PUT /api/barcodes/<ean>/product: add the product, or change one the viewer may edit. */
 export interface CustomProductRequest {
   kind: CustomKind;
@@ -746,7 +738,6 @@ export type GroupKind = "telegram" | "web" | "discord";
  */
 export type ScreenPresence = "name" | "anonymous" | "absent";
 export const SCREEN_PRESENCES: readonly ScreenPresence[] = ["name", "anonymous", "absent"];
-export const isScreenPresence = (x: unknown): x is ScreenPresence => (SCREEN_PRESENCES as readonly unknown[]).includes(x);
 
 /**
  * A member's role in a web group: the owner may do everything (and alone appoints admins and
@@ -1179,16 +1170,6 @@ export interface PersonalModelView {
   minImprovementAbs: number;
 }
 
-/**
- * PUT /api/calibration/model. 409 calibration_not_ready when choosing "calibrated" while `status`
- * isn't ready, unless `anyway` and `canTry`.
- */
-export interface BacModelRequest {
-  model: BacModelChoice;
-  /** Use the own model before it is ready. */
-  anyway?: boolean;
-}
-
 /** GET /api/calibration: the account's measurements newest first, with the summary. */
 export interface CalibrationView {
   now: number;
@@ -1212,12 +1193,6 @@ export interface ObservationRequest {
   deviceMaker?: string | null;
   deviceModel?: string | null;
   notes?: string | null;
-}
-
-/** PUT /api/research/consent: `version` must be the one whose text was shown. */
-export interface ResearchConsentRequest {
-  consent: boolean;
-  version?: string;
 }
 
 // ---------- admin ----------

@@ -22,7 +22,6 @@ export const BREATH_RATIO = 2100;
 
 /** The largest reading accepted in each unit (5 ‰: above it a reading is a typo, not a measurement). */
 export const UNIT_MAX: Record<BacUnit, number> = { permille: 5, percent: 0.5, mg_l: 2.5 };
-export const BAC_UNITS = Object.keys(UNIT_MAX) as BacUnit[];
 
 export const isBacUnit = (u: unknown): u is BacUnit => typeof u === "string" && u in UNIT_MAX;
 
