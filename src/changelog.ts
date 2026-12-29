@@ -41,6 +41,13 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
+        fi: "Ryhmän näyttöä voi ohjata puhelimella: paina ryhmän sivulla näyttölinkin vierestä **Ohjaa**. Voit vaihtaa esimerkiksi teeman, tekstin koon ja äänet, ja näyttö muuttuu heti.",
+        en: "You can control a group's screen from your phone: press **Control** beside the screen link on the group's page. You can change the theme, text size and sounds, for example, and the screen follows at once.",
+        sv: "Du kan styra gruppens skärm med telefonen: tryck på **Styr** bredvid skärmlänken på gruppens sida. Du kan till exempel ändra temat, textstorleken och ljuden, och skärmen ändras genast.",
+        commits: ["d4b1923"],
+      },
+      {
+        kind: "new",
         fi: "Valitse sivustolle väri: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari tai Minttu. Uusi Pikimusta-ulkoasu on täysin musta. Ryhmän näytölle ja tv:hen lähetettyyn kuvaajaan voi valita värin, ja tv:hen myös vaalean teeman.",
         en: "Pick a colour for the site: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari or Minttu. The new Superdark appearance is completely black. You can pick a colour for a group's screen and for a chart cast to a TV, and a light theme for the TV too.",
         sv: "Välj en färg för webbplatsen: Punaviini, Peltimansikka, Lonkero, Jallu, Salmari eller Minttu. Det nya utseendet Kolsvart är helt svart. Du kan välja en färg för gruppens skärm och för ett diagram som skickas till en tv, och för tv:n även ett ljust tema.",
