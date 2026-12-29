@@ -329,7 +329,7 @@
 />
 <svelte:head><title>{T.year.title}{answer ? ` · ${groupName}` : ""} · Bläkkiskili</title></svelte:head>
 
-<div class="fixed inset-0 z-[35] overflow-hidden bg-[#1a0003] text-white select-none" role="region" aria-label={T.year.title} aria-roledescription="carousel">
+<div class="fixed inset-0 z-[35] overflow-hidden bg-[#1a0003] text-white select-none forced-color-adjust-none" role="region" aria-label={T.year.title} aria-roledescription="carousel">
   <!-- each card's colours, cross-fading into the next -->
   {#each slides as s, i (s)}
     <div class={["absolute inset-0 bg-linear-to-br transition-opacity duration-700", BACKGROUNDS[s], i === index ? "opacity-100" : "opacity-0"]}></div>

@@ -10,6 +10,7 @@ import { z } from "zod";
 import { isPushEndpoint } from "./webpush.ts";
 import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { isOldDrinksMonths, type OldDrinksMonths } from "../../shared/olddrinks.ts";
+import { SPEED_DEVICES, SPEED_METRICS, SPEED_PAGES, type PageSpeedRequest } from "../../shared/pagespeed.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
 import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
@@ -44,6 +45,16 @@ export const logDrinkRequest = z.discriminatedUnion("kind", [
 export const moveDrinkRequest = z.object({ at: routeChecked() }) satisfies z.ZodType<MoveDrinkRequest>;
 export const pinFavoriteRequest = z.object({ drinkId: z.number().refine(Number.isSafeInteger) });
 export const rateNightRequest = z.object({ rating: z.custom<HangoverRating>(isHangoverRating) });
+/** At least one number: a browser tells only what it can measure. */
+export const pageSpeedRequest = z
+  .object({
+    page: oneOf(SPEED_PAGES),
+    device: oneOf(SPEED_DEVICES),
+    lcp: z.number().min(0).max(3_600_000).optional(),
+    inp: z.number().min(0).max(3_600_000).optional(),
+    cls: z.number().min(0).max(1_000_000).optional(),
+  })
+  .refine((load) => SPEED_METRICS.some((m) => load[m] !== undefined)) satisfies z.ZodType<PageSpeedRequest>;
 export const yearEventRequest = z.object({ event: oneOf<YearReviewEvent>(YEAR_REVIEW_EVENTS) });
 
 export const codeRequest = z.object({ code: z.string().max(100) });

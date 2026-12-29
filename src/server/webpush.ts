@@ -63,6 +63,8 @@ const CEK_INFO = utf8("Content-Encoding: aes128gcm\0");
 const NONCE_INFO = utf8("Content-Encoding: nonce\0");
 const UNCOMPRESSED_POINT = 0x04;
 const RECORD_SIZE = 4096;
+/** A push service needn't take a body over 4096 bytes, which leaves this for the text (RFC 8291, section 4). */
+const MAX_PLAINTEXT = 3993;
 
 // The push services the big browsers use. Checking the host keeps a crafted subscription from
 // making the server POST to an internal host (SSRF): these are known public services. Chromium
@@ -119,6 +121,38 @@ export function encryptPayload(target: PushTarget, plaintext: Uint8Array): Buffe
   return concat(salt, size, Uint8Array.of(asPublic.length), asPublic, record);
 }
 
+/**
+ * The JSON sent: our own fields, which the service worker reads, and the same as a Declarative Web
+ * Push (https://www.w3.org/TR/push-api/, Safari 18.4 and later), which the browser shows and opens by
+ * itself, without the worker. Both, since a browser that has not been here for months still runs an
+ * old worker, and those are the ones the deletion warning is for. `site` is null when the sender has
+ * no web address; without it, or when both would not fit one message, only our own fields go.
+ */
+export function pushPayload(message: PushMessage, site: string | null): Buffer {
+  const own = utf8(JSON.stringify(message));
+  if (!site) return own;
+  // `navigate` must be a whole address; anything but a page of ours becomes the front page, as in the worker
+  const page = (path: string | undefined) => {
+    const url = path?.startsWith("/") ? new URL(path, site) : null;
+    return url?.origin === site ? url.href : `${site}/`;
+  };
+  const { title, body, url, tag, actions } = message;
+  const both = utf8(
+    JSON.stringify({
+      ...message,
+      web_push: 8030,
+      notification: {
+        title,
+        body,
+        navigate: page(url),
+        ...(tag && { tag }),
+        ...(actions && { actions: actions.map((a) => ({ action: a.action, title: a.title, navigate: page(a.url) })) }),
+      },
+    }),
+  );
+  return both.length <= MAX_PLAINTEXT ? both : own;
+}
+
 interface VapidKeys {
   /** The base64url public key sent in the Authorization header's `k=`. */
   publicKey: string;
@@ -149,6 +183,8 @@ function vapidKeys(publicKey: string, privateKey: string): VapidKeys {
 export class WebPush implements PushSender {
   private readonly keys: VapidKeys;
   private readonly origin: string;
+  /** The site's origin, where notifications lead; null when the subject is a mailto:. */
+  private readonly site: string | null;
   private readonly ttlSeconds: number;
   private readonly doFetch: (url: string, init: RequestInit) => Promise<Response>;
   private readonly now: () => number;
@@ -167,6 +203,7 @@ export class WebPush implements PushSender {
       throw new Error("Web Push subject must be an https: or mailto: URL (http only for localhost)");
     }
     this.origin = opts.subject;
+    this.site = subject.protocol === "mailto:" ? null : subject.origin;
     this.ttlSeconds = opts.ttlSeconds ?? 12 * 3600;
     this.doFetch = opts.fetch ?? ((url, init) => fetch(url, init));
     this.now = opts.now ?? Date.now;
@@ -192,7 +229,7 @@ export class WebPush implements PushSender {
     const endpointOrigin = new URL(target.endpoint).origin;
     let body: Buffer;
     try {
-      body = encryptPayload(target, utf8(JSON.stringify(message)));
+      body = encryptPayload(target, pushPayload(message, this.site));
     } catch {
       return "gone"; // malformed subscription: nothing can ever be delivered to it
     }

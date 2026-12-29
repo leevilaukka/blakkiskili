@@ -504,6 +504,8 @@
       }
     }
     session.ready = true;
+    // The page is on its way now: how long it took, for the admins' counts (#lib/app/pagespeed.ts).
+    setTimeout(() => void import("#lib/app/pagespeed.ts").then((m) => m.measurePageSpeed(page.route.id)).catch(() => {}), 1000);
   });
 
   // Signed out (first load, expired session or logout): the only page is the sign-in. The Mini

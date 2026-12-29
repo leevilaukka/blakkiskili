@@ -4,6 +4,7 @@ import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
 import type { AdminApiUsage, AdminAppUsage, AdminLocaleCounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
+import { SPEED_DEVICES, SPEED_METRICS, SPEED_OVER, SPEED_PAGES, SPEED_STEPS, speedStep, type AdminPageSpeed, type PageSpeedRequest } from "../../shared/pagespeed.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -198,6 +199,42 @@ export class Stats {
          ON CONFLICT(day, event, source, method) DO UPDATE SET uses = uses + 1`,
       )
       .run(dayKey(this.deps.now()), event, source, method);
+  }
+
+  /** Count one page load's measured numbers today (Helsinki date), each in its step: never the numbers themselves, or whose. */
+  recordPageSpeed(load: PageSpeedRequest): void {
+    const add = this.deps.db.query(
+      `INSERT INTO page_speed_usage (day, page, device, metric, step, uses) VALUES (?, ?, ?, ?, ?, 1)
+       ON CONFLICT(day, page, device, metric, step) DO UPDATE SET uses = uses + 1`,
+    );
+    const day = dayKey(this.deps.now());
+    this.deps.db.transaction(() => {
+      for (const metric of SPEED_METRICS) {
+        const value = load[metric];
+        if (value !== undefined) add.run(day, load.page, load.device, metric, speedStep(metric, value));
+      }
+    })();
+  }
+
+  /** The loading times of the last `days` days, in the pages', windows' and metrics' own order. */
+  pageSpeed(days = 30): AdminPageSpeed[] {
+    const since = new Date(Date.parse(`${dayKey(this.deps.now())}T00:00:00Z`) - (days - 1) * DAY_MS).toISOString().slice(0, 10);
+    const rows = this.deps.db
+      .query("SELECT page, device, metric, step, SUM(uses) AS uses FROM page_speed_usage WHERE day >= ? GROUP BY page, device, metric, step ORDER BY step")
+      .all(since) as { page: string; device: string; metric: string; step: number; uses: number }[];
+    return SPEED_PAGES.flatMap((page) =>
+      SPEED_DEVICES.flatMap((device) =>
+        SPEED_METRICS.flatMap((metric): AdminPageSpeed[] => {
+          const steps = rows.filter((r) => r.page === page && r.device === device && r.metric === metric);
+          const uses = steps.reduce((sum, r) => sum + r.uses, 0);
+          if (!uses) return [];
+          let below = 0;
+          const at = steps.find((r) => (below += r.uses) >= uses * 0.75)!.step;
+          const good = steps.filter((r) => r.step <= SPEED_STEPS[metric].good).reduce((sum, r) => sum + r.uses, 0) / uses;
+          return [{ page, device, metric, uses, p75: at === SPEED_OVER ? null : at, good }];
+        }),
+      ),
+    );
   }
 
   /**

@@ -142,7 +142,7 @@
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 <svelte:head><title>{T.party.recap_title}{answer ? ` · ${answer.name}` : ""} · Bläkkiskili</title></svelte:head>
 
-<div class="fixed inset-0 z-[35] overflow-hidden bg-[#1a0003] text-white select-none" role="region" aria-label={T.party.recap_title} aria-roledescription="carousel">
+<div class="fixed inset-0 z-[35] overflow-hidden bg-[#1a0003] text-white select-none forced-color-adjust-none" role="region" aria-label={T.party.recap_title} aria-roledescription="carousel">
   {#each slides as s, i (s)}
     <div class={["absolute inset-0 bg-linear-to-br transition-opacity duration-700", BACKGROUNDS[s], i === index ? "opacity-100" : "opacity-0"]}></div>
   {/each}

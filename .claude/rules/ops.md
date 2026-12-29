@@ -6,10 +6,16 @@ paths:
   - "src/server/api/errors.ts"
   - "src/server/sourcemaps.ts"
   - "web/src/lib/app/errorreport.ts"
+  - "web/src/lib/app/policyreport.ts"
+  - "web/src/lib/app/pagespeed.ts"
+  - "web/src/lib/app/pagespeed-core.ts"
+  - "shared/pagespeed.ts"
   - "web/src/hooks.client.ts"
   - "web/vite.config.ts"
   - "deploy/**"
   - "test/errors.test.ts"
+  - "test/policyreport.test.ts"
+  - "test/pagespeed.test.ts"
   - "test/ops.test.ts"
   - "test/traffic.test.ts"
   - "test/loadhistory.test.ts"
@@ -23,6 +29,13 @@ paths:
 
 Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBOOK.md`.
 
+## Loading times of real visits (`shared/pagespeed.ts`)
+
+- `web/src/lib/app/pagespeed.ts` measures the Core Web Vitals (LCP, INP, CLS) of a page load and posts them once, when the page is first hidden, to `POST /api/page-speed` (anyone, no cookies). The layout imports it a second after the first page, so it costs the opening nothing. Not on screens, Cast or the Activity, nor for a page opened in the background or left within that second.
+- The server sorts each number into a step (`SPEED_STEPS`) and keeps only a day's count per page, window width and step (`page_speed_usage`), never one visit's numbers. `/admin` (Ominaisuudet) shows 30 days' p75 as a step's upper end. Moving the edges is safe (rows hold the edge they were counted at), but "good" must stay one of them.
+- The page is the route the visit began on, also for INP and CLS, which are of the whole visit. A new page to follow goes in `SPEED_PAGES` and `T.admin.page_speed.pages`.
+- Playwright doesn't show the request, as the page is closing: wrap `fetch` in the page, or look at `/admin`.
+
 ## Error reporting (`src/ops/errors.ts`, RUNBOOK §6)
 
 - Errors nothing handled reach the admins (Telegram, then Discord DMs) through `ErrorReporter`, from:
@@ -30,6 +43,7 @@ Operations (backups, secrets, server, incidents) are documented in `deploy/RUNBO
   - failed Discord interactions;
   - website handlers (caught in `toBun` in `app.ts`, answered 500);
   - browsers (`web/src/lib/app/errorreport.ts` and `hooks.client.ts` → `POST /api/client-errors`, `src/server/api/errors.ts`, which maps the frames to source lines with the build's source maps: `sourcemap: "hidden"` in `web/vite.config.ts`, read by `src/server/sourcemaps.ts`, never served by `static.ts`).
+- What the site's Content-Security-Policy blocked comes the same way, as `SecurityPolicyViolation` (`policyreport.ts`, `test/policyreport.test.ts`): the rule, the blocked site's origin (never the address) and the place in our script. Only when the browser names one of our own `/_app/` scripts as the source, as extensions cause violations on every page. So it doesn't see a blocked **picture** (Chromium names no script for those), anything in `app.html` itself, or what is blocked before the app's code runs: after changing the policy, still look at the console.
 - A report says where by a label (`updateLabel`, `interactionLabel`, the route's pattern, the page's route id), never an id, a callback's argument, typed text or an address; keep it that way, as the privacy text (website part) promises for browsers.
 - Grouped by fingerprint, one message per bug per 6 h with the count, a budget per hour (browsers their own, marked unverified).
 - Crashes and unclean stops are written to `crashes.json` next to the database (`src/ops/crashes.ts`) and told on the next start.

@@ -6,9 +6,12 @@
 // id ("/groups/[id]"), never the address, the session or the account. What isn't ours is left out:
 // browser extensions' errors, other origins' scripts ("Script error."), losing the connection, and
 // pages left open over a deploy whose old scripts are gone. A few reports per page load at most.
+// What our Content-Security-Policy blocked of our own scripts' doing is reported the same way
+// (policyreport.ts).
 
 import type { ClientErrorReport } from "#shared/api.ts";
 import { ApiError } from "../api.ts";
+import { violationReport } from "./policyreport.ts";
 
 const MAX_PER_LOAD = 5;
 const NOT_OURS = [
@@ -35,27 +38,38 @@ export function installErrorReporting(route: () => string | null): void {
   installed = true;
   window.addEventListener("error", (e) => reportError(e.error ?? e.message));
   window.addEventListener("unhandledrejection", (e) => reportError(e.reason));
+  document.addEventListener("securitypolicyviolation", (e) => {
+    try {
+      send(violationReport(e, location.origin, routeOf()));
+    } catch {
+      // as in reportError
+    }
+  });
 }
 
 /** Reports one error (the SvelteKit hook and the listeners above). Never throws. */
 export function reportError(error: unknown, route?: string | null): void {
   try {
-    const report = describe(error, route === undefined ? routeOf() : route);
-    if (!report) return;
-    const key = `${report.name}|${report.message}|${report.frames[0] ?? ""}`;
-    if (seen.has(key) || sent >= MAX_PER_LOAD) return;
-    seen.add(key);
-    sent++;
-    void fetch("/api/client-errors", {
-      method: "POST",
-      credentials: "same-origin",
-      keepalive: true,
-      headers: { "content-type": "application/json", "x-kili": "1" },
-      body: JSON.stringify(report),
-    }).catch(() => {});
+    send(describe(error, route === undefined ? routeOf() : route));
   } catch {
     // Reporting must never be the next error.
   }
+}
+
+/** Each once per page load, and only so many. */
+function send(report: ClientErrorReport | null): void {
+  if (!report) return;
+  const key = `${report.name}|${report.message}|${report.frames[0] ?? ""}`;
+  if (seen.has(key) || sent >= MAX_PER_LOAD) return;
+  seen.add(key);
+  sent++;
+  void fetch("/api/client-errors", {
+    method: "POST",
+    credentials: "same-origin",
+    keepalive: true,
+    headers: { "content-type": "application/json", "x-kili": "1" },
+    body: JSON.stringify(report),
+  }).catch(() => {});
 }
 
 function describe(error: unknown, route: string | null): ClientErrorReport | null {

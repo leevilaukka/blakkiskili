@@ -5,7 +5,7 @@ import { runInactivityJob } from "../src/bot/inactivity.ts";
 import { notifyAccount } from "../src/bot/notify.ts";
 import type { Config } from "../src/config.ts";
 import { DAY_MS } from "../src/lib/units.ts";
-import { WebPush, type PushMessage, type PushTarget } from "../src/server/webpush.ts";
+import { pushPayload, WebPush, type PushMessage, type PushTarget } from "../src/server/webpush.ts";
 import { serveTestApp, setup, TEST_SECRET, tg } from "./helpers.ts";
 
 const ORIGIN = "https://kili.test";
@@ -66,7 +66,13 @@ describe("Web Push sender", () => {
     expect(await wp.send(ua.target, { title: "T", body: "B", url: "/settings" })).toBe("ok");
     expect(seen).not.toBeNull();
     expect(seen!.url).toBe("https://fcm.googleapis.com/fcm/send/abc");
-    expect(JSON.parse(ua.decrypt(seen!.init.body as Buffer).toString())).toEqual({ title: "T", body: "B", url: "/settings" });
+    expect(JSON.parse(ua.decrypt(seen!.init.body as Buffer).toString())).toEqual({
+      title: "T",
+      body: "B",
+      url: "/settings",
+      web_push: 8030,
+      notification: { title: "T", body: "B", navigate: `${ORIGIN}/settings` },
+    });
 
     const headers = new Headers(seen!.init.headers);
     expect(headers.get("content-encoding")).toBe("aes128gcm");
@@ -78,6 +84,34 @@ describe("Web Push sender", () => {
     // The JWT's claims name the push service and this site.
     const claims = JSON.parse(Buffer.from(auth.slice("vapid t=".length, auth.indexOf(", k=")).split(".")[1]!, "base64url").toString());
     expect(claims).toMatchObject({ aud: "https://fcm.googleapis.com", sub: ORIGIN });
+  });
+
+  test("says the same declaratively, for browsers that show it without the service worker", () => {
+    const payload = (message: PushMessage, site: string | null = ORIGIN) => JSON.parse(pushPayload(message, site).toString());
+    const warning: PushMessage = { title: "T", body: "B", tag: "inactive", url: "/", actions: [{ action: "data", title: "Lataa", url: "/settings#data" }] };
+    expect(payload(warning)).toEqual({
+      ...warning,
+      web_push: 8030,
+      notification: { title: "T", body: "B", tag: "inactive", navigate: `${ORIGIN}/`, actions: [{ action: "data", title: "Lataa", navigate: `${ORIGIN}/settings#data` }] },
+    });
+    // Every notification leads somewhere, and never off the site.
+    expect(payload({ title: "T", body: "B" }).notification.navigate).toBe(`${ORIGIN}/`);
+    for (const url of ["https://evil.test/x", "//evil.test/x", "/\\evil.test"]) expect(payload({ title: "T", body: "B", url }).notification.navigate).toBe(`${ORIGIN}/`);
+    // No web address to lead to: only the worker's fields.
+    expect(payload(warning, null)).toEqual(warning);
+  });
+
+  test("a long message goes without the declarative copy rather than over what push services take", async () => {
+    const long: PushMessage = { title: "T", body: "ä".repeat(1200), url: "/" };
+    expect(JSON.parse(pushPayload(long, ORIGIN).toString())).toEqual(long);
+    // The longest that still has both: a body of 4096 bytes at most, as sent.
+    let n = 1;
+    while ("web_push" in JSON.parse(pushPayload({ title: "T", body: "a".repeat(n + 1) }, ORIGIN).toString())) n++;
+    let sent: Buffer | null = null;
+    const ua = browserSubscription();
+    await sender(async (_, init) => ((sent = init.body as unknown as Buffer), new Response(null, { status: 201 }))).send(ua.target, { title: "T", body: "a".repeat(n) });
+    expect(sent!.length).toBeGreaterThan(4090);
+    expect(sent!.length).toBeLessThanOrEqual(4096);
   });
 
   test("accepts Chromium's staging FCM endpoint", async () => {

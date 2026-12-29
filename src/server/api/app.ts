@@ -1,12 +1,12 @@
 // The website installed as an app (PWA): the page says when it runs in the app's own window, and
 // what came of the install prompt (web/src/lib/app/install.svelte.ts). Only for the admin page's
 // counts: a session is marked as opened in the app (it goes with the session), and the prompt's
-// events are daily totals without who.
+// events are daily totals without who. Loading times (shared/pagespeed.ts) are counted the same way.
 
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
-import { limitByAccount, signedIn, userOrVisitor } from "./guards.ts";
-import { installEventRequest } from "../schemas.ts";
+import { limitByAccount, limitByIp, signedIn, userOrVisitor } from "./guards.ts";
+import { installEventRequest, pageSpeedRequest } from "../schemas.ts";
 
 export function appRoutes({ services, auth }: Api): Routes {
   return {
@@ -27,6 +27,17 @@ export function appRoutes({ services, auth }: Api): Routes {
         const e = await c.parse(installEventRequest);
         if (!e) return fail(400, "bad_request");
         services.stats.recordAppInstall(e.event, e.source, e.method);
+        return json({ ok: true });
+      }),
+    },
+
+    // How fast a page load was (web/src/lib/app/pagespeed.ts): counted by steps, from anyone, who
+    // isn't asked. A made-up one can only skew the admins' numbers.
+    "/api/page-speed": {
+      POST: limitByIp("api", "speed:")(async (c) => {
+        const load = await c.parse(pageSpeedRequest);
+        if (!load) return fail(400, "bad_request");
+        services.stats.recordPageSpeed(load);
         return json({ ok: true });
       }),
     },

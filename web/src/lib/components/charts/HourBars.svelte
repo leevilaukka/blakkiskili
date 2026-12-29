@@ -21,7 +21,7 @@
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div class="flex min-h-0 flex-1 items-end">
         <span
-          class={["w-full origin-bottom animate-grow-up rounded-t-sm [animation-delay:calc(300ms_+_var(--i)*40ms)] h-[calc(max(var(--h),0.02)*100%)]", n === most ? top : bar]}
+          class={["w-full origin-bottom animate-grow-up forced-color-adjust-none rounded-t-sm [animation-delay:calc(300ms_+_var(--i)*40ms)] h-[calc(max(var(--h),0.02)*100%)]", n === most ? top : bar]}
           style:--h={n / most}
           style:--i={i}
         ></span>

@@ -277,6 +277,7 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
       alkometriikka: services.stats.featureUsage(),
       app: services.stats.appUsage(),
       api: services.stats.apiUsage(),
+      pageSpeed: services.stats.pageSpeed(),
       signupSources: services.stats.signupSources(),
       yearReview: services.stats.yearReviewUsage(),
       catalogue: { ready: services.products.ready, drinks: services.products.count },

@@ -80,6 +80,7 @@ import type {
   YearReviewEvent,
 } from "./api.ts";
 import type { OldDrinksMonths } from "./olddrinks.ts";
+import type { PageSpeedRequest } from "./pagespeed.ts";
 
 type Ok = { ok: true };
 type Id = string | number;
@@ -175,6 +176,7 @@ export interface Endpoints {
   "POST /api/announcements/seen": { res: Ok };
   "POST /api/app/opened": { res: Ok };
   "POST /api/app/install-event": { body: AppInstallEventRequest; res: Ok };
+  "POST /api/page-speed": { body: PageSpeedRequest; res: Ok };
 
   // Admin
   "GET /api/admin": { res: AdminView };

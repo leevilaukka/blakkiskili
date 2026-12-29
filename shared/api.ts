@@ -2,6 +2,7 @@
 // (web/), so the two can't drift apart. Types only: no runtime code, no dependencies.
 
 import type { OldDrinksCounts, OldDrinksMonths } from "./olddrinks.ts";
+import type { AdminPageSpeed } from "./pagespeed.ts";
 
 /** One person's line as data, for the website's chart (which draws it itself). */
 export interface ChartLine {
@@ -1461,6 +1462,8 @@ export interface AdminView {
   alkometriikka: AdminFeatureUsage;
   app: AdminAppUsage;
   api: AdminApiUsage;
+  /** Real visitors' loading times over the last 30 days; only what has been measured. */
+  pageSpeed: AdminPageSpeed[];
   /** Where new people came from; only sources with any count. */
   signupSources: AdminSignupSource[];
   /** The year review, per year reviewed (newest first): browsers that opened it, reached its last card and shared it. Totals without who. */

@@ -896,6 +896,19 @@ export const MIGRATIONS: Migration[] = [
     PRIMARY KEY (day, route, outcome)
   ) STRICT;
   `,
+
+  /* 67: how fast the site opens for real visitors */ `
+  -- Daily counters of measured page loads by step (shared/pagespeed.ts). No user, address or single visit's numbers are stored.
+  CREATE TABLE page_speed_usage (
+    day    TEXT NOT NULL,                        -- Helsinki date, YYYY-MM-DD
+    page   TEXT NOT NULL,                        -- the route the visit began on, '/groups/[id]' or 'other'
+    device TEXT NOT NULL CHECK (device IN ('phone', 'wide')),
+    metric TEXT NOT NULL CHECK (metric IN ('lcp', 'inp', 'cls')),
+    step   INTEGER NOT NULL,                     -- the step's upper end, ms (cls: thousandths)
+    uses   INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (day, page, device, metric, step)
+  ) STRICT;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

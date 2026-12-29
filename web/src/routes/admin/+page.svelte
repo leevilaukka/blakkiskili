@@ -5,6 +5,7 @@
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import type { AdminAccount, AdminAdder, AdminGroup, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
+  import { SPEED_DEVICES, SPEED_METRICS, SPEED_PAGES, SPEED_STEPS, type AdminPageSpeed } from "#shared/pagespeed.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock, date } from "#lib/format.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
@@ -42,6 +43,23 @@
   // The installed app (PWA): the install prompt's events, summed over where and how.
   const appTotal = (event: string, key: "last7" | "last30" | "total", source?: string) =>
     view?.app.rows.filter((r) => r.event === event && (!source || r.source === source)).reduce((sum, r) => sum + r[key], 0) ?? 0;
+
+  // Loading times: a row for each page and window, its metrics side by side (null: not measured).
+  const speedRows = $derived(
+    SPEED_PAGES.flatMap((page) =>
+      SPEED_DEVICES.flatMap((device) => {
+        const metrics = SPEED_METRICS.map((metric) => view?.pageSpeed.find((r) => r.page === page && r.device === device && r.metric === metric) ?? null);
+        const uses = Math.max(...metrics.map((m) => m?.uses ?? 0));
+        return uses ? [{ page, device, metrics, uses }] : [];
+      }),
+    ),
+  );
+  /** "2,5 s", "200 ms" or "0,1"; over the last step "yli 10 s". */
+  const speedValue = ({ metric, p75 }: AdminPageSpeed) => {
+    const at = p75 ?? SPEED_STEPS[metric].edges.at(-1)!;
+    const text = metric === "cls" ? n.format(at / 1000) : metric === "lcp" ? `${n.format(at / 1000)} s` : `${n.format(at)} ms`;
+    return p75 === null ? fill(T.admin.page_speed.over, { x: text }) : text;
+  };
 
   const percent = (share: number) => share.toLocaleString(intlLocale(), { style: "percent", maximumFractionDigits: 1 });
 
@@ -584,6 +602,42 @@
           {:else}
             <p class="text-secondary">{T.admin.api.none}</p>
           {/each}
+        </section>
+
+        <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.page_speed.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.page_speed.text}</p>
+          {#if speedRows.length}
+            <table class="w-full border-collapse text-sm [&_:is(th,td)]:border-t [&_:is(th,td)]:border-line-soft [&_:is(th,td)]:py-2 [&_:is(th,td)]:pr-2 [&_:is(th,td)]:text-left [&_:is(th,td)]:align-top [&_thead_th]:border-0 [&_thead_th]:text-secondary">
+              <thead>
+                <tr>
+                  <th scope="col">{T.admin.page_speed.page}</th>
+                  {#each SPEED_METRICS as m (m)}<th scope="col">{T.admin.page_speed.metrics[m]}</th>{/each}
+                </tr>
+              </thead>
+              <tbody>
+                {#each speedRows as r (r.page + r.device)}
+                  <tr>
+                    <th scope="row" class="font-medium">
+                      {T.admin.page_speed.pages[r.page]}
+                      <span class="block font-normal text-secondary">{T.admin.page_speed.devices[r.device]} · {n.format(r.uses)}</span>
+                    </th>
+                    {#each r.metrics as m, i (i)}
+                      <td class="tabular-nums">
+                        {#if m}
+                          <strong class={m.p75 === null || m.p75 > SPEED_STEPS[m.metric].good ? "text-danger" : ""}>{speedValue(m)}</strong>
+                          <span class="block text-secondary">{fill(T.admin.page_speed.good, { pct: m.good.toLocaleString(intlLocale(), { style: "percent" }) })}</span>
+                        {:else}–{/if}
+                      </td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            <p class="mt-2 text-[0.9rem] text-secondary">{T.admin.page_speed.metrics_text}</p>
+          {:else}
+            <p class="text-secondary">{T.admin.page_speed.none}</p>
+          {/if}
         </section>
 
         <section class="card">
