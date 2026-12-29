@@ -1097,7 +1097,7 @@ describe("confirming again", () => {
 
     w.clock.now += WATCH_MS - 1;
     expect(await watch()).toBe(WORKS);
-    for (const path of ["/api/admin", "/api/admin/load"]) expect(await error(await b.call("GET", path))).toBe("403 passkey_needed");
+    for (const path of ["/api/admin", "/api/admin/trends", "/api/admin/load"]) expect(await error(await b.call("GET", path))).toBe("403 passkey_needed");
     w.services.passkeys.setAdmin(key.id, false); // taken back: at once
     expect(await watch()).toBe("403 passkey_not_approved");
     w.services.passkeys.setAdmin(key.id, true);

@@ -421,6 +421,7 @@ const ROUTES: Record<string, Access> = {
 
   // The admin page
   "GET /api/admin": admins(),
+  "GET /api/admin/trends": admins(),
   "GET /api/admin/load": admins(),
   "GET /api/admin/load/now": admins(),
   "PUT /api/admin/products/:ean": admins(() => ({ params: { ean: EAN }, body: product })),

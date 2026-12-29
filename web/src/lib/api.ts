@@ -257,6 +257,7 @@ const server = {
   appInstallEvent: (body: AppInstallEventRequest) => call("POST /api/app/install-event", { body }),
 
   admin: () => call("GET /api/admin"),
+  adminTrends: (query: Endpoints["GET /api/admin/trends"]["query"]) => call("GET /api/admin/trends", { query }),
   adminLoad: () => call("GET /api/admin/load"),
   adminLoadNow: (signal: AbortSignal) => call("GET /api/admin/load/now", { quiet: true, signal }),
   adminEditProduct: (ean: string, body: CustomProductRequest) => call("PUT /api/admin/products/:ean", { params: { ean }, body }),

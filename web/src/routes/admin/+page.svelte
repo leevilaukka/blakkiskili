@@ -4,23 +4,28 @@
   import ErrorToast from "#lib/components/ui/ErrorToast.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import type { AdminAccount, AdminAdder, AdminGroup, AdminProduct, AdminView, CustomProductRequest, RestrictionScope } from "#shared/api.ts";
+  import { ADMIN_GROUP_KINDS, type AdminAccount, type AdminAdder, type AdminDailyTrend, type AdminGroup, type AdminProduct, type AdminView, type CustomProductRequest, type RestrictionScope } from "#shared/api.ts";
   import { SPEED_DEVICES, SPEED_METRICS, SPEED_PAGES, SPEED_STEPS, type AdminPageSpeed } from "#shared/pagespeed.ts";
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { clock, date } from "#lib/format.ts";
   import { fill, intlLocale, lang, T } from "#lib/i18n.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import AdminTrend from "#lib/components/charts/AdminTrend.svelte";
+  import AdminTrendRange from "#lib/components/pages/AdminTrendRange.svelte";
   import AdminServer from "#lib/components/pages/AdminServer.svelte";
   import CustomProductForm from "#lib/components/drinks/CustomProductForm.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
   import Stat from "#lib/components/ui/Stat.svelte";
   import { session } from "#lib/session.svelte.ts";
   import { adminCsv, adminExportSheets, adminMetrics } from "#lib/admin-export.ts";
+  import { TrendView } from "#lib/admin-trends.svelte.ts";
 
   type AdminTab = "overview" | "usage" | "features" | "analytics" | "server" | "products" | "adders" | "groups" | "restrictions";
   const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "server", "products", "adders", "groups", "restrictions"];
   let view = $state<AdminView | null>(null);
+  /** The trend charts, on two tabs: one range for them all. */
+  const trends = new TrendView();
+  const zoom = (from: number, to: number) => trends.zoom(from, to);
   let error = $state("");
   let busy = $state(false);
   let filter = $state("");
@@ -146,6 +151,7 @@
   async function load() {
     try {
       view = await api.admin();
+      void trends.load();
       if (!hasLoaded) {
         activeTab = view.reported.length ? "products" : "overview";
         hasLoaded = true;
@@ -365,6 +371,20 @@
 
 <svelte:head><title>{T.admin.title} · Bläkkiskili</title></svelte:head>
 
+{#snippet timed(label: string, parts: { name?: string; values: number[] }[])}
+  {#if trends.data}
+    {@const { step, at, end } = trends.data.timed}
+    <AdminTrend {label} {step} {at} {end} {parts} onzoom={zoom} />
+  {/if}
+{/snippet}
+
+{#snippet daily(label: string, key: AdminDailyTrend)}
+  {#if trends.data}
+    {@const { step, at, end, counts } = trends.data.daily}
+    <AdminTrend {label} {step} {at} {end} parts={[{ values: counts[key] }]} average={key === "localUsed"} onzoom={zoom} />
+  {/if}
+{/snippet}
+
 <main class="page [&_code]:text-[0.9em]">
   <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span>
     <h1>{T.admin.title}</h1>
@@ -437,23 +457,21 @@
         </div>
 
         <section class="card">
-          <h2 class="flex items-center gap-2">{T.admin.trends.daily}</h2>
-          <div class="grid gap-5 md:grid-cols-2">
-            <AdminTrend label={T.admin.trends.drinks_per_day} points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.drinks }))} />
-            <AdminTrend label={T.admin.trends.users_per_day} points={view.bot.dailyActivity.map((point) => ({ day: point.day, value: point.newUsers }))} />
-          </div>
+          <h2 class="flex items-center gap-2">{T.admin.trends.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.trends.text}</p>
+          <AdminTrendRange {trends} />
+          {#if trends.data}
+            {@const counts = trends.data.timed.counts}
+            <div class="mt-4 grid gap-5 md:grid-cols-2">
+              {@render timed(T.admin.trends.drinks, [{ values: counts.drinks }])}
+              {@render timed(T.admin.trends.users, [{ values: counts.users }])}
+              {@render timed(T.admin.trends.groups, ADMIN_GROUP_KINDS.map((kind) => ({ name: T.admin.trends.group_kinds[kind], values: counts[kind] })))}
+            </div>
+          {/if}
         </section>
       </div>
     {:else if activeTab === "usage"}
       <div id="admin-panel-usage" role="tabpanel" aria-labelledby="admin-tab-usage" tabindex="0" class="grid gap-4">
-        <section class="card">
-          <h2 class="flex items-center gap-2">{T.admin.trends.hourly}</h2>
-          <div class="grid gap-5 md:grid-cols-2">
-            <AdminTrend label={T.admin.trends.drinks_per_hour} kind="hour" points={view.bot.hourlyActivity.map((point) => ({ hour: point.hour, value: point.drinks }))} />
-            <AdminTrend label={T.admin.trends.users_per_hour} kind="hour" points={view.bot.hourlyActivity.map((point) => ({ hour: point.hour, value: point.newUsers }))} />
-          </div>
-        </section>
-
         <section class="card">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="m-0">{T.admin.top_drinks.title}</h2>
@@ -536,11 +554,16 @@
     {:else if activeTab === "features"}
       <div id="admin-panel-features" role="tabpanel" aria-labelledby="admin-tab-features" tabindex="0" class="grid gap-4">
         <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.trends.features}</h2>
+          <AdminTrendRange {trends} />
+        </section>
+
+        <section class="card">
           <h2 class="flex items-center gap-2">{T.admin.searches.title}</h2>
           <p class="text-[0.9rem] text-secondary">{T.admin.searches.text}</p>
           <div class="grid gap-5 md:grid-cols-2">
-            <AdminTrend label={T.admin.searches.searches_per_day} points={view.alkometriikka.daily.map((point) => ({ day: point.day, value: point.search }))} />
-            <AdminTrend label={T.admin.searches.barcodes_per_day} points={view.alkometriikka.daily.map((point) => ({ day: point.day, value: point.barcode }))} />
+            {@render daily(T.admin.searches.searches_trend, "search")}
+            {@render daily(T.admin.searches.barcodes_trend, "barcode")}
           </div>
           <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
             {#each ["search", "barcode"] as const as feature (feature)}
@@ -573,8 +596,8 @@
             <Stat label={T.admin.app.shown30} value={n.format(appTotal("shown", "last30", "popup"))} sub={fill(T.admin.app.shown30_sub, { a: n.format(appTotal("later", "last30", "popup")), b: n.format(appTotal("shown", "last30", "settings")) })} />
           </div>
           <div class="mt-4 grid gap-5 md:grid-cols-2">
-            <AdminTrend label={T.admin.app.prompts_per_day} points={view.app.daily.map((point) => ({ day: point.day, value: point.shown }))} />
-            <AdminTrend label={T.admin.app.installs_per_day} points={view.app.daily.map((point) => ({ day: point.day, value: point.installed }))} />
+            {@render daily(T.admin.app.prompts_trend, "installShown")}
+            {@render daily(T.admin.app.installs_trend, "installed")}
           </div>
           {#each view.app.rows as r (`${r.event}:${r.source}:${r.method}`)}
             <div class={[productRow, "items-center"]}>
@@ -593,7 +616,7 @@
             <Stat label={T.admin.api.users} value={n.format(view.api.active30)} sub={fill(T.admin.h24_d7_d30, { a: n.format(view.api.active1), b: n.format(view.api.active7), c: n.format(view.api.active30) })} />
             <Stat label={T.admin.api.tokens} value={n.format(view.api.tokens)} />
           </div>
-          <div class="mt-4"><AdminTrend label={T.admin.api.per_day} points={view.api.daily.map((point) => ({ day: point.day, value: point.uses }))} /></div>
+          <div class="mt-4">{@render daily(T.admin.api.trend, "api")}</div>
           {#each view.api.rows as r (r.route)}
             <div class={[productRow, "items-center"]}>
               <span class="break-all">{r.route}{r.refused30 ? ` · ${fill(T.admin.api.refused, { n: n.format(r.refused30) })}` : ""}</span>
@@ -670,8 +693,8 @@
             <Stat label={T.admin.local.moved30} value={n.format(view.localAccounts.moved.last30)} sub={fill(T.admin.sources.in_all, { n: n.format(view.localAccounts.moved.total) })} />
           </div>
           <div class="mt-4 grid gap-5 md:grid-cols-2">
-            <AdminTrend label={T.admin.local.used_per_day} points={view.localAccounts.daily.map((point) => ({ day: point.day, value: point.used }))} />
-            <AdminTrend label={T.admin.local.started_per_day} points={view.localAccounts.daily.map((point) => ({ day: point.day, value: point.started }))} />
+            {@render daily(T.admin.local.used_trend, "localUsed")}
+            {@render daily(T.admin.local.started_trend, "localStarted")}
           </div>
         </section>
 

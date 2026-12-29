@@ -55,6 +55,19 @@ function zoneOffset(ms: number): number {
   return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute)) - (ms - (ms % 60_000));
 }
 
+/** The calendar day in TIME_ZONE at `ms`; `month` from 0, as in Date. */
+export function zoneDay(ms: number): { year: number; month: number; day: number } {
+  const p = parts(ms);
+  return { year: Number(p.year), month: Number(p.month) - 1, day: Number(p.day) };
+}
+
+/** When a day begins in TIME_ZONE; `month` from 0, and a day or month past the end runs on to the next, as in Date.UTC. */
+export function zoneMidnight(year: number, month: number, day: number): number {
+  const wall = Date.UTC(year, month, day);
+  // Twice, for the day the clocks change.
+  return wall - zoneOffset(wall - zoneOffset(wall));
+}
+
 /**
  * The latest moment at or before `now` (give or take a minute) when the clock in TIME_ZONE showed
  * hour:minute: today, or yesterday if that is still ahead. Typed times ("klo 23.10") mean this.

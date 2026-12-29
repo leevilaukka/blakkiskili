@@ -97,9 +97,10 @@ describe("counting the API's use", () => {
       { route: "GET /estimate", total: 2, last30: 1, last7: 0, refused30: 0 },
       { route: "GET /drinks", total: 1, last30: 1, last7: 1, refused30: 0 },
     ]);
-    expect(usage.daily).toHaveLength(30);
-    expect(usage.daily.filter((d) => d.uses).map((d) => d.uses)).toEqual([1, 1]);
-    expect(usage.daily.at(-1)!.uses).toBe(1);
+    const daily = w.services.stats.trends(w.clock.now - 29 * DAY_MS).daily.counts.api;
+    expect(daily).toHaveLength(30);
+    expect(daily.filter(Boolean)).toEqual([1, 1]);
+    expect(daily.at(-1)).toBe(1);
   });
 });
 

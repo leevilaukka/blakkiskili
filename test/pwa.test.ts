@@ -96,7 +96,8 @@ describe("installed app", () => {
     const usage = w.services.stats.appUsage();
     expect(usage.rows).toContainEqual({ event: "shown", source: "popup", method: "prompt", total: 2, last30: 2, last7: 2 });
     expect(usage.rows).toContainEqual({ event: "installed", source: "browser", method: "prompt", total: 1, last30: 1, last7: 1 });
-    expect(usage.daily.at(-1)).toMatchObject({ shown: 3, installed: 1 });
+    const { counts } = w.services.stats.trends(w.clock.now - 7 * DAY_MS).daily;
+    expect([counts.installShown.at(-1), counts.installed.at(-1)]).toEqual([3, 1]);
     // The table has no column for who.
     const columns = (w.db.query("PRAGMA table_info(app_install_usage)").all() as { name: string }[]).map((c) => c.name);
     expect(columns).toEqual(["day", "event", "source", "method", "uses"]);

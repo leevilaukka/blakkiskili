@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { setup } from "./helpers.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { chartLabel } from "../src/services/accounts.ts";
-import { HOUR_MS } from "../src/lib/units.ts";
+import { DAY_MS, HOUR_MS } from "../src/lib/units.ts";
 
 const TG_ID = 123456789;
 const profile = { name: "testuser", weight: 80, height: 180, gender: "mies" as const };
@@ -158,10 +158,58 @@ describe("stats", () => {
     // 00:30 on Nov 7 in Helsinki (EET) is still Nov 6 in UTC.
     clock.now = Date.parse("2026-11-06T23:30:00Z");
     services.drinks.add(a, 1000, "after midnight in Helsinki", { at: Date.parse("2026-11-06T22:30:00Z") });
+    services.groups.createWeb(a, "after midnight too");
     const days = services.stats.dailyActivity(30);
-    expect(days.at(-1)).toEqual({ day: "2026-11-07", drinks: 1, newUsers: 0 });
+    expect(days.at(-1)).toEqual({ day: "2026-11-07", drinks: 1, newUsers: 0, newGroups: { telegram: 0, discord: 0, web: 1 } });
+    expect(days.at(-2)?.newGroups).toEqual({ telegram: 0, discord: 0, web: 0 });
     expect(days.at(-2)?.day).toBe("2026-11-06");
     expect(days.at(-2)?.drinks).toBe(0);
+  });
+
+  test("trends cover any range in steps that fit it, over the change of clocks too", () => {
+    const { crypto, db, services, clock } = setup();
+    const a = crypto.identityKey("telegram", 1);
+    clock.now = Date.parse("2026-03-20T10:00:00Z");
+    services.accounts.upsert(a, profile);
+    clock.now = Date.parse("2026-03-30T09:20:00Z"); // summer time began on Sunday the 29th
+    const add = (at: string) => services.drinks.add(a, 1000, at, { at: Date.parse(at) });
+    add("2026-03-28T21:59:00Z"); // 23.59 on the 28th
+    add("2026-03-28T22:00:00Z"); // 00.00 on the 29th, a day of 23 hours
+    add("2026-03-29T20:59:00Z"); // 23.59 on the 29th
+    add("2026-03-29T21:00:00Z"); // 00.00 on the 30th
+    services.groups.createWeb(a, "kilit");
+    db.run("INSERT INTO local_account_usage (day, event, uses) VALUES ('2026-03-28', 'used', 5), ('2026-03-30', 'used', 3), ('2026-03-30', 'started', 2)");
+
+    const days = services.stats.trends(Date.parse("2026-03-24T12:00:00Z"));
+    expect(days.timed.step).toBe("day");
+    expect(days.timed.at.slice(-3).map((at) => new Date(at).toISOString())).toEqual(["2026-03-27T22:00:00.000Z", "2026-03-28T22:00:00.000Z", "2026-03-29T21:00:00.000Z"]);
+    expect(days.timed.counts.drinks).toEqual([0, 0, 0, 0, 1, 2, 1]);
+    expect(days.timed.counts.web.at(-1)).toBe(1);
+    expect(days.timed.counts.telegram.at(-1)).toBe(0);
+    expect(days.daily.counts.localUsed.slice(-3)).toEqual([5, 0, 3]);
+
+    // One day of 23 hours, and its one daily count
+    const hours = services.stats.trends(days.timed.at[5], days.timed.at[6]);
+    expect(hours.timed).toMatchObject({ step: "hour", end: days.timed.at[6]! });
+    expect(hours.timed.at).toHaveLength(23);
+    expect([hours.timed.counts.drinks[0], hours.timed.counts.drinks[22]]).toEqual([1, 1]);
+    expect(hours.daily).toMatchObject({ step: "day", at: [days.timed.at[5]!], end: days.timed.at[6]! });
+
+    // Weeks from Monday; the browsers used are an average of the days begun
+    const weeks = services.stats.trends(clock.now - 200 * DAY_MS);
+    expect(weeks.timed.step).toBe("week");
+    expect(weeks.timed.counts.drinks.slice(-2)).toEqual([3, 1]);
+    expect(weeks.daily.counts.localUsed.slice(-2)).toEqual([0.7, 3]);
+    expect(weeks.daily.counts.localStarted.at(-1)).toBe(2);
+
+    const months = services.stats.trends(Date.parse("2020-01-15T00:00:00Z"));
+    expect(months.timed).toMatchObject({ step: "month", end: Date.parse("2026-03-31T21:00:00Z") });
+    expect(months.timed.at).toHaveLength(6 * 12 + 3);
+    expect(months.timed.counts.drinks.at(-1)).toBe(4);
+
+    // Everything: from the first account
+    expect(services.stats.trends().first).toBe(Date.parse("2026-03-20T10:00:00Z"));
+    expect(services.stats.trends().timed.at[0]).toBe(Date.parse("2026-03-19T22:00:00Z"));
   });
 
   test("group top list and totals", () => {

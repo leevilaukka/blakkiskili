@@ -1334,7 +1334,6 @@ export interface AdminRestrictRequest {
  */
 export interface AdminFeatureUsage {
   rows: { feature: "search" | "barcode"; surface: "telegram" | "discord" | "web" | "inline"; outcome: string; total: number; last30: number; last7: number }[];
-  daily: { day: string; search: number; barcode: number }[];
 }
 
 /**
@@ -1381,7 +1380,6 @@ export interface AdminApiUsage {
   active30: number;
   /** `route`: its pattern without /api/v1. `refused30`: how many of the last 30 days' weren't done. */
   rows: { route: string; total: number; last30: number; last7: number; refused30: number }[];
-  daily: { day: string; uses: number }[];
 }
 
 /** The installed app in the admin page: accounts using it (sessions opened as the app) and the prompt's daily counts. */
@@ -1393,7 +1391,6 @@ export interface AdminAppUsage {
   active7: number;
   active30: number;
   rows: { event: AppInstallEvent; source: AppInstallSource; method: AppInstallMethod; total: number; last30: number; last7: number }[];
-  daily: { day: string; shown: number; installed: number }[];
 }
 
 /**
@@ -1413,6 +1410,41 @@ export interface AdminLocaleCounts {
   en: number;
   sv: number;
   none: number;
+}
+
+/** Where a group lives, in the order the admin page shows them. */
+export const ADMIN_GROUP_KINDS = ["telegram", "discord", "web"] as const;
+export type AdminGroupKind = (typeof ADMIN_GROUP_KINDS)[number];
+
+/** What the trend charts count from rows with a time of their own, so by the hour at the finest. */
+export const ADMIN_TIMED_TRENDS = ["drinks", "users", ...ADMIN_GROUP_KINDS] as const;
+/** What is only counted per day, never when: by the day at the finest. */
+export const ADMIN_DAILY_TRENDS = ["search", "barcode", "installShown", "installed", "api", "localUsed", "localStarted"] as const;
+export type AdminTimedTrend = (typeof ADMIN_TIMED_TRENDS)[number];
+export type AdminDailyTrend = (typeof ADMIN_DAILY_TRENDS)[number];
+export type AdminTrendStep = "hour" | "day" | "week" | "month";
+
+/** Counts of each step (Helsinki time): `at` is when the steps start, `end` when the last one ends. */
+export interface AdminTrendCounts<K extends string> {
+  step: AdminTrendStep;
+  at: number[];
+  end: number;
+  counts: Record<K, number[]>;
+}
+
+/**
+ * GET /api/admin/trends?from=&to= (ms): the admin page's trend charts over any range, in steps that fit
+ * it (src/lib/trends.ts). Without `from`, everything since the first account. Totals without who.
+ */
+export interface AdminTrends {
+  now: number;
+  /** When the first account was made: there is nothing before it. */
+  first: number;
+  from: number;
+  to: number;
+  timed: AdminTrendCounts<AdminTimedTrend>;
+  /** `localUsed` in steps longer than a day is the days' average: one browser counts again every day. */
+  daily: AdminTrendCounts<AdminDailyTrend>;
 }
 
 /** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
@@ -1444,7 +1476,7 @@ export interface AdminView {
     alcoholGrams: number;
     /** The most common first. An account with several methods is in each one's `count`. */
     identityPlatforms: AdminLoginMethod[];
-    dailyActivity: { day: string; drinks: number; newUsers: number }[];
+    dailyActivity: { day: string; drinks: number; newUsers: number; newGroups: Record<AdminGroupKind, number> }[];
     hourlyActivity: { hour: string; drinks: number; newUsers: number }[];
     commandUsage: { name: string; count: number }[];
     distributions: {

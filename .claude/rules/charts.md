@@ -13,6 +13,8 @@ paths:
   - "web/src/lib/screen/rowkeys.ts"
   - "test/chart.test.ts"
   - "test/recap.test.ts"
+  - "src/lib/trends.ts"
+  - "web/src/lib/admin-trends.svelte.ts"
 ---
 
 # Charts, `/kuvaaja`, `/yhteenveto`, motion
@@ -41,3 +43,10 @@ paths:
 - `#lib/components/ui/CountTo.svelte` counts a number to its new value in step with the chart, and `#lib/components/charts/SeriesKey.svelte` is a line's colour key.
 - While the board has rows it is the legend: each row shows its SeriesKey (matched by name, so a name two people share gets none and the chart keeps its legend), and the chart's `legend` is off.
 - A finger scrubbing the web chart ticks (`haptic("selection")`) at each full hour and at "now", not at every 15-minute point; never for a mouse.
+
+## The admin page's trend charts
+
+- `GET /api/admin/trends?from=&to=` (`Stats.trends`) counts any range in whole hours, days, weeks or months of Helsinki time, whichever fits its length (`src/lib/trends.ts`, tested over the change of clocks). A new count goes in `ADMIN_TIMED_TRENDS` when its rows have a time of their own, or `ADMIN_DAILY_TRENDS` when only days are counted (never finer than a day). A count that can't be added up over days (`localUsed`) is given as the days' average.
+- One `TrendView` (`#lib/admin-trends.svelte.ts`) holds the range of every chart on the page: ready ranges, typed days, zooming and the way back. `AdminTrendRange` steers it, and dragging over an `AdminTrend` with a mouse or pen zooms; a finger reads the values. The server tab's charts (`LoadChart`) have their own window.
+- The route has the `admin` guard, not `adminWatching`: these are people's doings, if only as totals. Hours are the finest step for the same reason.
+- The CSV and Excel export keeps its fixed 30 days and 72 hours (`dailyActivity`, `hourlyActivity`), whatever the charts show.

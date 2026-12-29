@@ -2,8 +2,9 @@ import { groupMemberName, GROUP_LOGINS, GROUP_NAMES, type GroupNameRow } from ".
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
+import { bucketOf, trendBuckets, trendStep, type Buckets } from "../lib/trends.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminApiUsage, AdminAppUsage, AdminLocaleCounts, AdminLocalAccounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
+import type { AdminApiUsage, AdminAppUsage, AdminGroupKind, AdminLocaleCounts, AdminLocalAccounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminTrends, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
 import { SPEED_DEVICES, SPEED_METRICS, SPEED_OVER, SPEED_PAGES, SPEED_STEPS, speedStep, type AdminPageSpeed, type PageSpeedRequest } from "../../shared/pagespeed.ts";
 import type { Deps } from "./index.ts";
 
@@ -100,7 +101,7 @@ export class Stats {
       .run(dayKey(this.deps.now()), feature, surface, outcome);
   }
 
-  /** Feature use per feature, surface and outcome over the last 30 days and all time, and per day for 30 days. */
+  /** Feature use per feature, surface and outcome over the last 30 days and all time. */
   featureUsage(days = 30): FeatureUsage {
     const today = Date.parse(`${dayKey(this.deps.now())}T00:00:00Z`);
     const dayAt = (i: number) => new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
@@ -115,17 +116,7 @@ export class Stats {
          FROM feature_usage GROUP BY feature, surface, outcome ORDER BY total DESC`,
       )
       .all(first, first7) as { feature: Feature; surface: Surface; outcome: string; total: number; last30: number; last7: number }[];
-    const perDay = this.deps.db
-      .query("SELECT day, feature, SUM(uses) AS uses FROM feature_usage WHERE day >= ? GROUP BY day, feature")
-      .all(first) as { day: string; feature: Feature; uses: number }[];
-    const byDay = new Map(perDay.map((r) => [`${r.day}:${r.feature}`, r.uses]));
-    return {
-      rows: rows.map((r) => ({ ...r })),
-      daily: Array.from({ length: days }, (_, i) => {
-        const day = dayAt(i);
-        return { day, search: byDay.get(`${day}:search`) ?? 0, barcode: byDay.get(`${day}:barcode`) ?? 0 };
-      }),
-    };
+    return { rows: rows.map((r) => ({ ...r })) };
   }
 
   /** /api/v1's requests not yet in the database, by "day outcome route". */
@@ -158,7 +149,7 @@ export class Stats {
     this.apiRequests = new Map();
   }
 
-  /** The API's use per route over the last 7 and 30 days and all time, per day for 30 days, and how many accounts have used a token. */
+  /** The API's use per route over the last 7 and 30 days and all time, and how many accounts have used a token. */
   apiUsage(days = 30): AdminApiUsage {
     this.flushApiUsage();
     const now = this.deps.now();
@@ -176,15 +167,12 @@ export class Stats {
          FROM api_usage GROUP BY route ORDER BY last30 DESC, total DESC, route`,
       )
       .all(dayAt(0), dayAt(days - 7)) as AdminApiUsage["rows"];
-    const perDay = this.deps.db.query("SELECT day, SUM(uses) AS uses FROM api_usage WHERE day >= ? GROUP BY day").all(dayAt(0)) as { day: string; uses: number }[];
-    const byDay = new Map(perDay.map((r) => [r.day, r.uses]));
     return {
       tokens: (this.deps.db.query("SELECT count(*) AS n FROM api_tokens WHERE expires_at > ?").get(now) as { n: number }).n,
       active1: accounts(now - DAY_MS),
       active7: accounts(now - 7 * DAY_MS),
       active30: accounts(now - 30 * DAY_MS),
       rows,
-      daily: Array.from({ length: days }, (_, i) => ({ day: dayAt(i), uses: byDay.get(dayAt(i)) ?? 0 })),
     };
   }
 
@@ -260,20 +248,12 @@ export class Stats {
          FROM app_install_usage GROUP BY event, source, method ORDER BY total DESC`,
       )
       .all(dayAt(0), dayAt(days - 7)) as AdminAppUsage["rows"];
-    const perDay = this.deps.db
-      .query("SELECT day, event, SUM(uses) AS uses FROM app_install_usage WHERE day >= ? AND event IN ('shown', 'installed') GROUP BY day, event")
-      .all(dayAt(0)) as { day: string; event: string; uses: number }[];
-    const byDay = new Map(perDay.map((r) => [`${r.day}:${r.event}`, r.uses]));
     return {
       accounts: accounts(0),
       active1: accounts(now - DAY_MS),
       active7: accounts(now - 7 * DAY_MS),
       active30: accounts(now - 30 * DAY_MS),
       rows: rows.map((r) => ({ ...r })),
-      daily: Array.from({ length: days }, (_, i) => {
-        const day = dayAt(i);
-        return { day, shown: byDay.get(`${day}:shown`) ?? 0, installed: byDay.get(`${day}:installed`) ?? 0 };
-      }),
     };
   }
 
@@ -438,14 +418,76 @@ export class Stats {
     };
   }
 
-  /** Daily drinks and account registrations for the last `days` Helsinki dates, including today. */
+  /**
+   * The admin page's trend charts from `from` (undefined: the first account) to `to`, in steps that fit
+   * the range. What was deleted is not in the counts, whenever it was made. Totals without who.
+   */
+  trends(from?: number, to = Infinity): AdminTrends {
+    const now = this.deps.now();
+    const until = Math.min(to, now + 1);
+    const first = (this.deps.db.query("SELECT min(created_at) AS at FROM users").get() as { at: number | null }).at ?? now;
+    const since = Math.min(from ?? first, until - 1);
+    const step = trendStep(since, until);
+    const hourly = trendBuckets(since, until, step);
+    const daily = step === "hour" ? trendBuckets(since, until, "day") : hourly;
+
+    // Added up in SQL by the quarter of an hour, which every step starts on in every time zone.
+    const QUARTER = HOUR_MS / 4;
+    const timed = (table: "drinks" | "users" | "groups", kind?: AdminGroupKind) => {
+      const counts = hourly.at.map(() => 0);
+      const rows = this.deps.db
+        .query(`SELECT created_at / ${QUARTER} AS quarter, count(*) AS n FROM ${table} WHERE created_at >= ? AND created_at < ?${kind ? " AND kind = ?" : ""} GROUP BY quarter`)
+        .all(hourly.at[0]!, hourly.end, ...(kind ? [kind] : [])) as { quarter: number; n: number }[];
+      for (const r of rows) counts[bucketOf(hourly, r.quarter * QUARTER)]! += r.n;
+      return counts;
+    };
+    const firstDay = dayKey(daily.at[0]!);
+    const endDay = dayKey(daily.end);
+    const starts: Buckets = { ...daily, at: daily.at.map((at) => Date.parse(dayKey(at))), end: Date.parse(endDay) };
+    const counted = (table: string, where = "1") => {
+      const counts = daily.at.map(() => 0);
+      const rows = this.deps.db
+        .query(`SELECT day, SUM(uses) AS n FROM ${table} WHERE day >= ? AND day < ? AND ${where} GROUP BY day`)
+        .all(firstDay, endDay) as { day: string; n: number }[];
+      for (const r of rows) counts[bucketOf(starts, Date.parse(r.day))]! += r.n;
+      return counts;
+    };
+    /** Days of each step that have begun, for an average. */
+    const daysOf = (i: number) => (Math.min(Date.parse(dayKey(now)) + DAY_MS, starts.at[i + 1] ?? starts.end) - starts.at[i]!) / DAY_MS;
+
+    this.flushApiUsage();
+    return {
+      now,
+      first,
+      from: hourly.at[0]!,
+      to: hourly.end,
+      timed: {
+        ...hourly,
+        counts: { drinks: timed("drinks"), users: timed("users"), telegram: timed("groups", "telegram"), discord: timed("groups", "discord"), web: timed("groups", "web") },
+      },
+      daily: {
+        ...daily,
+        counts: {
+          search: counted("feature_usage", "feature = 'search'"),
+          barcode: counted("feature_usage", "feature = 'barcode'"),
+          installShown: counted("app_install_usage", "event = 'shown'"),
+          installed: counted("app_install_usage", "event = 'installed'"),
+          api: counted("api_usage"),
+          localUsed: counted("local_account_usage", "event = 'used'").map((n, i) => Math.round((n / daysOf(i)) * 10) / 10),
+          localStarted: counted("local_account_usage", "event = 'started'"),
+        },
+      },
+    };
+  }
+
+  /** Daily drinks, account registrations and new groups by kind (those still there) for the last `days` Helsinki dates, including today. */
   dailyActivity(days = 30) {
     const now = this.deps.now();
     const start = now - (days + 2) * DAY_MS;
-    const grouped = (table: "drinks" | "users") => {
+    const grouped = (table: "drinks" | "users" | "groups", kind?: AdminGroupKind) => {
       const rows = this.deps.db
-        .query(`SELECT created_at FROM ${table} WHERE created_at >= ? AND created_at <= ?`)
-        .all(start, now + DAY_MS) as { created_at: number }[];
+        .query(`SELECT created_at FROM ${table} WHERE created_at >= ? AND created_at <= ?${kind ? " AND kind = ?" : ""}`)
+        .all(start, now + DAY_MS, ...(kind ? [kind] : [])) as { created_at: number }[];
       const counts = new Map<string, number>();
       for (const row of rows) {
         const day = dayKey(row.created_at);
@@ -455,11 +497,21 @@ export class Stats {
     };
     const drinks = grouped("drinks");
     const newUsers = grouped("users");
+    const newGroups = { telegram: grouped("groups", "telegram"), discord: grouped("groups", "discord"), web: grouped("groups", "web") };
     const today = Date.parse(`${dayKey(now)}T00:00:00Z`);
 
     return Array.from({ length: days }, (_, i) => {
       const day = new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
-      return { day, drinks: drinks.get(day) ?? 0, newUsers: newUsers.get(day) ?? 0 };
+      return {
+        day,
+        drinks: drinks.get(day) ?? 0,
+        newUsers: newUsers.get(day) ?? 0,
+        newGroups: {
+          telegram: newGroups.telegram.get(day) ?? 0,
+          discord: newGroups.discord.get(day) ?? 0,
+          web: newGroups.web.get(day) ?? 0,
+        },
+      };
     });
   }
 

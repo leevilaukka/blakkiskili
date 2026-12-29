@@ -663,6 +663,12 @@ describe("API: admin", () => {
       services.calibration.add(bob.id, bob, { measuredAt: services.deps.now(), value, unit: "permille", deviceMaker: null, deviceModel: null, notes: null });
     }
 
+    const trends = (await (await call("GET", `/api/admin/trends?from=${services.deps.now() - 29 * 86_400_000}`, { cookie })).json()) as any;
+    expect(trends.timed.at).toHaveLength(30);
+    expect([trends.timed.counts.drinks.at(-1), trends.timed.counts.users.at(-1)]).toEqual([1, 2]);
+    expect((await call("GET", "/api/admin/trends", { cookie })).status).toBe(200);
+    for (const bad of ["from=x", "from=-1", "from=5&to=5", `from=${services.deps.now() + 1000}`]) expect((await call("GET", `/api/admin/trends?${bad}`, { cookie })).status).toBe(400);
+
     const view = (await (await call("GET", "/api/admin", { cookie })).json()) as any;
     expect(view.bot).toMatchObject({
       users: 2,
@@ -686,9 +692,8 @@ describe("API: admin", () => {
         { name: "juoma", count: 1 },
       ],
     });
-    expect(view.alkometriikka.daily).toHaveLength(30);
     expect(view.bot.dailyActivity).toHaveLength(30);
-    expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2 });
+    expect(view.bot.dailyActivity.at(-1)).toEqual({ day: "2026-11-06", drinks: 1, newUsers: 2, newGroups: { telegram: 0, discord: 0, web: 0 } });
     expect(view.bot.dailyActivity[0]).toMatchObject({ drinks: 0, newUsers: 0 });
     expect(view.bot.hourlyActivity).toHaveLength(72);
     expect(view.bot.hourlyActivity.at(-1)).toMatchObject({ drinks: 1, newUsers: 2 });
@@ -702,6 +707,7 @@ describe("API: admin", () => {
     const csv = adminCsv(view);
     expect(csv).toContain("Juomakirjaukset");
     expect(csv).toContain("/start");
+    expect(csv).toContain("Päiväkehitys,Uudet ryhmät,2026-11-06,Discord,0,ryhmää");
     expect(csv).not.toContain("bob");
     expect(csv).not.toContain("Bob's lager");
     expect(csv).not.toContain("4006381333931");

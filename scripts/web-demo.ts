@@ -198,6 +198,9 @@ if (process.env.DEMO_GROUPS) {
     const code = services.groups.createInvite(g.id, i === 1 ? friend.id : demo.id).code;
     for (const p of [demo, friend, ...extra.slice(i)]) services.groups.redeemInvite(code, p.id);
   });
+  // Made over the past month, and the accounts over the past year, for the admin page's trend charts
+  services.deps.db.query("UPDATE users SET created_at = created_at - (rowid * 97 % 400) * ?").run(24 * 60 * MINUTE_MS);
+  services.deps.db.query("UPDATE groups SET created_at = created_at - (rowid * 7 % 12) * ?").run(2 * 24 * 60 * MINUTE_MS);
 }
 services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
 services.groups.setNote(group.id, { text: "**Sauna** on lämmin *klo 20 alkaen*.\n- Osoite: [Kiliraitti 3 B](https://www.openstreetmap.org)\n- Oma pyyhe mukaan", onScreen: true });

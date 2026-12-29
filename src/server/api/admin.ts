@@ -11,7 +11,7 @@ import { restrictionText } from "../../bot/restricted.ts";
 import { invitePathFromUrl } from "../../lib/sharetarget.ts";
 import { DAY_MS } from "../../lib/units.ts";
 import { TOP_DRINK_MIN_ACCOUNTS } from "../../services/stats.ts";
-import type { AdminAccount, AdminAdder, AdminGroup, AdminLoadNow, AdminLoadView, AdminProduct, AdminView } from "../../../shared/api.ts";
+import type { AdminAccount, AdminAdder, AdminGroup, AdminLoadNow, AdminLoadView, AdminProduct, AdminTrends, AdminView } from "../../../shared/api.ts";
 import { S } from "../../strings.ts";
 import { announcementText } from "../announcements.ts";
 import { fail, json } from "../http.ts";
@@ -75,6 +75,18 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
 
   return {
     "/api/admin": { GET: admin(overview) },
+
+    // The trend charts over any range, in milliseconds: ?from= (left out: since the first account) and ?to=.
+    "/api/admin/trends": {
+      GET: admin((c) => {
+        const [from, to] = ["from", "to"].map((name) => {
+          const text = c.url.searchParams.get(name);
+          return text === null ? undefined : /^\d{1,14}$/.test(text) ? Number(text) : null;
+        });
+        if (from === null || to === null || (from !== undefined && from >= Math.min(to ?? Infinity, now() + 1))) return fail(400, "bad_request");
+        return json(services.stats.trends(from, to) satisfies AdminTrends);
+      }),
+    },
 
     // How the bots and the site have been doing in the last days: numbers only, nobody's data.
     "/api/admin/load": { GET: admin(() => (opts.loadHistory ? json(opts.loadHistory.view(live.viewers()) satisfies AdminLoadView) : fail(404, "not_found"))) },

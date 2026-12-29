@@ -1,6 +1,6 @@
 // The admin page's metrics and its CSV and Excel export, in the language on screen. Reads its texts
 // straight from the admin area (not `T`, which needs Svelte's runes) so bun's tests can import it.
-import type { AdminView, Locale } from "#shared/api.ts";
+import { ADMIN_GROUP_KINDS, type AdminView, type Locale } from "#shared/api.ts";
 import { toCsv } from "#core/csv.ts";
 import { distribution, type Distribution } from "#core/distribution.ts";
 import admin from "./i18n/admin.ts";
@@ -23,6 +23,7 @@ export function adminMetrics(view: AdminView, locale: Locale = "fi"): AdminMetri
   return [
     { label: m.drinks_per_day, unit: m.drinks_per_day_unit, ...distribution(view.bot.dailyActivity.map((day) => day.drinks)) },
     { label: m.users_per_day, unit: m.users_per_day_unit, ...distribution(view.bot.dailyActivity.map((day) => day.newUsers)) },
+    { label: m.groups_per_day, unit: m.groups_per_day_unit, ...distribution(view.bot.dailyActivity.map((day) => ADMIN_GROUP_KINDS.reduce((sum, kind) => sum + day.newGroups[kind], 0))) },
     { label: m.drinks_per_account, unit: m.drinks_per_account_unit, ...view.bot.distributions.drinksPerActiveUser30 },
     { label: m.members_per_group, unit: m.members_per_group_unit, ...view.bot.distributions.membersPerGroup },
     { label: m.uses_per_command, unit: m.uses_per_command_unit, ...distribution(view.bot.commandUsage.map((command) => command.count)) },
@@ -31,6 +32,7 @@ export function adminMetrics(view: AdminView, locale: Locale = "fi"): AdminMetri
 
 export function adminExportSheets(view: AdminView, locale: Locale = "fi"): AdminExportSheet[] {
   const { sheets, columns: c, units: u, summary: s } = texts(locale);
+  const groupKinds = admin[locale].trends.group_kinds;
   const summary: (string | number)[][] = [
     [s.users, view.bot.users, u.accounts],
     [s.new_users7, view.bot.newUsers7, u.accounts],
@@ -72,7 +74,7 @@ export function adminExportSheets(view: AdminView, locale: Locale = "fi"): Admin
     [s.reported, view.reported.length, u.products],
   ];
   const hourly = view.bot.hourlyActivity.map((point) => [point.hour, point.drinks, point.newUsers]);
-  const daily = view.bot.dailyActivity.map((day) => [day.day, day.drinks, day.newUsers]);
+  const daily = view.bot.dailyActivity.map((day) => [day.day, day.drinks, day.newUsers, ...ADMIN_GROUP_KINDS.map((kind) => day.newGroups[kind])]);
   const commands = view.bot.commandUsage.map((command) => [`/${command.name}`, command.count]);
   const platforms = view.bot.identityPlatforms.map((p) => [p.platform, p.count, view.bot.users ? Math.round((p.count / view.bot.users) * 1000) / 10 : 0, p.only, p.web30]);
   const metrics = adminMetrics(view, locale).map((metric) => [metric.label, metric.average, metric.median, metric.sampleSize, metric.unit]);
@@ -80,7 +82,7 @@ export function adminExportSheets(view: AdminView, locale: Locale = "fi"): Admin
   return [
     { name: sheets.summary, columns: [c.metric, c.value, c.unit], rows: summary },
     { name: sheets.hourly, columns: [c.hour_utc, c.drinks, c.new_users], rows: hourly },
-    { name: sheets.daily, columns: [c.day_utc, c.drinks, c.new_users], rows: daily },
+    { name: sheets.daily, columns: [c.day_utc, c.drinks, c.new_users, ...ADMIN_GROUP_KINDS.map((kind) => `${c.new_groups} · ${groupKinds[kind]}`)], rows: daily },
     { name: sheets.commands, columns: [c.command, c.uses], rows: commands },
     { name: sheets.logins, columns: [c.service, c.identities, c.share, c.only_login, c.web30], rows: platforms },
     { name: sheets.distributions, columns: [c.metric, c.mean, c.median, c.sample, c.unit], rows: metrics },
@@ -103,6 +105,7 @@ export function adminCsv(view: AdminView, locale: Locale = "fi"): string {
   for (const day of view.bot.dailyActivity) {
     add(names.daily, c.drinks, day.drinks, u.logs, day.day);
     add(names.daily, c.new_users, day.newUsers, u.accounts, day.day);
+    for (const kind of ADMIN_GROUP_KINDS) add(names.daily, c.new_groups, day.newGroups[kind], u.groups, day.day, admin[locale].trends.group_kinds[kind]);
   }
   for (const [command, count] of sheets[3]!.rows) add(names.commands, c.uses, Number(count), u.times, "", String(command));
   for (const [platform, count, share, only, web30] of sheets[4]!.rows) {
