@@ -329,10 +329,10 @@ describe("event screens", () => {
 
     const told: unknown[] = [];
     w.services.bus.subscribe((change) => told.push(change));
-    const answer = await w.json(await look({ board: true, accent: "minttu" }));
+    const answer = await w.json(await look({ board: true, accent: "jekku" }));
     expect(told).toHaveLength(1); // only this screen is woken, not everyone's group page
     const first = await shown();
-    expect(first).toEqual({ board: { value: true, at: expect.any(Number) }, accent: { value: "minttu", at: first.board.at } });
+    expect(first).toEqual({ board: { value: true, at: expect.any(Number) }, accent: { value: "jekku", at: first.board.at } });
     expect(answer.screens[0].remote).toEqual(first);
 
     // The same again counts as a new press, and what isn't sent stays, even with the clock standing still.

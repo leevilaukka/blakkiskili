@@ -565,9 +565,9 @@ html {
   --link-more: #35333d;
   --link-more-dark: #dcd4f0;
 }
-:root[data-site][data-accent="minttu"],
-:root[data-screen][data-screen-accent="minttu"],
-:root[data-cast="tv"][data-screen-accent="minttu"] {
+:root[data-site][data-accent="jekku"],
+:root[data-screen][data-screen-accent="jekku"],
+:root[data-cast="tv"][data-screen-accent="jekku"] {
   --color-brand-1: #1c8a5e;
   --color-brand-2: #14704b;
   --color-brand-3: #0f5839;

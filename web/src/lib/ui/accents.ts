@@ -13,7 +13,7 @@ export const ACCENTS = [
   { id: "lonkero", name: "Lonkero", dot: "#2a6690", top: { light: "#1d3a50", dark: "#1d3a50" } },
   { id: "jallu", name: "Jallu", dot: "#a65300", top: { light: "#874800", dark: "#874800" } },
   { id: "salmari", name: "Salmari", dot: "#4d4a57", top: { light: "#1c1a21", dark: "#2e2840" } },
-  { id: "minttu", name: "Minttu", dot: "#14704b", top: { light: "#06382a", dark: "#06382a" } },
+  { id: "jekku", name: "Jekku", dot: "#14704b", top: { light: "#06382a", dark: "#06382a" } },
 ] as const;
 
 export type Accent = (typeof ACCENTS)[number]["id"];

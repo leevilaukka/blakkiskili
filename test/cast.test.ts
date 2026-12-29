@@ -94,7 +94,7 @@ describe("the cast menu's choices", () => {
   });
 
   test("a colour missing or unknown (another version's) is the site's red", () => {
-    expect(accentIn({ type: "options", accent: "minttu" })).toBe("minttu");
-    for (const odd of [null, undefined, "minttu", {}, { accent: 3 }, { accent: "toString" }]) expect(accentIn(odd)).toBe("punaviini");
+    expect(accentIn({ type: "options", accent: "jekku" })).toBe("jekku");
+    for (const odd of [null, undefined, "jekku", {}, { accent: 3 }, { accent: "toString" }]) expect(accentIn(odd)).toBe("punaviini");
   });
 });
