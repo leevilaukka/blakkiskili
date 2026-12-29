@@ -16,6 +16,7 @@
   import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
   import { replay, sparkle } from "#lib/ui/sparkle.ts";
   import BarcodePanel from "#lib/components/drinks/BarcodePanel.svelte";
+  import FavoriteLinks from "#lib/components/drinks/FavoriteLinks.svelte";
   import MixBuilder from "#lib/components/drinks/MixBuilder.svelte";
   import { dayAndTime } from "#lib/ui/fidate.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -232,6 +233,28 @@
     await loadLast();
     if (last === null) return void showNote(T.log.nothing_to_repeat, { error: true });
     await log(repeatLast(), last?.description ?? "Toista");
+  }
+
+  // A favourite's own link (/log?suosikki=<id>, FavoriteLinks.svelte), from an NFC tag or a QR code.
+  // Unlike the shortcut above it asks first: anyone may have made the link, or a phone brushed the tag.
+  let linksOpen = $state(false);
+  $effect(() => {
+    const id = page.url.searchParams.get("suosikki");
+    if (id !== null) untrack(() => void logFromLink(Number(id)));
+  });
+  async function logFromLink(id: number) {
+    replaceState("/log", page.state);
+    const known = () => favorites.find((f) => f.id === id);
+    try {
+      takeFavorites(await api.favorites());
+    } catch (e) {
+      if (!known()) return void (error = errorText(e)); // one seen before can still wait in the outbox
+    }
+    const f = known();
+    if (!f) return void showNote(T.log.link_unknown, { error: true });
+    if (!(await ask({ text: fill(T.log.link_ask, { drink: f.description }), ok: T.log.link_ok }))) return;
+    when = "0"; // the tag was tapped now, whatever was chosen here before
+    await log({ kind: "favorite", id: f.id }, f.description);
   }
 
   /** The drink "Toista" names; "repeat" (the server's latest when it gets there) only while none is known. */
@@ -454,7 +477,11 @@
 
   <!-- Phones leave it out until there is one: the star above is how they start. -->
   <section class={["card card-panel mt-4", !favorites.length && "max-[40rem]:hidden"]}>
-    <h2>{T.log.favorites}</h2>
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h2 class="m-0">{T.log.favorites}</h2>
+      <!-- a local account's favourites are in this browser only -->
+      {#if favorites.length && !session.local}<button class="btn btn-ghost btn-sm" onclick={() => (linksOpen = true)}><Icon name="qr" /> {T.log.links}</button>{/if}
+    </div>
     {#if favorites.length}
       <!-- Phones: two to a row, the name over its amount; holding one takes it off (its ✕ stays for screen readers). -->
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
@@ -474,6 +501,7 @@
       <p class="mb-0 text-secondary">{fill(T.log.favorites_hint, { max: maxFavorites })}</p>
     {/if}
   </section>
+  <FavoriteLinks open={linksOpen} {favorites} ondismiss={() => (linksOpen = false)} />
 
   {#if mixes.length}
     <section class="card card-panel mt-4" aria-labelledby="mixes-heading">
