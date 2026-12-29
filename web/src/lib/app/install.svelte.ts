@@ -82,6 +82,11 @@ export function standalone(): boolean {
 
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
+const isMacSafari = () => {
+  const ua = navigator.userAgent;
+  return /Macintosh/.test(ua) && /Version\//.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua);
+};
+
 /**
  * How this browser can install the site, or null: installed already, or a browser that can't (or
  * hasn't offered to, as Chromium doesn't once the app is installed). Reads `install`, so it can be
@@ -95,7 +100,7 @@ export function installMethod(): AppInstallMethod | null {
   if (/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|Telegram/i.test(ua)) return null;
   if (isIos()) return "ios";
   if (/Android/.test(ua) && /Firefox\//.test(ua)) return "menu";
-  if (/Macintosh/.test(ua) && /Version\/(1[7-9]|[2-9]\d)\./.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return "mac";
+  if (isMacSafari() && /Version\/(1[7-9]|[2-9]\d)\./.test(ua)) return "mac";
   return null;
 }
 
@@ -104,6 +109,12 @@ export function installMethod(): AppInstallMethod | null {
  * account's data (in this browser's IndexedDB) isn't there.
  */
 export const separateStorage = () => typeof window !== "undefined" && isIos();
+
+/**
+ * Whether this browser deletes a site's data after a week without a visit (WebKit's tracking
+ * prevention: Safari, and every browser on iPhone and iPad). Not in the home screen app.
+ */
+export const evictsUnused = () => typeof window !== "undefined" && !standalone() && (isIos() || isMacSafari());
 
 function report(event: AppInstallEvent, source: AppInstallSource, method: AppInstallMethod | null) {
   void api.appInstallEvent({ event, source, method: method ?? "unknown" }).catch(() => {});

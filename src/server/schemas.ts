@@ -12,7 +12,7 @@ import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { isOldDrinksMonths, type OldDrinksMonths } from "../../shared/olddrinks.ts";
 import { SPEED_DEVICES, SPEED_METRICS, SPEED_PAGES, type PageSpeedRequest } from "../../shared/pagespeed.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenPresence, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenPresence, type LocalAccountEventRequest, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -94,6 +94,8 @@ export const signupSourceRequest = z.object({
   source: oneOf(SIGNUP_SOURCES),
   event: z.enum(["visit", "local"]),
 }) satisfies z.ZodType<SignupSourceRequest>;
+
+export const localAccountEventRequest = z.object({ event: z.enum(["started", "used"]) }) satisfies z.ZodType<LocalAccountEventRequest>;
 
 /** Discord's Activity sign-in: the OAuth code and the voice channel's instance. */
 export const activitySignInRequest = z.object({ code: z.string().min(1).max(200), instanceId: z.string().regex(/^[\w.:-]{1,100}$/) });

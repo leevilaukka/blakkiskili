@@ -13,9 +13,11 @@
   import { rememberLogin } from "#lib/auth/lastlogin.ts";
   import { askWriteAccess, holdClose } from "#lib/app/miniapp.ts";
   import { keptJam, session, takeReturn } from "#lib/session.svelte.ts";
-  import { checkProfile, LocalError, me as localMe, newLocalData } from "#lib/local/core.ts";
-  import { finishMove, isMoving, localProfile } from "#lib/local/migrate.ts";
-  import { askToPersist, localStorageWorks, saveLocal } from "#lib/local/store.ts";
+  import { ask } from "#lib/ui/confirm.svelte.ts";
+  import { evictsUnused } from "#lib/app/install.svelte.ts";
+  import { checkProfile, type LocalData, LocalError, me as localMe, newLocalData } from "#lib/local/core.ts";
+  import { countsOf, finishMove, isMoving, localProfile, things } from "#lib/local/migrate.ts";
+  import { askToPersist, clearLocal, createLocal, loadLocal, localStorageWorks } from "#lib/local/store.ts";
 
   // Ways here: back from Google or Microsoft with a login that has no account yet (the server
   // holds it for the form, see GET /api/auth/signup), Telegram's sign-in or its Mini App used by
@@ -28,6 +30,8 @@
   let loading = $state(true);
   let missing = $state(false);
   let botId = $state(0);
+  /** A local account already on this device (left by signing in online): it is never written over. */
+  let here = $state<LocalData | null>(null);
 
   let name = $state("");
   /** The name the login's platform gives, which the account takes (Telegram); no field then. */
@@ -61,7 +65,10 @@
       botId = config.botId;
       if (onlyHere) {
         if (!config.localAccounts) missing = true;
-        else method = "local";
+        else {
+          here = await loadLocal();
+          method = "local";
+        }
       } else if (withPasskey) {
         if (!config.loginProviders.includes("passkey") || !passkeysSupported()) missing = true;
         else method = "passkey";
@@ -88,6 +95,18 @@
     busy = false; // it failed, or the browser's back button came back here
   }
 
+  function openLocal(data: LocalData) {
+    session.local = true;
+    session.me = localMe(data);
+    goto("/", { replaceState: true });
+  }
+
+  async function startOver() {
+    if (!here || !(await ask({ text: fill(T.auth.signup.here_restart_ask, { things: things(countsOf(here)) }), ok: T.auth.signup.here_restart_ok, danger: true }))) return;
+    await clearLocal();
+    here = await loadLocal();
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (!gender) return;
@@ -106,13 +125,18 @@
           throw e instanceof LocalError ? new ApiError(e.status, e.code) : e;
         }
         const data = newLocalData(checked, Date.now());
-        await saveLocal(data);
+        try {
+          await createLocal(data);
+        } catch (e) {
+          if (!(e instanceof LocalError)) throw e;
+          here = await loadLocal(); // made in another tab meanwhile
+          throw new ApiError(e.status, e.code);
+        }
         void askToPersist();
+        api.countLocal("started").catch(() => {});
         if (source) api.countSource({ source, event: "local" }).catch(() => {});
         forgetSource();
-        session.local = true;
-        session.me = localMe(data);
-        goto("/", { replaceState: true });
+        openLocal(data);
         return;
       }
       if (method === "passkey") {
@@ -157,11 +181,11 @@
   }
 </script>
 
-<svelte:head><title>{T.auth.signup.title} · Bläkkiskili</title></svelte:head>
+<svelte:head><title>{onlyHere ? T.auth.local : T.auth.signup.title} · Bläkkiskili</title></svelte:head>
 
 <main class="page">
   <div class="mx-auto max-w-[30rem] pt-8">
-    <h1>{T.auth.signup.title}</h1>
+    <h1>{onlyHere ? T.auth.local : T.auth.signup.title}</h1>
     {#if loading}
       <Loading text={T.loading.sign_up} class="mt-4" />
     {:else if missing}
@@ -173,6 +197,17 @@
           <p>{T.auth.signup.start}</p>
           <a class="btn btn-primary" href="/login">{T.auth.signup.to_login}</a>
         {/if}
+        {#if error}<ErrorToast message={error} />{/if}
+      </section>
+    {:else if here}
+      <section class="card card-panel mt-4">
+        <h2 class="mt-0 text-lg">{T.auth.signup.here_title}</h2>
+        <p class="text-secondary">{fill(T.auth.signup.here_text, { name: here.profile.name, things: things(countsOf(here)) })}</p>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button class="btn btn-primary" onclick={() => here && openLocal(here)}>{T.auth.signup.here_continue}</button>
+          <button class="btn btn-ghost" onclick={startOver}><Icon name="trash" /> {T.auth.signup.here_restart}</button>
+          <a href="/login">{T.auth.signup.cancel}</a>
+        </div>
         {#if error}<ErrorToast message={error} />{/if}
       </section>
     {:else}
@@ -198,6 +233,15 @@
         <p class="mt-2">{fill(T.auth.signup.has_bot_text, { name: method === "passkey" || !method ? T.auth.signup.passkey_lower : loginName(method) })}</p>
         <button class="btn" type="button" disabled={!botId || busy} onclick={withTelegram}>{T.auth.signup.telegram_button}</button>
       </details>
+      {/if}
+
+      {#if method === "local" && evictsUnused()}
+        <div class="notice mt-4">
+          <div>
+            <p class="mt-0">{T.auth.signup.local_week}</p>
+            <a href="/login">{T.auth.signup.local_week_account}</a>
+          </div>
+        </div>
       {/if}
 
       <form class="card card-panel mt-4 grid gap-4" onsubmit={submit} oninput={() => (touched = true)}>

@@ -120,3 +120,26 @@ describe("signing up", () => {
     expect(w.sources()).toEqual([]);
   });
 });
+
+describe("the site used without an account", () => {
+  test("begun and used are counted per day, without who", async () => {
+    const w = world();
+    const say = (event: unknown) => w.call("POST", "/api/local-account/event", { event }).then((r) => r.status);
+    expect([await say("started"), await say("used"), await say("used")]).toEqual([200, 200, 200]);
+    w.clock.now += DAY_MS;
+    expect(await say("used")).toBe(200);
+    expect(await say("moved")).toBe(400); // only a real move counts
+    const { started, moved, daily } = w.services.stats.localAccounts();
+    expect({ started, moved }).toEqual({ started: { last30: 1, total: 1 }, moved: { last30: 0, total: 0 } });
+    expect(daily).toHaveLength(30);
+    expect(daily.slice(-2).map(({ started, used }) => ({ started, used }))).toEqual([{ started: 1, used: 2 }, { started: 0, used: 1 }]);
+    w.clock.now += 40 * DAY_MS;
+    expect(w.services.stats.localAccounts().started).toEqual({ last30: 0, total: 1 });
+  });
+
+  test("not counted where local accounts are off", async () => {
+    const w = world({ local: false });
+    expect((await w.call("POST", "/api/local-account/event", { event: "used" })).status).toBe(400);
+    expect(w.db.query("SELECT * FROM local_account_usage").all()).toEqual([]);
+  });
+});

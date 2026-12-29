@@ -43,6 +43,7 @@ import type {
   HangoverRatings,
   HangoverView,
   JamPreview,
+  LocalAccountEventRequest,
   LocalImportRequest,
   LocalImportResult,
   Locale,
@@ -153,6 +154,7 @@ export interface Endpoints {
   "GET /api/auth/signup": { res: { method: LoginPlatform; name: string | null } };
   "POST /api/auth/signup": { body: SignupRequest; res: Ok };
   "POST /api/signup-source": { body: SignupSourceRequest; res: Ok };
+  "POST /api/local-account/event": { body: LocalAccountEventRequest; res: Ok };
   "GET /api/auth/logins": { res: LoginsView };
   "GET /api/auth/confirm": { res: ConfirmInfo };
   "POST /api/auth/confirm/passkey/options": { res: Record<string, unknown> };

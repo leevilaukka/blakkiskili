@@ -135,28 +135,41 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         const mixList = data.mixes === undefined ? [] : data.mixes;
         if (!Array.isArray(mixList) || mixList.length > MAX_MIXES) return fail(400, "bad_request");
         const t = now();
-        const valid = data.drinks.map((d) => localDrink(d, t, true)).filter((d): d is LocalDrink => d !== null);
+        // What the account doesn't take is named, so the browser keeps it.
+        const refused: LocalImportResult["refused"] = { drinks: [], favorites: [], mixes: [] };
+        const checked = data.drinks.map((d) => localDrink(d, t, true));
+        checked.forEach((d, i) => d ?? refused.drinks.push(i));
+        const valid = checked.filter((d): d is LocalDrink => d !== null);
         const inserted = services.drinks.addMany(c.user.id, valid);
         let favorites = 0;
-        for (const f of favs) {
+        for (const [i, f] of favs.entries()) {
           const fav = localDrink(f, t, false);
-          if (fav && services.favorites.add(c.user.id, fav) === "added") favorites += 1;
+          const result = fav ? services.favorites.add(c.user.id, fav) : "full";
+          if (result === "added") favorites += 1;
+          else if (result === "full") refused.favorites.push(i);
         }
         // Mixed drinks: a recipe already saved under the same name and parts isn't saved again.
         const have = new Set(services.mixes.list(c.user.id).map((m) => JSON.stringify([m.name, m.parts])));
         let mixes = 0;
-        for (const raw of mixList) {
+        for (const [i, raw] of mixList.entries()) {
           const recipe = checkMix(raw);
-          if (typeof recipe === "string" || have.has(JSON.stringify([recipe.name, recipe.parts]))) continue;
-          if (services.mixes.save(c.user.id, recipe).result === "saved") mixes += 1;
+          if (typeof recipe !== "string" && have.has(JSON.stringify([recipe.name, recipe.parts]))) continue;
+          if (typeof recipe === "string" || services.mixes.save(c.user.id, recipe).result !== "saved") {
+            refused.mixes.push(i);
+            continue;
+          }
+          mixes += 1;
           have.add(JSON.stringify([recipe.name, recipe.parts]));
         }
+        // Counted when something new came: a batch sent again after a lost answer brings nothing.
+        if (data.first === true && inserted + favorites + mixes > 0) services.stats.recordLocalAccount("moved");
         return json({
           inserted,
           duplicates: valid.length - inserted,
           invalid: data.drinks.length - valid.length,
           favorites,
           mixes,
+          refused,
         } satisfies LocalImportResult);
       }),
     },

@@ -27,7 +27,7 @@ import { isGender, isValidHeight, isValidWeight, webName, type NewProfile } from
 import { isPlatform, type Platform } from "../../lib/ids.ts";
 import { isSignupSource, type LoginPlatform, type LoginsView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import { signupSourceRequest } from "../schemas.ts";
+import { localAccountEventRequest, signupSourceRequest } from "../schemas.ts";
 import type { Api, Ctx, FlowPurpose, Handler, OAuthPlatform, Routes } from "./context.ts";
 import { ownerOf } from "./confirm.ts";
 import { confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
@@ -192,6 +192,17 @@ export function loginRoutes(api: Api): Routes {
         const e = await c.parse(signupSourceRequest);
         if (!e || (e.event === "local" && !auth.local)) return fail(400, "bad_request");
         services.stats.recordSignupSource(e.source, e.event);
+        return json({ ok: true });
+      }),
+    },
+
+    // The site used without an account (LOCAL_ACCOUNTS): begun, and each day's use once per browser.
+    // A daily count, never who.
+    "/api/local-account/event": {
+      POST: limitByIp("api", "local:")(async (c) => {
+        const e = await c.parse(localAccountEventRequest);
+        if (!e || !auth.local) return fail(400, "bad_request");
+        services.stats.recordLocalAccount(e.event);
         return json({ ok: true });
       }),
     },

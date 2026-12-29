@@ -279,6 +279,7 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
       api: services.stats.apiUsage(),
       pageSpeed: services.stats.pageSpeed(),
       signupSources: services.stats.signupSources(),
+      localAccounts: services.stats.localAccounts(),
       yearReview: services.stats.yearReviewUsage(),
       catalogue: { ready: services.products.ready, drinks: services.products.count },
       announcements: services.announcements.reach().map((a) => ({

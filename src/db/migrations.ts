@@ -909,6 +909,18 @@ export const MIGRATIONS: Migration[] = [
     PRIMARY KEY (day, page, device, metric, step)
   ) STRICT;
   `,
+
+  /* 68: how many use the website without an account */ `
+  -- Daily counters for local accounts (LOCAL_ACCOUNTS), whose data is only in the browser: begun,
+  -- used that day (each browser once a day; it remembers the date itself) and moved to an account.
+  -- No user, browser or time is stored.
+  CREATE TABLE local_account_usage (
+    day   TEXT NOT NULL,                         -- Helsinki date, YYYY-MM-DD
+    event TEXT NOT NULL CHECK (event IN ('started', 'used', 'moved')),
+    uses  INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (day, event)
+  ) STRICT;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

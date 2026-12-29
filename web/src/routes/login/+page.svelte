@@ -337,13 +337,13 @@
 
         <div class="mt-6 border-t border-line pt-5">
           <h3 class="mb-2 text-base">{T.auth.new_user}</h3>
-          <p class="text-sm text-secondary">
+          <p class="mb-0 text-sm text-secondary">
             {T.auth.new_user_text}
             {#if botUsername}<a href="https://t.me/{botUsername}{botStart}" target="_blank" rel="noopener">{T.auth.in_bot}</a>{:else}{T.auth.in_bot}{/if}{#if passkeys}{T.auth.or_passkey_before}<a href="/signup?passkey">{T.auth.or_passkey}</a>{/if}.
           </p>
+          <!-- A quiet link: an account is what we want people to make, this is for those who want only this device. -->
           {#if localAccounts && !session.local && !moving}
-            <a class="btn w-full" href="/signup?local"><Icon name="monitor" /> {T.auth.local}</a>
-            <p class="mb-0 mt-2 text-xs text-secondary">{T.auth.local_note}</p>
+            <p class="mb-0 mt-3 text-xs text-secondary"><a href="/signup?local">{T.auth.local}</a><br />{T.auth.local_note}</p>
           {/if}
         </div>
 

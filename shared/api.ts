@@ -215,6 +215,8 @@ export interface LocalImportRequest {
   favorites?: Omit<LocalDrink, "createdAt">[];
   /** Sent with the first batch, as favourites are. */
   mixes?: MixRequest[];
+  /** Nothing of this local account has gone to an account before: the move is counted once, not per batch. */
+  first?: boolean;
 }
 
 export interface LocalImportResult {
@@ -222,8 +224,13 @@ export interface LocalImportResult {
   duplicates: number;
   invalid: number;
   favorites: number;
-  /** Absent from servers older than mixes. */
-  mixes?: number;
+  mixes: number;
+  /**
+   * What the account didn't take, as places in the request's lists: a drink or favourite that isn't
+   * acceptable, a favourite or mixed drink there was no room for. All the rest is in the account now
+   * (also what it had already), so only that may leave the device.
+   */
+  refused: { drinks: number[]; favorites: number[]; mixes: number[] };
 }
 
 /** GET /api/products/:id/servings/:key: what logging this serving stores (local accounts log it themselves). */
@@ -271,6 +278,19 @@ export interface TelegramReturn {
 export interface SignupSourceRequest {
   source: SignupSource;
   event: "visit" | "local";
+}
+
+/** POST /api/local-account/event: a local account begun, or used today. A daily count, never who; moves are counted by the import. */
+export interface LocalAccountEventRequest {
+  event: "started" | "used";
+}
+
+/** Local accounts in the admin page: browsers, not people. A day's `used` can't be added to another's (the same browsers). */
+export interface AdminLocalAccounts {
+  started: { last30: number; total: number };
+  moved: { last30: number; total: number };
+  /** The last 30 days, oldest first, today last. */
+  daily: { day: string; started: number; used: number; moved: number }[];
 }
 
 /** How an account was made: the site's sign-in method, or `bot` (registered in the Telegram bot). */
@@ -1466,6 +1486,8 @@ export interface AdminView {
   pageSpeed: AdminPageSpeed[];
   /** Where new people came from; only sources with any count. */
   signupSources: AdminSignupSource[];
+  /** The website used without an account. */
+  localAccounts: AdminLocalAccounts;
   /** The year review, per year reviewed (newest first): browsers that opened it, reached its last card and shared it. Totals without who. */
   yearReview: { year: number; opened: number; finished: number; shared: number }[];
   /**

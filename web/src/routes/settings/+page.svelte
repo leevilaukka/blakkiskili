@@ -14,12 +14,12 @@
   import Icon from "#lib/components/ui/Icon.svelte";
   import { logout } from "#lib/auth/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/app/miniapp.ts";
-  import { installMethod, openPopup, separateStorage } from "#lib/app/install.svelte.ts";
+  import { evictsUnused, installMethod, openPopup, separateStorage } from "#lib/app/install.svelte.ts";
   import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, signalPasskeyGone, telegramReturn } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import ApiTokens from "#lib/components/pages/ApiTokens.svelte";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
-  import { movedText, moveToAccount, setMoving } from "#lib/local/migrate.ts";
+  import { countsOf, movedText, moveToAccount, setMoving, things } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/app/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
@@ -252,12 +252,11 @@
     moveBusy = true;
     moveError = "";
     try {
-      const r = await moveToAccount(localData);
-      localData = null;
-      if (r) session.notice = movedText(r);
+      session.notice = movedText(await moveToAccount());
     } catch (err) {
       moveError = errorText(err);
     } finally {
+      localData = await loadLocal(); // what didn't go is still here
       moveBusy = false;
     }
   }
@@ -374,6 +373,7 @@
       profile: localData.profile,
       drinks: localData.drinks,
       favorites: localData.favorites,
+      mixes: localData.mixes ?? [],
     }, null, 2);
     saveBlob(new Blob([json], { type: "application/json;charset=utf-8" }), "blakkiskili-tiedot.json");
   }
@@ -546,7 +546,7 @@
     <section class="card card-panel mt-4">
       <h2 class="text-lg">{T.settings.local_title}</h2>
       <p class="text-secondary">
-        {fill(T.settings.local_text, { drinks: localData?.drinks.length ?? 0, favorites: localData?.favorites.length ?? 0 })}{#if persisted === false}{separateStorage() ? T.settings.local_evict : T.settings.local_evict_app}{/if}
+        {#if localData}{fill(T.settings.local_text, { things: things(countsOf(localData)) })}{/if}{#if evictsUnused()}{T.settings.local_week}{:else if persisted === false}{separateStorage() ? T.settings.local_evict : T.settings.local_evict_app}{/if}
       </p>
       <p class="text-secondary">
         {T.settings.local_move}
@@ -560,7 +560,7 @@
     <section class="card card-panel mt-4">
       <h2 class="text-lg">{T.settings.leftover_title}</h2>
       <p class="text-secondary">
-        {fill(T.settings.leftover_text, { drinks: localData.drinks.length, name: localData.profile.name })}
+        {fill(T.settings.leftover_text, { things: things(countsOf(localData)), name: localData.profile.name })}
       </p>
       <div class="flex flex-wrap items-center gap-2.5">
         <button class="btn btn-primary" disabled={moveBusy} onclick={moveHere}><Icon name="upload" /> {T.settings.move_here}</button>

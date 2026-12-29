@@ -19,7 +19,13 @@ export function localApi(serving: (productId: string, key: string) => Promise<Se
     patchMe: (changes: Partial<Pick<Me, "name" | "weight" | "height" | "gender">>) => mutate((d) => core.updateProfile(d, changes)),
     dashboard: async () => core.dashboard(await read(), now()),
     year: async (y: number) => core.year(await read(), y, now(), lang.current),
-    log: (r: LogDrinkRequest) => mutate(async (d) => core.toItem(await core.logDrink(d, r, now(), serving, lang.current))),
+    log: async (r: LogDrinkRequest) => {
+      // Dated at the tap, and the catalogue asked before the change begins: `mutate` holds the tabs'
+      // lock, which a slow network would outlast (another tab's drink was then overwritten).
+      const at = now();
+      const known = r.kind === "product" ? await serving(r.productId, r.serving) : null;
+      return mutate(async (d) => core.toItem(await core.logDrink(d, r, at, async () => known!, lang.current)));
+    },
     drinks: async (f: core.LogFilter) => core.logbook(await read(), f, now()),
     sessionChart: async (from: number, to: number) => core.sessionChart(await read(), from, to, now()),
     lastDrink: async () => {

@@ -56,6 +56,8 @@ export interface StoredFavorite extends Omit<LocalDrink, "createdAt"> {
 
 export interface LocalData {
   version: 1;
+  /** Some of it is in an online account already (a move cut short, or not all accepted): that move is counted. */
+  partlyMoved?: boolean;
   profile: LocalProfile;
   /** Oldest first (by createdAt, then id), as the server's queries order them. */
   drinks: StoredDrink[];

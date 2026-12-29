@@ -3,7 +3,7 @@ import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminApiUsage, AdminAppUsage, AdminLocaleCounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
+import type { AdminApiUsage, AdminAppUsage, AdminLocaleCounts, AdminLocalAccounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
 import { SPEED_DEVICES, SPEED_METRICS, SPEED_OVER, SPEED_PAGES, SPEED_STEPS, speedStep, type AdminPageSpeed, type PageSpeedRequest } from "../../shared/pagespeed.ts";
 import type { Deps } from "./index.ts";
 
@@ -319,6 +319,29 @@ export class Stats {
         methods: rows.filter((r) => r.source === source && r.event === "account").map(({ method, last30, total }) => ({ method, last30, total })),
       }))
       .sort((a, b) => b.visits.total - a.visits.total);
+  }
+
+  /** Count one local account begun, used today or moved to an account (Helsinki date): never who. */
+  recordLocalAccount(event: "started" | "used" | "moved"): void {
+    this.deps.db
+      .query("INSERT INTO local_account_usage (day, event, uses) VALUES (?, ?, 1) ON CONFLICT(day, event) DO UPDATE SET uses = uses + 1")
+      .run(dayKey(this.deps.now()), event);
+  }
+
+  /** Local accounts begun and moved, and each of the last `days` days. */
+  localAccounts(days = 30): AdminLocalAccounts {
+    const today = Date.parse(`${dayKey(this.deps.now())}T00:00:00Z`);
+    const rows = this.deps.db.query("SELECT day, event, uses FROM local_account_usage").all() as { day: string; event: string; uses: number }[];
+    const daily = Array.from({ length: days }, (_, i) => {
+      const day = new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
+      const uses = (event: string) => rows.find((r) => r.day === day && r.event === event)?.uses ?? 0;
+      return { day, started: uses("started"), used: uses("used"), moved: uses("moved") };
+    });
+    const sum = (event: "started" | "moved") => ({
+      last30: daily.reduce((n, d) => n + d[event], 0),
+      total: rows.filter((r) => r.event === event).reduce((n, r) => n + r.uses, 0),
+    });
+    return { started: sum("started"), moved: sum("moved"), daily };
   }
 
   /** Count one year review event today (Helsinki date): the year and what happened, never who. */

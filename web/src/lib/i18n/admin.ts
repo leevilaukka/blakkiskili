@@ -155,6 +155,16 @@ const fi = {
     in_bot: "Telegram-botti",
     none: "Tunnetuista linkeistä ei ole vielä tullut ketään.",
   },
+  local: {
+    title: "Käyttö ilman tunnusta",
+    text: "Selaimet, joissa sivustoa käytetään ilman tunnusta. Kukin selain lasketaan käyttäneeksi kerran päivässä, joten eri päivien määriä ei voi laskea yhteen. Samalla ihmisellä voi olla useampi selain, ja poistetuista tiedoista palvelin ei tiedä. Määrät ilman käyttäjää.",
+    started30: "Aloittaneet · 30 vrk",
+    used_today: "Käyttäneet tänään",
+    yesterday: "eilen {n}",
+    moved30: "Siirretty tunnukseen · 30 vrk",
+    used_per_day: "Käyttäneet päivittäin",
+    started_per_day: "Aloittaneet päivittäin",
+  },
   year_review: {
     title: "Vuosikatsaus",
     text: "Kuinka moni selain on avannut vuoden katsauksen, katsonut sen viimeiseen korttiin asti ja jakanut yhteenvedon kuvana. Kukin selain lasketaan kerran vuotta ja tapahtumaa kohti; samalla ihmisellä voi olla useampi selain. Määrät ilman käyttäjää, vain vuodet, joilla oli juomia.",
@@ -656,6 +666,16 @@ const en: typeof fi = {
     in_all: "{n} in all",
     in_bot: "Telegram bot",
     none: "Nobody has come through a known link yet.",
+  },
+  local: {
+    title: "Use without an account",
+    text: "Browsers where the site is used without an account. Each counts as used once a day, so different days can't be added together. One person may use several browsers, and the server doesn't hear of deleted data. Counts without the user.",
+    started30: "Started · 30 days",
+    used_today: "Used today",
+    yesterday: "yesterday {n}",
+    moved30: "Moved to an account · 30 days",
+    used_per_day: "Used per day",
+    started_per_day: "Started per day",
   },
   year_review: {
     title: "Year in review",

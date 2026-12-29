@@ -662,6 +662,20 @@
         </section>
 
         <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.local.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.local.text}</p>
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+            <Stat label={T.admin.local.started30} value={n.format(view.localAccounts.started.last30)} sub={fill(T.admin.sources.in_all, { n: n.format(view.localAccounts.started.total) })} />
+            <Stat label={T.admin.local.used_today} value={n.format(view.localAccounts.daily.at(-1)?.used ?? 0)} sub={fill(T.admin.local.yesterday, { n: n.format(view.localAccounts.daily.at(-2)?.used ?? 0) })} />
+            <Stat label={T.admin.local.moved30} value={n.format(view.localAccounts.moved.last30)} sub={fill(T.admin.sources.in_all, { n: n.format(view.localAccounts.moved.total) })} />
+          </div>
+          <div class="mt-4 grid gap-5 md:grid-cols-2">
+            <AdminTrend label={T.admin.local.used_per_day} points={view.localAccounts.daily.map((point) => ({ day: point.day, value: point.used }))} />
+            <AdminTrend label={T.admin.local.started_per_day} points={view.localAccounts.daily.map((point) => ({ day: point.day, value: point.started }))} />
+          </div>
+        </section>
+
+        <section class="card">
           <h2 class="flex items-center gap-2">{T.admin.year_review.title}</h2>
           <p class="text-[0.9rem] text-secondary">{T.admin.year_review.text}</p>
           {#each view.yearReview as y (y.year)}

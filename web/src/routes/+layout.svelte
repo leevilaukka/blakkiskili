@@ -27,6 +27,7 @@
   import { dismissAnnouncements, loadAnnouncements } from "#lib/app/announcements.ts";
   import { me as localMe } from "#lib/local/core.ts";
   import { loadLocal, watchTabs } from "#lib/local/store.ts";
+  import { countUse } from "#lib/local/usage.ts";
   import { framed, type MiniAppControls, startMiniApp, takeLaunch } from "#lib/app/miniapp.ts";
   import { registerServiceWorker } from "#lib/app/serviceworker.ts";
   import { installErrorReporting } from "#lib/app/errorreport.ts";
@@ -88,7 +89,8 @@
   const loadingFrame = $derived(!session.ready && wasSignedIn && !onLogin && !onDocs);
   $effect(() => {
     if (!session.ready || onScreen) return;
-    if (!session.me && !session.offline) {
+    if (!session.me && session.offline) return; // not signed out, only out of reach: the flag stays
+    if (!session.me) {
       forgetRecentGroups();
       noteCast(false);
     }
@@ -185,6 +187,11 @@
       session.me = localMe(data);
       window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "other-tab" }));
     });
+  });
+
+  // The site used without an account: counted once a day, never who.
+  $effect(() => {
+    if (session.local && !onScreen) return untrack(countUse);
   });
 
   // The estimate in the header (#lib/ui/headerestimate.svelte.ts), asked for while the page is seen;
@@ -476,8 +483,9 @@
     } catch (e) {
       session.me = null;
       // Not signed in on the server (or it can't be reached): a local account on this device is
-      // used as it is. It works offline too, except for the catalogue search.
-      const local = await loadLocal();
+      // used as it is. It works offline too, except for the catalogue search. Not for someone who was
+      // signed in online here: their drinks would go to the device's old account without a word.
+      const local = lastFrame === "1" ? null : await loadLocal();
       if (local) {
         session.local = true;
         session.me = localMe(local);

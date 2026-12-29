@@ -208,10 +208,11 @@ describe("moving a local account online", () => {
     ];
     const mix = { name: "Gin tonic", parts: [{ name: "Gin", cl: 4, percent: 37.5, kcal100: null, productId: null }, { name: "Tonic", cl: 16, percent: 0, kcal100: 35, productId: null }] };
     const body = { drinks, favorites: [{ alcoholMg: 13000, description: "Olut", productId: null, kcal: 140 }], mixes: [mix, { name: "Rikki", parts: [] }] };
+    const refused = { drinks: [2, 3, 4], favorites: [], mixes: [1] }; // these stay on the device
     const first = await (await w.call("POST", "/api/account/local-import", { signedIn: true, body })).json();
-    expect(first).toEqual({ inserted: 2, duplicates: 0, invalid: 3, favorites: 1, mixes: 1 });
+    expect(first).toEqual({ inserted: 2, duplicates: 0, invalid: 3, favorites: 1, mixes: 1, refused });
     const again = await (await w.call("POST", "/api/account/local-import", { signedIn: true, body })).json();
-    expect(again).toEqual({ inserted: 0, duplicates: 2, invalid: 3, favorites: 0, mixes: 0 });
+    expect(again).toEqual({ inserted: 0, duplicates: 2, invalid: 3, favorites: 0, mixes: 0, refused });
     expect(w.services.mixes.list(w.alice.id).map((m) => m.name)).toEqual(["Gin tonic"]);
     expect(w.services.drinks.since(w.alice.id, 0).map((d) => d.description)).toEqual(["Olut", "Lonkero"]);
 

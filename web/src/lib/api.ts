@@ -30,6 +30,7 @@ import type {
   SignupSource,
   SignupSourceRequest,
   TelegramReturn,
+  LocalAccountEventRequest,
   LocalImportRequest,
   ObservationRequest,
   YearReviewEvent,
@@ -227,6 +228,7 @@ const server = {
   signupInfo: () => call("GET /api/auth/signup"),
   signup: (body: SignupRequest) => call("POST /api/auth/signup", { body }),
   /** Came through a known link (#lib/auth/signupsource.ts): counted per day, without who. */
+  countLocal: (event: LocalAccountEventRequest["event"]) => call("POST /api/local-account/event", { body: { event } }),
   countSource: (body: SignupSourceRequest) => call("POST /api/signup-source", { body }),
   logins: () => call("GET /api/auth/logins"),
   removeLogin: (platform: LoginPlatform) => call("DELETE /api/auth/logins/:platform", { params: { platform } }),
@@ -339,7 +341,7 @@ const local = localApi((id, key) => request<ServingDrink>("GET", `/api/products/
 /** Calls that go to the server for a local account too: nothing personal in them. */
 const ALWAYS_SERVER = new Set<string>([
   "config", "docs", "products", "product", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
-  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "yearEvent", "countSource", "signInWithMiniApp", "linkInfo", "signInWithLink", "openScreen", "screen", "jamPreview",
+  "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "yearEvent", "countSource", "countLocal", "signInWithMiniApp", "linkInfo", "signInWithLink", "openScreen", "screen", "jamPreview",
 ]);
 
 type Fn = (...args: never[]) => Promise<unknown>;

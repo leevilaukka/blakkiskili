@@ -11,6 +11,7 @@ interface Store {
   LOCK_WAIT_MS: number;
   loadLocal(): Promise<LocalData | null>;
   saveLocal(d: LocalData): Promise<unknown>;
+  createLocal(d: LocalData): Promise<void>;
   clearLocal(): Promise<void>;
   mutate<T>(change: (d: LocalData) => T | Promise<T>): Promise<T>;
   watchTabs(hear: (news: "changed" | "gone") => void): () => void;
@@ -90,6 +91,16 @@ describe("a local account in two tabs", () => {
     await change;
     expect(await one.loadLocal()).toBeNull();
     await expect(one.mutate(slowly("b"))).rejects.toThrow("no local account");
+  });
+
+  test("a new account is never saved over the one that is here", async () => {
+    await one.mutate((d) => void (d.profile.name = "first"));
+    const other = newLocalData({ ...profile, name: "second" } as never, 0);
+    await expect(two.createLocal(other)).rejects.toMatchObject({ status: 409, code: "local_exists" });
+    expect((await one.loadLocal())!.profile.name).toBe("first");
+    await one.clearLocal();
+    await two.createLocal(other);
+    expect((await one.loadLocal())!.profile.name).toBe("second");
   });
 
   test("a tab stuck with the lock is passed by", async () => {

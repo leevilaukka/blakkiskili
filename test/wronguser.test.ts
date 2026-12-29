@@ -191,7 +191,7 @@ async function textOf(res: Response): Promise<string> {
 }
 
 /** Counters without anyone in them. */
-const COUNTERS = new Set(["sqlite_sequence", "command_usage", "feature_usage", "app_install_usage", "year_review_usage", "signup_source_usage", "api_usage", "page_speed_usage"]);
+const COUNTERS = new Set(["sqlite_sequence", "command_usage", "feature_usage", "app_install_usage", "year_review_usage", "signup_source_usage", "local_account_usage", "api_usage", "page_speed_usage"]);
 
 /** Every row in the database that isn't Bob's or his own group's. */
 function notBobs(w: World): string[] {
@@ -255,6 +255,7 @@ const ROUTES: Record<string, Access> = {
   "GET /api/products/:id/photo": anyone(404, { params: { id: "000706" } }),
   "POST /api/client-errors": anyone(204, { body: { message: "x" } }),
   "POST /api/signup-source": anyone(400, { body: {} }),
+  "POST /api/local-account/event": anyone(400, { body: {} }),
   "POST /api/app/install-event": anyone(400, { body: {} }),
   "POST /api/page-speed": anyone(200, { body: { page: "/login", device: "phone", lcp: 900 } }),
   "POST /api/year/:year/event": anyone(400, { params: { year: 2026 }, body: {} }),
