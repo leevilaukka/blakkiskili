@@ -61,6 +61,8 @@ export type { WebAppOptions } from "./api/context.ts";
 
 /** Left out of the numbers it shows, unless it fails. */
 const WATCHING = "GET /api/admin/load/now";
+/** The API for people's own scripts, whose use is counted (Stats.recordApiRequest). */
+const V1 = "/api/v1/";
 
 const MODULES = [authRoutes, confirmRoutes, loginRoutes, passkeyRoutes, meRoutes, accountRoutes, apiTokenRoutes, v1Routes, announcementRoutes, docsRoutes, favoriteRoutes, mixRoutes, hangoverRoutes, drinkRoutes, yearRoutes, productRoutes, barcodeRoutes, groupRoutes, screenRoutes, pushRoutes, appRoutes, calibrationRoutes, adminRoutes, discordRoutes, errorRoutes, downloadRoutes];
 
@@ -144,9 +146,9 @@ export function createWebApp(opts: WebAppOptions) {
   // Every request: same-origin check for writes, then the route's own guards; security headers on
   // the way out. A handler that throws is reported by its route's pattern ("POST /api/groups/:group"),
   // never by the address, which holds ids.
-  const toBun =
-    (h: Handler, where: string): BunHandler =>
-    async (req, server) => {
+  const toBun = (h: Handler, method: string, path: string): BunHandler => {
+    const where = `${method} ${path}`;
+    return async (req, server) => {
       const c = new Ctx(api, req, server);
       const began = performance.now();
       const answer = (res: Response) => {
@@ -156,6 +158,8 @@ export function createWebApp(opts: WebAppOptions) {
           opts.traffic?.answered(where, res.status, ms);
           opts.load?.took("request", ms);
         }
+        // Only what a token opened: a wrong or expired one, or one asking too often, isn't use.
+        if (c.hasUser && path.startsWith(V1)) services.stats.recordApiRequest(`${method} ${path.slice(V1.length - 1)}`, res.ok);
         return withSecurityHeaders(res);
       };
       try {
@@ -173,17 +177,18 @@ export function createWebApp(opts: WebAppOptions) {
         return answer(fail(500, "server_error"));
       }
     };
+  };
 
   const routes: Record<string, BunHandler | Partial<Record<string, BunHandler>>> = {};
   for (const module of MODULES) {
     for (const [path, methods] of Object.entries(module(api) satisfies Routes)) {
       if (path in routes) throw new Error(`Route ${path} is defined twice`);
-      routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, `${method} ${path}`)]));
+      routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, method, path)]));
     }
   }
   const og = createOg(api);
   for (const [path, methods] of Object.entries(og.routes)) {
-    routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, `${method} ${path}`)]));
+    routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, method, path)]));
   }
   // Unknown paths and methods (Bun falls through to here when a route lacks the method).
   routes["/api/*"] = async () => withSecurityHeaders(fail(404, "not_found"));

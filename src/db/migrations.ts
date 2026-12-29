@@ -885,6 +885,17 @@ export const MIGRATIONS: Migration[] = [
   /* 65: the owner is told once that a personal API token is about to expire */ `
   ALTER TABLE api_tokens ADD COLUMN expiry_warned_at INTEGER;   -- epoch ms; null: not told
   `,
+
+  /* 66: anonymous use of the API for people's own scripts */ `
+  -- Daily counters of /api/v1's requests by route. No user, token or event timestamp is stored.
+  CREATE TABLE api_usage (
+    day     TEXT NOT NULL,                       -- Helsinki date, YYYY-MM-DD
+    route   TEXT NOT NULL,                       -- its pattern, 'GET /drinks'
+    outcome TEXT NOT NULL CHECK (outcome IN ('ok', 'refused')),
+    uses    INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (day, route, outcome)
+  ) STRICT;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

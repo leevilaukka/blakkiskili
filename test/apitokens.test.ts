@@ -55,6 +55,54 @@ function world() {
   return { ...w, alice, bob, app, browser, script, token, log, send, asked, worker };
 }
 
+describe("counting the API's use", () => {
+  test("by day and route, without whose; a wrong token isn't use", async () => {
+    const w = world();
+    const token = w.token(w.alice.id, 30, true);
+    const reads = () => w.db.query("SELECT day, route, outcome, uses FROM api_usage ORDER BY day, route, outcome").all();
+    await w.script("/api/v1/estimate", token);
+    await w.script("/api/v1/estimate", token);
+    await w.script("/api/v1/estimate");
+    await w.script("/api/v1/estimate", `kili_${"a".repeat(43)}`);
+    await w.log(token, { cl: 33, percent: 4.7 });
+    await w.log(token, { cl: 0, percent: 4.7 });
+    await w.send("DELETE", "/api/v1/drinks/key/avain-jota-ei-ole", token);
+    await w.browser(w.alice.id)("GET", "/api/me"); // the site's own
+    expect(reads()).toEqual([]); // reads don't each write
+    w.services.stats.flushApiUsage();
+    w.services.stats.flushApiUsage();
+    const day = (reads()[0] as { day: string }).day;
+    expect(day).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(reads()).toEqual([
+      { day, route: "DELETE /drinks/key/:key", outcome: "ok", uses: 1 },
+      { day, route: "GET /estimate", outcome: "ok", uses: 2 },
+      { day, route: "POST /drinks", outcome: "ok", uses: 1 },
+      { day, route: "POST /drinks", outcome: "refused", uses: 1 },
+    ]);
+  });
+
+  test("the admins' numbers: 7 and 30 days, all time, and how many accounts", async () => {
+    const w = world();
+    w.token(w.bob.id); // never used
+    const token = w.token(w.alice.id, 90);
+    await w.script("/api/v1/estimate", token);
+    w.clock.now += 31 * DAY_MS;
+    expect(w.services.stats.apiUsage()).toMatchObject({ tokens: 1, active30: 0, rows: [{ route: "GET /estimate", total: 1, last30: 0, last7: 0, refused30: 0 }] });
+    await w.script("/api/v1/estimate", token);
+    w.clock.now += 10 * DAY_MS;
+    await w.script("/api/v1/drinks", token);
+    const usage = w.services.stats.apiUsage();
+    expect(usage).toMatchObject({ tokens: 1, active1: 1, active7: 1, active30: 1 });
+    expect(usage.rows).toEqual([
+      { route: "GET /estimate", total: 2, last30: 1, last7: 0, refused30: 0 },
+      { route: "GET /drinks", total: 1, last30: 1, last7: 1, refused30: 0 },
+    ]);
+    expect(usage.daily).toHaveLength(30);
+    expect(usage.daily.filter((d) => d.uses).map((d) => d.uses)).toEqual([1, 1]);
+    expect(usage.daily.at(-1)!.uses).toBe(1);
+  });
+});
+
 describe("a token about to expire", () => {
   /** A chat that takes messages, or fails as `fail.now` says. */
   function chat() {

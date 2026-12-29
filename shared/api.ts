@@ -1342,6 +1342,19 @@ export interface AppInstallEventRequest {
   method: AppInstallMethod;
 }
 
+/** Use of /api/v1 by people's own scripts, counted per day without whose. */
+export interface AdminApiUsage {
+  /** Personal tokens that haven't expired. */
+  tokens: number;
+  /** Distinct accounts that have used a token they still have in the last 24 h, 7 and 30 days. */
+  active1: number;
+  active7: number;
+  active30: number;
+  /** `route`: its pattern without /api/v1. `refused30`: how many of the last 30 days' weren't done. */
+  rows: { route: string; total: number; last30: number; last7: number; refused30: number }[];
+  daily: { day: string; uses: number }[];
+}
+
 /** The installed app in the admin page: accounts using it (sessions opened as the app) and the prompt's daily counts. */
 export interface AdminAppUsage {
   /** Distinct accounts with a live session that has been opened as the installed app. */
@@ -1439,6 +1452,7 @@ export interface AdminView {
   catalogue: { ready: boolean; drinks: number };
   alkometriikka: AdminFeatureUsage;
   app: AdminAppUsage;
+  api: AdminApiUsage;
   /** Where new people came from; only sources with any count. */
   signupSources: AdminSignupSource[];
   /** The year review, per year reviewed (newest first): browsers that opened it, reached its last card and shared it. Totals without who. */

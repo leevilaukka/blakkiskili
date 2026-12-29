@@ -569,6 +569,24 @@
         </section>
 
         <section class="card">
+          <h2 class="flex items-center gap-2">{T.admin.api.title}</h2>
+          <p class="text-[0.9rem] text-secondary">{T.admin.api.text}</p>
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+            <Stat label={T.admin.api.users} value={n.format(view.api.active30)} sub={fill(T.admin.h24_d7_d30, { a: n.format(view.api.active1), b: n.format(view.api.active7), c: n.format(view.api.active30) })} />
+            <Stat label={T.admin.api.tokens} value={n.format(view.api.tokens)} />
+          </div>
+          <div class="mt-4"><AdminTrend label={T.admin.api.per_day} points={view.api.daily.map((point) => ({ day: point.day, value: point.uses }))} /></div>
+          {#each view.api.rows as r (r.route)}
+            <div class={[productRow, "items-center"]}>
+              <span class="break-all">{r.route}{r.refused30 ? ` · ${fill(T.admin.api.refused, { n: n.format(r.refused30) })}` : ""}</span>
+              <span class="tabular-nums"><strong>{n.format(r.last30)}</strong> <span class="text-secondary">{fill(T.admin.per30_total, { n: n.format(r.total) })}</span></span>
+            </div>
+          {:else}
+            <p class="text-secondary">{T.admin.api.none}</p>
+          {/each}
+        </section>
+
+        <section class="card">
           <h2 class="flex items-center gap-2">{T.admin.sources.title}</h2>
           <p class="text-[0.9rem] text-secondary">{T.admin.sources.text}</p>
           {#each view.signupSources as s (s.source)}

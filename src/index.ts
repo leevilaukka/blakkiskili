@@ -169,6 +169,7 @@ if (config.web.enabled) {
     everyMs: LOAD_EVERY_MS,
     firstDelayMs: LOAD_EVERY_MS,
     run: async () => {
+      services.stats.flushApiUsage();
       const { period, asked, floods } = loadHistory.take(web?.streams() ?? { open: 0, stalled: 0 });
       if (!asked) return;
       const { requests, routes, slow, streams: open, stalled, loopMs, workMs, counts, machine } = period;
@@ -380,6 +381,7 @@ const shutdown = async () => {
   await Promise.race([adminNotices.flush(), Bun.sleep(3000)]);
   // Lets updates that are being handled finish before the database closes
   await (runner?.isRunning() ? runner.stop() : bot.stop()).catch(() => {});
+  services.stats.flushApiUsage();
   db.close();
   crashLog.stopped();
   process.exit(0);

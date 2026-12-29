@@ -122,6 +122,15 @@ const fi = {
     sources: { popup: "Kehote", settings: "Asetukset", browser: "Selaimen oma valikko" } as Record<string, string>,
     methods: { prompt: "Chromium", ios: "iPhone/iPad", menu: "Firefox Android", mac: "Safari Mac", unknown: "muu" } as Record<string, string>,
   },
+  api: {
+    title: "API",
+    text: "Omien ohjelmien pyynnöt API-avaimilla (/api/v1). Tallennetaan vain päivän määrät osoitteittain, ei avainta tai käyttäjää.",
+    users: "Avaimia käyttäneet tunnukset",
+    tokens: "Voimassa olevat avaimet",
+    per_day: "Pyyntöjä päivässä",
+    refused: "{n} hylätty",
+    none: "Ei vielä pyyntöjä.",
+  },
   sources: {
     title: "Mistä uudet tulevat",
     text: "Tunnetuista linkeistä (?from=) tulleet kirjautumattomat kävijät ja heidän luomansa tunnukset. Sivun lataus uudelleen linkistä on uusi käynti. Tunnus lasketaan vain, jos se luodaan samalla käynnillä. Määrät ilman käyttäjää.",
@@ -602,6 +611,15 @@ const en: typeof fi = {
     },
     sources: { popup: "Prompt", settings: "Settings", browser: "The browser's own menu" },
     methods: { prompt: "Chromium", ios: "iPhone/iPad", menu: "Firefox Android", mac: "Safari Mac", unknown: "other" },
+  },
+  api: {
+    title: "API",
+    text: "Requests by people's own programs with API tokens (/api/v1). Only the day's counts by address are stored, not the token or the user.",
+    users: "Accounts that used a token",
+    tokens: "Tokens in force",
+    per_day: "Requests per day",
+    refused: "{n} refused",
+    none: "No requests yet.",
   },
   sources: {
     title: "Where new people come from",

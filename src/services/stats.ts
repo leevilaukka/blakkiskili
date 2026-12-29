@@ -3,7 +3,7 @@ import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
 import { drinkName } from "../lib/recap.ts";
-import type { AdminAppUsage, AdminLocaleCounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
+import type { AdminApiUsage, AdminAppUsage, AdminLocaleCounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -124,6 +124,66 @@ export class Stats {
         const day = dayAt(i);
         return { day, search: byDay.get(`${day}:search`) ?? 0, barcode: byDay.get(`${day}:barcode`) ?? 0 };
       }),
+    };
+  }
+
+  /** /api/v1's requests not yet in the database, by "day outcome route". */
+  private apiRequests = new Map<string, number>();
+
+  /**
+   * Count one answered request of a personal token to /api/v1 today (Helsinki date): its route's
+   * pattern ("GET /drinks") and whether it was done, never whose. Kept in memory until
+   * `flushApiUsage`, as a script's reads mustn't each write to the database.
+   */
+  recordApiRequest(route: string, ok: boolean): void {
+    const key = `${dayKey(this.deps.now())} ${ok ? "ok" : "refused"} ${route}`;
+    this.apiRequests.set(key, (this.apiRequests.get(key) ?? 0) + 1);
+  }
+
+  /** Every ten minutes and before the database closes (src/index.ts). */
+  flushApiUsage(): void {
+    if (this.apiRequests.size === 0) return;
+    const counted = this.apiRequests;
+    const add = this.deps.db.query(
+      `INSERT INTO api_usage (day, outcome, route, uses) VALUES (?, ?, ?, ?)
+       ON CONFLICT(day, route, outcome) DO UPDATE SET uses = uses + excluded.uses`,
+    );
+    this.deps.db.transaction(() => {
+      for (const [key, uses] of counted) {
+        const [day, outcome, ...route] = key.split(" ");
+        add.run(day!, outcome!, route.join(" "), uses);
+      }
+    })();
+    this.apiRequests = new Map();
+  }
+
+  /** The API's use per route over the last 7 and 30 days and all time, per day for 30 days, and how many accounts have used a token. */
+  apiUsage(days = 30): AdminApiUsage {
+    this.flushApiUsage();
+    const now = this.deps.now();
+    const accounts = (since: number) =>
+      (this.deps.db.query("SELECT count(DISTINCT account_id) AS n FROM api_tokens WHERE last_used_at > ?").get(since) as { n: number }).n;
+    const today = Date.parse(`${dayKey(now)}T00:00:00Z`);
+    const dayAt = (i: number) => new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
+    const rows = this.deps.db
+      .query(
+        `SELECT route,
+                SUM(uses) AS total,
+                SUM(CASE WHEN day >= ?1 THEN uses ELSE 0 END) AS last30,
+                SUM(CASE WHEN day >= ?2 THEN uses ELSE 0 END) AS last7,
+                SUM(CASE WHEN day >= ?1 AND outcome = 'refused' THEN uses ELSE 0 END) AS refused30
+         FROM api_usage GROUP BY route ORDER BY last30 DESC, total DESC, route`,
+      )
+      .all(dayAt(0), dayAt(days - 7)) as AdminApiUsage["rows"];
+    const perDay = this.deps.db.query("SELECT day, SUM(uses) AS uses FROM api_usage WHERE day >= ? GROUP BY day").all(dayAt(0)) as { day: string; uses: number }[];
+    const byDay = new Map(perDay.map((r) => [r.day, r.uses]));
+    return {
+      tokens: (this.deps.db.query("SELECT count(*) AS n FROM api_tokens WHERE expires_at > ?").get(now) as { n: number }).n,
+      active1: accounts(now - DAY_MS),
+      active7: accounts(now - 7 * DAY_MS),
+      active30: accounts(now - 30 * DAY_MS),
+      rows,
+      daily: Array.from({ length: days }, (_, i) => ({ day: dayAt(i), uses: byDay.get(dayAt(i)) ?? 0 })),
     };
   }
 
