@@ -9,7 +9,7 @@
   import { fill, T } from "#lib/i18n.svelte.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import type { DrinkItem, FavoriteItem, LogDrinkRequest } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
@@ -19,6 +19,7 @@
   import Icon from "#lib/components/ui/Icon.svelte";
   import { haptic } from "#lib/app/miniapp.ts";
   import { logDrink } from "#lib/drinks/outbox.svelte.ts";
+  import { session } from "#lib/session.svelte.ts";
   import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
   import { replay } from "#lib/ui/sparkle.ts";
 
@@ -127,6 +128,7 @@
   );
 
   async function refresh() {
+    if (!session.me) return; // the frame of a session still loading: asked once it is in (below)
     await Promise.all([
       // kept for /log too (#lib/cache.ts), which then opens with them
       api.favorites().then((f) => (favorites = keep("favorites", f.favorites)), () => {}),
@@ -134,8 +136,15 @@
     ]);
   }
 
+  // The bar is drawn before it is known who is signed in (the layout's loadingFrame), and until then
+  // api.ts would send a local account's questions to the server. `session.me`, not `session.ready`:
+  // a signed-in account's announcements come between the two.
+  const owner = $derived(session.me ? (session.local ? "local" : "server") : null);
+  $effect(() => {
+    if (owner) untrack(() => void refresh());
+  });
+
   onMount(() => {
-    void refresh();
     // The drink page and the note's Kumoa tell when they log or take one back, so "Toista" stays right.
     const changed = (e: Event) => (e as CustomEvent).detail !== "tab" && void refresh();
     window.addEventListener("kili:drinks", changed);
@@ -292,7 +301,9 @@
         class="m-0 w-[17rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-rise-in rounded-md bg-raised px-3 py-2 text-center text-fg shadow-[0_3px_10px_rgb(0_0_0/30%)]"
         style:animation-delay="120ms"
       >
-        {#if !choices.length}
+        {#if !session.me}
+          {T.layout.loading}
+        {:else if !choices.length}
           {T.parts.juo.no_choices}
         {:else if pointed}
           <b class="block truncate">{pointed.description}</b>
