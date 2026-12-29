@@ -476,7 +476,7 @@ export const EN: Strings = {
     title: "What's new",
     intro: "Bläkkiskili's main changes, newest first. The links in brackets show the change's code on GitHub.",
     more: "\n\nAll changes: {url}",
-    kinds: { new: "New", better: "Better", fixed: "Fixed" },
+    kinds: { new: "New", better: "Improved", fixed: "Fixed" },
   },
   help: {
     button: "ℹ Help",

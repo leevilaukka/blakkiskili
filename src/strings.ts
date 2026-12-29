@@ -557,7 +557,7 @@ const FI = {
     title: "Mitä uutta",
     intro: "Bläkkiskilin tärkeimmät muutokset, uusin ensin. Suluissa olevista linkeistä näet muutoksen koodin GitHubissa.",
     more: "\n\nKaikki muutokset: {url}",
-    kinds: { new: "Uutta", better: "Parempaa", fixed: "Korjattu" },
+    kinds: { new: "Uutta", better: "Parannettu", fixed: "Korjattu" },
   },
   help: {
     button: E.info + " Help",

@@ -3,7 +3,9 @@
 //
 // To add something: put an item in the newest post, or a new post first in the list, and deploy.
 // - Only what people notice, in their words: no refactors, tests or admin features.
-// - All three languages, plain text (no HTML), one or two short sentences. Use the names on the buttons.
+// - All three languages, one or two short sentences on one line. Use the names on the buttons.
+// - A little markdown works: [text](https://example.com), [text](/log) for a page of this site, and
+//   **bold**. Nothing else, and no HTML. The links work on the site and in both bots.
 // - `commits`: the short hashes (7 to 40 characters) of the commits that made it, linked to GitHub on
 //   the site. A commit can't name itself, so the entry comes in a later commit than the change.
 //
@@ -39,23 +41,30 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Suosikeilla on omat linkit. Tallenna linkki NFC-tarraan tai tulosta sen QR-koodi, niin kirjaat juoman puhelimella melkein suoraan jääkaapin ovesta. Linkit löytyvät Juo-sivun suosikeista.",
-        en: "Favourites have links of their own. Save one to an NFC tag or print its QR code, and you can log a drink with your phone almost straight from the fridge door. You'll find the links with your favourites on the Drink page.",
-        sv: "Favoriterna har egna länkar. Spara en länk på en NFC-tagg eller skriv ut dess QR-kod, så loggar du en dryck med telefonen nästan direkt från kylskåpsdörren. Länkarna finns bland favoriterna på sidan Drick.",
+        fi: "Suosikin voi kirjata linkillä. Tallenna linkki NFC-tarraan tai tulosta sen QR-koodi vaikka jääkaapin oveen: kun avaat sen puhelimella, juoma kirjataan, kun vahvistat sen. Linkit löytyvät [Juo-sivun](/log) suosikeista.",
+        en: "You can log a favourite with a link. Save the link to an NFC tag or print its QR code for the fridge door: open it with your phone, confirm, and the drink is logged. You'll find the links with your favourites on the [Drink page](/log).",
+        sv: "Du kan logga en favorit med en länk. Spara länken på en NFC-tagg eller skriv ut dess QR-kod till kylskåpsdörren: öppna den med telefonen, bekräfta, och drycken loggas. Länkarna finns bland favoriterna på sidan [Drick](/log).",
         commits: ["deeae21", "80d29b6"],
       },
       {
         kind: "better",
-        fi: "Etusivu kertoo, jos arviosi nousee vielä, ja kuinka korkealle ja mihin aikaan.",
-        en: "The home page tells you if your estimate is still rising, how high it will go and when.",
-        sv: "Startsidan berättar om din uppskattning fortfarande stiger, hur högt och när.",
+        fi: "[Etusivu](/) kertoo, nouseeko arviosi vielä, kuinka korkealle ja mihin aikaan.",
+        en: "The [home page](/) tells you whether your estimate is still rising, how high it will go and when.",
+        sv: "[Startsidan](/) berättar om din uppskattning fortfarande stiger, hur högt och när.",
         commits: ["7d4f8f1"],
       },
       {
         kind: "better",
-        fi: "Viivakoodin lukijassa voi sytyttää puhelimen valon, ja kuvaajan voi tietokoneella kopioida kuvana leikepöydälle.",
-        en: "The barcode scanner can turn on your phone's light, and on a computer you can copy a chart to the clipboard as a picture.",
-        sv: "Streckkodsläsaren kan tända telefonens lampa, och på datorn kan du kopiera ett diagram som bild till urklipp.",
+        fi: "Viivakoodin lukijassa voi sytyttää puhelimen valon.",
+        en: "The barcode scanner can turn on your phone's light.",
+        sv: "Streckkodsläsaren kan tända telefonens lampa.",
+        commits: ["80d29b6"],
+      },
+      {
+        kind: "better",
+        fi: "Tietokoneella kuvaajan voi kopioida kuvana leikepöydälle.",
+        en: "On a computer you can copy a chart to the clipboard as a picture.",
+        sv: "På datorn kan du kopiera ett diagram som bild till urklipp.",
         commits: ["80d29b6"],
       },
     ],
@@ -65,16 +74,16 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "API-avaimella oma ohjelmasi, esimerkiksi kotinäyttö, voi lukea promillearviosi ja halutessasi myös kirjata juomia. Avaimen luot Asetuksissa.",
-        en: "With an API token, a program of your own, such as a home dashboard, can read your estimate and, if you want, log drinks too. Create a token in Settings.",
-        sv: "Med en API-nyckel kan ett eget program, till exempel en skärm hemma, läsa din promilleuppskattning och om du vill även logga drycker. Du skapar nyckeln i Inställningar.",
+        fi: "API-avaimella oma ohjelmasi, esimerkiksi kotinäyttö, voi lukea promillearviosi ja halutessasi myös kirjata juomia. Avaimen luot [Asetuksissa](/settings), ja [ohje](https://github.com/leevilaukka/blakkiskili/blob/main/docs/api.md) on englanniksi.",
+        en: "With an API token, a program of your own, such as a home dashboard, can read your estimate and, if you want, log drinks too. Create a token in [Settings](/settings) and see the [documentation](https://github.com/leevilaukka/blakkiskili/blob/main/docs/api.md).",
+        sv: "Med en API-nyckel kan ett eget program, till exempel en skärm hemma, läsa din promilleuppskattning och, om du vill, även logga drycker. Du skapar nyckeln i [Inställningar](/settings), och [dokumentationen](https://github.com/leevilaukka/blakkiskili/blob/main/docs/api.md) är på engelska.",
         commits: ["7079e4e", "08e494f", "e1453de", "3e76a96"],
       },
       {
         kind: "new",
-        fi: "Vanhat juomat voi poistaa automaattisesti. Mitään ei poisteta, ellet valitse sitä itse Asetuksissa.",
-        en: "Old drinks can be deleted automatically. Nothing is deleted unless you choose so yourself in Settings.",
-        sv: "Gamla drycker kan raderas automatiskt. Ingenting raderas om du inte själv väljer det i Inställningar.",
+        fi: "Vanhat juomat voi poistaa automaattisesti. Mitään ei poisteta, ellet valitse sitä itse [Asetuksissa](/settings).",
+        en: "Old drinks can be deleted automatically. Nothing is deleted unless you choose it yourself in [Settings](/settings).",
+        sv: "Gamla drycker kan raderas automatiskt. Ingenting raderas om du inte själv väljer det i [Inställningar](/settings).",
         commits: ["a84527c"],
       },
     ],
@@ -84,24 +93,38 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Ryhmän sivu näyttää päivällä viime yön luvut ja kuvaajan, ja verkkoryhmän ylläpitäjät voivat kiinnittää sivulle ilmoituksen.",
-        en: "During the day a group's page shows last night's numbers and chart, and a web group's admins can pin a notice on the page.",
-        sv: "På dagen visar gruppens sida den senaste nattens siffror och diagram, och en webbgrupps administratörer kan fästa ett meddelande på sidan.",
+        fi: "Ryhmän sivulla näkyvät päivällä viime yön luvut ja kuvaaja.",
+        en: "During the day, a group's page shows last night's numbers and chart.",
+        sv: "På dagen visar gruppens sida den senaste nattens siffror och diagram.",
         commits: ["44b395d"],
       },
       {
         kind: "new",
-        fi: "Ryhmän näytöt laskevat uuteen vuoteen.",
-        en: "Groups' screens count down to the New Year.",
-        sv: "Gruppernas skärmar räknar ner till nyåret.",
+        fi: "Verkkoryhmän ylläpitäjät voivat kiinnittää ryhmän sivulle ilmoituksen, esimerkiksi osoitteen tai aikataulun.",
+        en: "A web group's admins can pin a notice on the group's page, such as the address or the schedule.",
+        sv: "En webbgrupps administratörer kan fästa ett meddelande på gruppens sida, till exempel adressen eller tidtabellen.",
+        commits: ["44b395d"],
+      },
+      {
+        kind: "new",
+        fi: "Ryhmän näytöillä on uudenvuodenaattona lähtölaskenta vuoden vaihtumiseen.",
+        en: "On New Year's Eve, groups' screens count down to midnight.",
+        sv: "På nyårsafton räknar gruppernas skärmar ner till midnatt.",
         commits: ["44b395d"],
       },
       {
         kind: "better",
-        fi: "Päiväkirjassa voit muuttaa kirjatun juoman aikaa, ja Ryhmät-sivulla voit hakea ryhmiä ja järjestää ne mieleiseksesi.",
-        en: "In the logbook you can change the time of a logged drink, and on the Groups page you can search your groups and put them in the order you like.",
-        sv: "I dagboken kan du ändra tiden för en loggad dryck, och på sidan Grupper kan du söka bland dina grupper och ordna dem som du vill.",
-        commits: ["e1df232", "0d84120"],
+        fi: "Kirjatun juoman aikaa voi muuttaa [Päiväkirjassa](/logbook).",
+        en: "You can change the time of a logged drink in the [logbook](/logbook).",
+        sv: "Du kan ändra tiden för en loggad dryck i [dagboken](/logbook).",
+        commits: ["e1df232"],
+      },
+      {
+        kind: "better",
+        fi: "[Ryhmät-sivulla](/groups) voit hakea ryhmiä ja järjestää ne mieleiseksesi.",
+        en: "On the [Groups page](/groups) you can search your groups and put them in the order you like.",
+        sv: "På sidan [Grupper](/groups) kan du söka bland dina grupper och ordna dem som du vill.",
+        commits: ["0d84120"],
       },
     ],
   },
@@ -110,9 +133,9 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Ryhmillä on oma vuosikatsaus: porukan vuosi juomina, ilman nimiä.",
-        en: "Groups have a year in review of their own: everyone's year in drinks together, without names.",
-        sv: "Grupperna har en egen årsöversikt: hela gängets år i drycker, utan namn.",
+        fi: "Ryhmillä on oma vuosikatsaus: porukan vuosi juomina, ilman nimiä. Avaa se ryhmän sivulta [Ryhmistä](/groups).",
+        en: "Groups have a year in review of their own: everyone's year in drinks together, without names. Open it from the group's page in [Groups](/groups).",
+        sv: "Grupperna har en egen årsöversikt: hela gängets år i drycker, utan namn. Öppna den på gruppens sida under [Grupper](/groups).",
         commits: ["7543d63"],
       },
       {
@@ -136,16 +159,23 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Bläkkiskili puhuu nyt myös ruotsia, suomen ja englannin lisäksi. Kielen vaihdat Asetuksissa.",
-        en: "Bläkkiskili now speaks Swedish too, alongside Finnish and English. Change the language in Settings.",
-        sv: "Bläkkiskili talar nu även svenska, utöver finska och engelska. Du byter språk i Inställningar.",
+        fi: "Bläkkiskili puhuu suomen ja englannin lisäksi myös ruotsia. Kielen voit vaihtaa [Asetuksissa](/settings).",
+        en: "Bläkkiskili now speaks Swedish too, alongside Finnish and English. You can change the language in [Settings](/settings).",
+        sv: "Bläkkiskili talar nu även svenska, utöver finska och engelska. Du kan byta språk i [Inställningar](/settings).",
         commits: ["f317c51"],
       },
       {
         kind: "new",
-        fi: "Voit koota omia juomasekoituksia ja kirjata ne yhdellä napautuksella. Aamulla voit myös merkitä, miltä olo tuntuu: merkinnät näet vain sinä.",
-        en: "You can put together mixed drinks of your own and log them with one tap. You can also note how the morning after feels: only you see the notes.",
-        sv: "Du kan sätta ihop egna blandade drycker och logga dem med ett tryck. Du kan också anteckna hur morgonen efter känns: anteckningarna ser bara du.",
+        fi: "Voit koota omia juomasekoituksia [Juo-sivulla](/log) ja kirjata ne yhdellä napautuksella.",
+        en: "You can put together mixed drinks of your own on the [Drink page](/log) and log them with one tap.",
+        sv: "Du kan sätta ihop egna blandade drycker på sidan [Drick](/log) och logga dem med ett tryck.",
+        commits: ["dad8f88"],
+      },
+      {
+        kind: "new",
+        fi: "Voit merkitä [Aamut-sivulle](/hangovers), miltä juhlien jälkeinen aamu tuntui. Merkinnät näet vain sinä.",
+        en: "You can note how the morning after felt on the [Mornings page](/hangovers). Only you see your notes.",
+        sv: "Du kan anteckna hur morgonen efter kändes på sidan [Morgnar](/hangovers). Bara du ser dina anteckningar.",
         commits: ["dad8f88"],
       },
     ],
@@ -155,9 +185,9 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
-        fi: "Vuosikatsaus kokoaa vuotesi juomat korteiksi, joista voit jakaa yhteenvedon kuvana. Se löytyy Asetuksista.",
-        en: "Your year in review gathers your drinks into cards, with a summary you can share as a picture. You'll find it in Settings.",
-        sv: "Årsöversikten samlar ditt år i drycker på kort, med en sammanfattning som du kan dela som bild. Den finns i Inställningar.",
+        fi: "[Vuosikatsaus](/year) kokoaa vuotesi juomat korteiksi, ja lopun yhteenvedon voi jakaa kuvana. Löydät sen myös Asetuksista.",
+        en: "Your [year in review](/year) gathers your drinks into cards, ending in a summary you can share as a picture. You'll find it in Settings too.",
+        sv: "[Årsöversikten](/year) samlar ditt år i drycker på kort, och sammanfattningen i slutet kan du dela som bild. Du hittar den också i Inställningar.",
         commits: ["9e4b38e"],
       },
     ],

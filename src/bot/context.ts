@@ -5,7 +5,7 @@ import type { Profile } from "../services/accounts.ts";
 import type { IdentityRef } from "../services/identities.ts";
 import type { ImportResult, ZipImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
-import { fmt, raw } from "../lib/format.ts";
+import { escapeHtml, fmt, raw } from "../lib/format.ts";
 import { PLATFORM_NAMES, S } from "../strings.ts";
 import { CHANGELOG, commitUrl, type ChangelogPost } from "../changelog.ts";
 import { currentLocale, INTL_LOCALES, LOCALES, withLocale, type Locale } from "../i18n.ts";
@@ -210,7 +210,7 @@ export function docsHtml(config: Config): Record<DocPage, string> {
     ].join("\n\n"),
     terms: termsHtml(config).replace(/^<b>[^<]*<\/b>\n+/, ""),
     privacy: privacyHtml(config),
-    changelog: `${S.changelog.intro}\n\n${CHANGELOG.map((post) => `<h2>${changelogDate(post)}</h2>\n${changelogItems(post, true)}`).join("\n\n")}`,
+    changelog: `${S.changelog.intro}\n\n${CHANGELOG.map((post) => `<h2>${changelogDate(post)}</h2>\n${changelogItems(post, config, true)}`).join("\n\n")}`,
   };
 }
 
@@ -218,12 +218,24 @@ export function docsHtml(config: Config): Record<DocPage, string> {
 const changelogDate = (post: ChangelogPost) =>
   new Date(`${post.date}T12:00:00Z`).toLocaleDateString(INTL_LOCALES[currentLocale()], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+/**
+ * An item's markdown as Telegram HTML: [text](https://…), [text](/page) for a page of the site, and
+ * **bold**. A page's link is only its text without a site (`origin` null).
+ */
+export const changelogMarkdown = (text: string, origin: string | null) =>
+  escapeHtml(text)
+    .replace(/\[([^\[\]]+)\]\((https?:\/\/[^\s()"]+|\/[^\s()"]*)\)/g, (_all, label: string, target: string) => {
+      const url = target.startsWith("/") ? origin && origin + target : target;
+      return url ? `<a href="${url}">${label}</a>` : label;
+    })
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+
 /** A post's items as a list (Telegram HTML), with links to their commits when `commits`. */
-const changelogItems = (post: ChangelogPost, commits: boolean) =>
+const changelogItems = (post: ChangelogPost, config: Config, commits: boolean) =>
   post.items
     .map((item) => {
       const links = commits ? (item.commits ?? []).map((hash) => fmt('<a href="{url}">{short}</a>', { url: commitUrl(hash), short: hash.slice(0, 7) })) : [];
-      return fmt("- <b>{kind}:</b> {text}", { kind: S.changelog.kinds[item.kind], text: item[currentLocale()] }) + (links.length ? ` (${links.join(", ")})` : "");
+      return fmt("- <b>{kind}:</b> {text}", { kind: S.changelog.kinds[item.kind], text: raw(changelogMarkdown(item[currentLocale()], config.web.enabled ? config.web.origin : null)) }) + (links.length ? ` (${links.join(", ")})` : "");
     })
     .join("\n");
 
@@ -233,10 +245,12 @@ const changelogItems = (post: ChangelogPost, commits: boolean) =>
  */
 export function changelogText(config: Config, max: number, posts: readonly ChangelogPost[] = CHANGELOG): string {
   const more = config.web.enabled ? fmt(S.changelog.more, { url: `${config.web.origin}/changelog` }) : "";
+  // Tags don't count, as in Telegram's own limit: links must not push posts out.
+  const visible = (html: string) => html.replace(/<[^>]*>/g, "").length;
   let text = "";
   for (const post of posts) {
-    const next = `${text ? "\n\n" : ""}<b>${changelogDate(post)}</b>\n${changelogItems(post, false)}`;
-    if (text && text.length + next.length + more.length > max) break;
+    const next = `${text ? "\n\n" : ""}<b>${changelogDate(post)}</b>\n${changelogItems(post, config, false)}`;
+    if (text && visible(text + next + more) > max) break;
     text += next;
   }
   return text + more;

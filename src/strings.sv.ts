@@ -481,7 +481,7 @@ export const SV: Strings = {
     title: "Nyheter",
     intro: "Bläkkiskilis viktigaste ändringar, nyaste först. Länkarna inom parentes visar ändringens kod på GitHub.",
     more: "\n\nAlla ändringar: {url}",
-    kinds: { new: "Nytt", better: "Bättre", fixed: "Fixat" },
+    kinds: { new: "Nytt", better: "Förbättrat", fixed: "Fixat" },
   },
   help: {
     button: "ℹ Help",

@@ -1,12 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { changelogText, docsHtml } from "../src/bot/context.ts";
+import { existsSync } from "node:fs";
+import { changelogMarkdown, changelogText, docsHtml } from "../src/bot/context.ts";
 import { CHANGELOG, commitUrl, type ChangelogPost } from "../src/changelog.ts";
 import { LOCALES, withLocale } from "../src/i18n.ts";
-import { docBlocks } from "../src/server/api/docs.ts";
+import { docBlocks, inlines } from "../src/server/api/docs.ts";
 import { testConfig } from "./helpers.ts";
 
 const items = CHANGELOG.flatMap((p) => p.items);
 const hashes = [...new Set(items.flatMap((i) => i.commits ?? []))];
+const SITE = "https://kili.test";
+/** An item as the reader sees it, and where its links lead. */
+const pieces = (text: string) => inlines(changelogMarkdown(text, SITE));
+const plain = (text: string) => pieces(text).map((p) => p.text).join("");
+const targets = (text: string) => pieces(text).flatMap((p) => (p.href ? [p.href] : []));
 const git = (...args: string[]) => {
   try {
     return Bun.spawnSync(["git", ...args], { cwd: import.meta.dir, stderr: "ignore" });
@@ -25,12 +31,37 @@ describe("changelog", () => {
     for (const p of CHANGELOG) expect(p.items.length, p.date).toBeGreaterThan(0);
   });
 
-  test("every item is plain text on one line in each language", () => {
+  test("every item is one line without HTML or broken markdown in each language, with the same number of links", () => {
     for (const item of items)
       for (const l of LOCALES) {
         expect(item[l].trim(), item.fi).toBe(item[l]);
         expect(item[l], item.fi).toMatch(/^[^<>\n]{5,}$/);
+        expect(plain(item[l]), item.fi).not.toMatch(/\]\(|\*\*/); // markup that didn't parse
+        expect(targets(item[l]).length, item.fi).toBe(targets(item.fi).length);
       }
+  });
+
+  test("links to the site's own pages lead to a page", () => {
+    const pages = items.flatMap((i) => LOCALES.flatMap((l) => targets(i[l]))).filter((t) => t.startsWith(SITE));
+    const missing = pages.filter((t) => !existsSync(`${import.meta.dir}/../web/src/routes${new URL(t).pathname.replace(/\/$/, "")}/+page.svelte`));
+    expect(missing).toEqual([]);
+  });
+
+  test("markdown: links, the site's pages and bold; the rest stays as text", () => {
+    expect(changelogMarkdown("Katso [ohje & muut](https://a.fi/x?a=1&b=2).", null)).toBe('Katso <a href="https://a.fi/x?a=1&amp;b=2">ohje &amp; muut</a>.');
+    expect(changelogMarkdown("Avaa **[Juo](/log)**", SITE)).toBe(`Avaa <b><a href="${SITE}/log">Juo</a></b>`);
+    expect(changelogMarkdown("Avaa [Juo](/log)", null)).toBe("Avaa Juo");
+    for (const t of ["[x](javascript:alert)", '[x](https://a.fi/"onclick)', "2 * 3 * 4"]) expect(changelogMarkdown(t, SITE)).toBe(t);
+    expect(changelogMarkdown("<b>", SITE)).toBe("&lt;b&gt;");
+  });
+
+  test("a link in an item reaches the site's page and the bots", () => {
+    const c = testConfig();
+    const on = { ...c, web: { ...c.web, enabled: true, origin: SITE } };
+    const text = "Avaa [Juo](/log)";
+    const html = changelogText(on, 500, [{ date: "2026-12-01", items: [{ kind: "new", fi: text, en: text, sv: text }] }]);
+    expect(html).toContain(`<a href="${SITE}/log">Juo</a>`);
+    expect(docBlocks(html).flatMap((b) => b.inline)).toContainEqual({ text: "Juo", href: `${SITE}/log` });
   });
 
   test("commits are short or full hashes", () => {
@@ -43,13 +74,13 @@ describe("changelog", () => {
 
   test("the site's page has a section for each post and links the commits to GitHub", () => {
     for (const l of LOCALES) {
-      const blocks = withLocale(l, () => docBlocks(docsHtml(testConfig()).changelog));
+      const blocks = withLocale(l, () => docBlocks(docsHtml({ ...testConfig(), web: { ...testConfig().web, enabled: true, origin: SITE } }).changelog));
       expect(blocks.filter((b) => b.type === "section")).toHaveLength(CHANGELOG.length);
       const list = blocks.filter((b) => b.type === "item");
       expect(list).toHaveLength(items.length);
       list.forEach((b, i) => {
-        expect(b.inline.map((x) => x.text).join("")).toContain(items[i]![l]);
-        expect(b.inline.flatMap((x) => (x.href ? [x.href] : []))).toEqual((items[i]!.commits ?? []).map(commitUrl));
+        expect(b.inline.map((x) => x.text).join("")).toContain(plain(items[i]![l]));
+        expect(b.inline.flatMap((x) => (x.href ? [x.href] : [])).slice(targets(items[i]![l]).length)).toEqual((items[i]!.commits ?? []).map(commitUrl));
       });
     }
   });
