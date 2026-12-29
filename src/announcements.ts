@@ -115,27 +115,33 @@ Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
 
 Kili pureskeli koko vuoden kirjaukset ja kokosi niistä korttipinon: montako iltaa, mikä juoma vei voiton, mikä oli vuoden isoin ilta ja kuinka pitkään valvottiin. Lopuksi selviää, millainen juoja olet, ja yhteenvedon voi jakaa kuvana.
 
-👥 Ryhmilläkin on omansa, ilman nimiä: se löytyy ryhmän sivulta verkosta.
+👥 Ryhmilläkin on omansa, ilman nimiä: se löytyy ryhmän sivulta verkosta (/web ryhmässä).
 
-👉 Selaimella osoitteessa <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (kirjautumislinkki: /web)
+👉 Selaimella osoitteessa <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (kirjautumislinkki: /web privassa)
+
+📣 Kili on oppinut muutakin uutta: katso <a href="https://blakkiskili.party/changelog">blakkiskili.party/changelog</a>
 
 Hyvää uutta vuotta! 🐐`,
     textEn: `🎉 <b>Baaa! Your 2026 in Bläkkiskili is ready</b>
 
 Kili chewed through the whole year's drinks and made a stack of cards out of them: how many nights, which drink won, the biggest night of the year and how late it went. At the end you find out what kind of drinker you are, and the summary can be shared as a picture.
 
-👥 Groups have one too, without names: find it on the group's page on the website.
+👥 Groups have one too, without names: find it on the group's page on the website (/web in a group chat).
 
-👉 In a browser at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web)
+👉 In a browser at <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (sign-in link: /web in a private chat)
+
+📣 Kili has learned other new things too: see <a href="https://blakkiskili.party/changelog">blakkiskili.party/changelog</a>
 
 Happy New Year! 🐐`,
     textSv: `🎉 <b>Bääää! Ditt 2026 i Bläkkiskili är klart</b>
 
-Kili tuggade igenom hela årets loggningar och gjorde en kortlek av dem: hur många kvällar, vilken dryck som vann, årets största kväll och hur länge ni var uppe. Till slut får du veta vilken sorts drickare du är, och sammanfattningen kan delas som bild.
+Kili tuggade igenom hela årets loggningar och gjorde en korthög av dem: hur många kvällar, vilken dryck som vann, årets största kväll och hur sent det blev. Till sist får du veta vilken sorts drickare du är, och sammanfattningen kan delas som bild.
 
-👥 Grupper har också en egen, utan namn: den finns på gruppens sida på webben.
+👥 Grupper har också en egen, utan namn: den finns på gruppens sida på webben (/web i en gruppchatt).
 
-👉 I webbläsaren på adressen <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (inloggningslänk: /web)
+👉 I webbläsaren på adressen <a href="https://blakkiskili.party/year">blakkiskili.party/year</a> (inloggningslänk: /web i ett privat meddelande)
+
+📣 Kili har lärt sig annat nytt också: se <a href="https://blakkiskili.party/changelog">blakkiskili.party/changelog</a>
 
 Gott nytt år! 🐐`,
   },
