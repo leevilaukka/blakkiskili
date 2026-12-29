@@ -1,4 +1,7 @@
 import { groupMemberName, GROUP_LOGINS, GROUP_NAMES, type GroupNameRow } from "./groups.ts";
+import type { SQLQueryBindings } from "bun:sqlite";
+import type { Queries } from "../db/queries.gen.ts";
+import type { SqlGiving } from "../db/sqltypes.ts";
 import { DAY_MS, HOUR_MS } from "../lib/units.ts";
 import { distribution } from "../lib/distribution.ts";
 import { TIME_ZONE } from "../lib/format.ts";
@@ -54,6 +57,8 @@ export const TOP_DRINKS_SHOWN = 20;
 export type Feature = "search" | "barcode";
 export type Surface = "telegram" | "discord" | "web" | "inline";
 export type FeatureUsage = AdminFeatureUsage;
+
+type CountSql = SqlGiving<{ n: number }>;
 
 export class Stats {
   constructor(private readonly deps: Deps) {}
@@ -399,8 +404,7 @@ export class Stats {
   /** The website's numbers for its admin page. */
   web() {
     const now = this.deps.now();
-    const one = (sql: string, ...params: number[]) =>
-      (this.deps.db.query(sql).get(...params) as { n: number }).n;
+    const one = <Sql extends CountSql>(sql: Sql, ...params: Queries[Sql][1]) => (this.deps.db.query(sql as string).get(...params) as { n: number }).n;
     return {
       sessions: one("SELECT count(*) AS n FROM web_sessions WHERE expires_at > ?", now),
       accounts: one("SELECT count(DISTINCT account_id) AS n FROM web_sessions WHERE expires_at > ?", now),
@@ -589,9 +593,9 @@ export class Stats {
   usage() {
     const now = this.deps.now();
     const { db } = this.deps;
-    const one = (sql: string, ...params: number[]) => (db.query(sql).get(...params) as { n: number }).n;
+    const one = <Sql extends CountSql>(sql: Sql, ...params: Queries[Sql][1]) => (db.query(sql as string).get(...params) as { n: number }).n;
     /** The same count over each of these many days back. */
-    const within = (days: number[], sql: string) => days.map((d) => ({ days: d, n: one(sql, now - d * DAY_MS) }));
+    const within = (days: number[], sql: SqlGiving<{ n: number }, [SQLQueryBindings]>) => days.map((d) => ({ days: d, n: one(sql, now - d * DAY_MS) }));
     const kinds = db.query("SELECT kind, count(*) AS n FROM groups GROUP BY kind").all() as { kind: AdminGroupKind; n: number }[];
     return {
       accounts: one("SELECT count(*) AS n FROM users"),
@@ -611,15 +615,14 @@ export class Stats {
       jams: one("SELECT count(*) AS n FROM group_jams WHERE expires_at IS NULL OR expires_at > ?", now),
       commands: this.commandUsage(),
       features: db.query("SELECT feature, surface, outcome, SUM(uses) AS n FROM feature_usage GROUP BY feature, surface, outcome").all() as { feature: Feature; surface: Surface; outcome: string; n: number }[],
-      localAccounts: (["started", "used", "moved"] as const).map((event) => ({ event, n: one(`SELECT coalesce(SUM(uses), 0) AS n FROM local_account_usage WHERE event = '${event}'`) })),
+      localAccounts: (["started", "used", "moved"] as const).map((event) => ({ event, n: one("SELECT coalesce(SUM(uses), 0) AS n FROM local_account_usage WHERE event = ?", event) })),
     };
   }
 
   /** Bot-wide numbers for /admin_stats. */
   global() {
     const now = this.deps.now();
-    const one = (sql: string, ...params: number[]) =>
-      (this.deps.db.query(sql).get(...params) as { n: number }).n;
+    const one = <Sql extends CountSql>(sql: Sql, ...params: Queries[Sql][1]) => (this.deps.db.query(sql as string).get(...params) as { n: number }).n;
     const activeUsers = (days: number) =>
       one("SELECT count(DISTINCT user_id) AS n FROM drinks WHERE created_at > ?", now - days * DAY_MS);
     const activeGroups = (days: number) =>

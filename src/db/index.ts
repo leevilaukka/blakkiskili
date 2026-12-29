@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import type { Crypto, MigrationCrypto } from "../lib/ids.ts";
 import { MIGRATIONS } from "./migrations.ts";
+import type {} from "./sqltypes.ts";
 
 /**
  * Stops a start with another APP_SECRET than the data was stored with (a restore on a new server

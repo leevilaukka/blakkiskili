@@ -9,6 +9,7 @@
 //   docker compose exec -T kili bun run - --days 365 < src/ops/metricsbackfill.ts
 
 import { Database } from "bun:sqlite";
+import type { SqlGiving } from "../db/sqltypes.ts";
 
 const DAY_MS = 86_400_000;
 /** Prometheus forgets a value after five minutes, so the points can't be further apart. */
@@ -26,7 +27,7 @@ export interface BackfillOptions {
 
 /** The lines, metric by metric and each in the order of time, as the format wants. */
 export function* backfill(db: Database, { now, days, instance, job }: BackfillOptions): Generator<string> {
-  const times = (sql: string) => (db.query(sql).all() as { at: number }[]).map((r) => r.at);
+  const times = (sql: SqlGiving<{ at: number }, []>) => db.query(sql).all().map((r) => r.at);
   const accounts = times("SELECT created_at AS at FROM users ORDER BY created_at");
   const groups = db.query("SELECT kind, created_at AS at FROM groups ORDER BY created_at").all() as { kind: string; at: number }[];
   const drinks = db.query("SELECT user_id AS user, created_at AS at FROM drinks ORDER BY created_at").all() as { user: string; at: number }[];

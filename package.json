@@ -10,6 +10,7 @@
     "dev": "bun --watch src/index.ts",
     "test": "bun test --parallel",
     "typecheck": "bun check",
+    "sql:types": "bun scripts/sql-types.ts",
     "web:dev": "cd web && bun run dev",
     "web:build": "cd web && bun install && bun run build",
     "web:check": "cd web && bun run check",
