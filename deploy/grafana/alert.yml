@@ -132,3 +132,39 @@ groups:
         dashboardUid: blakkiskili
         panelId: 8
         isPaused: false
+
+      - uid: blakkiskili-pauses
+        title: Bläkkiskili keeps pausing
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # Pauses are short, so they are counted, a reading (15 s) at a time: often ones in an hour, or a few
+              # long ones in a day, as the backup snapshot's are when the database has grown (it runs four times a day).
+              # In December 2026 there were some over 0.2 s a day and none over 0.5 s. The start's own don't count.
+              expr: |
+                (count_over_time((
+                  kili_event_loop_delay_seconds{job="blakkiskili",stat="max"} > 0.2
+                  and on (job, instance) time() - process_start_time_seconds{job="blakkiskili"} > 120
+                )[1h:15s]) >= 6)
+                or
+                (count_over_time((
+                  kili_event_loop_delay_seconds{job="blakkiskili",stat="max"} > 0.5
+                  and on (job, instance) time() - process_start_time_seconds{job="blakkiskili"} > 120
+                )[1d:15s]) >= 3)
+              instant: true
+        for: 0m
+        # Nothing to count is as it should be, and while the bot doesn't answer the first alert tells of it.
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "The bots and the site keep stopping for a moment: over 0.2 s at least 6 times in an hour, or over 0.5 s at least 3 times in a day."
+          description: "The database may have grown so that going through all of it takes long. RUNBOOK §6 (loopMs) tells how to find what does; a pause every 6 hours is the backup snapshot, one every 5 minutes the usage counts."
+        labels:
+          service: blakkiskili
+        dashboardUid: blakkiskili
+        panelId: 12
+        isPaused: false
