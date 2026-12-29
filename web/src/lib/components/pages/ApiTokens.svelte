@@ -1,10 +1,11 @@
 <!--
   Settings' personal API tokens (docs/api.md): a row to make one, and a row each to delete them.
   Making one opens a sheet: what to call it and how long it lasts, then the token itself, this once.
+  One about to expire, or expired lately, offers a new one like it.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { API_TOKEN_DAYS, type ApiTokenDays, type ApiTokenItem, type Config } from "#shared/api.ts";
+  import { API_TOKEN_DAYS, API_TOKEN_WARN_DAYS, type ApiTokenDays, type ApiTokenItem, type Config } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { date } from "#lib/format.ts";
@@ -35,9 +36,14 @@
   let made = $state(""); // the new token, while the sheet shows it
   let copied = $state(false);
   let sheetError = $state(""); // in the sheet: toasts are under it
+  let replaced: ApiTokenItem | null = null; // the one the sheet makes a new one for
+
+  const DAY_MS = 86_400_000;
+  const expired = (t: ApiTokenItem) => t.expiresAt <= Date.now();
+  const expiring = (t: ApiTokenItem) => t.expiresAt - Date.now() <= API_TOKEN_WARN_DAYS * DAY_MS;
 
   $effect(() => {
-    count = tokens.length;
+    count = tokens.filter((t) => !expired(t)).length;
   });
 
   const show = (list: ApiTokenItem[]) => (tokens = keep("apiTokens", list));
@@ -45,11 +51,17 @@
     api.apiTokens().then((r) => show(r.tokens), () => undefined);
   });
 
-  function start() {
-    name = made = sheetError = "";
-    days = 90;
-    canReadDrinks = true;
-    copied = canLog = canEditFavorites = canAddProducts = false;
+  /** `like`: a new one in place of this, with the same name, length and rights to begin with. */
+  function start(like: ApiTokenItem | null = null) {
+    made = sheetError = "";
+    copied = false;
+    replaced = like;
+    name = like?.name ?? "";
+    days = API_TOKEN_DAYS.find((d) => like && d === Math.round((like.expiresAt - like.createdAt) / DAY_MS)) ?? 90;
+    canReadDrinks = like?.canReadDrinks ?? true;
+    canLog = like?.canLog ?? false;
+    canEditFavorites = like?.canEditFavorites ?? false;
+    canAddProducts = like?.canAddProducts ?? false;
     open = true;
   }
 
@@ -61,6 +73,9 @@
       const { token, item } = await api.createApiToken({ name, days, canReadDrinks, canLog, canEditFavorites: canReadDrinks && canEditFavorites, canAddProducts });
       made = token;
       show([...tokens, item]);
+      // An expired one has done its part. One that still works stays until the program has the new one.
+      const old = replaced;
+      if (old && expired(old)) api.revokeApiToken(old.ref).then(() => show(tokens.filter((x) => x.ref !== old.ref)), () => undefined);
     } catch (err) {
       sheetError = errorText(err);
     } finally {
@@ -108,16 +123,19 @@
     <SettingRow title={T.settings.tokens} hint={T.settings.tokens_text}>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         {@render help()}
-        <button class="btn btn-sm" disabled={busy} onclick={start}><Icon name="key" /> {T.settings.token_new}</button>
+        <button class="btn btn-sm" disabled={busy} onclick={() => start()}><Icon name="key" /> {T.settings.token_new}</button>
       </div>
     </SettingRow>
     {#each tokens as t (t.ref)}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
         <strong class="min-w-0 break-words">{t.name}</strong>
         <span class="text-sm text-secondary">
-          {t.canReadDrinks ? "" : T.settings.token_only_estimate}{t.canLog ? T.settings.token_logs : ""}{t.canEditFavorites ? T.settings.token_edits_favorites : ""}{t.canAddProducts ? T.settings.token_adds_products : ""}{fill(T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
+          {t.canReadDrinks ? "" : T.settings.token_only_estimate}{t.canLog ? T.settings.token_logs : ""}{t.canEditFavorites ? T.settings.token_edits_favorites : ""}{t.canAddProducts ? T.settings.token_adds_products : ""}{fill(expired(t) ? T.settings.token_expired : T.settings.token_expires, { date: date(t.expiresAt) })}{t.lastUsedAt ? fill(T.settings.passkey_used, { used: date(t.lastUsedAt) }) : T.settings.token_unused}
         </span>
-        <button class="btn btn-ghost btn-sm ml-auto" disabled={busy} onclick={() => remove(t)} aria-label={`${T.settings.remove}: ${t.name}`}><Icon name="trash" /> {T.settings.remove}</button>
+        <div class="ml-auto flex flex-wrap items-center gap-2">
+          {#if expiring(t)}<button class="btn btn-sm" disabled={busy} onclick={() => start(t)} aria-label={`${T.settings.token_renew}: ${t.name}`}><Icon name="key" /> {T.settings.token_renew}</button>{/if}
+          <button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => remove(t)} aria-label={`${T.settings.remove}: ${t.name}`}><Icon name="trash" /> {T.settings.remove}</button>
+        </div>
       </div>
     {/each}
     {#if error}<div class="px-4 py-2"><ErrorToast message={error} /></div>{/if}

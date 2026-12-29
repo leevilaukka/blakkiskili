@@ -6,6 +6,8 @@
 // favourites (`canEditFavorites`), or adds products everyone sees (`canAddProducts`). It never changes or deletes anything else, and no other
 // route takes one. It is a 256-bit random value shown once; only its HMAC is stored (Crypto.webTokenKey). It always expires, at most a year
 // from when it was made, and "sign out everywhere" ends it too: an intruder may have made it.
+// Its owner is told a week before it expires, if it has been used (src/bot/tokenexpiry.ts), and an
+// expired one, which opens nothing, stays listed for a month so that Settings can offer a new one.
 //
 // Reading with one doesn't count as using the account (Accounts.touch): a forgotten script would keep
 // an abandoned account's data from ever being deleted. Logging a drink does; changing
@@ -13,7 +15,7 @@
 
 import { randomBytes } from "node:crypto";
 import { DAY_MS, MINUTE_MS } from "../lib/units.ts";
-import type { ApiTokenDays, ApiTokenItem } from "../../shared/api.ts";
+import { API_TOKEN_KEEP_DAYS, API_TOKEN_WARN_DAYS, type ApiTokenDays, type ApiTokenItem } from "../../shared/api.ts";
 import type { Deps } from "./index.ts";
 
 /** The prefix lets a person, and tools that look for leaked secrets, tell what it is. */
@@ -74,7 +76,7 @@ export class ApiTokens {
   /** A new token, which nobody can be shown again, or "limit" when the account has MAX_API_TOKENS. */
   create(accountId: string, name: string, days: ApiTokenDays, { canReadDrinks = true, canLog = false, canEditFavorites = false, canAddProducts = false }: Partial<ApiTokenRights> = {}): { token: string; item: ApiTokenItem } | "limit" {
     const now = this.deps.now();
-    if (this.rows(accountId).length >= MAX_API_TOKENS) return "limit";
+    if (this.rows(accountId, now).length >= MAX_API_TOKENS) return "limit";
     const token = PREFIX + randomBytes(32).toString("base64url");
     const hash = this.deps.crypto.webTokenKey(token);
     const expiresAt = now + days * DAY_MS;
@@ -105,9 +107,9 @@ export class ApiTokens {
     return { accountId: row.account_id, canReadDrinks: row.can_read_drinks === 1, canLog: row.can_log === 1, canEditFavorites: row.can_edit_favorites === 1, canAddProducts: row.can_add_products === 1 };
   }
 
-  /** The account's live tokens, oldest first. */
+  /** The account's tokens, oldest first, those that expired in the last API_TOKEN_KEEP_DAYS included. */
   list(accountId: string): ApiTokenItem[] {
-    return this.rows(accountId).map((r) => ({
+    return this.rows(accountId, this.deps.now() - API_TOKEN_KEEP_DAYS * DAY_MS).map((r) => ({
       ref: r.token_hash.slice(0, REF_LENGTH),
       name: this.deps.crypto.open("api_tokens.name_enc", r.token_hash, r.name_enc),
       canReadDrinks: r.can_read_drinks === 1,
@@ -130,14 +132,29 @@ export class ApiTokens {
     return this.deps.db.query("DELETE FROM api_tokens WHERE account_id = ?").run(accountId).changes;
   }
 
-  /** Deletes expired ones. */
-  prune(): number {
-    return this.deps.db.query("DELETE FROM api_tokens WHERE expires_at <= ?").run(this.deps.now()).changes;
+  /** Tokens that expire within API_TOKEN_WARN_DAYS, have been used, and whose owner hasn't been told. */
+  dueForExpiryWarning(): { hash: string; accountId: string; name: string; expiresAt: number }[] {
+    const now = this.deps.now();
+    const rows = this.deps.db
+      .query("SELECT token_hash, account_id, name_enc, expires_at FROM api_tokens WHERE expires_at > ? AND expires_at <= ? AND last_used_at IS NOT NULL AND expiry_warned_at IS NULL ORDER BY expires_at, rowid")
+      .all(now, now + API_TOKEN_WARN_DAYS * DAY_MS) as { token_hash: string; account_id: string; name_enc: string; expires_at: number }[];
+    return rows.map((r) => ({ hash: r.token_hash, accountId: r.account_id, name: this.deps.crypto.open("api_tokens.name_enc", r.token_hash, r.name_enc), expiresAt: r.expires_at }));
   }
 
-  private rows(accountId: string): Row[] {
+  /** Call after the owner was told, or when nothing can reach them. */
+  markExpiryWarned(hash: string): void {
+    this.deps.db.query("UPDATE api_tokens SET expiry_warned_at = ? WHERE token_hash = ?").run(this.deps.now(), hash);
+  }
+
+  /** Deletes those that expired over API_TOKEN_KEEP_DAYS ago. */
+  prune(): number {
+    return this.deps.db.query("DELETE FROM api_tokens WHERE expires_at <= ?").run(this.deps.now() - API_TOKEN_KEEP_DAYS * DAY_MS).changes;
+  }
+
+  /** The account's tokens that expire after `since`, oldest first. */
+  private rows(accountId: string, since: number): Row[] {
     return this.deps.db
       .query("SELECT token_hash, name_enc, can_read_drinks, can_log, can_edit_favorites, can_add_products, created_at, expires_at, last_used_at FROM api_tokens WHERE account_id = ? AND expires_at > ? ORDER BY created_at, rowid")
-      .all(accountId, this.deps.now()) as Row[];
+      .all(accountId, since) as Row[];
   }
 }

@@ -119,6 +119,10 @@ export type LoginPlatform = LoginProvider;
 /** How many days a personal API token can last. */
 export const API_TOKEN_DAYS = [30, 90, 365] as const;
 export type ApiTokenDays = (typeof API_TOKEN_DAYS)[number];
+/** The owner is told this many days before a token in use expires, and Settings offers a new one. */
+export const API_TOKEN_WARN_DAYS = 7;
+/** Settings lists an expired token for this many days, for a new one to be made in its place. */
+export const API_TOKEN_KEEP_DAYS = 30;
 
 /** A personal API token as Settings lists it: the token itself is shown only when it is made. */
 export interface ApiTokenItem {

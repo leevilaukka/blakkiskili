@@ -15,6 +15,7 @@ import { runInactivityJob } from "./bot/inactivity.ts";
 import { createAdminAlerts, messageAccount, notifyAdmins } from "./bot/admin.ts";
 import { AdminNotices } from "./bot/adminnotice.ts";
 import { tellApiToken, tellLoginChange } from "./bot/loginnotice.ts";
+import { runTokenExpiryJob } from "./bot/tokenexpiry.ts";
 import { SNAPSHOT_NAME, writeSnapshot } from "./ops/backup.ts";
 import { JobLog, startJobs, type Job } from "./ops/scheduler.ts";
 import { CRASH_FILE, CrashLog } from "./ops/crashes.ts";
@@ -152,6 +153,15 @@ if (config.web.enabled) {
     run: () => {
       const n = services.webSessions.prune() + services.apiTokens.prune() + services.screens.prune() + services.groups.prune() + services.drinks.pruneDeletedKeys();
       if (n > 0) console.log(`Web: removed ${n} expired session(s), API token(s), link(s), invite(s) or empty group(s)`);
+    },
+  });
+  jobs.push({
+    name: "API token expiry",
+    everyMs: 6 * 3600_000,
+    firstDelayMs: 120_000,
+    run: async () => {
+      const r = await runTokenExpiryJob({ api: bot.api, services, push: webPush, discord: discordApi });
+      if (r.warned || r.undeliverable || r.failed) console.log("API token expiry:", r);
     },
   });
   jobs.push({

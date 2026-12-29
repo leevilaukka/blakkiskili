@@ -881,6 +881,10 @@ export const MIGRATIONS: Migration[] = [
   /* 64: a personal API token may add products for barcodes nobody knows, if its maker said so */ `
   ALTER TABLE api_tokens ADD COLUMN can_add_products INTEGER NOT NULL DEFAULT 0 CHECK (can_add_products IN (0, 1));
   `,
+
+  /* 65: the owner is told once that a personal API token is about to expire */ `
+  ALTER TABLE api_tokens ADD COLUMN expiry_warned_at INTEGER;   -- epoch ms; null: not told
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

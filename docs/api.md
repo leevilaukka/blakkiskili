@@ -8,7 +8,7 @@ curl -H "Authorization: Bearer kili_…" https://<site>/api/v1/estimate
 
 - When making a token you choose what it sees: your estimate, drinks, favourites and mixed drinks, or only the estimate (`/estimate` and `/curve`). A display on a wall needs only that.
 - It logs drinks and takes back those it logged, adds and removes favourites, or adds products for barcodes, only if you allowed that when making it; each is allowed separately. It can't change or delete anything else, and it shows nothing about your groups.
-- It expires in 30, 90 or 365 days. Deleting it in Settings, or signing out everywhere, ends it at once.
+- It expires in 30, 90 or 365 days. If it has been used, you get a message a week before from the bot (or as a notification, if you have them on), and Settings offers a new one with the same choices. Deleting it in Settings, or signing out everywhere, ends it at once.
 - An account can have 10, and they share 120 requests a minute.
 - There are no CORS headers: call it from a program, not from another website's page.
 - Reading with a token doesn't count as using the account, so it doesn't keep an unused account from being deleted. Logging a drink does; changing favourites or adding products doesn't.

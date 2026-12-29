@@ -2,8 +2,10 @@
 
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
+import { GrammyError } from "grammy";
 import type { ApiTokenItem } from "../shared/api.ts";
 import { tellApiToken } from "../src/bot/loginnotice.ts";
+import { runTokenExpiryJob } from "../src/bot/tokenexpiry.ts";
 import { migrate } from "../src/db/index.ts";
 import { createCrypto } from "../src/lib/ids.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/lib/units.ts";
@@ -52,6 +54,92 @@ function world() {
   const log = (token: string, body: unknown) => send("POST", "/api/v1/drinks", token, body);
   return { ...w, alice, bob, app, browser, script, token, log, send, asked, worker };
 }
+
+describe("a token about to expire", () => {
+  /** A chat that takes messages, or fails as `fail.now` says. */
+  function chat() {
+    const sent: string[] = [];
+    const fail: { now: Error | null } = { now: null };
+    const api = {
+      sendMessage: async (to: number, text: string) => {
+        if (fail.now) throw fail.now;
+        sent.push(`${to} ${text}`);
+      },
+    } as never;
+    return { api, sent, fail };
+  }
+  const noSleep = async () => {};
+  const none = { warned: 0, undeliverable: 0, failed: 0 };
+
+  test("its owner is told once, in the last week, if it has been used", async () => {
+    const w = world();
+    const { api, sent } = chat();
+    const run = () => runTokenExpiryJob({ api, services: w.services }, noSleep);
+    const made = w.services.apiTokens.create(w.alice.id, "<b>Koti", 30);
+    if (made === "limit") throw new Error("limit");
+    w.token(w.bob.id); // never used: nothing stops working
+    await w.script("/api/v1/estimate", made.token);
+    w.clock.now += 23 * DAY_MS - 1;
+    expect(await run()).toEqual(none);
+    w.clock.now += 1;
+    expect(await run()).toEqual({ ...none, warned: 1 });
+    expect(await run()).toEqual(none);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toStartWith("1 🔑 API-avaimesi <b>&lt;b&gt;Koti</b> vanhenee ");
+    expect(sent[0]).not.toContain("{");
+  });
+
+  test("a passing error is tried again, someone nothing can reach isn't", async () => {
+    const w = world();
+    const { api, sent, fail } = chat();
+    const run = () => runTokenExpiryJob({ api, services: w.services }, noSleep);
+    await w.script("/api/v1/estimate", w.token(w.alice.id));
+    w.clock.now += 25 * DAY_MS;
+    fail.now = new Error("network");
+    expect(await run()).toEqual({ ...none, failed: 1 });
+    fail.now = null;
+    expect(await run()).toEqual({ ...none, warned: 1 });
+
+    await w.script("/api/v1/estimate", w.token(w.bob.id));
+    w.clock.now += 25 * DAY_MS;
+    fail.now = new GrammyError("x", { ok: false, error_code: 403, description: "blocked" }, "sendMessage", {});
+    expect(await run()).toEqual({ ...none, undeliverable: 1 });
+    fail.now = null;
+    expect(await run()).toEqual(none);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("nobody is told of one that is deleted or has expired, and a suspended account only once it may use it again", async () => {
+    const w = world();
+    const { api, sent } = chat();
+    const run = () => runTokenExpiryJob({ api, services: w.services }, noSleep);
+    await w.script("/api/v1/estimate", w.token(w.alice.id));
+    await w.script("/api/v1/estimate", w.token(w.bob.id));
+    w.clock.now += 25 * DAY_MS;
+    w.services.apiTokens.revokeAll(w.bob.id);
+    w.services.restrictions.set(w.alice.id, "all", w.clock.now + DAY_MS);
+    expect(await run()).toEqual(none);
+    w.clock.now += DAY_MS + 1;
+    expect(await run()).toEqual({ ...none, warned: 1 });
+    await w.script("/api/v1/estimate", w.token(w.bob.id));
+    w.clock.now += 30 * DAY_MS;
+    expect(await run()).toEqual(none);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("an expired one opens nothing but stays listed for 30 days", async () => {
+    const w = world();
+    const token = w.token(w.alice.id);
+    w.clock.now += 30 * DAY_MS;
+    expect((await w.script("/api/v1/estimate", token)).status).toBe(401);
+    expect(w.services.apiTokens.prune()).toBe(0);
+    const [item] = (await w.browser(w.alice.id)("GET", "/api/account/tokens")).data.tokens as ApiTokenItem[];
+    expect(item).toMatchObject({ name: "Skripti", expiresAt: w.clock.now });
+    w.clock.now += 30 * DAY_MS;
+    expect(w.services.apiTokens.list(w.alice.id)).toEqual([]);
+    expect(w.services.apiTokens.prune()).toBe(1);
+  });
+});
 
 describe("making and deleting tokens", () => {
   test("the token is told once, stored only as a hash and with its name encrypted, and listed without it", async () => {
@@ -155,7 +243,6 @@ describe("using a token", () => {
     expect((await w.script("/api/v1/estimate", token)).status).toBe(200);
     w.clock.now += 1;
     expect((await w.script("/api/v1/estimate", token)).status).toBe(401);
-    expect(w.services.apiTokens.prune()).toBe(1);
   });
 
   test("a suspended account's token reads nothing", async () => {
