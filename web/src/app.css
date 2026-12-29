@@ -517,19 +517,24 @@ html {
   --shadow-red: 0 3px 12px rgb(0 0 0 / 70%);
 }
 
-/* The accent colours (Asetukset, #lib/ui/accents.ts), on the site only: the four brand steps, and the
+/* The accent colours (#lib/ui/accents.ts), on the site (Asetukset) and on the event screen and the Cast
+   receiver, which have a choice of their own (data-screen-accent, routes/screen and routes/cast): the four brand steps, and the
    links' colour in the dark and with "increase contrast" on. Without data-accent the site is red
    (Punaviini). What means something keeps its own colour: danger, positive, the charts' lines.
    White text goes on steps 2-4 (4.5:1), and step 2 is the links' colour on the light page
    (test/accents.test.ts). */
-:root[data-site][data-accent="peltimansikka"] {
+:root[data-site][data-accent="peltimansikka"],
+:root[data-screen][data-screen-accent="peltimansikka"],
+:root[data-cast="tv"][data-screen-accent="peltimansikka"] {
   --color-brand-1: #e51b15;
   --color-brand-2: #c8161d;
   --color-brand-3: #ab1118;
   --color-brand-4: #a10f14;
   --link-dark: #f87171;
 }
-:root[data-site][data-accent="lonkero"] {
+:root[data-site][data-accent="lonkero"],
+:root[data-screen][data-screen-accent="lonkero"],
+:root[data-cast="tv"][data-screen-accent="lonkero"] {
   --color-brand-1: #3b82b5;
   --color-brand-2: #2a6690;
   --color-brand-3: #1f4f72;
@@ -538,7 +543,9 @@ html {
   --link-more: #1f4f72;
   --link-more-dark: #a9d5f2;
 }
-:root[data-site][data-accent="jallu"] {
+:root[data-site][data-accent="jallu"],
+:root[data-screen][data-screen-accent="jallu"],
+:root[data-cast="tv"][data-screen-accent="jallu"] {
   --color-brand-1: #c2740a;
   --color-brand-2: #a65300;
   --color-brand-3: #8a4500;
@@ -547,7 +554,9 @@ html {
   --link-more: #6e3700;
   --link-more-dark: #fdd08f;
 }
-:root[data-site][data-accent="salmari"] {
+:root[data-site][data-accent="salmari"],
+:root[data-screen][data-screen-accent="salmari"],
+:root[data-cast="tv"][data-screen-accent="salmari"] {
   --color-brand-1: #6b6875;
   --color-brand-2: #4d4a57;
   --color-brand-3: #35333d;
@@ -556,7 +565,9 @@ html {
   --link-more: #35333d;
   --link-more-dark: #dcd4f0;
 }
-:root[data-site][data-accent="minttu"] {
+:root[data-site][data-accent="minttu"],
+:root[data-screen][data-screen-accent="minttu"],
+:root[data-cast="tv"][data-screen-accent="minttu"] {
   --color-brand-1: #1c8a5e;
   --color-brand-2: #14704b;
   --color-brand-3: #0f5839;
@@ -567,14 +578,18 @@ html {
 }
 /* Peltimansikka's bright top would glare over the dark page: a deeper red there. */
 @media (prefers-color-scheme: dark) {
-  :root[data-site][data-accent="peltimansikka"]:where(:not([data-theme="light"])) {
+  :root[data-site][data-accent="peltimansikka"]:where(:not([data-theme="light"])),
+  :root[data-screen][data-screen-accent="peltimansikka"]:where(:not([data-theme="light"])),
+  :root[data-cast="tv"][data-screen-accent="peltimansikka"]:where(:not([data-theme="light"])) {
     --color-brand-1: #e51b15;
     --color-brand-2: #c4151b;
     --color-brand-3: #a01016;
     --color-brand-4: #7d0c12;
   }
 }
-:root[data-site][data-accent="peltimansikka"][data-theme="dark"] {
+:root[data-site][data-accent="peltimansikka"][data-theme="dark"],
+:root[data-screen][data-screen-accent="peltimansikka"][data-theme="dark"],
+:root[data-cast="tv"][data-screen-accent="peltimansikka"][data-theme="dark"] {
   --color-brand-1: #e51b15;
   --color-brand-2: #c4151b;
   --color-brand-3: #a01016;
@@ -582,14 +597,18 @@ html {
 }
 /* Near black would vanish into the dark page and its cards: Salmari is a little purple there. */
 @media (prefers-color-scheme: dark) {
-  :root[data-site][data-accent="salmari"]:where(:not([data-theme="light"])) {
+  :root[data-site][data-accent="salmari"]:where(:not([data-theme="light"])),
+  :root[data-screen][data-screen-accent="salmari"]:where(:not([data-theme="light"])),
+  :root[data-cast="tv"][data-screen-accent="salmari"]:where(:not([data-theme="light"])) {
     --color-brand-1: #7d7396;
     --color-brand-2: #5d5478;
     --color-brand-3: #40385a;
     --color-brand-4: #2e2840;
   }
 }
-:root[data-site][data-accent="salmari"][data-theme="dark"] {
+:root[data-site][data-accent="salmari"][data-theme="dark"],
+:root[data-screen][data-screen-accent="salmari"][data-theme="dark"],
+:root[data-cast="tv"][data-screen-accent="salmari"][data-theme="dark"] {
   --color-brand-1: #7d7396;
   --color-brand-2: #5d5478;
   --color-brand-3: #40385a;

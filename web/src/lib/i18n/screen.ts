@@ -54,6 +54,7 @@ const fi = {
   sound_title: "Kilahdus, kun joku kirjaa juoman, ja äänet lähtölaskentoihin.",
   sound_blocked: "Salli äänet napauttamalla",
   theme: "Teema",
+  accent: "Korostusväri",
 
   // The Spotify test (/screen/music, MusicBar.svelte): only its testers see these.
   music: {
@@ -241,6 +242,7 @@ const en: typeof fi = {
   sound_title: "A clink when someone logs a drink, and sounds for countdowns.",
   sound_blocked: "Tap to allow sounds",
   theme: "Theme",
+  accent: "Accent colour",
 
   music: {
     label: "Spotify player",
@@ -427,6 +429,7 @@ const sv: typeof fi = {
   sound_title: "Ett klirr när någon loggar en dryck, och ljud till nedräkningar.",
   sound_blocked: "Tryck för att tillåta ljud",
   theme: "Tema",
+  accent: "Accentfärg",
 
   music: {
     label: "Spotify-spelare",

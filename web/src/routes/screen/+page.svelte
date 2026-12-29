@@ -11,6 +11,8 @@
   //   qr=1              a QR code to the group's page (always shown outside embed)
   //   bg=transparent    transparent background, for an overlay
   //   theme=dark|light  fixed colours (otherwise the site's, as chosen in Asetukset, or the system's)
+  //   color=lonkero     the accent colour (an id in #lib/ui/accents.ts; otherwise the one chosen on this screen, and
+  //                     Punaviini in the embed view); nothing to colour on a transparent background
   import { onMount, type Snippet } from "svelte";
   import type { ScreenView } from "#shared/api.ts";
   import { api, ApiError } from "#lib/api.ts";
@@ -36,7 +38,8 @@
   import { clock, decimal1, permille } from "#lib/format.ts";
   import { around, fill, T } from "#lib/i18n.svelte.ts";
   import { follow, type Live } from "#lib/live.ts";
-  import { applyTheme as applySiteTheme } from "#lib/ui/theme.ts";
+  import { type Accent, ACCENTS, accentOf, DEFAULT_ACCENT } from "#lib/ui/accents.ts";
+  import { applyTheme as applySiteTheme, paintBars, setScreenAccent } from "#lib/ui/theme.ts";
 
   // Only routes/screen/music gives `music`: its row under the chart, told whether buttons show now, `corner`, a QR code at the
   // footer's right, and `side`, the queue, which takes the board's column while it is open (`sideReady`: there is one to show). This page's own sounds are then off, as Spotify doesn't let its music be mixed with others'.
@@ -88,6 +91,7 @@
   $effect(() => () => sound.close());
   let status = $state<"loading" | "live" | "ended" | "reconnecting">("loading");
   let theme = $state<Theme>("auto");
+  let accent = $state<Accent>(DEFAULT_ACCENT);
   /** The group's picture failed to load (none, or its service unreachable): show the goat. */
   let photoFailed = $state(false);
   /** The leaderboard beside the chart; closed by default so the chart gets the whole width. */
@@ -201,7 +205,7 @@
   }
   let castOffered = $state(false);
   let copied = $state(false);
-  const opt = $state({ title: true, legend: true, board: false, scroll: false, qr: false, sound: false, transparent: true, theme: "dark" as Theme });
+  const opt = $state({ title: true, legend: true, board: false, scroll: false, qr: false, sound: false, transparent: true, theme: "dark" as Theme, accent: DEFAULT_ACCENT as Accent });
   const embedUrl = $derived.by(() => {
     if (typeof location === "undefined") return "";
     const p = new URLSearchParams({ embed: "1" });
@@ -213,6 +217,7 @@
     if (opt.sound) p.set("sound", "1");
     if (opt.transparent) p.set("bg", "transparent");
     if (opt.theme !== "auto") p.set("theme", opt.theme);
+    if (!opt.transparent && opt.accent !== DEFAULT_ACCENT) p.set("color", opt.accent);
     return `${location.origin}/screen?${p}${linkToken ? `#t=${linkToken}` : ""}`;
   });
 
@@ -290,11 +295,23 @@
     theme = t;
     if (t === "auto") applySiteTheme();
     else document.documentElement.setAttribute("data-theme", t);
+    paintBars();
     if (!save) return;
     try {
       localStorage.setItem("kili-screen-theme", t);
     } catch {}
   }
+
+  /** This screen's accent colour, kept in its browser apart from the person's own in Asetukset. */
+  function applyAccent(a: Accent, save = true) {
+    accent = a;
+    setScreenAccent(a);
+    if (!save) return;
+    try {
+      localStorage.setItem("kili-screen-accent", a);
+    } catch {}
+  }
+  $effect(() => () => setScreenAccent(null));
 
   async function copyEmbed() {
     try {
@@ -318,6 +335,7 @@
       boardOpen = localStorage.getItem("kili-screen-board") === "open";
       const saved = localStorage.getItem("kili-screen-theme");
       if (!embed && (saved === "dark" || saved === "light")) applyTheme(saved);
+      if (!embed) applyAccent(accentOf(localStorage.getItem("kili-screen-accent")).id, false);
     } catch {}
     if (embed) boardOpen = false;
     if (params.has("board")) boardOpen = params.get("board") === "1";
@@ -330,6 +348,7 @@
     } catch {}
     const fixed = params.get("theme");
     if (fixed === "dark" || fixed === "light") applyTheme(fixed, false);
+    if (params.has("color")) applyAccent(accentOf(params.get("color")).id, false);
 
     let live: Live | undefined;
     let stopped = false;
@@ -522,7 +541,7 @@
               </button>
             {:else if castOffered && linkToken}
               <!-- a new tab: only that page may load Google's SDK, and this screen stays -->
-              <a class={headerButton} href={castPage(linkToken)} target="_blank" rel="noopener" title={T.screen.cast_title}>
+              <a class={headerButton} href={castPage(linkToken, { accent })} target="_blank" rel="noopener" title={T.screen.cast_title}>
                 <Icon name="cast" /> {T.screen.cast}
               </a>
             {/if}
@@ -626,6 +645,13 @@
               <option value="auto">{T.screen.system}</option>
             </select>
           </label>
+          {#if !opt.transparent}
+            <label>{T.screen.accent}
+              <select class="w-auto" lang="fi" bind:value={opt.accent}>
+                {#each ACCENTS as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+              </select>
+            </label>
+          {/if}
         </div>
         <div class="flex gap-2">
           <input type="text" readonly value={embedUrl} onfocus={(e) => e.currentTarget.select()} aria-label={T.screen.embed_link} />
@@ -688,6 +714,13 @@
           <button class={[themeButton, "flex items-center gap-1.5"]} data-sound aria-pressed={soundOn} onclick={toggleSound} title={T.screen.sound_title}>
             <Icon name={soundOn && !soundBlocked ? "volume" : "volume-off"} /> {soundOn && soundBlocked ? T.screen.sound_blocked : T.screen.sound}
           </button>
+        {/if}
+        {#if !bare}
+          <label class="flex items-center gap-2 text-secondary">{T.screen.accent}
+            <select class="w-auto" lang="fi" value={accent} onchange={(e) => applyAccent(accentOf(e.currentTarget.value).id)}>
+              {#each ACCENTS as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+            </select>
+          </label>
         {/if}
         <span class="flex gap-1" role="group" aria-label={T.screen.theme}>
           {#each [["auto", T.screen.auto], ["dark", T.screen.dark], ["light", T.screen.light]] as [value, label]}

@@ -8,6 +8,10 @@ import { ACCENTS, accentOf, DEFAULT_ACCENT } from "../web/src/lib/ui/accents.ts"
 const css = readFileSync("web/src/app.css", "utf8");
 const html = readFileSync("web/src/app.html", "utf8");
 
+/** An accent's rule: the site's selector and, with the same colours, the event screen's and the Cast receiver's. */
+const rule = (id: string, theme = "") => `:root[data-site][data-accent="${id}"]${theme},\n:root[data-screen][data-screen-accent="${id}"]${theme},\n:root[data-cast="tv"][data-screen-accent="${id}"]${theme}`;
+const DARK_THEME = '[data-theme="dark"]';
+
 /** The hex colours a rule sets, by property; `selector` as written in app.css. */
 function tokens(selector: string): Record<string, string> {
   const at = css.indexOf(`${selector} {`);
@@ -33,8 +37,8 @@ const SUPERDARK = tokens(':root[data-site][data-theme="dark"][data-superdark]');
 /** An accent's tokens in light or dark. */
 function look(id: string, mode: "light" | "dark") {
   if (id === DEFAULT_ACCENT) return { ...RED, "--link-dark": "#f87171" };
-  const base = { ...RED, ...tokens(`:root[data-site][data-accent="${id}"]`) };
-  const dark = `:root[data-site][data-accent="${id}"][data-theme="dark"]`;
+  const base = { ...RED, ...tokens(rule(id)) };
+  const dark = rule(id, DARK_THEME);
   return mode === "dark" && css.includes(`${dark} {`) ? { ...base, ...tokens(dark) } : base;
 }
 
@@ -56,8 +60,8 @@ describe("accent colours", () => {
 
   test("a dark accent is the same whether the system or Asetukset made it dark", () => {
     for (const a of ACCENTS) {
-      if (!css.includes(`:root[data-site][data-accent="${a.id}"][data-theme="dark"] {`)) continue;
-      expect(tokens(`:root[data-site][data-accent="${a.id}"]:where(:not([data-theme="light"]))`)).toEqual(tokens(`:root[data-site][data-accent="${a.id}"][data-theme="dark"]`));
+      if (!css.includes(`${rule(a.id, DARK_THEME)} {`)) continue;
+      expect(tokens(rule(a.id, ':where(:not([data-theme="light"]))').replaceAll("\n", "\n  "))).toEqual(tokens(rule(a.id, DARK_THEME)));
     }
   });
 

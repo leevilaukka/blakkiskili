@@ -2,7 +2,8 @@
 // the accent colour (accents.ts), kept in this browser only (localStorage, never sent anywhere). app.css
 // draws the theme from data-theme on <html>; without it the system's setting decides. Superdark is the
 // dark theme (data-theme="dark") with data-superdark: only the site's own look (data-site) turns black,
-// and only there does data-accent change anything, so the screens, Cast and Discord stay as they are.
+// and only there does data-accent change anything. The event screen and the TV of a cast have an
+// accent of their own (setScreenAccent); Discord has none.
 //
 // app.html applies the choice with a small inline script before the first paint (so a dark choice
 // doesn't flash white while the app loads); keep its key and values in step with these. In the
@@ -104,14 +105,32 @@ export function applyTheme() {
   else root.setAttribute("data-accent", accent.id);
   if (theme) root.setAttribute("data-theme", theme);
   else root.removeAttribute("data-theme");
+  paintBars();
+  for (const listener of listeners) listener();
+}
+
+/** The browser's bars in the page's colours, in the theme on <html> now. */
+export function paintBars() {
+  const root = document.documentElement;
+  const theme = root.getAttribute("data-theme") as "light" | "dark" | null;
+  const superdark = root.hasAttribute("data-superdark");
+  const accent = accentOf(ownLook ? accentChoice() : screenAccent);
   // app.html has one theme-color per system setting: a fixed theme gives both its own colour.
   // (getAttribute: the Chromecast's Chrome 92 has no meta.media, and an error here leaves a blank page.)
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const shade = theme ?? (meta.getAttribute("media")?.includes("dark") ? "dark" : "light");
-    const own = ownLook && bar !== "plain";
-    meta.content = barColor(own && superdark ? SUPERDARK_BAR : own && bar === "red" ? accent.top[shade] : BARS[bar][shade]);
+    meta.content = barColor(ownLook && superdark && bar !== "plain" ? SUPERDARK_BAR : bar === "red" ? accent.top[shade] : BARS[bar][shade]);
   }
-  for (const listener of listeners) listener();
+}
+
+/** The accent of the event screen (routes/screen) or the TV (routes/cast), or null as it is left: not the person's own, as others look at it. */
+let screenAccent: Accent | null = null;
+export function setScreenAccent(accent: Accent | null) {
+  screenAccent = accent;
+  const root = document.documentElement;
+  if (!accent || accent === DEFAULT_ACCENT) root.removeAttribute("data-screen-accent");
+  else root.setAttribute("data-screen-accent", accent);
+  paintBars();
 }
 
 // An open sheet's backdrop (#lib/components/ui/Sheet.svelte, rgb(0 0 0 / 55%)) dims the page; the browser's bars

@@ -4,6 +4,7 @@
 // sender page with a full page load, never with SvelteKit's router.
 
 import { api } from "../api.ts";
+import type { Accent } from "../ui/accents.ts";
 import { type CastOptions, parseChoices } from "./cast-core.ts";
 
 export const CAST_NAMESPACE = "urn:x-cast:party.blakkiskili.screen";
@@ -65,8 +66,9 @@ export const CAST_CONTROLS = "/cast/send";
 /**
  * `once`: the link was made for this cast and ends with it (the group page), so it can't be cast
  * again. `qr`: it was made to show a pikakutsu's QR code, so that switch is on for this cast.
+ * `accent`: the colour chosen on the screen it is cast from.
  */
-export const castPage = (token: string, { once = false, qr = false } = {}) => `${CAST_CONTROLS}#t=${token}${once ? "&once=1" : ""}${qr ? "&qr=1" : ""}`;
+export const castPage = (token: string, { once = false, qr = false, accent }: { once?: boolean; qr?: boolean; accent?: Accent } = {}) => `${CAST_CONTROLS}#t=${token}${once ? "&once=1" : ""}${qr ? "&qr=1" : ""}${accent ? `&color=${accent}` : ""}`;
 
 /**
  * Tells the server the cast of `token` is over, which ends the link if casting made it (the server

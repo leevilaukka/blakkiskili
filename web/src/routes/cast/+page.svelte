@@ -7,7 +7,7 @@
   import type { ScreenView } from "#shared/api.ts";
   import { watchScreen, type WatchStatus } from "#lib/screen/activity.ts";
   import { CAST_NAMESPACE, endCast, loadScript } from "#lib/screen/cast.ts";
-  import { type CastState, LOOK, lookOf, shownScreen } from "#lib/screen/cast-core.ts";
+  import { type CastState, accentIn, LOOK, lookOf, shownScreen } from "#lib/screen/cast-core.ts";
   import Chart from "#lib/components/charts/Chart.svelte";
   import EventClosing from "#lib/components/screen/EventClosing.svelte";
   import NewYear from "#lib/components/screen/NewYear.svelte";
@@ -19,7 +19,8 @@
   import { clock } from "#lib/format.ts";
   import { ScreenSound } from "#lib/screen/screensound.ts";
   import { around, fill, isLocale, lang, showLocale, T } from "#lib/i18n.svelte.ts";
-  import { applyTheme } from "#lib/ui/theme.ts";
+  import { type Accent, DEFAULT_ACCENT } from "#lib/ui/accents.ts";
+  import { applyTheme, setScreenAccent } from "#lib/ui/theme.ts";
 
   const SDK = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
   /** Nothing to show for this long (no screen was sent, or it ended): give the TV back. */
@@ -62,6 +63,10 @@
   let minutes = $state(0);
   /** The sender's switches. */
   let look = $state({ ...LOOK });
+  /** The sender's colour for the TV. */
+  let accent = $state<Accent>(DEFAULT_ACCENT);
+  $effect(() => setScreenAccent(accent));
+  $effect(() => () => setScreenAccent(null));
   const shift = $derived(look.oledSaver ? SHIFTS[minutes % SHIFTS.length]! : SHIFTS[0]);
   const flipped = $derived(look.oledSaver && Math.floor(minutes / FLIP_MINUTES) % 2 === 1);
   let innerWidth = $state(1280);
@@ -126,7 +131,7 @@
         const { type, token, locale } = e.data ?? {};
         if (type === "ask") {
           const showing = shownScreen(view?.groupId, view?.ref);
-          const state: CastState = { type: "state", locale: lang.current, ...look, same: !!shown && token === shown, ...(showing && { showing }) };
+          const state: CastState = { type: "state", locale: lang.current, accent, ...look, same: !!shown && token === shown, ...(showing && { showing }) };
           context.sendCustomMessage(CAST_NAMESPACE, e.senderId, state);
           return;
         }
@@ -134,6 +139,7 @@
         if (!screen && type !== "options") return;
         if (isLocale(locale)) showLocale(locale);
         look = lookOf(e.data);
+        accent = accentIn(e.data);
         if (screen && screen !== shown) show(screen);
       });
       // stopped by a sender, the remote or another app, or by the timers here

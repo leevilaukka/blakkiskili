@@ -2,6 +2,7 @@
 // other, and the choices about how the TV shows the screen. No browser APIs, so bun tests it.
 
 import type { Locale } from "#shared/api.ts";
+import { type Accent, accentOf } from "../ui/accents.ts";
 
 /** The switches of the cast menu, in its order, as they are until someone picks. */
 export const LOOK = { large: false, qr: false, hideNames: false, sounds: false, oledSaver: true };
@@ -12,6 +13,8 @@ export const LOOK_KEYS = Object.keys(LOOK) as (keyof CastLook)[];
 export interface CastOptions extends Partial<CastLook> {
   /** The TV's language; without it the TV's own (it has no account to take one from). */
   locale?: Locale;
+  /** The TV's accent colour; without it the site's red. */
+  accent?: Accent;
 }
 
 /**
@@ -46,13 +49,19 @@ export function lookOf(data: unknown): CastLook {
   return look;
 }
 
+/** The accent colour from a message or from storage: one not known here is the site's red. */
+export function accentIn(data: unknown): Accent {
+  const id = (data as { accent?: unknown } | null | undefined)?.accent;
+  return accentOf(typeof id === "string" ? id : null).id;
+}
+
 /** The choices as this browser saved them; the language only when it was picked for the TV. */
-export function parseChoices(raw: string | null): { look: CastLook; locale: unknown } {
+export function parseChoices(raw: string | null): { look: CastLook; accent: Accent; locale: unknown } {
   let data: unknown = null;
   try {
     data = JSON.parse(raw ?? "null");
   } catch {
     // not ours: the defaults
   }
-  return { look: lookOf(data), locale: (data as { locale?: unknown } | null)?.locale };
+  return { look: lookOf(data), accent: accentIn(data), locale: (data as { locale?: unknown } | null)?.locale };
 }
