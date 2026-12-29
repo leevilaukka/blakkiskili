@@ -8,8 +8,11 @@
   import type { GroupView, ScreenLinkItem, ScreenLook } from "#shared/api.ts";
   import { api, errorText } from "#lib/api.ts";
   import { LANGUAGE_NAMES, LOCALES, T } from "#lib/i18n.svelte.ts";
-  import { ACCENTS } from "#lib/ui/accents.ts";
+  import { accentOf } from "#lib/ui/accents.ts";
+  import AccentTiles from "#lib/components/ui/AccentTiles.svelte";
+  import SettingFold from "#lib/components/ui/SettingFold.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
+  import ThemeTiles from "#lib/components/ui/ThemeTiles.svelte";
 
   let { open, group, link, onview, ondismiss }: { open: boolean; group: string; link: ScreenLinkItem; onview: (view: GroupView) => void; ondismiss: () => void } = $props();
 
@@ -39,8 +42,17 @@
     { key: "sounds", title: T.screen.sound, text: T.screen.remote.sounds },
   ] as { key: "board" | "scroll" | "large" | "hideNames" | "sounds"; title: string; text?: string }[]);
 
-  // Buttons, not radios: the same choice can be pressed again after someone changed it on the screen.
-  const choice = "press flex items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 aria-pressed:border-accent aria-pressed:bg-surface-2";
+  const locale = $derived(shown("locale"));
+  const accent = $derived.by(() => {
+    const id = shown("accent"); // text to the server
+    return id === undefined ? undefined : accentOf(id).id;
+  });
+  const themes = $derived([
+    { id: "auto", label: T.screen.auto },
+    { id: "light", label: T.screen.light },
+    { id: "dark", label: T.screen.dark },
+  ] as const);
+  // The choices are buttons, not radios: the same one can be pressed again after someone changed it on the screen.
 </script>
 
 <Sheet {open} {ondismiss} labelledby={id}>
@@ -49,31 +61,20 @@
       <h2 {id} class="mt-0 mb-2">{T.screen.remote.title}</h2>
       <p class="m-0 text-secondary">{T.screen.remote.lead}</p>
     </div>
-    <div role="group" aria-labelledby="{id}-language">
-      <p class="mt-0 mb-2 font-medium" id="{id}-language">{T.screen.cast_send.language}</p>
-      <div class="flex flex-wrap gap-1.5">
-        {#each LOCALES as l (l)}
-          <button class={choice} lang={l} aria-pressed={shown("locale") === l} onclick={() => pick("locale", l)}>{LANGUAGE_NAMES[l]}</button>
-        {/each}
-      </div>
-    </div>
-    <div role="group" aria-labelledby="{id}-theme">
-      <p class="mt-0 mb-2 font-medium" id="{id}-theme">{T.screen.theme}</p>
-      <div class="flex flex-wrap gap-1.5">
-        {#each [["auto", T.screen.auto], ["dark", T.screen.dark], ["light", T.screen.light]] as const as [value, label] (value)}
-          <button class={choice} aria-pressed={shown("theme") === value} onclick={() => pick("theme", value)}>{label}</button>
-        {/each}
-      </div>
-    </div>
-    <div role="group" aria-labelledby="{id}-accent">
-      <p class="mt-0 mb-2 font-medium" id="{id}-accent">{T.screen.accent}</p>
-      <div class="flex flex-wrap gap-1.5" lang="fi">
-        {#each ACCENTS as a (a.id)}
-          <button class={choice} aria-pressed={shown("accent") === a.id} onclick={() => pick("accent", a.id)}>
-            <span class="size-3 flex-none rounded-full bg-(--dot) forced-color-adjust-none" style:--dot={a.dot} aria-hidden="true"></span>{a.name}
-          </button>
-        {/each}
-      </div>
+    <div class="divide-y divide-line-soft overflow-hidden rounded-(--radius-control) border border-line">
+      <SettingFold title={T.screen.cast_send.language} value={locale ? LANGUAGE_NAMES[locale] : ""} valueLang={locale}>
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(6.6rem,1fr))] gap-2" role="group" aria-label={T.screen.cast_send.language}>
+          {#each LOCALES as l (l)}
+            <button class="press justify-center rounded-(--radius-control) border border-line bg-raised px-2.5 py-2 aria-pressed:border-accent aria-pressed:bg-surface-2 aria-pressed:font-semibold" lang={l} aria-pressed={locale === l} onclick={() => pick("locale", l)}>{LANGUAGE_NAMES[l]}</button>
+          {/each}
+        </div>
+      </SettingFold>
+      <SettingFold title={T.screen.theme} value={themes.find((t) => t.id === shown("theme"))?.label ?? ""}>
+        <ThemeTiles button {themes} value={shown("theme")} {accent} label={T.screen.theme} onpick={(t) => pick("theme", t)} />
+      </SettingFold>
+      <SettingFold title={T.screen.accent} value={accent ? accentOf(accent).name : ""} valueLang="fi" dot={accent && accentOf(accent).dot}>
+        <AccentTiles button value={accent} label={T.screen.accent} onpick={(a) => pick("accent", a)} />
+      </SettingFold>
     </div>
     {#each SWITCHES as s (s.key)}
       <label class="flex cursor-pointer items-center justify-between gap-4">

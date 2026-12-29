@@ -18,27 +18,17 @@
   import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, signalPasskeyGone, telegramReturn } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import ApiTokens from "#lib/components/pages/ApiTokens.svelte";
+  import LookSettings from "#lib/components/pages/LookSettings.svelte";
+  import SettingFold from "#lib/components/ui/SettingFold.svelte";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
   import { countsOf, movedText, moveToAccount, setMoving, things } from "#lib/local/migrate.ts";
   import { clearLocal, loadLocal } from "#lib/local/store.ts";
   import { disablePush, enablePush, pushState, pushSupported } from "#lib/app/push.ts";
   import type { LocalData } from "#lib/local/core.ts";
-  import { type Accent, ACCENTS } from "#lib/ui/accents.ts";
-  import { accentChoice, chooseAccent, chooseTheme, type ThemeChoice, themeChoice } from "#lib/ui/theme.ts";
   import { forgetOutbox, outbox, sendBeforeLeaving } from "#lib/drinks/outbox.svelte.ts";
   import { badgeNeedsPermission, badgeOn, badgeSupported, chooseBadge, clearBadge } from "#lib/app/badge.ts";
 
   const me = session.me!;
-
-  // Light, dark or superdark, or the device's (in the Mini App, Telegram's): this browser only, applied at once.
-  let theme = $state<ThemeChoice>(themeChoice());
-  const themes: { id: ThemeChoice; label: string }[] = $derived([
-    { id: "auto", label: session.miniApp ? T.settings.themes.auto_telegram : T.settings.themes.auto },
-    { id: "light", label: T.settings.themes.light },
-    { id: "dark", label: T.settings.themes.dark },
-    { id: "superdark", label: T.settings.themes.superdark },
-  ]);
-  let accent = $state<Accent>(accentChoice());
 
   // The language: the account's, for the site and the bots (a local account's is this browser's).
   const LANGUAGES: { id: Locale; label: string }[] = LOCALES.map((id) => ({ id, label: LANGUAGE_NAMES[id] }));
@@ -112,10 +102,9 @@
     input.checked = badge; // refused: the box goes back
     badgeBusy = false;
   }
-  // The groups' look: a quiet heading over each card, rows divided inside it, radio chips.
+  // The groups' look: a quiet heading over each card, rows divided inside it.
   const GROUP = "mt-7 mb-2 px-1 text-base font-semibold text-secondary";
   const CARD = "card card-panel divide-y divide-line-soft overflow-hidden p-0";
-  const CHIP = "flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent";
 
   // The Mini App's home screen shortcut (Telegram's own prompt): offered until it is there.
   let homeScreen = $state<HomeScreen | null>(null);
@@ -576,36 +565,17 @@
   <section aria-labelledby="g-app">
     <h2 id="g-app" class={GROUP}>{T.settings.group_app}</h2>
     <div class={CARD}>
-      <SettingRow title={T.settings.language} hint={session.local ? T.settings.language_local : T.settings.language_text}>
-        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T.settings.language}>
+      <SettingFold title={T.settings.language} value={LANGUAGE_NAMES[lang.current]} hint={session.local ? T.settings.language_local : T.settings.language_text}>
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(6.6rem,1fr))] gap-2" role="radiogroup" aria-label={T.settings.language}>
           {#each LANGUAGES as l (l.id)}
-            <label class={CHIP} lang={l.id}>
+            <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-2 has-checked:border-accent" lang={l.id}>
               <input type="radio" name="language" value={l.id} checked={lang.current === l.id} onchange={() => chooseLanguage(l.id)} /> {l.label}
             </label>
           {/each}
         </div>
-      </SettingRow>
+      </SettingFold>
       {#if languageError}<div class="px-4 py-2"><ErrorToast message={languageError} /></div>{/if}
-      <SettingRow title={T.settings.look} hint={T.settings.look_text}>
-        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T.settings.look}>
-          {#each themes as t (t.id)}
-            <label class={CHIP}>
-              <input type="radio" name="theme" value={t.id} bind:group={theme} onchange={() => chooseTheme(t.id)} /> {t.label}
-            </label>
-          {/each}
-        </div>
-      </SettingRow>
-      <SettingRow title={T.settings.accent} hint={T.settings.accent_text}>
-        <!-- the names are Finnish in every language (#lib/ui/accents.ts) -->
-        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T.settings.accent} lang="fi">
-          {#each ACCENTS as a (a.id)}
-            <label class={CHIP}>
-              <input type="radio" name="accent" value={a.id} bind:group={accent} onchange={() => chooseAccent(a.id)} />
-              <span class="size-3 flex-none rounded-full bg-(--dot) forced-color-adjust-none" style:--dot={a.dot} aria-hidden="true"></span>{a.name}
-            </label>
-          {/each}
-        </div>
-      </SettingRow>
+      <LookSettings />
       {#if !session.local}
         <!-- `switch`: Safari draws an iOS switch, which ticks by itself; elsewhere app.css does -->
         <SettingRow label title={T.settings.announcements_messages} hint={T.settings.announcements_text}>

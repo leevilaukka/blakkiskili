@@ -9,8 +9,11 @@
   import { CAST_NAMESPACE, endCast, loadScript, noteCast, saveChoices, savedChoices } from "#lib/screen/cast.ts";
   import { screenWith } from "#lib/screen/activity.ts";
   import { accentIn, type CastMessage, type CastState, LOOK_KEYS, lookOf, type ShownScreen, shownScreen, themeIn } from "#lib/screen/cast-core.ts";
-  import { ACCENTS, accentOf } from "#lib/ui/accents.ts";
+  import { accentOf } from "#lib/ui/accents.ts";
+  import AccentTiles from "#lib/components/ui/AccentTiles.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
+  import SettingFold from "#lib/components/ui/SettingFold.svelte";
+  import ThemeTiles from "#lib/components/ui/ThemeTiles.svelte";
   import ScreenQr from "#lib/components/screen/ScreenQr.svelte";
   import { fill, isLocale, LANGUAGE_NAMES, lang, LOCALES, T, type Locale } from "#lib/i18n.svelte.ts";
 
@@ -199,32 +202,39 @@
 </script>
 
 {#snippet options()}
-  <fieldset class="m-0 grid gap-2 border-0 p-0">
-    <legend class="mb-2 p-0 font-medium">{T.screen.cast_send.language}</legend>
-    <div class="flex flex-wrap gap-1.5">
-      {#each LOCALES as l (l)}
-        <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent" lang={l}>
-          <input type="radio" name="language" value={l} bind:group={locale} onchange={changed} /> {LANGUAGE_NAMES[l]}
-        </label>
-      {/each}
-    </div>
-  </fieldset>
-  <fieldset class="m-0 grid gap-2 border-0 p-0">
-    <legend class="mb-2 p-0 font-medium">{T.screen.theme}</legend>
-    <div class="flex flex-wrap gap-1.5">
-      {#each [["dark", T.screen.dark], ["light", T.screen.light]] as [value, label] (value)}
-        <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-1.5 has-checked:border-accent">
-          <input type="radio" name="theme" {value} bind:group={theme} onchange={changed} /> {label}
-        </label>
-      {/each}
-    </div>
-  </fieldset>
-  <label class="flex items-center justify-between gap-4">
-    <span class="font-medium">{T.screen.accent}</span>
-    <select class="w-auto" lang="fi" bind:value={accent} onchange={changed}>
-      {#each ACCENTS as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
-    </select>
-  </label>
+  <div class="divide-y divide-line-soft overflow-hidden rounded-(--radius-control) border border-line">
+    <SettingFold title={T.screen.cast_send.language} value={LANGUAGE_NAMES[locale]} valueLang={locale}>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(6.6rem,1fr))] gap-2" role="radiogroup" aria-label={T.screen.cast_send.language}>
+        {#each LOCALES as l (l)}
+          <label class="flex cursor-pointer items-center gap-2 rounded-(--radius-control) border border-line bg-raised px-2.5 py-2 has-checked:border-accent" lang={l}>
+            <input type="radio" name="language" value={l} bind:group={locale} onchange={changed} /> {LANGUAGE_NAMES[l]}
+          </label>
+        {/each}
+      </div>
+    </SettingFold>
+    <SettingFold title={T.screen.theme} value={T.screen[theme]}>
+      <ThemeTiles
+        themes={[{ id: "light", label: T.screen.light }, { id: "dark", label: T.screen.dark }]}
+        value={theme}
+        {accent}
+        label={T.screen.theme}
+        onpick={(t) => {
+          theme = t;
+          changed();
+        }}
+      />
+    </SettingFold>
+    <SettingFold title={T.screen.accent} value={accentOf(accent).name} valueLang="fi" dot={accentOf(accent).dot}>
+      <AccentTiles
+        value={accent}
+        label={T.screen.accent}
+        onpick={(a) => {
+          accent = a;
+          changed();
+        }}
+      />
+    </SettingFold>
+  </div>
   {#each LOOK_KEYS as key (key)}
     <label class="flex cursor-pointer items-center justify-between gap-4">
       <span class="grid gap-0.5">
