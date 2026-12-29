@@ -41,6 +41,13 @@ export const CHANGELOG: readonly ChangelogPost[] = [
     items: [
       {
         kind: "new",
+        fi: "Valitse sivustolle väri: Peltimansikka, Lonkero, Jallu, Salmari tai Minttu. Uusi Pikimusta-ulkoasu on täysin musta.",
+        en: "Pick a colour for the site: Peltimansikka, Lonkero, Jallu, Salmari or Minttu. The new Superdark appearance is completely black.",
+        sv: "Välj en färg för webbplatsen: Peltimansikka, Lonkero, Jallu, Salmari eller Minttu. Det nya utseendet Kolsvart är helt svart.",
+        commits: ["3612b74"],
+      },
+      {
+        kind: "new",
         fi: "Suosikin voi kirjata linkillä. Tallenna linkki NFC-tarraan tai tulosta sen QR-koodi vaikka jääkaapin oveen: kun avaat sen puhelimella, juoma kirjataan, kun vahvistat sen. Linkit löytyvät [Juo-sivun](/log) suosikeista.",
         en: "You can log a favourite with a link. Save the link to an NFC tag or print its QR code for the fridge door: open it with your phone, confirm, and the drink is logged. You'll find the links with your favourites on the [Drink page](/log).",
         sv: "Du kan logga en favorit med en länk. Spara länken på en NFC-tagg eller skriv ut dess QR-kod till kylskåpsdörren: öppna den med telefonen, bekräfta, och drycken loggas. Länkarna finns bland favoriterna på sidan [Drick](/log).",
