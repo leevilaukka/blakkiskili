@@ -71,7 +71,18 @@ try {
 
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: signIn });
-  await sleep(3000);
+  // The link's page asks first whether to sign in: its yes is the primary button with the no after it
+  // (routes/login), whatever the browser's language.
+  let signedIn = false;
+  for (let i = 0; i < 75 && !signedIn; i++) {
+    await sleep(200);
+    signedIn = (await evaluate(`(() => {
+      if (location.pathname === "/") return true;
+      document.querySelector(".btn-primary:enabled + .btn")?.previousElementSibling.click();
+      return false;
+    })()`)) === true;
+  }
+  if (!signedIn) throw new Error("Signing in with the demo's link didn't work: has /login changed?");
   const groups = (await evaluate("fetch('/api/groups').then(r => r.json())")) as { groups: { id: string }[] };
   const groupPath = `/groups/${groups.groups[0]!.id}`;
 
