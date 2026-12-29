@@ -494,6 +494,8 @@ Read it from one Prometheus only: the event loop's delay is that since the last 
 | Errors in an hour | `increase(kili_errors_total[1h])` |
 | Hours since the backup snapshot | `(time() - kili_backup_snapshot_timestamp_seconds) / 3600` |
 
+**The usage counts' history** from before Prometheus collected them: `deploy/grafana/backfill.sh [days]`, once, on a computer that reaches both the server and the Pi, a day after the bot began to serve them (it leaves the latest four hours out, as they are still in Prometheus's memory). It works out accounts, groups, drinks and active accounts from the database, read-only, and adds them to the running Prometheus. What was deleted before isn't in them, imported drinks count on the day they were drunk, and Prometheus drops what is older than its retention.
+
 The limits are §6's. `kili_work_duration_seconds` has the same kinds of work as `workMs` there.
 
 **Roll back**: `sudo tailscale serve --tcp 9464 off`, and `METRICS_PORT: 0` in `docker-compose.yml` stops the bot from serving them.
