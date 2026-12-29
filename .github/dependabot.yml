@@ -1,11 +1,14 @@
 # Weekly update pull requests. CI builds and checks them but publishes no image (image.yml);
-# merging one to main deploys it.
+# merging one to main deploys it. The prefixes make their messages conventional commits (commits.yml).
 version: 2
 updates:
   - package-ecosystem: bun
     directories: ["/", "/web"]
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -14,6 +17,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
       actions:
         patterns: ["*"]
@@ -23,9 +29,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
 
   # restic and cloudflared (docker-compose.yml). An automatic deploy holds these for one by hand.
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build
+      include: scope

@@ -1,0 +1,28 @@
+name: Commits
+
+# Checks that new commit messages follow Conventional Commits (scripts/check-commits.sh). Apart from
+# image.yml on purpose: a message already on main can't be changed, so it mustn't stop a deploy.
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  messages:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # On main what was pushed, on a branch everything main doesn't have.
+      - name: Check
+        env:
+          RANGE: ${{ github.ref == 'refs/heads/main' && format('{0}..{1}', github.event.before, github.sha) || format('origin/main..{0}', github.sha) }}
+        run: scripts/check-commits.sh "$RANGE"
