@@ -3,8 +3,9 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { ACCENTS, accentOf, DEFAULT_ACCENT } from "../web/src/lib/ui/accents.ts";
+import { ACCENTS, accentOf, allPicked, DEFAULT_ACCENT, HIDDEN_ACCENT } from "../web/src/lib/ui/accents.ts";
 
+const ALL = [...ACCENTS, HIDDEN_ACCENT];
 const css = readFileSync("web/src/app.css", "utf8");
 const html = readFileSync("web/src/app.html", "utf8");
 
@@ -47,9 +48,17 @@ describe("accent colours", () => {
     for (const id of [null, undefined, "", "toString"]) expect(accentOf(id).id).toBe(DEFAULT_ACCENT);
   });
 
+  test("the hidden colour is not on the list, and comes out once every one on it is picked", () => {
+    expect(ACCENTS.map((a) => a.id as string)).not.toContain(HIDDEN_ACCENT.id);
+    expect(accentOf(HIDDEN_ACCENT.id).id).toBe(HIDDEN_ACCENT.id);
+    const ids = ACCENTS.map((a) => a.id);
+    expect(allPicked(new Set(ids))).toBe(true);
+    expect(allPicked(new Set(ids.slice(1)))).toBe(false);
+  });
+
   test("the list, app.css and app.html have the same colours", () => {
     const tops: Record<string, string[]> = {};
-    for (const a of ACCENTS) {
+    for (const a of ALL) {
       if (a.id !== DEFAULT_ACCENT) expect<string>(a.dot).toBe(look(a.id, "light")["--color-brand-2"]!);
       for (const mode of ["light", "dark"] as const) expect<string>(a.top[mode]).toBe(look(a.id, mode)["--color-brand-4"]!);
       if (a.id !== DEFAULT_ACCENT) tops[a.id] = [a.top.light, a.top.dark];
@@ -59,13 +68,13 @@ describe("accent colours", () => {
   });
 
   test("a dark accent is the same whether the system or Asetukset made it dark", () => {
-    for (const a of ACCENTS) {
+    for (const a of ALL) {
       if (!css.includes(`${rule(a.id, DARK_THEME)} {`)) continue;
       expect(tokens(rule(a.id, ':where(:not([data-theme="light"]))').replaceAll("\n", "\n  "))).toEqual(tokens(rule(a.id, DARK_THEME)));
     }
   });
 
-  for (const a of ACCENTS) {
+  for (const a of ALL) {
     test(`${a.name}: text on it and links in it are readable`, () => {
       for (const mode of ["light", "dark"] as const) {
         const t = look(a.id, mode);

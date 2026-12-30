@@ -11,13 +11,14 @@
 // Pages that fix their own colours (the event screen, the Cast receiver) set data-theme
 // themselves and call applyTheme() when they let go of it.
 
-import { type Accent, accentOf, DEFAULT_ACCENT } from "./accents.ts";
+import { type Accent, accentOf, DEFAULT_ACCENT, HIDDEN_ACCENT } from "./accents.ts";
 import { isNewYear, NIGHT, newYearWanted } from "./newyearlook.ts";
 
 export type ThemeChoice = "auto" | "light" | "dark" | "superdark";
 
 const KEY = "kili-theme";
 const ACCENT_KEY = "kili-accent";
+const FOUND_KEY = "kili-accent-found";
 /** Telegram's light or dark in the Mini App: what "auto" means there. */
 let platform: "light" | "dark" | null = null;
 const listeners = new Set<() => void>();
@@ -51,6 +52,20 @@ export function chooseAccent(accent: Accent) {
     else localStorage.setItem(ACCENT_KEY, accent);
   } catch {}
   applyTheme();
+}
+
+/** Whether this browser has found the hidden colour (accents.ts, HIDDEN_ACCENT). */
+export function hiddenFound(): boolean {
+  try {
+    return localStorage.getItem(FOUND_KEY) !== null || accentChoice() === HIDDEN_ACCENT.id;
+  } catch {}
+  return false;
+}
+
+export function findHidden() {
+  try {
+    localStorage.setItem(FOUND_KEY, "1");
+  } catch {}
 }
 
 /** The Mini App's own theme, used while the choice is "auto". */

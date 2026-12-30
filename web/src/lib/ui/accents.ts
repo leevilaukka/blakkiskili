@@ -17,11 +17,20 @@ export const ACCENTS = [
   { id: "kilju", name: "Kilju", dot: "#786612", top: { light: "#665610", dark: "#665610" } },
 ] as const;
 
-export type Accent = (typeof ACCENTS)[number]["id"];
+/**
+ * An eighth, not in the list: Asetukset shows it once all the others have been picked during one visit
+ * (LookSettings.svelte), and this browser remembers (theme.ts). The screens and casts don't offer it.
+ */
+export const HIDDEN_ACCENT = { id: "pohjasakka", name: "Pohjasakka", dot: "#6b574a", top: { light: "#3b2d24", dark: "#3b2d24" } } as const;
+
+export type Accent = (typeof ACCENTS)[number]["id"] | typeof HIDDEN_ACCENT.id;
 /** The site's own red: no data-accent, nothing saved. */
 export const DEFAULT_ACCENT: Accent = "punaviini";
 
-export const accentOf = (id: string | null | undefined) => ACCENTS.find((a) => a.id === id) ?? ACCENTS[0];
+export const accentOf = (id: string | null | undefined) => [...ACCENTS, HIDDEN_ACCENT].find((a) => a.id === id) ?? ACCENTS[0];
+
+/** Whether the colours picked so far are all of the list's. */
+export const allPicked = (picked: ReadonlySet<Accent>) => ACCENTS.every((a) => picked.has(a.id));
 
 /** A token's colour as #rrggbb: the build shortens #ffffff to #fff, which Telegram doesn't take. */
 export const longHex = (color: string) => color.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, "#$1$1$2$2$3$3");
