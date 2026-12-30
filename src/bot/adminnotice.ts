@@ -83,6 +83,7 @@ function actionLine(a: AdminAction): string {
       return fmt(T.lift, { scope: T.scopes[a.scope] });
     case "verify":
     case "unverify":
+    case "feedback_cleared":
       return T[a.kind];
     case "find_group":
       return a.found ? T.find_group : T.find_group_none;

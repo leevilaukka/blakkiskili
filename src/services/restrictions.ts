@@ -4,7 +4,7 @@
 //             and the help, terms and privacy texts, still work (isSuspensionExempt in
 //             src/bot/restricted.ts, `whileSuspended` routes on the website).
 //   products  no adding or changing user-added barcode products (removing their own still works).
-//   reports   no "Ilmoita virheestä" reports on user-added products.
+//   reports   no "Ilmoita virheestä" reports on user-added products, and no feedback (feedback.ts).
 //
 // Keyed by account, so every login of the account is covered. A restriction lasts until a time,
 // or until an admin lifts it; ended ones are deleted by prune(). No reason is stored. Flooding is

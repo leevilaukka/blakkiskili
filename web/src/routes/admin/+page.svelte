@@ -12,6 +12,7 @@
   import AdminAdders from "#lib/components/pages/AdminAdders.svelte";
   import AdminAnalytics from "#lib/components/pages/AdminAnalytics.svelte";
   import AdminFeatures from "#lib/components/pages/AdminFeatures.svelte";
+  import AdminFeedback from "#lib/components/pages/AdminFeedback.svelte";
   import AdminGroups from "#lib/components/pages/AdminGroups.svelte";
   import AdminOverview from "#lib/components/pages/AdminOverview.svelte";
   import AdminProducts from "#lib/components/pages/AdminProducts.svelte";
@@ -21,8 +22,8 @@
   import { session } from "#lib/session.svelte.ts";
   import { TrendView } from "#lib/admin-trends.svelte.ts";
 
-  type AdminTab = "overview" | "usage" | "features" | "analytics" | "server" | "products" | "adders" | "groups" | "restrictions";
-  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "server", "products", "adders", "groups", "restrictions"];
+  type AdminTab = "overview" | "usage" | "features" | "analytics" | "server" | "feedback" | "products" | "adders" | "groups" | "restrictions";
+  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "server", "feedback", "products", "adders", "groups", "restrictions"];
   let view = $state<AdminView | null>(null);
   /** The trend charts, on two tabs: one range for them all. */
   const trends = new TrendView();
@@ -55,7 +56,7 @@
       view = await api.admin();
       void trends.load();
       if (!hasLoaded) {
-        activeTab = view.reported.length ? "products" : "overview";
+        activeTab = view.reported.length ? "products" : view.feedback.length ? "feedback" : "overview";
         hasLoaded = true;
       }
       error = "";
@@ -124,6 +125,7 @@
 
   {#if view}
     {@const badges: Partial<Record<AdminTab, { n: number; label: string }>> = {
+      feedback: { n: view.feedback.length, label: T.admin.feedback_count },
       products: { n: view.reported.length, label: T.admin.reported_count },
       restrictions: { n: view.restricted.length, label: T.admin.restricted_count },
     }}
@@ -159,6 +161,10 @@
     {:else if activeTab === "server"}
       <div id="admin-panel-server" role="tabpanel" aria-labelledby="admin-tab-server" tabindex="0" class="grid grid-cols-1 gap-4">
         <AdminServer asked={view.now} />
+      </div>
+    {:else if activeTab === "feedback"}
+      <div id="admin-panel-feedback" role="tabpanel" aria-labelledby="admin-tab-feedback" tabindex="0" class="grid gap-4">
+        <AdminFeedback {view} reload={load} bind:busy bind:error />
       </div>
     {:else if activeTab === "products"}
       <div id="admin-panel-products" role="tabpanel" aria-labelledby="admin-tab-products" tabindex="0" class="grid gap-4">

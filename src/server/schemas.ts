@@ -12,8 +12,9 @@ import { isHangoverRating, type HangoverRating } from "../lib/hangover.ts";
 import { isOldDrinksMonths, type OldDrinksMonths } from "../../shared/olddrinks.ts";
 import { SPEED_DEVICES, SPEED_METRICS, SPEED_PAGES, type PageSpeedRequest } from "../../shared/pagespeed.ts";
 import { LOCALES } from "../i18n.ts";
+import { FEEDBACK_KINDS } from "../services/feedback.ts";
 import { ASSIGNABLE_ROLES } from "../services/groups.ts";
-import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenLook, type ScreenPresence, type LocalAccountEventRequest, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
+import { API_TOKEN_DAYS, APP_INSTALL_EVENTS, APP_INSTALL_METHODS, APP_INSTALL_SOURCES, SCREEN_PRESENCES, SIGNUP_SOURCES, YEAR_REVIEW_EVENTS, type ActivityDrinkRequest, type AdminFindGroupRequest, type AdminGroupLimitRequest, type CreateApiTokenRequest, type FeedbackRequest, type ApiTokenDays, type AppInstallEventRequest, type AssignableRole, type GroupEvent, type GroupNote, type LogDrinkRequest, type MoveDrinkRequest, type PushRenewRequest, type ScreenLook, type ScreenPresence, type LocalAccountEventRequest, type SignupSourceRequest, type StartJamRequest, type UpdateJamRequest, type YearReviewEvent } from "../../shared/api.ts";
 
 /**
  * A number whose type the route checks itself, because a wrong one has its own answer there (a
@@ -45,6 +46,8 @@ export const logDrinkRequest = z.discriminatedUnion("kind", [
 /** The time is checked against the clock by the route (422 invalid_drink_time). */
 export const moveDrinkRequest = z.object({ at: routeChecked() }) satisfies z.ZodType<MoveDrinkRequest>;
 export const pinFavoriteRequest = z.object({ drinkId: z.number().refine(Number.isSafeInteger) });
+/** The lengths are the service's (422 invalid_feedback). */
+export const feedbackRequest = z.object({ kind: oneOf(FEEDBACK_KINDS), message: z.string(), details: z.string().nullable() }) satisfies z.ZodType<FeedbackRequest>;
 export const rateNightRequest = z.object({ rating: z.custom<HangoverRating>(isHangoverRating) });
 /** At least one number: a browser tells only what it can measure. */
 export const pageSpeedRequest = z

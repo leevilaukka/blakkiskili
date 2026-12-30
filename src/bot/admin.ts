@@ -5,6 +5,7 @@ import { escapeHtml, fmt, num, raw } from "../lib/format.ts";
 import { describeError, redact } from "../lib/redact.ts";
 import { cl } from "../lib/servings.ts";
 import { PRODUCTS_MAX, PRODUCTS_PER_ACCOUNT, type CustomProduct } from "../services/customproducts.ts";
+import type { FeedbackKind } from "../services/feedback.ts";
 import type { Services } from "../services/index.ts";
 import { S } from "../strings.ts";
 
@@ -59,6 +60,11 @@ export function productReportNotice(p: CustomProduct, message: string, origin?: 
       rest: raw(origin ? fmt(S.custom.report_admin_page, { link: `${origin}/admin` }) : fmt(S.custom.report_admin_message, { message })),
     }),
   );
+}
+
+/** The admins' message about a problem or an idea sent from the website, where it is read (as productReportNotice). */
+export function feedbackNotice(kind: FeedbackKind, origin: string): string {
+  return withLocale(DEFAULT_LOCALE, () => fmt(S.feedback_admin[kind], { link: `${origin}/admin` }));
 }
 
 /**

@@ -222,6 +222,15 @@ jobs.push({
   },
 });
 jobs.push({
+  name: "feedback cleanup",
+  everyMs: 6 * 3600_000,
+  firstDelayMs: 95_000,
+  run: () => {
+    const n = services.feedback.prune();
+    if (n > 0) console.log(`Removed ${n} feedback message(s) nobody had handled in time`);
+  },
+});
+jobs.push({
   name: "old drinks cleanup",
   everyMs: 6 * 3600_000,
   firstDelayMs: 105_000,

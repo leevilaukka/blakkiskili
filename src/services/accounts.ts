@@ -705,6 +705,16 @@ export class Accounts {
         .all(userId) as { ean: string; message_enc: string; created_at: number }[]
     ).map((r) => ({ ean: r.ean, message: this.deps.crypto.open("custom_product_reports.message_enc", `${r.ean}:${userId}`, r.message_enc), createdAt: iso(r.created_at) }));
 
+    const feedback = (
+      this.deps.db
+        .query("SELECT kind, content_enc, created_at FROM feedback WHERE user_id = ? ORDER BY created_at, id")
+        .all(userId) as { kind: string; content_enc: string; created_at: number }[]
+    ).map((f) => ({
+      kind: f.kind,
+      ...(JSON.parse(this.deps.crypto.open("feedback.content_enc", userId, f.content_enc)) as { message: string; details: string | null }),
+      createdAt: iso(f.created_at),
+    }));
+
     const screens = (
       this.deps.db
         .query("SELECT group_id, account_id, created_at, expires_at FROM screen_tokens WHERE created_by = ? ORDER BY created_at")
@@ -823,6 +833,8 @@ export class Accounts {
         addedProducts,
         openProductReports: reports,
       },
+      // Problems and ideas sent to the admins, until one of them handles them.
+      "feedback.json": { openFeedback: feedback },
       "notifications.json": { pushSubscriptions, announcementsSeen },
     };
     sections["account.json"].files = Object.keys(sections);

@@ -227,6 +227,16 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
         return json({ ok: true, cleared });
       }),
     },
+
+    // A problem or an idea someone sent: the admin has handled it (another one may have been first).
+    "/api/admin/feedback/:id": {
+      DELETE: admin((c) => {
+        const id = c.param("id", /^\d{1,15}$/);
+        if (!id) return fail(404, "not_found");
+        services.feedback.clear(Number(id), c.user.id);
+        return json({ ok: true });
+      }),
+    },
   };
 
   function overview() {
@@ -306,6 +316,7 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
         items: customProducts.list().map((p) => toAdminProduct(services, names, p)),
       },
       reported: customProducts.reported().map((r) => ({ ...toAdminProduct(services, names, r.product), reports: r.reports })),
+      feedback: services.feedback.list(),
       adders: {
         limit: PRODUCTS_PER_ACCOUNT,
         shownFrom: ADDERS_SHOWN_FROM,

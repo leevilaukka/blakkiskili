@@ -243,6 +243,7 @@ const telegramReturn = { state: "x", result: { id: 1, auth_date: 1, hash: "x" } 
 const ROUTES: Record<string, Access> = {
   // Pages and files for everyone
   "GET /api/config": anyone(200),
+  "GET /api/contact": anyone(200),
   "GET /api/coffee": anyone(418),
   "GET /api/tea": anyone(200),
   "GET /api/docs/:page": anyone(200, { params: { page: "privacy" } }),
@@ -378,6 +379,8 @@ const ROUTES: Record<string, Access> = {
   "DELETE /api/barcodes/:ean/product": own({ params: { ean: FREE_EAN } }, { works: 404 }),
   "POST /api/barcodes/:ean/report": own({ params: { ean: EAN }, body: { message: "Väärä koko" } }),
 
+  "POST /api/feedback": own({ body: { kind: "idea", message: "Tumma tila", details: null } }),
+
   // Personal screens
   "GET /api/screens": own(),
   "POST /api/screens": own({ body: { hours: 2 } }),
@@ -431,6 +434,7 @@ const ROUTES: Record<string, Access> = {
   "PUT /api/admin/products/:ean": admins(() => ({ params: { ean: EAN }, body: product })),
   "DELETE /api/admin/products/:ean": admins(() => ({ params: { ean: EAN } })),
   "DELETE /api/admin/products/:ean/reports": admins(() => ({ params: { ean: EAN } })),
+  "DELETE /api/admin/feedback/:id": admins(() => ({ params: { id: 1 } })),
   "PUT /api/admin/adders/:ref": admins((w) => ({ params: { ref: w.accountRef(w.alice.id) }, body: { trusted: true } })),
   "POST /api/admin/groups/find": admins((w) => ({ body: { link: `${ORIGIN}/groups/${w.shared.id}` } })),
   "PUT /api/admin/groups/:group/limit": admins((w) => ({ params: { group: w.shared.id }, body: { limit: 500 } })),

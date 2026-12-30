@@ -48,7 +48,7 @@ export interface Me {
    * An admin's restrictions on the account in force now. With scope "all" the account is
    * suspended: only /api/me, signing out, the data exports and deleting the account answer, the
    * rest is 403 suspended. "products" makes saving barcode products 403 products_restricted,
-   * "reports" reporting them 403 reports_restricted. Local accounts have none.
+   * "reports" reporting them and sending feedback 403 reports_restricted. Local accounts have none.
    */
   restrictions: MeRestriction[];
   /**
@@ -1266,6 +1266,28 @@ export interface AdminReportedProduct extends AdminProduct {
   reports: { message: string; createdAt: number }[];
 }
 
+/** POST /api/feedback: a problem or an idea for the admins, from the settings. */
+export interface FeedbackRequest {
+  kind: "problem" | "idea";
+  /** At most 1,000 characters: 422 invalid_feedback otherwise. */
+  message: string;
+  /** The technical details as the form showed them, or null when the person left them out. */
+  details: string | null;
+}
+
+/** GET /api/contact: how to reach the maintainer directly; null for what isn't configured. */
+export interface SiteContact {
+  email: string | null;
+  /** A username, without the @. */
+  telegram: string | null;
+}
+
+/** What someone sent with POST /api/feedback; never who. */
+export interface AdminFeedback extends FeedbackRequest {
+  id: number;
+  createdAt: number;
+}
+
 /**
  * Someone who has added barcode products (or was verified). Verified adders have no limit on how
  * many they add; PUT /api/admin/adders/<ref> { trusted } changes it.
@@ -1546,6 +1568,8 @@ export interface AdminView {
   customProducts: { total: number; items: AdminProduct[] };
   /** Products users have reported; cleared with DELETE /api/admin/products/<ean>/reports. */
   reported: AdminReportedProduct[];
+  /** Problems and ideas people have sent, newest first; handled with DELETE /api/admin/feedback/<id>. */
+  feedback: AdminFeedback[];
   /**
    * The people who add products, most products first: only those near the limit (at least
    * `shownFrom` products), and the verified. `limit` is what the unverified may add.

@@ -10,6 +10,7 @@ import type {
   Config,
   CreateApiTokenRequest,
   CustomProductRequest,
+  FeedbackRequest,
   DocPage,
   Locale,
   Me,
@@ -307,6 +308,10 @@ const server = {
   appOpened: () => call("POST /api/app/opened"),
   appInstallEvent: (body: AppInstallEventRequest) => call("POST /api/app/install-event", { body }),
 
+  /** How to reach the maintainer directly, and a problem or an idea for the admins (Settings). */
+  contact: () => call("GET /api/contact"),
+  sendFeedback: (body: FeedbackRequest) => call("POST /api/feedback", { body }),
+
   admin: () => call("GET /api/admin"),
   adminTrends: (query: Endpoints["GET /api/admin/trends"]["query"]) => call("GET /api/admin/trends", { query }),
   adminLoad: () => call("GET /api/admin/load"),
@@ -314,6 +319,7 @@ const server = {
   adminEditProduct: (ean: string, body: CustomProductRequest) => call("PUT /api/admin/products/:ean", { params: { ean }, body }),
   adminDeleteProduct: (ean: string) => call("DELETE /api/admin/products/:ean", { params: { ean } }),
   adminClearReports: (ean: string) => call("DELETE /api/admin/products/:ean/reports", { params: { ean } }),
+  adminClearFeedback: (id: number) => call("DELETE /api/admin/feedback/:id", { params: { id } }),
   adminTrustAdder: (ref: string, trusted: boolean) => call("PUT /api/admin/adders/:ref", { params: { ref }, body: { trusted } }),
   adminFindGroup: (link: string) => call("POST /api/admin/groups/find", { body: { link } }),
   adminGroupLimit: (group: string, limit: number | null) => call("PUT /api/admin/groups/:group/limit", { params: { group }, body: { limit } }),
@@ -393,7 +399,7 @@ const local = localApi((id, key) => request<ServingDrink>("GET", `/api/products/
 
 /** Calls that go to the server for a local account too: nothing personal in them. */
 const ALWAYS_SERVER = new Set<string>([
-  "config", "docs", "products", "product", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
+  "config", "contact", "docs", "products", "product", "oauthStart", "signupInfo", "signup", "passkeyLoginOptions", "passkeyLogin",
   "passkeySignupOptions", "signInWithTelegram", "appInstallEvent", "yearEvent", "countSource", "countLocal", "signInWithMiniApp", "linkInfo", "signInWithLink", "openScreen", "screen", "jamPreview",
 ]);
 

@@ -58,6 +58,7 @@ export const SEALED = {
   "mixes.name_enc": { purpose: "notes", block: 64, row: "user_id" },
   "mixes.parts_enc": { purpose: "notes", block: 256, row: "user_id" },
   "custom_product_reports.message_enc": { purpose: "notes", block: 256, row: "ean || ':' || reported_by" },
+  "feedback.content_enc": { purpose: "notes", block: 256, row: "user_id" },
   "api_tokens.name_enc": { purpose: "names", block: 64, row: "token_hash" },
   "pending.state": { purpose: "pending", block: 256, row: "user_id" },
 } as const satisfies Record<string, Column>;

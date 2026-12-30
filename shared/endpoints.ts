@@ -32,6 +32,7 @@ import type {
   DrinkItem,
   DrinkLog,
   Favorites,
+  FeedbackRequest,
   GroupEvent,
   GroupEventAnswer,
   GroupJoinPreview,
@@ -77,6 +78,7 @@ import type {
   SignupRequest,
   SignupSource,
   SignupSourceRequest,
+  SiteContact,
   TelegramReturn,
   GroupYearAnswer,
   OfflineCopy,
@@ -184,6 +186,10 @@ export interface Endpoints {
   "POST /api/app/install-event": { body: AppInstallEventRequest; res: Ok };
   "POST /api/page-speed": { body: PageSpeedRequest; res: Ok };
 
+  // Feedback
+  "GET /api/contact": { res: SiteContact };
+  "POST /api/feedback": { body: FeedbackRequest; res: Ok };
+
   // Admin
   "GET /api/admin": { res: AdminView };
   "GET /api/admin/trends": { query: { from?: number; to?: number }; res: AdminTrends };
@@ -192,6 +198,7 @@ export interface Endpoints {
   "PUT /api/admin/products/:ean": { body: CustomProductRequest; res: Ok };
   "DELETE /api/admin/products/:ean": { res: Ok };
   "DELETE /api/admin/products/:ean/reports": { res: Ok };
+  "DELETE /api/admin/feedback/:id": { res: Ok };
   "PUT /api/admin/adders/:ref": { body: { trusted: boolean }; res: Ok & { notified: boolean } };
   "POST /api/admin/groups/find": { body: AdminFindGroupRequest; res: AdminGroup };
   "PUT /api/admin/groups/:group/limit": { body: AdminGroupLimitRequest; res: AdminGroup };

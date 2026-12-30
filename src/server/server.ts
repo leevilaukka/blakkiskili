@@ -114,6 +114,7 @@ export function startWebServer({ config, services, botUsername, botMiniApp, prep
     sourceMaps: new SourceMaps(config.web.distDir),
     messageAccount,
     docs: docsByLocale(config),
+    contact: { email: config.maintainerEmail ?? null, telegram: config.maintainerTelegram ?? null },
     auth: config.auth,
     ogBackground: readOgBackground(config.web.distDir),
     indexable: !config.web.appLabel,

@@ -11,7 +11,7 @@ import type { BunRequest, Server } from "bun";
 import type { Config } from "../../config.ts";
 import type { Locale } from "../../i18n.ts";
 import type { IdentityRef } from "../../services/identities.ts";
-import type { LoginProvider, SignupSource } from "../../../shared/api.ts";
+import type { LoginProvider, SignupSource, SiteContact } from "../../../shared/api.ts";
 import type { FlowStore } from "../authflows.ts";
 import type { OidcClient, OidcPlatform } from "../oidc.ts";
 import type { DiscordClient } from "../discord.ts";
@@ -89,6 +89,8 @@ export interface WebAppOptions {
   messageAccount?: (accountId: string, html: string) => Promise<boolean>;
   /** The help, terms, privacy and changelog texts as Telegram HTML in each language (bot/context.ts docsByLocale), shown at /help, /terms, /privacy and /changelog. */
   docs?: Record<Locale, Record<string, string>>;
+  /** How to reach the maintainer (MAINTAINER_EMAIL, MAINTAINER_TELEGRAM), for the feedback popup. */
+  contact?: SiteContact;
   /** Sign-in methods besides Telegram (Config.auth); none when left out. */
   auth?: Config["auth"];
   /** Google and Microsoft OIDC endpoints; tests pass a fake. */

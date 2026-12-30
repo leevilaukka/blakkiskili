@@ -10,6 +10,7 @@ import { Accounts } from "./accounts.ts";
 import { ApiTokens } from "./apitokens.ts";
 import { Drinks } from "./drinks.ts";
 import { Exports } from "./exports.ts";
+import { Feedback } from "./feedback.ts";
 import { Favorites } from "./favorites.ts";
 import { Mixes } from "./mixes.ts";
 import { Hangovers } from "./hangovers.ts";
@@ -70,6 +71,7 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const adminActions = new AdminActions();
   const restrictions = new Restrictions(deps);
   const customProducts = new CustomProducts(deps, restrictions, adminActions);
+  const feedback = new Feedback(deps, restrictions, adminActions);
   const webSessions = new WebSessions(deps);
   const apiTokens = new ApiTokens(deps);
   const screens = new Screens(deps, bus);
@@ -78,7 +80,7 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const calibration = new Calibration(deps, bus);
   const oldDrinks = new OldDrinks(deps, bus);
   const research = new Research(deps);
-  return { passkeys, identities, accounts, adminActions, exports, drinks, favorites, mixes, hangovers, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, webSessions, apiTokens, screens, push, calibration, oldDrinks, research, restrictions, bus, deps };
+  return { passkeys, identities, accounts, adminActions, exports, drinks, favorites, mixes, hangovers, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, feedback, webSessions, apiTokens, screens, push, calibration, oldDrinks, research, restrictions, bus, deps };
 }
 
 export type Services = ReturnType<typeof createServices>;

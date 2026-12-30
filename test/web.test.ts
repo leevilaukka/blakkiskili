@@ -2026,7 +2026,7 @@ describe("API: the account's data", () => {
     const file = async (name: string) => JSON.parse(await entries.get(name)!.text()) as any;
     const names = [...entries.keys()].sort();
     expect(names).toEqual(
-      ["account.json", "calibration.json", "drinks.json", "favorites.json", "groups.json", "logins.json", "mixed-drinks.json", "mornings-after.json", "notifications.json", "products.json"],
+      ["account.json", "calibration.json", "drinks.json", "favorites.json", "feedback.json", "groups.json", "logins.json", "mixed-drinks.json", "mornings-after.json", "notifications.json", "products.json"],
     );
     const index = await file("account.json");
     expect(index.format).toBe("blakkiskili-gdpr-export");

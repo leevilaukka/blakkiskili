@@ -18,6 +18,7 @@
   import { addPasskey, goToProvider, goToTelegram, isOAuthProvider, LOGIN_ICONS, loginName, passkeysSupported, signalPasskeyGone, telegramReturn } from "#lib/auth/logins.ts";
   import { session } from "#lib/session.svelte.ts";
   import ApiTokens from "#lib/components/pages/ApiTokens.svelte";
+  import FeedbackSheet from "#lib/components/pages/FeedbackSheet.svelte";
   import LookSettings from "#lib/components/pages/LookSettings.svelte";
   import SettingFold from "#lib/components/ui/SettingFold.svelte";
   import SettingRow from "#lib/components/ui/SettingRow.svelte";
@@ -112,6 +113,7 @@
 
   // The commit the site and bots run, linked to its page: for bug reports. Local accounts too.
   let version = $state<Config["version"]>(null);
+  let feedbackOpen = $state(false);
   onMount(() => {
     api.config().then((c) => (version = c.version), () => undefined);
   });
@@ -761,6 +763,16 @@
       </details>
     </div>
   </section>
+
+  <section aria-labelledby="g-help">
+    <h2 id="g-help" class={GROUP}>{T.settings.group_help}</h2>
+    <div class={CARD}>
+      <SettingRow title={T.settings.feedback.title} hint={T.settings.feedback.hint}>
+        <button class="btn btn-sm" aria-haspopup="dialog" onclick={() => (feedbackOpen = true)}><Icon name="flag" /> {T.settings.feedback.open}</button>
+      </SettingRow>
+    </div>
+  </section>
+  <FeedbackSheet open={feedbackOpen} ondismiss={() => (feedbackOpen = false)} {version} />
 
   {#if version}
     <p class="mt-6 text-center text-xs text-secondary">

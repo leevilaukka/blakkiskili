@@ -16,12 +16,14 @@ const fi = {
     features: "Ominaisuudet",
     analytics: "Tunnusluvut",
     server: "Palvelin",
+    feedback: "Palaute",
     products: "Tuotteet",
     adders: "Lisääjät",
     groups: "Isot ryhmät",
     restrictions: "Rajoitukset",
   },
   reported_count: "Ilmoitettuja tuotteita: {n}",
+  feedback_count: "Käsittelemätöntä palautetta: {n}",
   restricted_count: "Rajoitettuja tunnuksia: {n}",
 
   // Shared bits of the number tiles' small print.
@@ -211,6 +213,14 @@ const fi = {
     title: "Muut ylläpitotyökalut",
     text_html:
       "Botin puolen tilastot: <code>/admin_stats</code> ja <code>/admin_kuvaaja</code>. Tuotteita voi korjata myös botissa skannaamalla viivakoodin. Varmuuskopiot, palvelin ja häiriöt: <code>deploy/RUNBOOK.md</code>.",
+  },
+  feedback: {
+    title: "Palaute",
+    text: "Asetuksista lähetetyt ongelmat ja ideat. Lähettäjää ei näytetä. Kuittaaminen poistaa viestin, ja käsittelemätön poistuu 90 päivässä.",
+    kinds: { problem: "Ongelma", idea: "Idea" },
+    resolve: "Kuittaa",
+    resolve_title: "Merkitse käsitellyksi",
+    none: "Ei käsittelemätöntä palautetta.",
   },
   products: {
     reported_title: "Ilmoitetut tuotteet",
@@ -544,12 +554,14 @@ const en: typeof fi = {
     features: "Features",
     analytics: "Metrics",
     server: "Server",
+    feedback: "Feedback",
     products: "Products",
     adders: "Adders",
     groups: "Big groups",
     restrictions: "Restrictions",
   },
   reported_count: "Reported products: {n}",
+  feedback_count: "Unhandled feedback: {n}",
   restricted_count: "Restricted accounts: {n}",
 
   d30_n: "30 d: {n}",
@@ -738,6 +750,14 @@ const en: typeof fi = {
     title: "Other admin tools",
     text_html:
       "The bot's own statistics: <code>/admin_stats</code> and <code>/admin_kuvaaja</code>. Products can also be fixed in the bot by scanning the barcode. Backups, the server and incidents: <code>deploy/RUNBOOK.md</code>.",
+  },
+  feedback: {
+    title: "Feedback",
+    text: "Problems and ideas sent from the settings. Who sent them isn't shown. Resolving deletes the message, and an unhandled one goes after 90 days.",
+    kinds: { problem: "Problem", idea: "Idea" },
+    resolve: "Resolve",
+    resolve_title: "Mark as handled",
+    none: "No unhandled feedback.",
   },
   products: {
     reported_title: "Reported products",

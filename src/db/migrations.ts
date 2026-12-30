@@ -927,6 +927,19 @@ export const MIGRATIONS: Migration[] = [
   -- looks, when each was picked, never who picked it. NULL until something is.
   ALTER TABLE screen_tokens ADD COLUMN remote TEXT;
   `,
+
+  /* 70: problems and ideas sent to the admins from the settings */ `
+  -- Gone when an admin marks it handled, after 90 days, or with the account. Admins see the message,
+  -- not who sent it. AUTOINCREMENT: an admin's page left open must not clear a newer one by an old id.
+  CREATE TABLE feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL CHECK (kind IN ('problem', 'idea')),
+    content_enc TEXT NOT NULL,                   -- sealed JSON (src/lib/sealed.ts): {message, details}
+    created_at  INTEGER NOT NULL                 -- epoch ms
+  ) STRICT;
+  CREATE INDEX feedback_user ON feedback (user_id);
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

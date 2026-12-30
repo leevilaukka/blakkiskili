@@ -125,8 +125,8 @@ describe("the encrypted columns", () => {
 });
 
 describe("migration 58", () => {
-  /** The columns there were then: API tokens came in migration 60. */
-  const COLUMNS_58 = COLUMNS.filter((c) => !c.startsWith("api_tokens."));
+  /** The columns there were then: API tokens came in migration 60, feedback in 70. */
+  const COLUMNS_58 = COLUMNS.filter((c) => !c.startsWith("api_tokens.") && !c.startsWith("feedback."));
 
   /** A database file as the release before it left it, in use. */
   function before58(path: string) {
@@ -152,12 +152,14 @@ describe("migration 58", () => {
   test("seals everything again: the same data for this release and the one before, and nothing of the old values left in the file", () => {
     inFile((path) => {
       const old = before58(path);
-      // This release's code also reads a column and a table that came after (migrations 59 to 64).
+      // This release's code also reads a column and tables that came after (migrations 59 to 70).
       old.db.run("ALTER TABLE users ADD COLUMN delete_old_months INTEGER");
       old.db.run("CREATE TABLE api_tokens (token_hash, account_id, name_enc, can_read_drinks, can_log, can_edit_favorites, can_add_products, created_at, expires_at, last_used_at)");
+      old.db.run("CREATE TABLE feedback (id, user_id, kind, content_enc, created_at)");
       const before = read(old.services, old.people);
       old.db.run("ALTER TABLE users DROP COLUMN delete_old_months");
       old.db.run("DROP TABLE api_tokens");
+      old.db.run("DROP TABLE feedback");
       const values = COLUMNS_58.flatMap((c) => valuesOf(old.db, c)).map((v) => v.value);
       expect(values.length).toBeGreaterThan(COLUMNS_58.length);
       expect(values.some(isV1)).toBe(false);
