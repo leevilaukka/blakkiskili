@@ -28,9 +28,9 @@ import { isPlatform, type Platform } from "../../lib/ids.ts";
 import { isSignupSource, type LoginPlatform, type LoginsView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import { localAccountEventRequest, signupSourceRequest } from "../schemas.ts";
-import type { Api, Ctx, FlowPurpose, Handler, OAuthPlatform, Routes } from "./context.ts";
+import type { Api, Ctx, FlowOwner, FlowPurpose, Handler, OAuthPlatform, Routes, UserCtx } from "./context.ts";
 import { ownerOf } from "./confirm.ts";
-import { confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
+import { confirmed, limitByAccount, limitByIp, limitSignUp, open, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
 import { finishPasskeySignup } from "./passkeys.ts";
 import { startSession } from "./signin.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
@@ -73,7 +73,7 @@ export function loginRoutes(api: Api): Routes {
   // ---------- OAuth providers ----------
 
   const start =
-    (platform: OAuthPlatform, purpose: FlowPurpose): Handler =>
+    <C extends Ctx>(platform: OAuthPlatform, purpose: FlowPurpose, owner: (c: C) => FlowOwner | null): Handler<C> =>
     async (c) => {
       const client = auth.oauth[platform]!;
       const source = purpose === "login" ? (await c.body())?.source : undefined;
@@ -84,7 +84,7 @@ export function loginRoutes(api: Api): Routes {
         nonce: s.nonce,
         verifier: s.verifier,
         purpose,
-        owner: purpose === "login" ? null : ownerOf(c),
+        owner: owner(c),
         source: isSignupSource(source) ? source : null,
       });
       return json({ url: s.url }, 200, { "set-cookie": flowCookie(cookies.oauth, key, flows.oauth.ttlMs) });
@@ -131,10 +131,10 @@ export function loginRoutes(api: Api): Routes {
 
   const oauthRoutes: Routes = {};
   for (const platform of Object.keys(auth.oauth) as OAuthPlatform[]) {
-    oauthRoutes[`/api/auth/${platform}/start`] = { POST: signInLimit(start(platform, "login")) };
-    oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(confirmed(changeLimit(start(platform, "link")))) };
-    oauthRoutes[`/api/auth/${platform}/confirm`] = { POST: user(whileSuspended(start(platform, "confirm"))) };
-    oauthRoutes[`/api/auth/${platform}/callback`] = { GET: signInLimit(callback(platform)) };
+    oauthRoutes[`/api/auth/${platform}/start`] = { POST: open(signInLimit(start(platform, "login", () => null))) };
+    oauthRoutes[`/api/auth/${platform}/link`] = { POST: user(confirmed(changeLimit(start(platform, "link", ownerOf)))) };
+    oauthRoutes[`/api/auth/${platform}/confirm`] = { POST: user(whileSuspended(start(platform, "confirm", ownerOf))) };
+    oauthRoutes[`/api/auth/${platform}/callback`] = { GET: open(signInLimit(callback(platform))) };
   }
 
   // ---------- Sign-up ----------
@@ -169,7 +169,7 @@ export function loginRoutes(api: Api): Routes {
 
   // ---------- Logins ----------
 
-  const loginsView = (c: Ctx): LoginsView => ({
+  const loginsView = (c: UserCtx): LoginsView => ({
     logins: services.identities.list(c.user.id).map((i) => ({
       platform: i.platform as LoginPlatform,
       createdAt: i.createdAt,
@@ -185,31 +185,31 @@ export function loginRoutes(api: Api): Routes {
     // Known links to the site (SIGNUP_SOURCES): a signed-out visit, or a local account begun after
     // one. A daily count, never who. Accounts are counted where they are made.
     "/api/signup-source": {
-      POST: limitByIp("api", "source:")(async (c) => {
+      POST: open(limitByIp("api", "source:")(async (c) => {
         const e = await c.parse(signupSourceRequest);
         if (!e || (e.event === "local" && !auth.local)) return fail(400, "bad_request");
         services.stats.recordSignupSource(e.source, e.event);
         return json({ ok: true });
-      }),
+      })),
     },
 
     // The site used without an account (LOCAL_ACCOUNTS): begun, and each day's use once per browser.
     // A daily count, never who.
     "/api/local-account/event": {
-      POST: limitByIp("api", "local:")(async (c) => {
+      POST: open(limitByIp("api", "local:")(async (c) => {
         const e = await c.parse(localAccountEventRequest);
         if (!e || !auth.local) return fail(400, "bad_request");
         services.stats.recordLocalAccount(e.event);
         return json({ ok: true });
-      }),
+      })),
     },
 
     "/api/auth/signup": {
-      GET: signInLimit((c) => {
+      GET: open(signInLimit((c) => {
         const ticket = flows.signup.peek(c.req.cookies.get(cookies.signup));
         return ticket ? json({ method: ticket.ref.platform, name: ticket.names?.name ?? null }) : fail(404, "no_signup");
-      }),
-      POST: limitSignUp()(signup),
+      })),
+      POST: open(limitSignUp()(signup)),
     },
 
     "/api/auth/logins": {

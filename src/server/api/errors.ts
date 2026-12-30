@@ -9,7 +9,7 @@
 import type { ClientErrorReport } from "../../../shared/api.ts";
 import { fail, readJsonBody } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
-import { fromActivity, limitByIp } from "./guards.ts";
+import { fromActivity, limitByIp, open } from "./guards.ts";
 
 const NAME = /^[A-Za-z_$][\w$]{0,59}$/;
 // Our build's scripts: /_app/immutable/chunks/x.js:1:2345 (the page reports them without the origin).
@@ -46,7 +46,7 @@ export function errorRoutes(api: Api): Routes {
     // The Discord Activity's page runs on Discord's proxy's origin, so it may report too.
     "/api/client-errors": {
       POST: fromActivity(
-        limitByIp("clientError")(async (c) => {
+        open(limitByIp("clientError")(async (c) => {
           const body = await readJsonBody(c.req);
           const report = body && parseClientError(body);
           if (!report) return fail(400, "invalid");
@@ -54,7 +54,7 @@ export function errorRoutes(api: Api): Routes {
           if (api.opts.sourceMaps) report.frames = await api.opts.sourceMaps.mapAll(report.frames);
           api.opts.errors?.reportBrowser(report);
           return new Response(null, { status: 204 });
-        }),
+        })),
       ),
     },
   };

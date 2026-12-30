@@ -14,13 +14,13 @@
 
 import type { ConfirmInfo } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, FlowOwner, Routes } from "./context.ts";
+import type { Api, FlowOwner, Routes, SessionCtx } from "./context.ts";
 import { confirmMethods, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
 import { checkPasskey, passkeyOptions } from "./passkeys.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
 
 /** The account and session a flow is for. */
-export const ownerOf = (c: Ctx): FlowOwner => ({ accountId: c.session.accountId, sessionHash: c.api.services.webSessions.tokenHash(c.sessionToken!) });
+export const ownerOf = (c: SessionCtx): FlowOwner => ({ accountId: c.session.accountId, sessionHash: c.api.services.webSessions.tokenHash(c.sessionToken) });
 
 export function confirmRoutes(api: Api): Routes {
   const { services, auth, cookies } = api;

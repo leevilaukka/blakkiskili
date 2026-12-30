@@ -7,7 +7,7 @@ import { chartImage, type ChartSource } from "../../chartimage.ts";
 import { SHARED_RESULT_PREFIX } from "../../lib/ids.ts";
 import type { Services } from "../../services/index.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx } from "./context.ts";
+import type { AccountCtx, Api } from "./context.ts";
 
 /** The Telegram user id of the account's Telegram login, or null without one. */
 export function telegramUserOf(services: Services, accountId: string): number | null {
@@ -25,7 +25,7 @@ export const sharedResultId = () => SHARED_RESULT_PREFIX + randomBytes(8).toStri
  * at once) and prepared with /kuvaaja's caption. 404 nothing_to_draw when nobody has drunk lately;
  * 502 when Telegram refused (e.g. the bot may not message them), and the page then downloads it.
  */
-export async function shareChart(api: Api, c: Ctx, source: ChartSource): Promise<Response> {
+export async function shareChart(api: Api, c: AccountCtx, source: ChartSource): Promise<Response> {
   const { prepareMessage, uploadPhoto } = api.opts;
   if (!prepareMessage || !uploadPhoto) return fail(404, "not_found");
   const telegramUserId = telegramUserOf(api.services, c.user.id);

@@ -7,6 +7,7 @@ import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from "../../i18n.ts";
 import { STRINGS } from "../../strings.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
+import { open } from "./guards.ts";
 
 const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const URL_RE = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g;
@@ -78,7 +79,7 @@ export function docsRoutes({ opts, cookies, services, spotifyFor }: Api): Routes
   return {
     // Public: people should be able to read these before they sign in. ?lang=en for English.
     "/api/docs/:page": {
-      GET: (c) => {
+      GET: open((c) => {
         const page = c.param("page", /^[a-z]{1,16}$/) as DocPage | null;
         const lang = c.url.searchParams.get("lang");
         const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
@@ -86,7 +87,7 @@ export function docsRoutes({ opts, cookies, services, spotifyFor }: Api): Routes
         const blocks = page && Object.hasOwn(inLang, page) ? inLang[page] : undefined;
         if (!blocks) return fail(404, "not_found");
         return json({ blocks: page === "privacy" && inSpotifyTest(c) ? [...blocks, ...docBlocks(STRINGS[locale].privacy_spotify_test)] : blocks });
-      },
+      }),
     },
   };
 }

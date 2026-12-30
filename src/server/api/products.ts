@@ -6,7 +6,7 @@ import { customCatalogDrink, eanOfCustomDrinkId, isAlkoProductId, resolveServing
 import type { Services } from "../../services/index.ts";
 import type { ServingDrink } from "../../../shared/api.ts";
 import { fail, json, photoResponse } from "../http.ts";
-import type { Api, Routes } from "./context.ts";
+import type { Api, Handler, Routes } from "./context.ts";
 import { limitByAccount, signedIn, userOrVisitor } from "./guards.ts";
 import { toProduct } from "./views.ts";
 
@@ -45,7 +45,7 @@ export function productRoutes({ services, photos, auth }: Api): Routes {
       GET: visitors((c) => {
         if (!products.ready) return json({ products: [] });
         const q = (c.url.searchParams.get("q") ?? "").slice(0, 80).trim();
-        const recent = c.hasUser ? services.drinks.recentProductIds(c.user.id, 20) : [];
+        const recent = c.user ? services.drinks.recentProductIds(c.user.id, 20) : [];
         const found = q ? products.search(q, 8, recent, services.customProducts.drinks()) : products.drinksFor(recent, 8);
         return json({ products: found.map(toProduct) });
       }),
@@ -73,7 +73,7 @@ export function productRoutes({ services, photos, auth }: Api): Routes {
 
     // Thumbnails have their own rate limit rather than the general one.
     "/api/products/:id/photo": {
-      GET: (auth.local ? userOrVisitor(true, "photo") : (h: Parameters<typeof signedIn>[0]) => signedIn(limitByAccount("photo")(h)))(async (c) => {
+      GET: (auth.local ? userOrVisitor(true, "photo") : (h: Handler) => signedIn(limitByAccount("photo")(h)))(async (c) => {
         const id = c.param("id", /^[0-9A-Za-z]{1,16}$/);
         if (!id || !products.get(id)) return fail(404, "not_found"); // catalogue products only: not an open proxy
         return photoResponse(await photos.get(id), 7 * 24 * 3600);

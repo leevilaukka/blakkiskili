@@ -10,10 +10,10 @@ import { MINUTE_MS } from "../../lib/units.ts";
 import type { Profile } from "../../services/accounts.ts";
 import { EBAC_WINDOW_MS, type Drink } from "../../services/drinks.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Handler, Routes } from "./context.ts";
+import type { Api, Ctx, Route, Routes } from "./context.ts";
 import { addDrink } from "./drinks.ts";
 import { toFavoriteItem } from "./favorites.ts";
-import { fromActivity, limitByIp } from "./guards.ts";
+import { fromActivity, guarded, limitByIp } from "./guards.ts";
 import { activityDrinkRequest } from "../schemas.ts";
 import { toItem } from "./views.ts";
 
@@ -34,8 +34,8 @@ export function activityDrinkRoutes({ services, limits, now }: Api): Routes {
 
   /** The Activity token's holder, and their account if they have one. */
   const viewer =
-    (h: (c: Ctx, v: Viewer) => Response | Promise<Response>): Handler =>
-    (c) => {
+    (h: (c: Ctx, v: Viewer) => Response | Promise<Response>): Route =>
+    guarded((c) => {
       const bearer = /^Bearer ([A-Za-z0-9_-]{1,200})$/.exec(c.req.headers.get("authorization") ?? "")?.[1];
       const found = bearer ? screens.activityViewer(bearer) : null;
       if (!found) return limitByIp("api", "screen:")(() => fail(401, "unauthorized"))(c);
@@ -47,7 +47,7 @@ export function activityDrinkRoutes({ services, limits, now }: Api): Routes {
       // In the account's language, as a signed-in request (guards.ts `user`): a preset is saved by its name in it.
       const viewer = { groupId: found.groupId, profile };
       return profile ? withLocale(profile.locale ?? DEFAULT_LOCALE, () => h(c, viewer)) : h(c, viewer);
-    };
+    });
 
   function state({ groupId, profile }: Viewer): ActivityDrinks {
     if (!profile) return { account: false };

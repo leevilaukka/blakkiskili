@@ -4,6 +4,8 @@
 // is wrapped in the guards it needs (api/guards.ts, which also describes the security model):
 //
 //   "/api/drinks/undo": { POST: user((c) => …) }
+//
+// One anyone may call says so with `open`; a route with neither doesn't pass the type check.
 
 import type { BunRequest, Server } from "bun";
 import { RateLimiter } from "../bot/ratelimit.ts";
@@ -20,7 +22,7 @@ import { announcementRoutes } from "./api/announcements.ts";
 import { authRoutes, siteConfig } from "./api/auth.ts";
 import { barcodeRoutes } from "./api/barcodes.ts";
 import { calibrationRoutes } from "./api/calibration.ts";
-import { Ctx, type Api, type Handler, type Routes, type WebAppOptions } from "./api/context.ts";
+import { Ctx, type Api, type Route, type Routes, type WebAppOptions } from "./api/context.ts";
 import { discordRoutes } from "./api/discord.ts";
 import { docsRoutes } from "./api/docs.ts";
 import { drinkRoutes } from "./api/drinks.ts";
@@ -151,7 +153,7 @@ export function createWebApp(opts: WebAppOptions) {
   // Every request: same-origin check for writes, then the route's own guards; security headers on
   // the way out. A handler that throws is reported by its route's pattern ("POST /api/groups/:group"),
   // never by the address, which holds ids.
-  const toBun = (h: Handler, method: string, path: string): BunHandler => {
+  const toBun = (h: Route, method: string, path: string): BunHandler => {
     const where = `${method} ${path}`;
     return async (req, server) => {
       const c = new Ctx(api, req, server);
@@ -164,7 +166,7 @@ export function createWebApp(opts: WebAppOptions) {
           opts.load?.took("request", ms);
         }
         // Only what a token opened: a wrong or expired one, or one asking too often, isn't use.
-        if (c.hasUser && path.startsWith(V1)) services.stats.recordApiRequest(`${method} ${path.slice(V1.length - 1)}`, res.ok);
+        if (c.user && path.startsWith(V1)) services.stats.recordApiRequest(`${method} ${path.slice(V1.length - 1)}`, res.ok);
         return withSecurityHeaders(path.startsWith("/api/") ? goat(res) : res);
       };
       try {
@@ -175,7 +177,7 @@ export function createWebApp(opts: WebAppOptions) {
         return res;
       } catch (e) {
         // Deleted while its own request was still arriving: there is nothing left to write to, and no fault to report.
-        if (c.hasUser && !services.accounts.get(c.user.id)) return answer(fail(401, "unauthorized"));
+        if (c.user && !services.accounts.get(c.user.id)) return answer(fail(401, "unauthorized"));
         if (e instanceof RenderBusyError) return answer(fail(429, "rate_limited"));
         if (opts.errors) opts.errors.report("web", e, where);
         else console.error(`Web request failed (${where}):`, describeError(e));

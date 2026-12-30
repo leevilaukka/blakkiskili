@@ -7,7 +7,7 @@ import type { Mix } from "../../services/mixes.ts";
 import type { Services } from "../../services/index.ts";
 import type { MixItem, Mixes } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Routes } from "./context.ts";
+import type { Api, Ctx, Routes, UserCtx } from "./context.ts";
 import { user } from "./guards.ts";
 
 export const toMixItem = (m: Mix): MixItem => ({
@@ -26,7 +26,7 @@ export function mixRoutes({ services }: Api): Routes {
   const { mixes } = services;
   const answer = (userId: string, saved?: number) => json({ ...mixesOf(services, userId), ...(saved ? { saved } : {}) } satisfies Mixes);
 
-  async function save(c: Ctx, id?: number) {
+  async function save(c: UserCtx, id?: number) {
     const recipe = checkMix(await c.body());
     if (typeof recipe === "string") return fail(recipe === "invalid_mix" ? 400 : 422, recipe);
     const r = mixes.save(c.user.id, recipe, id);

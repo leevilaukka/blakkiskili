@@ -26,7 +26,7 @@ import type { NewProfile } from "../../services/accounts.ts";
 import { Passkeys, PASSKEYS_PER_ACCOUNT, type Passkey } from "../../services/passkeys.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, PasskeyFlow, Routes } from "./context.ts";
-import { adminPasskey, confirmed, limitByAccount, limitByIp, limitSignUp, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import { adminPasskey, confirmed, limitByAccount, limitByIp, limitSignUp, open, PASSKEY_BODY_MAX, user } from "./guards.ts";
 import { startSession } from "./signin.ts";
 
 const RP_NAME = "Bläkkiskili";
@@ -129,27 +129,27 @@ export function passkeyRoutes(api: Api): Routes {
 
   return {
     "/.well-known/passkey-endpoints": {
-      GET: () => json({ enroll: settings, manage: settings }, 200, { "cache-control": "public, max-age=3600" }),
+      GET: open(() => json({ enroll: settings, manage: settings }, 200, { "cache-control": "public, max-age=3600" })),
     },
 
     "/api/auth/passkey/login/options": {
-      POST: signInLimit(() => passkeyOptions(api, (challenge) => ({ kind: "login", challenge }))),
+      POST: open(signInLimit(() => passkeyOptions(api, (challenge) => ({ kind: "login", challenge })))),
     },
 
     "/api/auth/passkey/login": {
-      POST: signInLimit(async (c) => {
+      POST: open(signInLimit(async (c) => {
         const data = await c.body(PASSKEY_BODY_MAX);
         const flow = flows.take(c.req.cookies.get(cookies.passkey));
         if (flow?.kind !== "login") return fail(401, "passkey_expired");
         const passkey = await checkPasskey(api, data?.response, flow.challenge);
         if (passkey instanceof Response) return passkey;
         return json({ ok: true }, 200, { "set-cookie": startSession(c, passkey.accountId, passkey.identityId, { passkeyId: passkey.id }) });
-      }),
+      })),
     },
 
     "/api/auth/passkey/signup/options": {
       // counted apart from the sign-up itself, which would otherwise count twice
-      POST: limitSignUp("options:")(async (c) => {
+      POST: open(limitSignUp("options:")(async (c) => {
         const data = await c.body();
         const name = typeof data?.name === "string" ? data.name.trim().slice(0, 64) : "";
         const handle = Passkeys.newHandle();
@@ -162,7 +162,7 @@ export function passkeyRoutes(api: Api): Routes {
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
         });
         return withChallenge(api, options, { kind: "signup", challenge: options.challenge, handle });
-      }),
+      })),
     },
 
     "/api/auth/passkey/add/options": {

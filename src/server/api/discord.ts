@@ -17,7 +17,7 @@ import { DiscordClient } from "../discord.ts";
 import { activityDrinkRoutes } from "./activitydrinks.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
-import { external, fromActivity, limitByIp } from "./guards.ts";
+import { external, fromActivity, limitByIp, open } from "./guards.ts";
 import { activitySignInRequest } from "../schemas.ts";
 
 const SNOWFLAKE = /^\d{1,20}$/;
@@ -45,7 +45,7 @@ export function discordRoutes(api: Api): Routes {
     // Everyone in Activities comes through Discord's proxy, maybe from a few addresses: the
     // address budget is the general one, and each instance has its own on top.
     POST: fromActivity(
-      limitByIp("api", "activity:")(async (c) => {
+      open(limitByIp("api", "activity:")(async (c) => {
         const data = await c.parse(activitySignInRequest);
         if (!data) return fail(400, "bad_request");
         const { code, instanceId } = data;
@@ -69,7 +69,7 @@ export function discordRoutes(api: Api): Routes {
         const made = services.screens.createActivity(groupId, instanceId, signedIn.userId);
         if (made === "limit") return fail(409, "too_many_screens");
         return json({ token: made.token, expiresAt: made.expiresAt, accessToken: signedIn.accessToken } satisfies ActivitySession);
-      }),
+      })),
     ),
   };
   return routes;

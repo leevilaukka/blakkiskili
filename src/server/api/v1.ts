@@ -20,7 +20,7 @@ import { MAX_FAVORITES, type Favorite } from "../../services/favorites.ts";
 import { alkoKnows, cleanProductName, type CustomProduct } from "../../services/customproducts.ts";
 import type { ServingDrink } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Routes } from "./context.ts";
+import type { Api, Routes, TokenCtx } from "./context.ts";
 import { cleanText } from "../../lib/mix.ts";
 import { v1DrinkRequest, v1FavoriteRequest, v1ProductRequest } from "../schemas.ts";
 import { addCustom, addDrink, customDrink, logOnce } from "./drinks.ts";
@@ -80,7 +80,7 @@ export function v1Routes({ services, now, limits }: Api): Routes {
           time: iso(t),
           permille: permilles,
           soberAt: burnHours > 0 ? iso(t + burnHours * HOUR_MS) : null,
-          session: c.tokenRights!.canReadDrinks
+          session: c.tokenRights.canReadDrinks
             ? {
                 startedAt: session[0] ? iso(session[0].createdAt) : null,
                 drinks: session.length,
@@ -256,7 +256,7 @@ export function v1Routes({ services, now, limits }: Api): Routes {
     },
   };
   /** What a scanned package holds, looked up as on the site (barcodes.ts), or the answer why it can't be logged. */
-  async function scannedDrink(c: Ctx, code: string, cl?: number): Promise<ServingDrink | Response> {
+  async function scannedDrink(c: TokenCtx, code: string, cl?: number): Promise<ServingDrink | Response> {
     const ean = normalizeEan(code);
     if (!ean) return fail(422, "invalid_barcode");
     if (limits.barcode.hit(c.user.id) !== "ok") return fail(429, "rate_limited");

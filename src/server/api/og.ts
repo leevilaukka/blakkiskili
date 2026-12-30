@@ -27,7 +27,7 @@ import type { Locale } from "../../../shared/api.ts";
 import { cardTexts, inviteCardSvg, OG_HEIGHT, OG_WIDTH, ogPng, siteCardSvg, untilText, type CardFrame } from "../ogimage.ts";
 import type { PageMeta } from "../static.ts";
 import type { Api, Routes } from "./context.ts";
-import { limitByIp } from "./guards.ts";
+import { limitByIp, open } from "./guards.ts";
 import { isJamCode, pikakutsu } from "./groups.ts";
 
 const SITE_TITLE = "Bläkkiskili";
@@ -257,13 +257,13 @@ export function createOg({ services, opts, now }: Api) {
   const routes: Routes = {
     // Not /api, which the pages need while a crawler draws them: private pages say noindex instead.
     "/robots.txt": {
-      GET: () => text(indexable ? `User-agent: *\nAllow: /\n\nSitemap: ${opts.origin}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n", "text/plain"),
+      GET: open(() => text(indexable ? `User-agent: *\nAllow: /\n\nSitemap: ${opts.origin}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n", "text/plain")),
     },
-    "/sitemap.xml": { GET: () => (indexable ? text(sitemap(), "application/xml") : fail(404, "not_found")) },
-    "/api/og/site": { GET: limitByIp("photo", "og:")((c) => image(site(langOf(c.url.search) ?? "fi"), 24 * 3600)) },
+    "/sitemap.xml": { GET: open(() => (indexable ? text(sitemap(), "application/xml") : fail(404, "not_found"))) },
+    "/api/og/site": { GET: open(limitByIp("photo", "og:")((c) => image(site(langOf(c.url.search) ?? "fi"), 24 * 3600))) },
     // An ended or unknown pikakutsu gets the site's card, not an error: the link was shared already.
     "/api/og/liity/:code": {
-      GET: limitByIp(
+      GET: open(limitByIp(
         "photo",
         "og:",
       )((c) => {
@@ -272,7 +272,7 @@ export function createOg({ services, opts, now }: Api) {
         const locale = langOf(c.url.search) ?? "fi";
         const card = inviteCard(code, locale);
         return card ? image(card, CARD_TTL_MS / 1000) : image(site(locale), HOUR_MS / 1000);
-      }),
+      })),
     },
   };
 

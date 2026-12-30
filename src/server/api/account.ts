@@ -8,7 +8,7 @@ import { readBytes, readText } from "../../lib/readbody.ts";
 import { S } from "../../strings.ts";
 import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Handler, Routes } from "./context.ts";
+import type { Api, Handler, Routes, UserCtx } from "./context.ts";
 import { asDownloadLink } from "./downloads.ts";
 import { confirmed, limitByAccount, user, whileSuspended } from "./guards.ts";
 import { OLD_DRINKS_MONTHS } from "../../../shared/olddrinks.ts";
@@ -54,7 +54,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     return Number.isSafeInteger(id) ? id : null;
   };
 
-  const gdprExport: Handler = async (c) => {
+  const gdprExport: Handler<UserCtx> = async (c) => {
     const archive = await services.exports.gdprZip(c.user.id);
     if (archive === "too_many") return fail(429, "too_many_exports");
     if (!archive) return fail(409, "no_account");
@@ -68,7 +68,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     });
   };
 
-  const csvExport: Handler = async (c) => {
+  const csvExport: Handler<UserCtx> = async (c) => {
     const id = telegramId(c.user.id);
     const archive = id === null ? null : await services.exports.csvZip(c.user.id, id);
     if (archive === "too_many") return fail(429, "too_many_exports");
@@ -185,7 +185,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
         const data = await c.parse(oldDrinksRequest);
         if (!data) return fail(400, "bad_request");
         const { months } = data;
-        const set: Handler = () => json({ months, deleted: services.oldDrinks.set(c.user.id, months) } satisfies OldDrinksResult);
+        const set: Handler<UserCtx> = () => json({ months, deleted: services.oldDrinks.set(c.user.id, months) } satisfies OldDrinksResult);
         return (months === null ? set : confirmed(set))(c);
       }),
     },

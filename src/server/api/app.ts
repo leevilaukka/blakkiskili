@@ -5,7 +5,7 @@
 
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
-import { limitByAccount, limitByIp, signedIn, userOrVisitor } from "./guards.ts";
+import { limitByAccount, limitByIp, open, signedIn, userOrVisitor } from "./guards.ts";
 import { installEventRequest, pageSpeedRequest } from "../schemas.ts";
 
 export function appRoutes({ services, auth }: Api): Routes {
@@ -14,20 +14,20 @@ export function appRoutes({ services, auth }: Api): Routes {
     // RFC's own method is BREW, but Bun answers 501 to a method it doesn't know before any route
     // sees it, so it comes in the usual override header.
     "/api/coffee": {
-      GET: (c) => {
+      GET: open((c) => {
         const brew = c.req.headers.get("x-http-method-override")?.toUpperCase() === "BREW";
         return json({ error: "teapot", message: brew ? "Luit RFC:n. Kunnioitettavaa. Kili on silti teekannu." : "Bäää. Kili ei keitä kahvia." }, 418);
-      },
+      }),
     },
     "/api/tea": {
-      GET: () => json({ message: "Vihdoin joku kysyy oikein." }),
+      GET: open(() => json({ message: "Vihdoin joku kysyy oikein." })),
     },
 
     // This session was opened in the installed app's window.
     "/api/app/opened": {
       POST: signedIn(
         limitByAccount("api")((c) => {
-          services.webSessions.markApp(c.sessionToken!);
+          services.webSessions.markApp(c.sessionToken);
           return json({ ok: true });
         }),
       ),
@@ -47,12 +47,12 @@ export function appRoutes({ services, auth }: Api): Routes {
     // How fast a page load was (web/src/lib/app/pagespeed.ts): counted by steps, from anyone, who
     // isn't asked. A made-up one can only skew the admins' numbers.
     "/api/page-speed": {
-      POST: limitByIp("api", "speed:")(async (c) => {
+      POST: open(limitByIp("api", "speed:")(async (c) => {
         const load = await c.parse(pageSpeedRequest);
         if (!load) return fail(400, "bad_request");
         services.stats.recordPageSpeed(load);
         return json({ ok: true });
-      }),
+      })),
     },
   };
 }

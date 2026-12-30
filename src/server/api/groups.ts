@@ -4,9 +4,9 @@
 import { canInvite, canMakeScreens, canManage, cleanGroupName, cleanJamName, type GroupInfo, type GroupRole } from "../../services/groups.ts";
 import { fail, json, photoResponse } from "../http.ts";
 import { memberRef } from "../boards.ts";
-import type { Api, Ctx, Handler, Routes } from "./context.ts";
+import type { AccountCtx, Api, Route, Routes, UserCtx } from "./context.ts";
 import type { Services } from "../../services/index.ts";
-import { limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
+import { guarded, limitByAccount, signedIn, user, userOrVisitor } from "./guards.ts";
 import { codeRequest, groupEventRequest, groupNoteRequest, groupOrderRequest, memberRoleRequest, screenLookRequest, screenPresenceRequest, startJamRequest, updateJamRequest, updateScreenRequest } from "../schemas.ts";
 import { chartLabel } from "../../services/accounts.ts";
 import { HOUR_MS } from "../../lib/units.ts";
@@ -34,14 +34,14 @@ interface Group {
   /** The viewer's. */
   role: GroupRole;
 }
-type GroupHandler = (c: Ctx, g: Group) => Response | Promise<Response>;
+type GroupHandler = (c: UserCtx, g: Group) => Response | Promise<Response>;
 
 export function groupRoutes(api: Api): Routes {
   const { services, views, live, groupAdmins, groupJoin, pictures, opts, limits } = api;
   const { groups, screens } = services;
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
-  const member = (h: GroupHandler): Handler =>
+  const member = (h: GroupHandler): Route =>
     user((c) => {
       const id = c.param("group", /^[0-9a-f]{32,64}$/);
       const info = id ? groups.get(id) : undefined;
@@ -49,14 +49,14 @@ export function groupRoutes(api: Api): Routes {
       return h(c, { id, info, role: groups.roleOf(id, c.user.id) ?? "member" });
     });
   // The group's chart as a picture: what /kuvaaja sends in its chat, which the members see on the group page anyway.
-  const groupChart = (c: Ctx, g: Group) => chartPicture(api, c, groupChartSource(services, g.id, g.info.name ?? ""));
-  const owner = (h: GroupHandler): Handler => member((c, g) => (g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
+  const groupChart = (c: AccountCtx, g: Group) => chartPicture(api, c, groupChartSource(services, g.id, g.info.name ?? ""));
+  const owner = (h: GroupHandler): Route => member((c, g) => (g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
   // The owner or an admin. Only web groups have them.
-  const manager = (h: GroupHandler): Handler => member((c, g) => (canManage(g.role) ? h(c, g) : fail(403, "not_admin")));
+  const manager = (h: GroupHandler): Route => member((c, g) => (canManage(g.role) ? h(c, g) : fail(403, "not_admin")));
   // Telegram groups are joined by saying /moro in the chat, so they have no invites.
-  const webOwner = (h: GroupHandler): Handler => member((c, g) => (g.info.kind !== "web" ? fail(409, "telegram_group") : g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
+  const webOwner = (h: GroupHandler): Route => member((c, g) => (g.info.kind !== "web" ? fail(409, "telegram_group") : g.role === "owner" ? h(c, g) : fail(403, "not_owner")));
   /** A member of the group other than the viewer, by the ref the group page shows. */
-  const otherMember = (c: Ctx, g: Group): { userId: string; role: GroupRole } | Response => {
+  const otherMember = (c: UserCtx, g: Group): { userId: string; role: GroupRole } | Response => {
     const ref = c.param("member", /^[0-9a-f]{1,64}$/);
     const target = ref ? groups.memberIds(g.id).find((accountId) => memberRef(services, g.id, accountId) === ref) : undefined;
     if (!target) return fail(404, "not_found");
@@ -64,10 +64,10 @@ export function groupRoutes(api: Api): Routes {
     return { userId: target, role: groups.roleOf(g.id, target) ?? "member" };
   };
   /** The owner or an admin of a web group: its note and event. */
-  const webManager = (h: GroupHandler): Handler => manager((c, g) => (g.info.kind === "web" ? h(c, g) : fail(409, "telegram_group")));
+  const webManager = (h: GroupHandler): Route => manager((c, g) => (g.info.kind === "web" ? h(c, g) : fail(409, "telegram_group")));
   /** The event's routes aren't there while events are off (GROUP_EVENTS). */
-  const ifEvents = (h: Handler): Handler => (c) => (groups.eventsOn ? h(c) : fail(404, "not_found"));
-  const eventCalendar = (c: Ctx, g: Group) => {
+  const ifEvents = (h: Route): Route => guarded((c) => (groups.eventsOn ? h(c) : fail(404, "not_found")));
+  const eventCalendar = (c: AccountCtx, g: Group) => {
     const { event } = groups.extras(g.id);
     if (!event) return fail(404, "not_found");
     const { origin } = c.api.opts;
@@ -78,9 +78,9 @@ export function groupRoutes(api: Api): Routes {
       headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'attachment; filename="tapahtuma.ics"', "cache-control": "private, no-store" },
     });
   };
-  const view = (c: Ctx, g: Group) => json(views.groupView(c.user, g.id));
+  const view = (c: UserCtx, g: Group) => json(views.groupView(c.user, g.id));
   /** The jam `:ref` names, among the group's own. */
-  const jamOf = (c: Ctx, g: Group) => groups.jams(g.id).find((j) => j.ref === c.param("ref", /^[0-9a-f]{16}$/)) ?? null;
+  const jamOf = (c: UserCtx, g: Group) => groups.jams(g.id).find((j) => j.ref === c.param("ref", /^[0-9a-f]{16}$/)) ?? null;
 
   return {
     "/api/groups": {
@@ -113,7 +113,7 @@ export function groupRoutes(api: Api): Routes {
         const code = jamCode(await c.body());
         const p = code ? pikakutsu(services, code) : null;
         if (!p) return fail(404, "invalid_jam");
-        const member = c.hasUser && groups.isMemberOf(c.user.id, p.groupId);
+        const member = c.user !== undefined && groups.isMemberOf(c.user.id, p.groupId);
         return json({ ...p.public, member, groupId: member ? p.groupId : null } satisfies JamPreview);
       }),
     },

@@ -8,7 +8,7 @@ import { fail, json } from "../http.ts";
 import { MINI_APP_MAX_AGE_S, verifyMiniAppInitData, type MiniAppCheck } from "../telegram.ts";
 import type { Api, Ctx, Routes, SignupTicket } from "./context.ts";
 import { loginLinkRequest } from "../schemas.ts";
-import { limitByIp, user, whileSuspended } from "./guards.ts";
+import { limitByIp, open, user, whileSuspended } from "./guards.ts";
 import { withHeaders } from "./logins.ts";
 import { endCurrentSession, startSession } from "./signin.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
@@ -86,22 +86,22 @@ export function authRoutes(api: Api): Routes {
   const signedOut = (data: object) => json({ ok: true, ...data }, 200, { "set-cookie": cookies.clear(cookies.session) });
 
   return {
-    "/api/config": { GET: () => json(siteConfig(api)) },
+    "/api/config": { GET: open(() => json(siteConfig(api))) },
 
     "/api/auth/telegram/start": {
       // its own budget: a venue's visitors share an address, and each sign-in comes back to the next route
-      POST: limitByIp("signIn", "telegram:")(() => startTelegram(api, "login", null)),
+      POST: open(limitByIp("signIn", "telegram:")(() => startTelegram(api, "login", null))),
     },
 
     "/api/auth/telegram": {
-      POST: signInLimit(async (c) => {
+      POST: open(signInLimit(async (c) => {
         const check = await finishTelegram(api, c, "login", null);
         if (check instanceof Response) return check;
         const identityId = services.identities.key({ platform: "telegram", platformUserId: check.telegramId });
         const accountId = services.identities.accountOf(identityId);
         if (!accountId) return notRegistered(check.telegramId, check.names);
         return signedIn(startSession(c, accountId, identityId));
-      }),
+      })),
     },
 
     // The bot's Mini App (web/src/lib/app/miniapp.ts): the page opened inside Telegram posts its launch
@@ -110,7 +110,7 @@ export function authRoutes(api: Api): Routes {
     // signed in as anyone else is signed out (its live pages too), then signed in as this person if
     // they have an account. (A Telegram app with several accounts shares one webview's cookies.)
     "/api/auth/telegram/miniapp": {
-      POST: signInLimit(async (c) => {
+      POST: open(signInLimit(async (c) => {
         const data = await c.body();
         if (!data) return fail(400, "bad_request");
         const check = verifyMiniAppInitData(data.initData, opts.botToken, now());
@@ -123,23 +123,23 @@ export function authRoutes(api: Api): Routes {
         const res = signInLaunch(c, check);
         res.headers.append("set-cookie", cookies.set(cookies.launch, webview, now() + MINI_APP_MAX_AGE_S * 1000));
         return res;
-      }),
+      })),
     },
 
     // Whose account a /web link signs in to. The page asks before using it: a link can come from
     // anyone, and theirs would sign this browser in to their account.
     "/api/auth/link/info": {
-      POST: limitByIp("signIn", "info:")(async (c) => {
+      POST: open(limitByIp("signIn", "info:")(async (c) => {
         const data = await c.parse(loginLinkRequest);
         if (!data) return fail(400, "bad_request");
         const accountId = services.webSessions.loginLinkAccount(data.token);
         const account = accountId === null ? null : services.accounts.get(accountId);
         return account ? json({ name: account.name }) : fail(401, "invalid_link");
-      }),
+      })),
     },
 
     "/api/auth/link": {
-      POST: signInLimit(async (c) => {
+      POST: open(signInLimit(async (c) => {
         const data = await c.parse(loginLinkRequest);
         if (!data) return fail(400, "bad_request");
         const current = c.req.cookies.get(cookies.session);
@@ -149,14 +149,14 @@ export function authRoutes(api: Api): Routes {
         // Signed in here as someone else until now: that session ends, as in the Mini App.
         endCurrentSession(c);
         return signedIn(cookies.set(cookies.session, redeemed.session.sessionToken, redeemed.session.expiresAt));
-      }),
+      })),
     },
 
     // This browser's open live pages are told to stop too.
     "/api/auth/logout": {
       POST: user(whileSuspended((c) => {
-        services.webSessions.revoke(c.sessionToken!);
-        live.endSession(c.sessionToken!);
+        services.webSessions.revoke(c.sessionToken);
+        live.endSession(c.sessionToken);
         return signedOut({});
       })),
     },

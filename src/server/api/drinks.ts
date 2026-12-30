@@ -12,7 +12,7 @@ import { EBAC_WINDOW_MS, type Drink, type DrinkCursor, type DrinkFilter } from "
 import type { Services } from "../../services/index.ts";
 import type { DrinkLog, LogDrinkRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Routes } from "./context.ts";
+import type { AccountCtx, Api, Routes, UserCtx } from "./context.ts";
 import { user } from "./guards.ts";
 import { logDrinkRequest, moveDrinkRequest } from "../schemas.ts";
 import { outboxTag, toItem } from "./views.ts";
@@ -25,7 +25,7 @@ import { shareChart } from "./telegramshare.ts";
  * A chart as a PNG to share (the home and group pages' share button): what /kuvaaja sends, drawn
  * for whoever asks and never cached. 404 nothing_to_draw when nobody has drunk lately.
  */
-export async function chartPicture(api: Api, c: Ctx, source: ChartSource): Promise<Response> {
+export async function chartPicture(api: Api, c: AccountCtx, source: ChartSource): Promise<Response> {
   if (api.limits.chartImage.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
   const image = await chartImage(source, api.services.deps.now(), 0);
   if (!image) return fail(404, "nothing_to_draw");
@@ -126,7 +126,7 @@ export function addDrink(services: Services, id: string, r: LogDrinkRequest, at?
 export function drinkRoutes(api: Api): Routes {
   const { services } = api;
   const { drinks } = services;
-  const ownChart = (c: Ctx) => chartPicture(api, c, personalChartSource(services, c.user));
+  const ownChart = (c: UserCtx) => chartPicture(api, c, personalChartSource(services, c.user));
 
   return {
     "/api/drinks": { GET: user(logbook), POST: user(logDrink) },
@@ -187,7 +187,7 @@ export function drinkRoutes(api: Api): Routes {
     },
   };
 
-  async function logDrink(c: Ctx) {
+  async function logDrink(c: UserCtx) {
     const r = await c.parse(logDrinkRequest);
     if (!r) return fail(400, "bad_request");
     const id = c.user.id;
@@ -197,7 +197,7 @@ export function drinkRoutes(api: Api): Routes {
   }
 
   /** A session's curve: from an hour before the first drink until the estimate is long gone (at most 12 h after the last), never past now. */
-  function sessionChart(c: Ctx) {
+  function sessionChart(c: UserCtx) {
     const num = (name: string) => {
       const v = c.url.searchParams.get(name) ?? "";
       return /^\d{1,15}$/.test(v) ? Number(v) : null;
@@ -213,7 +213,7 @@ export function drinkRoutes(api: Api): Routes {
   }
 
   /** The logbook. Bad parameters are a 400: the site never sends them. */
-  function logbook(c: Ctx) {
+  function logbook(c: UserCtx) {
     const params = c.url.searchParams;
     const time = (name: string): number | undefined | null => {
       const v = params.get(name);

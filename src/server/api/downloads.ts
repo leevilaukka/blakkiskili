@@ -7,12 +7,12 @@
 // limit), so the link carries nothing the person couldn't fetch themselves.
 
 import { fail, json } from "../http.ts";
-import type { Handler, Routes } from "./context.ts";
-import { limitByIp } from "./guards.ts";
+import type { AccountCtx, Handler, Routes } from "./context.ts";
+import { limitByIp, open } from "./guards.ts";
 
 /** A handler's file (when it answers 200) held for Telegram, answered as `{ url, fileName }`. */
 export const asDownloadLink =
-  (h: Handler): Handler =>
+  <C extends AccountCtx>(h: Handler<C>): Handler<C> =>
   async (c) => {
     const res = await h(c);
     if (!res.ok) return res;
@@ -26,7 +26,7 @@ export function downloadRoutes(): Routes {
   return {
     // No session: Telegram fetches it. The token is the permission, and it expires in minutes.
     "/api/download/:token": {
-      GET: limitByIp("api", "download:")((c) => {
+      GET: open(limitByIp("api", "download:")((c) => {
         const token = c.param("token", /^[0-9a-f]{64}$/);
         const file = token ? c.api.downloads.get(token) : null;
         if (!file) return fail(404, "not_found");
@@ -37,7 +37,7 @@ export function downloadRoutes(): Routes {
             "cache-control": "no-store",
           },
         });
-      }),
+      })),
     },
   };
 }

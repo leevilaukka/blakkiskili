@@ -9,11 +9,11 @@ import type { Services } from "../../services/index.ts";
 import { limitNotice, productReportNotice } from "../../bot/admin.ts";
 import type { BarcodeResult, CustomProductRequest } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Handler, Routes } from "./context.ts";
+import type { AccountCtx, Api, Route, Routes, UserCtx } from "./context.ts";
 import { user } from "./guards.ts";
 import { toProduct } from "./views.ts";
 
-type EanHandler = (c: Ctx, ean: string) => Response | Promise<Response>;
+type EanHandler = (c: UserCtx, ean: string) => Response | Promise<Response>;
 
 /** A product's fields from a request body (`CustomProductRequest`), or the error to answer. */
 export function productInput(data: Record<string, unknown> | null): CustomProductRequest | Response {
@@ -59,7 +59,7 @@ export async function matchEan({ products, barcodes, customProducts }: Services,
 }
 
 /** The answer when a product couldn't be saved; the admins hear of a limit reached. */
-export function notSaved({ api: { services, opts }, user }: Ctx, reason: Extract<SaveResult, { ok: false }>["reason"]): Response {
+export function notSaved({ api: { services, opts }, user }: AccountCtx, reason: Extract<SaveResult, { ok: false }>["reason"]): Response {
   if (reason === "restricted") return fail(403, "products_restricted");
   if (reason === "not_allowed") return fail(403, "not_allowed");
   if (reason === "too_many" || reason === "full") {
@@ -74,7 +74,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
   const { products, barcodes, customProducts } = services;
 
   /** A signed-in user, barcodes switched on, and :ean a valid code (UPC-A turned into EAN-13). */
-  const withEan = (h: EanHandler): Handler =>
+  const withEan = (h: EanHandler): Route =>
     user((c) => {
       if (!barcodes.enabled && !products.enabled) return fail(404, "barcodes_off");
       const ean = normalizeEan(c.param("ean", /^\d{1,20}$/) ?? "");
@@ -87,7 +87,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     "/api/barcodes/:ean/report": { POST: withEan(report) },
   };
 
-  function foundCustom(product: CustomProduct, c: Ctx): BarcodeResult {
+  function foundCustom(product: CustomProduct, c: UserCtx): BarcodeResult {
     const { addedBy: _a, createdAt: _c, updatedAt: _u, ...data } = product;
     return {
       status: "found",
@@ -97,7 +97,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     };
   }
 
-  async function lookup(c: Ctx, ean: string) {
+  async function lookup(c: UserCtx, ean: string) {
     if (limits.barcode.hit(c.user.id) !== "ok") return fail(429, "rate_limited");
     const count = (outcome: string) => services.stats.recordFeature("barcode", "web", outcome);
     const match = await matchEan(services, ean);
@@ -126,7 +126,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     }
   }
 
-  async function saveProduct(c: Ctx, ean: string) {
+  async function saveProduct(c: UserCtx, ean: string) {
     const input = productInput(await c.body());
     if (input instanceof Response) return input;
     // The catalogue always wins, as in the bot.
@@ -145,7 +145,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     return json(foundCustom(r.product, c), r.created ? 201 : 200);
   }
 
-  function deleteProduct(c: Ctx, ean: string) {
+  function deleteProduct(c: UserCtx, ean: string) {
     const product = customProducts.get(ean);
     if (!product) return fail(404, "not_found");
     if (!customProducts.delete(ean, c.user.id, c.admin)) return fail(403, "not_allowed");
@@ -153,7 +153,7 @@ export function barcodeRoutes({ services, opts, limits }: Api): Routes {
     return json({ ok: true });
   }
 
-  async function report(c: Ctx, ean: string) {
+  async function report(c: UserCtx, ean: string) {
     const data = await c.body();
     if (!data) return fail(400, "bad_request");
     if (typeof data.message !== "string") return fail(422, "invalid_report");

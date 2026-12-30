@@ -235,29 +235,37 @@ export interface Api {
   };
 }
 
-export type Handler = (c: Ctx) => Response | Promise<Response>;
+/** What answers a request. `C`: what it needs its guards to have found out (SessionCtx, UserCtx, TokenCtx). */
+export type Handler<C extends Ctx = Ctx> = (c: C) => Response | Promise<Response>;
+
+declare const ACCESS: unique symbol;
+/**
+ * A handler that says who may call it: wrapped in a guard that checks it (`user`, `admin`, `screen`…)
+ * or, for anyone, in `open` (guards.ts). A route must be one, so leaving the guard out is a type error.
+ */
+export type Route = Handler & { readonly [ACCESS]: true };
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /** A module's routes, in Bun.serve's shape: path → method → handler. */
-export type Routes = Record<string, Partial<Record<Method, Handler>>>;
+export type Routes = Record<string, Partial<Record<Method, Route>>>;
 
-function need<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`${what} is not set: the route is missing its guard`);
-  return value;
-}
-
-/** One request. */
+/**
+ * One request. What only some guards find out is optional here; their handlers get it for certain,
+ * as one of the types below the class.
+ */
 export class Ctx {
   readonly url: URL;
   /** The client's address, as the limits count it (addressKey). The port is reached only through the Cloudflare Tunnel (see server.ts), so its header is trusted. */
   readonly ip: string;
+  /** Set by signedIn. */
+  session?: WebSession;
   /** The raw session cookie, for signing out. Set by signedIn. */
-  sessionToken: string | null = null;
+  sessionToken?: string;
+  /** The signed-in account, or the API token's. Set by user and the apiToken guards (after userOrVisitor: undefined for a visitor). */
+  user?: Profile;
   /** Set by user. */
   admin = false;
   /** What the token may do. Set by the apiToken guards. */
   tokenRights?: ApiTokenRights;
-  #session?: WebSession;
-  #user?: Profile;
   #body?: Promise<Record<string, unknown> | null>;
 
   constructor(
@@ -267,26 +275,6 @@ export class Ctx {
   ) {
     this.url = new URL(req.url);
     this.ip = addressKey(req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "unknown");
-  }
-
-  /** Set by the signedIn guard; throws if the route doesn't have it (a bug, so a 500). */
-  get session(): WebSession {
-    return need(this.#session, "session");
-  }
-  set session(s: WebSession) {
-    this.#session = s;
-  }
-  /** Whether the user guard ran (userOrVisitor: a signed-in person rather than a visitor). */
-  get hasUser(): boolean {
-    return this.#user !== undefined;
-  }
-
-  /** The signed-in account. Set by the user guard. */
-  get user(): Profile {
-    return need(this.#user, "user");
-  }
-  set user(p: Profile) {
-    this.#user = p;
   }
 
   /** A path parameter, or null if it doesn't look like `pattern` (Bun's params match anything). */
@@ -307,3 +295,12 @@ export class Ctx {
     return r?.success ? r.data : null;
   }
 }
+
+/** Inside `signedIn`: a session. */
+export type SessionCtx = Ctx & { session: WebSession; sessionToken: string };
+/** With an account, whether from a session or an API token: for what both share. */
+export type AccountCtx = Ctx & { user: Profile };
+/** Inside `user` (and `admin`): a session and its account. */
+export type UserCtx = SessionCtx & AccountCtx;
+/** Inside the apiToken guards: an account and what the token may do, but no session. */
+export type TokenCtx = AccountCtx & { tokenRights: ApiTokenRights };

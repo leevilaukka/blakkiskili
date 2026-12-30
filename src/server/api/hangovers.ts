@@ -6,7 +6,7 @@ import { hangoverLimit, INSIGHT_MIN_NIGHTS, isNightKey, ratingAverages } from ".
 import type { NightView } from "../../services/hangovers.ts";
 import type { HangoverNight, HangoverPrompt, HangoverRatings, HangoverView } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Routes } from "./context.ts";
+import type { Api, Ctx, Route, Routes, UserCtx } from "./context.ts";
 import { user } from "./guards.ts";
 import { rateNightRequest } from "../schemas.ts";
 
@@ -23,7 +23,7 @@ const toNight = (n: NightView): HangoverNight => ({
 export function hangoverRoutes({ services }: Api): Routes {
   const { hangovers } = services;
 
-  function view(c: Ctx) {
+  function view(c: UserCtx) {
     const nights = hangovers.nights(c.user);
     const rated = nights.flatMap((n) => (n.rating === null || n.drinks === 0 ? [] : [{ rating: n.rating, peak: n.peak, standardDrinks: n.standardDrinks }]));
     return json({
@@ -38,10 +38,11 @@ export function hangoverRoutes({ services }: Api): Routes {
     } satisfies HangoverView);
   }
 
-  const nightParam = (c: Ctx) => {
-    const night = c.param("night", /^\d{4}-\d{2}-\d{2}$/);
-    return night && isNightKey(night) ? night : null;
-  };
+  const withNight = (h: (c: UserCtx, night: string) => Response | Promise<Response>): Route => 
+    user((c) => {
+      const night = c.param("night", /^\d{4}-\d{2}-\d{2}$/)
+      return night && isNightKey(night) ? h(c, night) : fail(404, "not_found");
+    })
 
   return {
     "/api/hangovers": { GET: user(view) },
@@ -56,17 +57,12 @@ export function hangoverRoutes({ services }: Api): Routes {
       }),
     },
     "/api/hangovers/:night": {
-      PUT: user(async (c) => {
-        const night = nightParam(c);
-        if (!night) return fail(404, "not_found");
+      PUT: withNight(async (c, night) => {
         const data = await c.parse(rateNightRequest);
         if (!data) return fail(400, "bad_request");
         return hangovers.rate(c.user.id, night, data.rating) ? json({ ok: true }) : fail(422, "invalid_time");
       }),
-      DELETE: user((c) => {
-        const night = nightParam(c);
-        return night && hangovers.remove(c.user.id, night) ? json({ ok: true }) : fail(404, "not_found");
-      }),
+      DELETE: withNight(async (c, night) => hangovers.remove(c.user.id, night) ? json({ ok: true }) : fail(404, "not_found")),
     },
   };
 }
