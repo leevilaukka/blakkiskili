@@ -45,7 +45,7 @@
 <SettingFold title={T.settings.look} value={themes.find((t) => t.id === theme)!.label} hint={T.settings.look_text}>
   <ThemeTiles {themes} value={theme} {accent} label={T.settings.look} onpick={(t) => chooseTheme((theme = t))} />
 </SettingFold>
-<SettingFold title={T.settings.accent} value={accentOf(accent).name} valueLang="fi" dot={accentOf(accent).dot} hint={T.settings.accent_text}>
+<SettingFold title={T.settings.accent} value={T.accents[accentOf(accent).id]} dot={accentOf(accent).dot} hint={T.settings.accent_text}>
   <div bind:this={tiles}><AccentTiles value={accent} {hidden} label={T.settings.accent} onpick={pickAccent} /></div>
 </SettingFold>
 {#if isNewYear(Date.now())}

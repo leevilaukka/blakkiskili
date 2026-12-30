@@ -688,8 +688,8 @@
           </label>
           {#if !opt.transparent}
             <label>{T.screen.accent}
-              <select class="w-auto" lang="fi" bind:value={opt.accent}>
-                {#each ACCENTS as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+              <select class="w-auto" bind:value={opt.accent}>
+                {#each ACCENTS as a (a.id)}<option value={a.id}>{T.accents[a.id]}</option>{/each}
               </select>
             </label>
           {/if}
@@ -758,8 +758,8 @@
         {/if}
         {#if !bare}
           <label class="flex items-center gap-2 text-secondary">{T.screen.accent}
-            <select class="w-auto" lang="fi" value={accent} onchange={(e) => applyAccent(accentOf(e.currentTarget.value).id)}>
-              {#each ACCENTS as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+            <select class="w-auto" value={accent} onchange={(e) => applyAccent(accentOf(e.currentTarget.value).id)}>
+              {#each ACCENTS as a (a.id)}<option value={a.id}>{T.accents[a.id]}</option>{/each}
             </select>
           </label>
         {/if}

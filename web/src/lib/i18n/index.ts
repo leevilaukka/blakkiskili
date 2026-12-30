@@ -1,5 +1,6 @@
 // Every area of the website's texts. Add a new area module here.
 
+import accents from "./accents.ts";
 import admin from "./admin.ts";
 import auth from "./auth.ts";
 import calibrate from "./calibrate.ts";
@@ -23,7 +24,7 @@ import screen from "./screen.ts";
 import settings from "./settings.ts";
 import year from "./year.ts";
 
-export const AREAS = { admin, auth, calibrate, common, errors, group, groups, hangovers, home, install, layout, loading, log, logbook, mixes, pages, parts, party, products, screen, settings, year };
+export const AREAS = { accents, admin, auth, calibrate, common, errors, group, groups, hangovers, home, install, layout, loading, log, logbook, mixes, pages, parts, party, products, screen, settings, year };
 
 /** The texts of every area in one language. */
 export type Texts = { [A in keyof typeof AREAS]: (typeof AREAS)[A]["fi"] };

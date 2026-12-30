@@ -224,7 +224,7 @@
         }}
       />
     </SettingFold>
-    <SettingFold title={T.screen.accent} value={accentOf(accent).name} valueLang="fi" dot={accentOf(accent).dot}>
+    <SettingFold title={T.screen.accent} value={T.accents[accentOf(accent).id]} dot={accentOf(accent).dot}>
       <AccentTiles
         value={accent}
         label={T.screen.accent}

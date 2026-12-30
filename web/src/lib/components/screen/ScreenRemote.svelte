@@ -72,7 +72,7 @@
       <SettingFold title={T.screen.theme} value={themes.find((t) => t.id === shown("theme"))?.label ?? ""}>
         <ThemeTiles button {themes} value={shown("theme")} {accent} label={T.screen.theme} onpick={(t) => pick("theme", t)} />
       </SettingFold>
-      <SettingFold title={T.screen.accent} value={accent ? accentOf(accent).name : ""} valueLang="fi" dot={accent && accentOf(accent).dot}>
+      <SettingFold title={T.screen.accent} value={accent ? T.accents[accentOf(accent).id] : ""} dot={accent && accentOf(accent).dot}>
         <AccentTiles button value={accent} label={T.screen.accent} onpick={(a) => pick("accent", a)} />
       </SettingFold>
     </div>

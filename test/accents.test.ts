@@ -88,7 +88,7 @@ describe("accent colours", () => {
   });
 
   for (const a of ALL) {
-    test(`${a.name}: text on it and links in it are readable`, () => {
+    test(`${a.id}: text on it and links in it are readable`, () => {
       for (const mode of ["light", "dark"] as const) {
         const t = look(a.id, mode);
         for (const step of [2, 3, 4]) expect(contrast("#ffffff", t[`--color-brand-${step}`]!)).toBeGreaterThanOrEqual(4.5);
