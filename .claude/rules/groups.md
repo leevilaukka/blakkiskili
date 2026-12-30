@@ -115,6 +115,7 @@ paths:
 - The GET adds nobody and shows the group's name only on "in"; the POST re-checks and adds, as `/moro` does. "Unknown" never adds.
 - Every answer but "in" is the same 404 as for a group that doesn't exist (web groups, chats the bot hasn't seen, not in the chat, no login on that platform): nothing about the group shows before the platform confirms the person is in it, and so is "couldn't ask" (Telegram or Discord down).
 - The card shows the group's picture too: `/api/groups/:group/photo` also accepts an account `GroupJoin.confirmedIn` says the platform confirmed in the last 5 minutes (in memory, set by `check`; no extra platform call).
+- `GroupJoin.stillMember` asks Discord about a member who opens a server's group (every `/api/groups/:group/…` route on the `member` guard, at most every 5 minutes, waiting 3 s at most) and takes out one who has left. Telegram chats aren't checked so: `getChatMember` is only guaranteed about others when the bot is an admin, and then it hears of leavers anyway.
 - It creates no groups. Both rate limited by `limits.join`. Keep the privacy text (website part) in step.
 
 ## The group's year (`/groups/<id>/year`)

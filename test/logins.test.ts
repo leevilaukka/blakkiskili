@@ -945,6 +945,25 @@ describe("passkeys", () => {
     expect((await b.call("DELETE", "/api/auth/passkeys/someone-elses")).status).toBe(404);
   });
 
+  test("a passkey is added only in the session that asked for it", async () => {
+    const w = world();
+    const signedIn = () => {
+      const b = w.browser();
+      b.jar.set("__Host-kili", w.services.webSessions.createSession(w.alice.id, w.services.identities.key(tg(1))).sessionToken);
+      return b;
+    };
+    const b = signedIn();
+    const before = new Set(b.jar.keys());
+    const options = (await (await b.call("POST", "/api/auth/passkey/add/options", {})).json()) as Options;
+    const flow = [...b.jar].find(([name]) => !before.has(name))!;
+    // The same account in another session, holding the first one's flow cookie.
+    const other = signedIn();
+    other.jar.set(...flow);
+    const res = await other.call("POST", "/api/auth/passkey/add", { response: authenticator().create(options) });
+    expect([res.status, await res.json()]).toEqual([401, { error: "passkey_expired" }]);
+    expect(w.services.passkeys.list(w.alice.id)).toEqual([]);
+  });
+
   test("a Telegram account adds a passkey; its last passkey can go while Telegram is left", async () => {
     const w = world();
     const b = w.browser();
@@ -1094,6 +1113,37 @@ describe("confirming again", () => {
     expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(200);
   });
 
+  test("with nothing to confirm with, only the data and the deletion open, never a lasting way in", async () => {
+    // Google is switched off; the account has nothing else. Others' ways in (Telegram, passkeys, Discord) are on.
+    const w = world({ discord: DISCORD, passkeys: true, local: false });
+    const ref = { platform: "google", platformUserId: "g-x" } as const;
+    const { id } = w.services.accounts.register(ref, { name: "kalle", weight: 80, height: 180, gender: "mies" }).profile;
+    const b = w.browser();
+    b.jar.set("__Host-kili", w.services.webSessions.createSession(id, w.services.identities.key(ref)).sessionToken);
+    w.clock.now += CONFIRM_MS;
+    expect(await (await b.call("GET", "/api/auth/confirm")).json()).toEqual({ methods: [] });
+    const shut: [string, string, unknown?][] = [
+      ["POST", "/api/account/tokens", { name: "x", days: 365, canReadDrinks: true, canLog: true, canEditFavorites: true, canAddProducts: true }],
+      ["POST", "/api/auth/discord/link", {}],
+      ["POST", "/api/auth/telegram/link/start", {}],
+      ["POST", "/api/auth/passkey/add/options", {}],
+      ["DELETE", "/api/auth/passkeys/x"],
+      ["DELETE", "/api/auth/logins/google"],
+      ["PUT", "/api/account/old-drinks", { months: 24 }],
+    ];
+    for (const [method, path, body] of shut) expect(`${method} ${path}: ${await error(await b.call(method, path, body))}`).toBe(`${method} ${path}: 403 confirm_needed`);
+    expect(w.services.apiTokens.list(id)).toEqual([]);
+    expect((await b.call("GET", "/api/account/gdpr-export")).status).toBe(200);
+    expect((await b.call("POST", "/api/account/gdpr-export", {})).status).toBe(200);
+
+    // A link from a bot that knows the account is a fresh proof.
+    const { token } = w.services.webSessions.createLoginLink(id, w.services.identities.key(ref));
+    expect((await b.call("POST", "/api/auth/link", { token })).status).toBe(200);
+    expect((await b.call("POST", "/api/auth/telegram/link/start", {})).status).toBe(200);
+    w.clock.now += CONFIRM_MS;
+    expect((await b.call("DELETE", "/api/account", { confirm: true })).status).toBe(200);
+  });
+
   test("removing a passkey ends the sessions signed in with it", async () => {
     const w = world();
     const b = w.browser();
@@ -1128,14 +1178,15 @@ describe("confirming again", () => {
     expect(tool("approve", key.id.slice(0, 8)).ok).toBe(true);
     expect((await b.call("GET", "/api/admin")).status).toBe(200);
 
-    // One added with it is approved with it; one added after confirming with Telegram isn't.
+    // Another one, added right after using it, isn't approved with it: a stolen session could else keep /admin.
     const second = await addPasskey(b);
-    expect(w.services.passkeys.get(second.id)?.adminSince).toBe(w.clock.now);
+    expect(w.services.passkeys.get(second.id)?.adminSince).toBeNull();
+    expect((await withPasskey(b, second)).status).toBe(200);
+    expect(await admin()).toBe("403 passkey_not_approved");
+    expect(tool("approve", second.id.slice(0, 8)).ok).toBe(true);
     w.clock.now += 1;
     expect((await viaTelegram(w, b, 1)).status).toBe(200);
     expect(await admin()).toBe("403 passkey_needed");
-    const third = await addPasskey(b);
-    expect(w.services.passkeys.get(third.id)?.adminSince).toBeNull();
 
     expect((await withPasskey(b, second)).status).toBe(200);
     expect((await b.call("GET", "/api/admin")).status).toBe(200);

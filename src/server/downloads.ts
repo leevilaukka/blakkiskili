@@ -57,7 +57,7 @@ export class Downloads {
     return file;
   }
 
-  /** Forgets an account's files (it was deleted). */
+  /** Forgets an account's files (it was deleted, or signed out everywhere). */
   drop(accountId: string) {
     for (const [token, f] of this.#files) if (f.accountId === accountId) this.#delete(token);
   }

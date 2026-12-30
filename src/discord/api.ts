@@ -198,8 +198,8 @@ export class DiscordApi {
       const full = m!.user!.global_name;
       return { where: "in", names: { name, fullName: typeof full === "string" && full ? full : name } };
     } catch (e) {
-      // 10007 Unknown Member; 10004 Unknown Guild (the bot was removed from the server).
-      if (e instanceof DiscordAPIError && (e.status === 404 || e.code === 10007 || e.code === 10004)) return { where: "out" };
+      // 10007 Unknown Member. 10004 Unknown Guild: the bot can't see the server, which says nothing about the person.
+      if (e instanceof DiscordAPIError && e.code !== 10004 && (e.status === 404 || e.code === 10007)) return { where: "out" };
       return { where: "unknown" };
     }
   }

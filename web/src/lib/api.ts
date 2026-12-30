@@ -43,6 +43,7 @@ import type {
   UpdateJamRequest,
 } from "#shared/api.ts";
 import type { CallArgs, CallResult, EndpointKey, Endpoints } from "#shared/endpoints.ts";
+import { createSignOut } from "./auth/signout-core.ts";
 import { localApi } from "./local/backend.ts";
 import { LocalError } from "./local/core.ts";
 import { session } from "./session.svelte.ts";
@@ -196,6 +197,15 @@ export async function meAtStart(): Promise<Me> {
   return res.json();
 }
 
+/** A sign-out that waits for a connection (#lib/auth/signout-core.ts); each attempt gives up in PATIENCE_MS. */
+export const signOut = createSignOut(() => call("POST /api/auth/logout", { signal: AbortSignal.timeout(PATIENCE_MS) }), unreachable);
+
+/** For every call that signs in: a sign-out still waiting goes first, or it would end the new session later. */
+async function signedOutFirst<T>(go: () => Promise<T>): Promise<T> {
+  if (!(await signOut.finish())) throw new ApiError(0, "network");
+  return go();
+}
+
 const server = {
   config: () => (config ??= call("GET /api/config").catch((e) => ((config = null), Promise.reject(e)))),
   docs: (page: DocPage, locale: Locale) => call("GET /api/docs/:page", { params: { page }, query: { lang: locale } }),
@@ -249,26 +259,25 @@ const server = {
   remove: (id: number) => call("DELETE /api/drinks/:id", { params: { id } }),
   /** A visit to Telegram's login page: the state it must come back with (#lib/auth/logins.ts goToTelegram). */
   telegramStart: (purpose: LoginPurpose) =>
-    call(({ login: "POST /api/auth/telegram/start", link: "POST /api/auth/telegram/link/start", confirm: "POST /api/auth/confirm/telegram/start" } as const)[purpose]),
+    signedOutFirst(() => call(({ login: "POST /api/auth/telegram/start", link: "POST /api/auth/telegram/link/start", confirm: "POST /api/auth/confirm/telegram/start" } as const)[purpose])),
   confirmInfo: () => call("GET /api/auth/confirm"),
   confirmTelegram: (body: TelegramReturn) => call("POST /api/auth/confirm/telegram", { body }),
   confirmPasskeyOptions: () => call("POST /api/auth/confirm/passkey/options"),
   confirmPasskey: (response: unknown) => call("POST /api/auth/confirm/passkey", { body: { response } }),
-  signInWithTelegram: (body: TelegramReturn) => call("POST /api/auth/telegram", { body }),
+  signInWithTelegram: (body: TelegramReturn) => signedOutFirst(() => call("POST /api/auth/telegram", { body })),
   /** The Mini App's launch data (#lib/app/miniapp.ts). */
-  signInWithMiniApp: (initData: string) => call("POST /api/auth/telegram/miniapp", { body: { initData } }),
+  signInWithMiniApp: (initData: string) => signedOutFirst(() => call("POST /api/auth/telegram/miniapp", { body: { initData } })),
   /** Whose account a /web link signs in to; the link stays unused. */
   linkInfo: (token: string) => call("POST /api/auth/link/info", { body: { token } }),
-  signInWithLink: (token: string) => call("POST /api/auth/link", { body: { token } }),
-  logout: () => call("POST /api/auth/logout"),
+  signInWithLink: (token: string) => signedOutFirst(() => call("POST /api/auth/link", { body: { token } })),
   logoutEverywhere: () => call("POST /api/auth/logout-all"),
   sessions: () => call("GET /api/auth/sessions"),
 
   // Sign-in methods besides Telegram (#lib/auth/logins.ts drives them) and the account's logins.
-  oauthStart: (platform: "discord" | "google" | "microsoft" | "github", purpose: LoginPurpose, source?: SignupSource) => call("POST /api/auth/:platform/:action", { params: { platform, action: purpose === "login" ? "start" : purpose }, body: { source } }),
+  oauthStart: (platform: "discord" | "google" | "microsoft" | "github", purpose: LoginPurpose, source?: SignupSource) => signedOutFirst(() => call("POST /api/auth/:platform/:action", { params: { platform, action: purpose === "login" ? "start" : purpose }, body: { source } })),
   /** The sign-up waiting for this browser; `name` is the platform's, which the account takes (Telegram). */
   signupInfo: () => call("GET /api/auth/signup"),
-  signup: (body: SignupRequest) => call("POST /api/auth/signup", { body }),
+  signup: (body: SignupRequest) => signedOutFirst(() => call("POST /api/auth/signup", { body })),
   /** Came through a known link (#lib/auth/signupsource.ts): counted per day, without who. */
   countLocal: (event: LocalAccountEventRequest["event"]) => call("POST /api/local-account/event", { body: { event } }),
   countSource: (body: SignupSourceRequest) => call("POST /api/signup-source", { body }),
@@ -276,7 +285,7 @@ const server = {
   removeLogin: (platform: LoginPlatform) => call("DELETE /api/auth/logins/:platform", { params: { platform } }),
   linkTelegram: (body: TelegramReturn) => call("POST /api/auth/telegram/link", { body }),
   passkeyLoginOptions: () => call("POST /api/auth/passkey/login/options"),
-  passkeyLogin: (response: unknown) => call("POST /api/auth/passkey/login", { body: { response } }),
+  passkeyLogin: (response: unknown) => signedOutFirst(() => call("POST /api/auth/passkey/login", { body: { response } })),
   passkeySignupOptions: (name: string, invite?: string) => call("POST /api/auth/passkey/signup/options", { body: { name, invite } }),
   passkeyAddOptions: () => call("POST /api/auth/passkey/add/options"),
   passkeyAdd: (response: unknown) => call("POST /api/auth/passkey/add", { body: { response } }),

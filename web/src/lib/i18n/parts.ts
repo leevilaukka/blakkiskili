@@ -84,6 +84,7 @@ export default messages(
           ? "Yksi juoma odottaa vielä yhteyttä. Jos kirjaudut ulos nyt, se poistetaan tältä laitteelta eikä sitä kirjata."
           : `${n} juomaa odottaa vielä yhteyttä. Jos kirjaudut ulos nyt, ne poistetaan tältä laitteelta eikä niitä kirjata.`,
       ok: "Kirjaudu ulos",
+      unfinished: "Uloskirjautuminen on vielä kesken, koska palvelimeen ei saada yhteyttä. Se tehdään loppuun, kun tällä laitteella on taas yhteys ja sivusto on auki.",
     },
     n_drinks: (n: number) => (n === 1 ? "1 juoma" : `${n} juomaa`),
     n_favorites: (n: number) => (n === 1 ? "1 suosikki" : `${n} suosikkia`),
@@ -181,6 +182,7 @@ export default messages(
           ? "One drink is still waiting for a connection. If you sign out now, it's deleted from this device and not logged."
           : `${n} drinks are still waiting for a connection. If you sign out now, they're deleted from this device and not logged.`,
       ok: "Sign out",
+      unfinished: "Signing out isn't finished yet, as the server can't be reached. It finishes when this device has a connection again and the site is open.",
     },
     n_drinks: (n: number) => (n === 1 ? "1 drink" : `${n} drinks`),
     n_favorites: (n: number) => (n === 1 ? "1 favourite" : `${n} favourites`),
@@ -278,6 +280,7 @@ export default messages(
           ? "En dryck väntar fortfarande på anslutning. Om du loggar ut nu raderas den från den här enheten och loggas inte."
           : `${n} drycker väntar fortfarande på anslutning. Om du loggar ut nu raderas de från den här enheten och loggas inte.`,
       ok: "Logga ut",
+      unfinished: "Utloggningen är inte klar ännu, eftersom servern inte kan nås. Den slutförs när enheten har anslutning igen och webbplatsen är öppen.",
     },
     n_drinks: (n: number) => (n === 1 ? "1 dryck" : `${n} drycker`),
     n_favorites: (n: number) => (n === 1 ? "1 favorit" : `${n} favoriter`),

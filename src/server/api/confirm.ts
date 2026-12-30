@@ -14,13 +14,10 @@
 
 import type { ConfirmInfo } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
-import type { Api, FlowOwner, Routes, SessionCtx } from "./context.ts";
-import { confirmMethods, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
+import type { Api, Routes } from "./context.ts";
+import { confirmMethods, ownerOf, PASSKEY_BODY_MAX, sameOwner, user, whileSuspended } from "./guards.ts";
 import { checkPasskey, passkeyOptions } from "./passkeys.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";
-
-/** The account and session a flow is for. */
-export const ownerOf = (c: SessionCtx): FlowOwner => ({ accountId: c.session.accountId, sessionHash: c.api.services.webSessions.tokenHash(c.sessionToken) });
 
 export function confirmRoutes(api: Api): Routes {
   const { services, auth, cookies } = api;
@@ -70,7 +67,7 @@ export function confirmRoutes(api: Api): Routes {
           const data = await c.body(PASSKEY_BODY_MAX);
           const flow = auth.flows.passkey.take(c.req.cookies.get(cookies.passkey));
           const owner = ownerOf(c);
-          if (flow?.kind !== "confirm" || flow.owner.accountId !== owner.accountId || flow.owner.sessionHash !== owner.sessionHash) return fail(401, "passkey_expired");
+          if (flow?.kind !== "confirm" || !sameOwner(flow.owner, owner)) return fail(401, "passkey_expired");
           const passkey = await checkPasskey(api, data?.response, flow.challenge);
           if (passkey instanceof Response) return passkey;
           if (passkey.accountId !== owner.accountId) return fail(403, "confirm_other_login");

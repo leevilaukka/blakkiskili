@@ -161,12 +161,15 @@ export function authRoutes(api: Api): Routes {
       })),
     },
 
-    // Every browser signed in to this account, this one included, and its API tokens, any of which may
-    // be an intruder's; open live pages are told to stop.
+    // Every browser signed in to this account, this one included, its API tokens, its own screen links
+    // and files held for download, any of which may be an intruder's; open live pages are told to stop.
+    // Links to its groups' screens go on, as Settings says: they may be on a TV others are watching.
     "/api/auth/logout-all": {
       POST: user(whileSuspended((c) => {
         const sessions = services.webSessions.revokeAll(c.user.id);
         services.apiTokens.revokeAll(c.user.id);
+        services.screens.revokeAll(c.user.id);
+        c.api.downloads.drop(c.user.id);
         live.endOwner(c.user.id);
         return signedOut({ sessions });
       })),

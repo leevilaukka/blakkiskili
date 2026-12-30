@@ -68,6 +68,29 @@ describe("web groups", () => {
     expect(services.groups.hasInvite(g.id)).toBeNull();
   });
 
+  test("an invite ends when whoever made it leaves, and nobody else's leaving ends it", () => {
+    const { services, alice, bob, carol } = world();
+    const g = services.groups.createWeb(alice.id, "Bileet") as { id: string };
+    const { code } = services.groups.createInvite(g.id, alice.id);
+    services.groups.redeemInvite(code, bob.id);
+    services.groups.leaveGroup(bob.id, g.id);
+    expect(services.groups.redeemInvite(code, bob.id)).toEqual({ ok: true, groupId: g.id });
+    services.groups.leaveGroup(alice.id, g.id);
+    expect(services.groups.hasInvite(g.id)).toBeNull();
+    expect(services.groups.redeemInvite(code, carol.id)).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  test("one member's label is what the whole list says of them", () => {
+    const { services, alice, bob, carol } = world();
+    const g = services.groups.createWeb(alice.id, "Bileet") as { id: string };
+    services.groups.redeemInvite(services.groups.createInvite(g.id, alice.id).code, bob.id);
+    services.groups.setScreen(bob.id, g.id, "anonymous");
+    for (const m of services.groups.members(g.id)) {
+      expect(services.groups.memberLabel(g.id, m.userId)).toEqual({ name: m.name, fullName: m.fullName, chartName: m.chartName, screen: m.screen });
+    }
+    expect(services.groups.memberLabel(g.id, carol.id)).toBeNull();
+  });
+
   test("invite codes are stored hashed", () => {
     const { services, db, alice } = world();
     const g = services.groups.createWeb(alice.id, "x") as { id: string };

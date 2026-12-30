@@ -27,6 +27,9 @@ export function verifyTelegramLogin(data: unknown, botToken: string, nowMs: numb
     const v = d[key];
     if (v === undefined) continue;
     if (typeof v !== "string" && typeof v !== "number") return { ok: false, reason: "malformed" };
+    // What is signed is one field to a line: with a line break in a value, the same signature would
+    // also fit other fields, another id among them.
+    if (String(v).includes("\n")) return { ok: false, reason: "malformed" };
     pairs.push(`${key}=${v}`);
   }
   const secret = createHash("sha256").update(botToken).digest();

@@ -11,6 +11,7 @@ paths:
 
 - Crawlers don't run the SPA, so `StaticSite` writes each page's Open Graph tags into index.html (`withMeta`, given `app.meta`), and `/api/og/*` draws 1200×630 cards with resvg (`src/server/ogimage.ts`: text over the build's `og-background.jpg`, made by `scripts/og-background.sh` from `deploy/miniapp/logo-512.webp`; text stays left of the goat).
 - Only `/liity/<code>` (what its page shows anyone with the link; Discord also gets it as a Components V2 card, `PageMeta.discordEmbed`, a `discord:component-embed` JSON block of at most 3000 bytes) and the public pages (`/`, `/login`, `/help`, `/terms`, `/privacy`, `/changelog`) get their own; group pages, screens and personal pages keep the site's card on purpose.
+- Pages have no rate limit, so a preview must be cheap: an invite's reads its starter alone (`Groups.memberLabel`, never `members`), and past 600 a minute from one address its page gets the site's preview (`previews` in `app.ts`), never an error.
 - Keep any new preview to what the page already shows without signing in.
 
 # Search engines

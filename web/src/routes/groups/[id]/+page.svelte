@@ -252,7 +252,8 @@
   const jamsOf = (ref: string | undefined) => (ref ? (view?.jams.filter((j) => j.startedByRef === ref).length ?? 0) : 0);
   const remove = async (ref: string, name: string) => {
     const n = jamsOf(ref);
-    if (!(await ask({ text: `${fill(T.group.remove_ask, { name })}${n ? ` ${T.group.their_jams(n)}` : ""}`, ok: T.group.remove_member, danger: true }))) return;
+    const others = (view?.jams.length ?? 0) > n;
+    if (!(await ask({ text: `${fill(T.group.remove_ask, { name })}${n ? ` ${T.group.their_jams(n)}` : ""}${others ? ` ${T.group.other_jams}` : ""}`, ok: T.group.remove_member, danger: true }))) return;
     return run(async () => {
       await api.removeMember(id, ref);
       editing = null;

@@ -53,6 +53,6 @@ It shares the Telegram bot's logic, not its code paths: menu nodes run through `
 
 - A server is a group of its own, like a Telegram chat: kind `discord`, id `Crypto.guildKey(server id)` from the signed payload's `guild_id`, never a request body; the server id encrypted in `guild_enc`, the name in `name_enc`.
 - The first `/moro` there makes it (`Groups.joinDiscord`), it has no owner, and on the website members can view and leave it like a Telegram group.
-- Its members are checked with `GET /guilds/{id}/members/{user}` when the group is listed (`GuildMembers` in `src/discord/groups.ts`, cached 5 min) and leavers removed.
+- Its members are checked with `GET /guilds/{id}/members/{user}` when the group is listed (`GuildMembers` in `src/discord/groups.ts`, cached 5 min) and leavers removed. On the website the member opening the group is checked the same way, in the `member` guard (`GroupJoin.stillMember`, `groups.md`). Only a clear "out" removes anyone: Discord being down, or a server the bot can't see, is "unknown".
 
 The Activity (voice-channel screen) is in `discord-activity.md`.

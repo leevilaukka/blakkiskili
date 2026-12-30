@@ -29,8 +29,7 @@ import { isSignupSource, type LoginPlatform, type LoginsView } from "../../../sh
 import { fail, json } from "../http.ts";
 import { localAccountEventRequest, signupSourceRequest } from "../schemas.ts";
 import type { Api, Ctx, FlowOwner, FlowPurpose, Handler, OAuthPlatform, Routes, UserCtx } from "./context.ts";
-import { ownerOf } from "./confirm.ts";
-import { confirmed, limitByAccount, limitByIp, limitSignUp, open, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
+import { confirmed, limitByAccount, limitByIp, limitSignUp, open, ownerOf, PASSKEY_BODY_MAX, user, whileSuspended } from "./guards.ts";
 import { finishPasskeySignup } from "./passkeys.ts";
 import { startSession } from "./signin.ts";
 import { finishTelegram, startTelegram } from "./telegramlogin.ts";

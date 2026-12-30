@@ -660,6 +660,17 @@ describe("Discord: a server is a group", () => {
     expect(h.services.groups.isMemberOf(member.id, groupId)).toBe(false);
   });
 
+  test("only Discord not knowing the member means they left; a server the bot can't see says nothing", async () => {
+    const answer = async (status: number, code: number) => {
+      const fetchFn = (async () => Response.json({ code, message: "" }, { status })) as unknown as typeof fetch;
+      return (await new DiscordApi({ applicationId: "1", botToken: "t", fetch: fetchFn }).guildMember(GUILD, "43")).where;
+    };
+    expect(await answer(404, 10007)).toBe("out");
+    expect(await answer(404, 10013)).toBe("out"); // the Discord account is gone
+    expect(await answer(404, 10004)).toBe("unknown");
+    expect(await answer(403, 50001)).toBe("unknown");
+  });
+
   test("/yhteenveto posts the server's night publicly, the chart in the embed; only on a server", async () => {
     const h = await harness();
     await h.register("45");

@@ -62,7 +62,7 @@
       {#if passkeyOnly && !hasPasskey}
         <p class="notice mt-3 mb-0">{T.auth.confirm.no_passkey}</p>
       {:else if !offered.length && !session.miniApp}
-        <p class="notice mt-3 mb-0">{T.auth.confirm.none}</p>
+        <p class="notice mt-3 mb-0">{methods.length ? T.auth.confirm.none : T.auth.confirm.none_left}</p>
       {/if}
       {#if session.miniApp && !(passkeyOnly && !hasPasskey)}
         <p class="notice mt-3 mb-0">{passkeyOnly ? T.auth.confirm.miniapp_admin : T.auth.confirm.miniapp}</p>

@@ -23,7 +23,7 @@ import type { ApiTokenRights } from "../../services/apitokens.ts";
 import type { ScreenAccess } from "../../services/screens.ts";
 import { DEFAULT_LOCALE, withLocale } from "../../i18n.ts";
 import { fail, json } from "../http.ts";
-import type { Api, Ctx, Handler, Route, SessionCtx, TokenCtx, UserCtx } from "./context.ts";
+import type { Api, Ctx, FlowOwner, Handler, Route, SessionCtx, TokenCtx, UserCtx } from "./context.ts";
 
 /** A check that adds nothing to the context: it passes on what it got, and `Needs` some of it. */
 export type Guard<Needs extends Ctx = Ctx> = <C extends Needs>(h: Handler<C>) => Handler<C>;
@@ -195,6 +195,10 @@ export const WATCH_MS = 12 * HOUR_MS;
 
 const recent = (c: SessionCtx, ms = CONFIRM_MS) => c.api.now() - c.session.verifiedAt < ms;
 
+/** The account and session a flow is for: only that session can finish it. */
+export const ownerOf = (c: SessionCtx): FlowOwner => ({ accountId: c.session.accountId, sessionHash: c.api.services.webSessions.tokenHash(c.sessionToken) });
+export const sameOwner = (a: FlowOwner, b: FlowOwner) => a.accountId === b.accountId && a.sessionHash === b.sessionHash;
+
 /** The account's logins the site can confirm with now (their providers are configured). */
 export const confirmMethods = ({ auth, services }: Api, accountId: string): LoginProvider[] => {
   const has = new Set<string>(services.identities.list(accountId).map((i) => i.platform));
@@ -206,10 +210,15 @@ export const confirmMethods = ({ auth, services }: Api, accountId: string): Logi
  * account, or add and remove logins (which would make the theft permanent). The person must have
  * signed in or confirmed with one of the account's logins lately (api/confirm.ts); otherwise 403
  * confirm_needed, which the page answers by asking them to (web/src/lib/auth/stepup.svelte.ts).
- * An account none of whose logins work on the site any more has nothing to confirm with, and must
- * still get its data out.
  */
-export const confirmed: Guard<SessionCtx> = (h) => (c) => (recent(c) || confirmMethods(c.api, c.session.accountId).length === 0 ? h(c) : fail(403, "confirm_needed"));
+export const confirmed: Guard<SessionCtx> = (h) => (c) => (recent(c) ? h(c) : fail(403, "confirm_needed"));
+
+/**
+ * As `confirmed`, but lets through an account none of whose logins work on the site any more: it has
+ * nothing to confirm with. Only for getting its data out and deleting the account, never for what
+ * would give whoever holds the session a lasting way in (logins, passkeys, API tokens).
+ */
+export const confirmedIfPossible: Guard<SessionCtx> = (h) => (c) => (confirmMethods(c.api, c.session.accountId).length === 0 ? h(c) : confirmed(h)(c));
 
 /** A passkey approved for /admin was used in this session lately. */
 export const adminPasskey = (c: SessionCtx, ms = CONFIRM_MS): boolean => {

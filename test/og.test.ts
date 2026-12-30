@@ -269,6 +269,45 @@ describe("helpers", () => {
     expect(wrap("Ylipitkäsanaeitaivuriville", 10, 1)).toEqual(["Ylipitkäs…"]);
   });
 
+  test("an invite's page never reads the whole group", async () => {
+    const w = world();
+    let read = 0;
+    const members = w.services.groups.members.bind(w.services.groups);
+    w.services.groups.members = (...args) => ((read += 1), members(...args));
+    expect((await w.tags(`/liity/${w.jam.code}`))["og:title"]).toContain("bob");
+    expect((await w.get(`/api/og/liity/${w.jam.code}`)).status).toBe(200);
+    expect(read).toBe(0);
+  });
+
+  test("invite pages asked for without end get the site's preview, per address, and still open", async () => {
+    const w = world();
+    const path = `/liity/${w.jam.code}`;
+    const title = async (ip: string) => {
+      const res = await w.get(path, ip);
+      expect(res.status).toBe(200);
+      return /<title>([^<]*)/.exec(await res.text())![1];
+    };
+    const own = await title("9.9.9.9");
+    expect(own).toContain("bob");
+    for (let i = 1; i < 600; i++) await (await w.get(path, "9.9.9.9")).arrayBuffer();
+    expect(await title("9.9.9.9")).toBe("Bläkkiskili");
+    expect(await title("8.8.8.8")).toBe(own);
+    expect((await w.get("/help", "9.9.9.9")).status).toBe(200);
+    w.clock.now += 60_000;
+    expect(await title("9.9.9.9")).toBe(own);
+  });
+
+  test("a name with a replacement's $ patterns is shown as typed and adds nothing to the page", () => {
+    const meta = { description: "d", url: "u", image: "i", imageWidth: 1, imageHeight: 2, imageAlt: "x", index: false };
+    const parts = (html: string) => [/<script/g, /<\/head>/g, /<body>/g].map((tag) => html.match(tag)?.length);
+    const plain = parts(withMeta(SHELL, { ...meta, title: "Sauna" }));
+    for (const title of ["A$'B", "A$`B", "A$&B", "A$$B", "A$1B"]) {
+      const html = withMeta(SHELL, { ...meta, title });
+      expect(parts(html)).toEqual(plain);
+      expect(html).toContain(`<title>${title.replace("&", "&amp;")}</title>`);
+    }
+  });
+
   test("withMeta sets the page's language", () => {
     const html = withMeta(SHELL.replace("<html>", '<html lang="fi">'), { title: "t", description: "d", url: "u", image: "i", imageWidth: 1, imageHeight: 2, imageAlt: "x", index: false, lang: "en", ogLocale: "en_GB" });
     expect(html).toContain('<html lang="en"><head>');

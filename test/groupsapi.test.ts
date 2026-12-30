@@ -946,6 +946,61 @@ describe("joining a Telegram or Discord group from the website", () => {
     expect(asked).toEqual([`${GUILD}:5001`, `${GUILD}:5003`, `${GUILD}:5003`, `${GUILD}:5002`, `${GUILD}:5001`]);
   });
 
+  describe("a member who has left the Discord server", () => {
+    const server = () => {
+      const state = { where: "in" as GuildMember["where"], asked: 0 };
+      const w = world({
+        discordMember: async () => {
+          state.asked += 1;
+          return { where: state.where };
+        },
+      });
+      const frank = w.services.accounts.register({ platform: "discord", platformUserId: "5001" } as any, { name: "frank", weight: 70, height: 170, gender: "mies" }).profile;
+      for (const p of [w.alice, frank]) w.services.groups.joinDiscord(p.id, GUILD, "Palvelin");
+      const id = w.services.groups.discordGroupId(GUILD);
+      const open = async (path = "", as: { id: string } = frank) => (await w.call("GET", `/api/groups/${id}${path}`, { as })).status;
+      return { w, state, frank, id, open };
+    };
+
+    test("is taken out when they open the group, by any of its addresses", async () => {
+      for (const path of ["", "/night", "/events", "/chart.png"]) {
+        const { w, state, frank, id, open } = server();
+        state.where = "out";
+        expect(await open(path)).toBe(404);
+        expect(w.services.groups.isMemberOf(frank.id, id)).toBe(false);
+        expect(w.services.groups.isMemberOf(w.alice.id, id)).toBe(true);
+      }
+    });
+
+    test("Discord is asked at most every five minutes, and once for requests at the same time", async () => {
+      const { w, state, open } = server();
+      expect(await Promise.all([open(), open(), open("/night")])).toEqual([200, 200, 200]);
+      expect(state.asked).toBe(1);
+      state.where = "out";
+      expect(await open()).toBe(200);
+      w.clock.now += 5 * 60_000;
+      expect(await open()).toBe(404);
+      expect(state.asked).toBe(2);
+    });
+
+    test("stays when Discord can't say, and is asked about again soon", async () => {
+      const { w, state, open } = server();
+      state.where = "unknown";
+      expect([await open(), await open()]).toEqual([200, 200]);
+      expect(state.asked).toBe(1);
+      w.clock.now += 30_000;
+      state.where = "out";
+      expect(await open()).toBe(404);
+    });
+
+    test("without a Discord login there is nothing to ask about: they stay", async () => {
+      const { w, state, open } = server();
+      state.where = "out";
+      expect(await open("", w.alice)).toBe(200);
+      expect(state.asked).toBe(0);
+    });
+  });
+
   test("without the Discord bot a server's group can't be joined from here", async () => {
     const w = world();
     w.services.groups.joinDiscord(w.alice.id, GUILD, "Palvelin");

@@ -178,7 +178,8 @@ export function withMeta(html: string, meta: PageMeta): string {
   const title = `<title>${attr(meta.title)}</title>`;
   const discord = discordEmbedTag(meta.discordEmbed);
   const ld = meta.structuredData ? jsonBlock('type="application/ld+json"', meta.structuredData) : "";
-  return stripped.replace("</head>", `    ${[...tags, title, ...(ld ? [ld] : []), ...(discord ? [discord] : [])].join("\n    ")}\n  </head>`);
+  // As a function: in a plain replacement `$&` and the like in a group's name would put parts of the page there.
+  return stripped.replace("</head>", () => `    ${[...tags, title, ...(ld ? [ld] : []), ...(discord ? [discord] : [])].join("\n    ")}\n  </head>`);
 }
 
 export class StaticSite {
@@ -208,8 +209,11 @@ export class StaticSite {
     return existsSync(join(this.root, "index.html"));
   }
 
-  /** `spotify`: the request is a tester's for the Spotify test's page, and this is the client id for it. */
-  async serve(pathname: string, search = "", spotify: string | null = null): Promise<Response> {
+  /**
+   * `spotify`: the request is a tester's for the Spotify test's page, and this is the client id for it.
+   * `preview`: false gives the page the site's link preview in place of its own (WebApp.previews).
+   */
+  async serve(pathname: string, search = "", spotify: string | null = null, preview = true): Promise<Response> {
     if (!this.available) return withSecurityHeaders(new Response("The website has not been built (bun run web:build).", { status: 503 }));
     // Discord starts an Activity at the root of its URL mapping, with its launch parameters
     // (frame_id, instance_id…) in the query, which the Embedded App SDK reads: same query, our page.
@@ -232,7 +236,7 @@ export class StaticSite {
       // Source maps are the server's own (src/server/sourcemaps.ts), not for browsers.
       if (file.endsWith(".map")) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       if (!existsSync(file) || !statSync(file).isFile()) return withSecurityHeaders(new Response("Not found", { status: 404 }));
-      if (file.endsWith(".html")) return this.page(file, pathname, search);
+      if (file.endsWith(".html")) return this.page(file, pathname, search, null, preview);
       if (this.label && rel === `${sep}manifest.webmanifest`) {
         const manifest = labelledManifest(await Bun.file(file).text(), this.label);
         return withSecurityHeaders(new Response(manifest, { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache" } }));
@@ -248,10 +252,10 @@ export class StaticSite {
       );
     }
     // Routes of the single-page app all get index.html.
-    return this.page(join(this.root, "index.html"), pathname, search, spotify);
+    return this.page(join(this.root, "index.html"), pathname, search, spotify, preview);
   }
 
-  private async page(file: string, pathname: string, search: string, spotify: string | null = null): Promise<Response> {
+  private async page(file: string, pathname: string, search: string, spotify: string | null = null, preview = true): Promise<Response> {
     let cached = this.htmlCache.get(file);
     const modified = Bun.file(file).lastModified; // a rebuild during development is picked up
     if (!cached || cached.modified !== modified) {
@@ -264,7 +268,7 @@ export class StaticSite {
     }
     const shell = file === join(this.root, "index.html");
     // Only the app's shell gets the page's preview; the meta tags don't change the script hashes.
-    let html = this.meta && shell ? withMeta(cached.html, this.meta(pathname, search)) : cached.html;
+    let html = this.meta && shell ? withMeta(cached.html, this.meta(preview ? pathname : "", search)) : cached.html;
     // the name under the icon when an iPhone adds the app (the manifest's short_name elsewhere)
     if (this.label && shell) html = html.replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, `$1${attr(appShortName(this.label))}"`);
     if (shell) html = withPagePreloads(html, pathname, cached.preloads);
@@ -277,7 +281,7 @@ export class StaticSite {
     }
     if (shell && spotify) {
       // Without this the app has no such page (web/src/routes/screen/music).
-      html = html.replace("</head>", `    <meta name="${MUSIC_META}" content="${attr(spotify)}" />\n  </head>`);
+      html = html.replace("</head>", () => `    <meta name="${MUSIC_META}" content="${attr(spotify)}" />\n  </head>`);
       csp = contentSecurityPolicy(cached.hashes, "'none'", SPOTIFY_POLICY);
     }
     // a tester's page is theirs alone: no cache on the way may hand it to someone else

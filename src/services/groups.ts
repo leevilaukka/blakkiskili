@@ -438,6 +438,7 @@ export class Groups {
     if (!left) return false;
     this.revokeScreensOf(accountId, groupId);
     this.endJamsOf(accountId, groupId);
+    this.deps.db.query("DELETE FROM group_invites WHERE group_id = ? AND created_by = ?").run(groupId, accountId);
     // An owner who leaves (or is removed) is no longer the owner, not even after joining again.
     this.deps.db.query("UPDATE groups SET owner_id = NULL WHERE id = ? AND owner_id = ?").run(groupId, accountId);
     this.deps.db.query("DELETE FROM groups WHERE id = ? AND kind = 'web' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = ?1)").run(groupId);
@@ -462,6 +463,24 @@ export class Groups {
       .run(screen, accountId, groupId).changes > 0;
     if (changed) this.bus.emit({ accountId, groupId });
     return changed;
+  }
+
+  /**
+   * How one member shows to others, or null when they aren't in the group. For what only names them
+   * (a pikakutsu's page, which anyone may open): `members` reads and decrypts the whole group.
+   */
+  memberLabel(groupId: string, accountId: string): Pick<Member, "name" | "fullName" | "chartName" | "screen"> | null {
+    const { db, crypto } = this.deps;
+    const r = db
+      .query(
+        `SELECT ${GROUP_NAMES}, u.chart_name, m.on_screen
+         FROM group_members m
+         JOIN users u ON u.id = m.user_id
+         ${GROUP_LOGINS}
+         WHERE m.group_id = ? AND m.user_id = ?`,
+      )
+      .get(groupId, accountId) as (GroupNameRow & { chart_name: ChartName; on_screen: ScreenPresence }) | null;
+    return r && { name: groupMemberName(crypto, r), fullName: groupMemberFullName(crypto, r), chartName: r.chart_name, screen: r.on_screen };
   }
 
   /** Every member of the group with the drinks they logged within `windowMs`. */

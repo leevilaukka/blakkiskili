@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import type { LoginProvider, TelegramReturn } from "#shared/api.ts";
   import { startPath } from "#shared/startapp.ts";
-  import { api, ApiError, configInPage, errorText } from "#lib/api.ts";
+  import { api, ApiError, configInPage, errorText, signOut } from "#lib/api.ts";
   import { loadAnnouncements } from "#lib/app/announcements.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import LanguageLinks from "#lib/components/ui/LanguageLinks.svelte";
@@ -223,7 +223,7 @@
 
   // Signed in in another tab (or with the link in a new tab): move on when this one is looked at.
   async function onVisible() {
-    if (document.visibilityState !== "visible" || working || session.me) return;
+    if (document.visibilityState !== "visible" || working || session.me || !(await signOut.finish())) return;
     try {
       session.me = await api.me();
     } catch {

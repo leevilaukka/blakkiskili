@@ -42,10 +42,11 @@ export function groupRoutes(api: Api): Routes {
 
   /** A signed-in member of :group. Others get the same answer as for a group that doesn't exist. */
   const member = (h: GroupHandler): Route =>
-    user((c) => {
+    user(async (c) => {
       const id = c.param("group", /^[0-9a-f]{32,64}$/);
       const info = id ? groups.get(id) : undefined;
       if (!id || !info || !groups.isMemberOf(c.user.id, id)) return fail(404, "not_found");
+      if (info.kind === "discord" && !(await groupJoin.stillMember(id, c.user.id))) return fail(404, "not_found");
       return h(c, { id, info, role: groups.roleOf(id, c.user.id) ?? "member" });
     });
   // The group's chart as a picture: what /kuvaaja sends in its chat, which the members see on the group page anyway.
@@ -505,7 +506,7 @@ export function pikakutsu(services: Services, code: string, locale: Locale = "fi
   const info = jam ? services.groups.get(jam.groupId) : null;
   if (!jam || !info) return null;
   const { event } = services.groups.extras(jam.groupId);
-  const starter = services.groups.members(jam.groupId).find((m) => m.userId === jam.startedBy);
+  const starter = jam.startedBy === null ? null : services.groups.memberLabel(jam.groupId, jam.startedBy);
   return {
     groupId: jam.groupId,
     public: {

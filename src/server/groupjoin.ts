@@ -7,6 +7,8 @@
 //
 // Groups can only be joined once they exist and their chat or server is known (rememberChat for
 // Telegram, the server id for Discord); nothing is created here.
+//
+// It also takes out a member who has left the Discord server, when they open the group (stillMember).
 
 import type { Services } from "../services/index.ts";
 import type { GuildMember } from "../discord/api.ts";
@@ -34,6 +36,10 @@ const TIMEOUT_MS = 4000;
 /** How long a confirmed "in" lets the person see the group's picture on the join card. */
 const CONFIRMED_MS = 5 * 60_000;
 const MAX_CONFIRMED = 2000;
+/** After Discord couldn't be asked about a member, it isn't asked again about them for this long. */
+const RETRY_MS = 30_000;
+/** How long a member's page waits for Discord's answer; a later one still counts. */
+const WAIT_MS = 3000;
 const IN = new Set(["creator", "administrator", "member"]);
 
 /** URLs carry the bot token: never log them. */
@@ -43,6 +49,9 @@ export class GroupJoin {
 
   /** "account:group" → when the platform last said the account is in it; in memory only, oldest first. */
   private readonly confirmed = new Map<string, number>();
+  /** "account:group" → when Discord couldn't say. */
+  private readonly unsure = new Map<string, number>();
+  private readonly checking = new Map<string, Promise<void>>();
 
   constructor(
     private readonly services: Services,
@@ -106,6 +115,53 @@ export class GroupJoin {
     if (what!.kind === "telegram") groups.join(accountId, groups.telegramChatId(groupId)!);
     else groups.joinDiscord(accountId, groups.discordGuildId(groupId)!, null);
     return "joined";
+  }
+
+  /**
+   * Whether a member still belongs to the group. The bot isn't told when someone leaves a Discord
+   * server, so Discord is asked about the member's own login when they open the group here (at most
+   * every CONFIRMED_MS), and one who has left is taken out of it. Anything but a clear "out" keeps
+   * them, and so does having no Discord login left to ask about.
+   */
+  async stillMember(groupId: string, accountId: string): Promise<boolean> {
+    const { groups, deps } = this.services;
+    const ask = this.opts.discordMember;
+    const guildId = ask ? groups.discordGuildId(groupId) : null;
+    if (!ask || !guildId || this.confirmedIn(groupId, accountId)) return true;
+    const key = `${accountId}:${groupId}`;
+    const failed = this.unsure.get(key);
+    if (failed !== undefined && deps.now() - failed < RETRY_MS) return true;
+    let check = this.checking.get(key);
+    if (!check) {
+      check = this.checkMember(ask, guildId, groupId, accountId).finally(() => this.checking.delete(key));
+      this.checking.set(key, check);
+    }
+    let timer: Timer | undefined;
+    await Promise.race([check, new Promise<void>((done) => (timer = setTimeout(done, WAIT_MS)))]);
+    clearTimeout(timer);
+    return groups.isMemberOf(accountId, groupId);
+  }
+
+  private async checkMember(ask: NonNullable<GroupJoinOptions["discordMember"]>, guildId: string, groupId: string, accountId: string): Promise<void> {
+    const { groups, identities, deps } = this.services;
+    const key = `${accountId}:${groupId}`;
+    const logins = identities.contacts(accountId).filter((c) => c.platform === "discord");
+    let out = logins.length > 0;
+    for (const { address } of logins) {
+      const { where } = await ask(guildId, address).catch((): GuildMember => ({ where: "unknown" }));
+      if (where === "in") {
+        this.unsure.delete(key);
+        return this.remember(groupId, accountId);
+      }
+      if (where === "unknown") out = false;
+    }
+    if (out) {
+      groups.leaveGroup(accountId, groupId);
+      return;
+    }
+    this.unsure.delete(key);
+    this.unsure.set(key, deps.now());
+    if (this.unsure.size > MAX_CONFIRMED) this.unsure.delete(this.unsure.keys().next().value!);
   }
 
   private async telegram(chatId: number, address: string): Promise<GuildMember> {

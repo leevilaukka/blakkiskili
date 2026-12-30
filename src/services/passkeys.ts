@@ -92,10 +92,10 @@ export class Passkeys {
 
   /**
    * Stores a passkey for an account that already exists, creating its passkey identity if it has
-   * none. False when the account has the maximum already. `admin`: it may open /admin at once,
-   * since it was added with one that may.
+   * none. False when the account has the maximum already. It doesn't open /admin until
+   * approved (setAdmin).
    */
-  add(accountId: string, passkey: NewPasskey, admin = false): boolean {
+  add(accountId: string, passkey: NewPasskey): boolean {
     const added = this.deps.db.transaction(() => {
       if (this.list(accountId).length >= PASSKEYS_PER_ACCOUNT) return false;
       let identity = this.identities.find(accountId, "passkey");
@@ -104,14 +104,13 @@ export class Passkeys {
         identity = this.identities.find(accountId, "passkey")!;
       }
       this.insert(identity.id, passkey);
-      if (admin) this.setAdmin(passkey.id, true);
       return true;
     })();
     if (added) this.identities.added(accountId, "passkey");
     return added;
   }
 
-  /** Whether the passkey opens /admin (src/ops/adminpasskeys.ts, run on the server, or `add`). */
+  /** Whether the passkey opens /admin (src/ops/adminpasskeys.ts, run on the server). */
   setAdmin(credentialId: string, allowed: boolean) {
     this.deps.db.query("UPDATE passkeys SET admin_since = ? WHERE id = ?").run(allowed ? this.deps.now() : null, credentialId);
   }

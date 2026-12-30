@@ -162,7 +162,7 @@ export interface TelegramFlow {
 export type PasskeyFlow =
   | { kind: "login"; challenge: string }
   | { kind: "signup"; challenge: string; handle: string }
-  | { kind: "add"; challenge: string; accountId: string }
+  | { kind: "add"; challenge: string; owner: FlowOwner }
   | { kind: "confirm"; challenge: string; owner: FlowOwner };
 
 /** May create an account for this login: it signed in fine but has no account yet. */
@@ -248,13 +248,16 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /** A module's routes, in Bun.serve's shape: path → method → handler. */
 export type Routes = Record<string, Partial<Record<Method, Route>>>;
 
+/** The client's address, as the limits count it (addressKey). The port is reached only through the Cloudflare Tunnel (see server.ts), so its header is trusted. */
+export const clientIp = (req: Request, server: Server<unknown>): string => addressKey(req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "unknown");
+
 /**
  * One request. What only some guards find out is optional here; their handlers get it for certain,
  * as one of the types below the class.
  */
 export class Ctx {
   readonly url: URL;
-  /** The client's address, as the limits count it (addressKey). The port is reached only through the Cloudflare Tunnel (see server.ts), so its header is trusted. */
+  /** The client's address, as the limits count it. */
   readonly ip: string;
   /** Set by signedIn. */
   session?: WebSession;
@@ -274,7 +277,7 @@ export class Ctx {
     readonly server: Server<unknown>,
   ) {
     this.url = new URL(req.url);
-    this.ip = addressKey(req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "unknown");
+    this.ip = clientIp(req, server);
   }
 
   /** A path parameter, or null if it doesn't look like `pattern` (Bun's params match anything). */

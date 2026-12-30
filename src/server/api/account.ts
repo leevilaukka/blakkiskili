@@ -10,7 +10,7 @@ import { isAlcoholAmountOutOfLimits, MINUTE_MS } from "../../lib/units.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Handler, Routes, UserCtx } from "./context.ts";
 import { asDownloadLink } from "./downloads.ts";
-import { confirmed, limitByAccount, user, whileSuspended } from "./guards.ts";
+import { confirmed, confirmedIfPossible, limitByAccount, user, whileSuspended } from "./guards.ts";
 import { OLD_DRINKS_MONTHS } from "../../../shared/olddrinks.ts";
 import { confirmRequest, oldDrinksRequest } from "../schemas.ts";
 
@@ -86,13 +86,13 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
     // Complete personal-data export (GDPR-style). It does not require a Telegram login. A POST
     // answers a link to the same file for Telegram's downloader (the Mini App, api/downloads.ts).
     "/api/account/gdpr-export": {
-      GET: user(whileSuspended(confirmed(gdprExport))),
-      POST: user(whileSuspended(confirmed(asDownloadLink(gdprExport)))),
+      GET: user(whileSuspended(confirmedIfPossible(gdprExport))),
+      POST: user(whileSuspended(confirmedIfPossible(asDownloadLink(gdprExport)))),
     },
     // All the account's data as CSV files in a zip, like /data in the bot.
     "/api/account/export": {
-      GET: user(whileSuspended(confirmed(csvExport))),
-      POST: user(whileSuspended(confirmed(asDownloadLink(csvExport)))),
+      GET: user(whileSuspended(confirmedIfPossible(csvExport))),
+      POST: user(whileSuspended(confirmedIfPossible(asDownloadLink(csvExport)))),
     },
 
     // One CSV file per request (user.csv, drinks.csv or groups.csv), as the raw text.
@@ -192,7 +192,7 @@ export function accountRoutes({ services, cookies, now, downloads }: Api): Route
 
     // Deletes the account and everything with it, for good. The body must confirm.
     "/api/account": {
-      DELETE: user(whileSuspended(confirmed(async (c) => {
+      DELETE: user(whileSuspended(confirmedIfPossible(async (c) => {
         if (!(await c.parse(confirmRequest))) return fail(400, "bad_request");
         services.accounts.delete(c.user.id);
         downloads.drop(c.user.id);

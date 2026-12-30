@@ -64,13 +64,13 @@ export function serveWebApp(app: WebApp, { port, idleTimeout, site }: { port: nu
       "/healthz": new Response("ok"),
       ...app.routes,
     },
-    fetch(req) {
+    fetch(req, server) {
       // the share target, when no service worker took it (src/server/sharepost.ts)
       if (req.method === "POST" && new URL(req.url).pathname === "/share") return sharePost(req);
       if (req.method !== "GET" && req.method !== "HEAD") return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       if (!site) return withSecurityHeaders(new Response("Not found", { status: 404 }));
       const url = new URL(req.url);
-      return site.serve(url.pathname, url.search, url.pathname === MUSIC_PATH ? app.spotify(req) : null);
+      return site.serve(url.pathname, url.search, url.pathname === MUSIC_PATH ? app.spotify(req) : null, app.previews(req, server, url.pathname));
     },
     error(e) {
       // Handlers' errors are caught and reported in app.ts; this is the rest (static files).

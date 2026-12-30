@@ -39,7 +39,7 @@ services:
 
   backup:
     <<: *hardening
-    image: restic/restic:0.20.0
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
     profiles: [backup]
     user: "1000:1000"
     entrypoint: ["/bin/sh", "/backup.sh"]
@@ -61,7 +61,7 @@ services:
   tunnel:
     <<: *hardening
     # Pinned to the version tested in production (2026-11-11). Update on purpose, then check the tunnel registers.
-    image: cloudflare/cloudflared:2026.12.2
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     profiles: [web]
     command: tunnel --no-autoupdate run
     env_file: tunnel.env

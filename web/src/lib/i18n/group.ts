@@ -38,6 +38,7 @@ export default messages(
     // added to the question when the member has pikakutsut that would end
     their_jams: (n: number) =>
       `${n === 1 ? "Hänen pikakutsunsa päättyy" : `Hänen ${n} pikakutsuaan päättyvät`} samalla, eikä tulostetuilla QR-koodeilla voi enää liittyä. Jos haluat pitää ${n === 1 ? "sen" : "ne"}, ota ${n === 1 ? "se" : "ne"} ensin nimiisi Pikakutsut-kohdassa.`,
+    other_jams: "Hän voi liittyä takaisin ryhmän muilla voimassa olevilla pikakutsuilla. Jos et halua sitä, lopeta ne Pikakutsut-kohdassa.",
     no_matches: "Ei hakutuloksia.",
     show_less: "Näytä vähemmän",
     show_all: "Näytä kaikki ({n})",
@@ -184,6 +185,7 @@ export default messages(
     role_ok: "Make a member",
     their_jams: (n: number) =>
       `${n === 1 ? "Their quick invite ends" : `Their ${n} quick invites end`} too, and printed QR codes stop working. To keep ${n === 1 ? "it" : "them"}, take ${n === 1 ? "it" : "them"} over first under Quick invites.`,
+    other_jams: "They can join again with the group's other active quick invites. If you don't want that, end those under Quick invites.",
     no_matches: "No matches.",
     show_less: "Show less",
     show_all: "Show all ({n})",
@@ -330,6 +332,7 @@ export default messages(
     role_ok: "Gör till medlem",
     their_jams: (n: number) =>
       `${n === 1 ? "Personens snabbinbjudan" : `Personens ${n} snabbinbjudningar`} upphör samtidigt, och utskrivna QR-koder slutar fungera. Om du vill behålla ${n === 1 ? "den" : "dem"}, ta först över ${n === 1 ? "den" : "dem"} under Snabbinbjudningar.`,
+    other_jams: "Personen kan gå med igen med gruppens andra aktiva snabbinbjudningar. Om du inte vill det, avsluta dem under Snabbinbjudningar.",
     no_matches: "Inga sökträffar.",
     show_less: "Visa färre",
     show_all: "Visa alla ({n})",

@@ -6,7 +6,7 @@
   import { afterNavigate, beforeNavigate, goto, onNavigate, preloadCode } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
-  import { api, ApiError, errorText, meAtStart, START_MS, unreachable } from "#lib/api.ts";
+  import { api, ApiError, errorText, meAtStart, signOut, START_MS, unreachable } from "#lib/api.ts";
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/ui/Icon.svelte";
   import ConnectionPin from "#lib/components/layout/ConnectionPin.svelte";
@@ -529,7 +529,8 @@
       }
     }
     try {
-      const asked = launch?.initData ? api.me() : meAtStart();
+      // Signed out here without a connection: that is finished first, and until it is nobody is signed in.
+      const asked = signOut.pending() ? signOut.finish().then((done) => (done ? api.me() : Promise.reject(new ApiError(401, "unauthorized")))) : launch?.initData ? api.me() : meAtStart();
       const first = await Promise.race([asked.catch((e) => (unreachable(e) ? null : Promise.reject(e))), sleep(START_MS)]);
       // No answer (or none in a while: weak wifi can keep a request hanging for minutes): the site
       // opens from this device's copy, and the session is asked again until the server answers.
@@ -586,6 +587,7 @@
     confirming = true;
     try {
       const me = await api.me(AbortSignal.timeout(12_000));
+      if (!session.unconfirmed && !session.offline) return; // signed out while this was on its way
       // Signed in to another account in another tab meanwhile: nothing drawn here is theirs.
       if (session.me && session.me.outboxTag !== me.outboxTag) {
         forgetCopy();
@@ -616,6 +618,26 @@
       window.removeEventListener("online", ask);
       document.removeEventListener("visibilitychange", ask);
     };
+  });
+
+  // A sign-out made without a connection (#lib/auth/signout-core.ts): sent when there is one again.
+  $effect(() => {
+    if (!session.ready || (session.me && !session.local) || !signOut.pending()) return;
+    if (!onScreen) untrack(() => (session.notice ||= T.parts.logout.unfinished));
+    const stop = () => {
+      clearInterval(timer);
+      window.removeEventListener("online", finish);
+      document.removeEventListener("visibilitychange", finish);
+    };
+    const finish = async () => {
+      if (document.visibilityState !== "visible" || !(await signOut.finish())) return;
+      stop();
+      if (session.notice === T.parts.logout.unfinished) session.notice = "";
+    };
+    const timer = setInterval(finish, 15_000);
+    window.addEventListener("online", finish);
+    document.addEventListener("visibilitychange", finish);
+    return stop;
   });
 
   // This device's copy for opening without a connection (#lib/offline/), taken anew as the account

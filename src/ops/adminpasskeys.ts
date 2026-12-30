@@ -5,8 +5,8 @@
 //   docker compose exec kili bun src/ops/adminpasskeys.ts approve <code>
 //   docker compose exec kili bun src/ops/adminpasskeys.ts revoke <code>
 //
-// <code> is the start of the passkey's id, which /admin shows when it isn't approved. A passkey
-// added while using an approved one is approved by itself (api/passkeys.ts).
+// <code> is the start of the passkey's id, which /admin shows when it isn't approved. Every
+// passkey is approved separately, also one added while using an approved one.
 
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";

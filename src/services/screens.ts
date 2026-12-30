@@ -188,6 +188,13 @@ export class Screens {
     return true;
   }
 
+  /** Revokes the account's own screens (not its groups'). Returns how many; the open ones are told to stop. */
+  revokeAll(accountId: string): number {
+    const gone = this.deps.db.query("DELETE FROM screen_tokens WHERE account_id = ? RETURNING token_hash").all(accountId) as { token_hash: string }[];
+    for (const r of gone) this.bus.emit({ screenHash: r.token_hash });
+    return gone.length;
+  }
+
   /** A TV follows this screen now. Written at most once a minute, and only for a link made by casting. */
   castSeen(hash: string): void {
     const now = this.deps.now();

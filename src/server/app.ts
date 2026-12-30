@@ -22,7 +22,7 @@ import { announcementRoutes } from "./api/announcements.ts";
 import { authRoutes, siteConfig } from "./api/auth.ts";
 import { barcodeRoutes } from "./api/barcodes.ts";
 import { calibrationRoutes } from "./api/calibration.ts";
-import { Ctx, type Api, type Route, type Routes, type WebAppOptions } from "./api/context.ts";
+import { clientIp, Ctx, type Api, type Route, type Routes, type WebAppOptions } from "./api/context.ts";
 import { discordRoutes } from "./api/discord.ts";
 import { docsRoutes } from "./api/docs.ts";
 import { drinkRoutes } from "./api/drinks.ts";
@@ -208,7 +208,13 @@ export function createWebApp(opts: WebAppOptions) {
     return session ? api.spotifyFor(session.accountId) : null;
   };
 
-  return { routes, spotify, meta: og.meta, config: () => siteConfig(api), close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled(), stalledTotal: () => api.live.stalledTotal() };
+  /**
+   * Whether a page request gets its own link preview: an invite's reads the database, and pages have no
+   * other limit. Past it the page opens all the same, with the site's preview.
+   */
+  const previews = (req: Request, server: Server<unknown>, pathname: string): boolean => !pathname.startsWith("/liity/") || api.limits.photo.hit(`page:${clientIp(req, server)}`) === "ok";
+
+  return { routes, spotify, previews, meta: og.meta, config: () => siteConfig(api), close: () => api.live.close(), viewers: () => api.live.viewers(), takeStalled: () => api.live.takeStalled(), stalledTotal: () => api.live.stalledTotal() };
 }
 
 export type WebApp = ReturnType<typeof createWebApp>;

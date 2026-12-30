@@ -26,7 +26,7 @@ import type { NewProfile } from "../../services/accounts.ts";
 import { Passkeys, PASSKEYS_PER_ACCOUNT, type Passkey } from "../../services/passkeys.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, PasskeyFlow, Routes } from "./context.ts";
-import { adminPasskey, confirmed, limitByAccount, limitByIp, limitSignUp, open, PASSKEY_BODY_MAX, user } from "./guards.ts";
+import { confirmed, limitByAccount, limitByIp, limitSignUp, open, ownerOf, PASSKEY_BODY_MAX, sameOwner, user } from "./guards.ts";
 import { startSession } from "./signin.ts";
 
 const RP_NAME = "Bläkkiskili";
@@ -180,7 +180,7 @@ export function passkeyRoutes(api: Api): Routes {
           excludeCredentials: existing.map((p) => ({ id: p.id, transports: p.transports as never })),
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
         });
-        return withChallenge(api, options, { kind: "add", challenge: options.challenge, accountId: c.user.id });
+        return withChallenge(api, options, { kind: "add", challenge: options.challenge, owner: ownerOf(c) });
       }))),
     },
 
@@ -188,13 +188,12 @@ export function passkeyRoutes(api: Api): Routes {
       POST: user(async (c) => {
         const data = await c.body(PASSKEY_BODY_MAX);
         const flow = flows.take(c.req.cookies.get(cookies.passkey));
-        if (flow?.kind !== "add" || flow.accountId !== c.user.id) return fail(401, "passkey_expired");
+        if (flow?.kind !== "add" || !sameOwner(flow.owner, ownerOf(c))) return fail(401, "passkey_expired");
         const passkey = await verifyNew(api, data?.response, flow.challenge);
         if (!passkey) return fail(400, "passkey_failed");
         if (services.passkeys.get(passkey.id)) return fail(409, "passkey_exists");
-        // One added with a passkey that opens /admin opens it too; the first is approved on the server.
-        const by = adminPasskey(c);
-        if (!services.passkeys.add(c.user.id, passkey, by)) return fail(409, "too_many_passkeys");
+        // Never opens /admin by itself: every one is approved on the server (src/ops/adminpasskeys.ts).
+        if (!services.passkeys.add(c.user.id, passkey)) return fail(409, "too_many_passkeys");
         return json({ ok: true });
       }),
     },

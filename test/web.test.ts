@@ -126,6 +126,16 @@ describe("Telegram login widget", () => {
     expect(verifyTelegramLogin({ ...good, admin: true }, BOT_TOKEN, now)).toMatchObject({ ok: true, telegramId: 1 });
   });
 
+  test("a line break in a value is malformed: the same signature would fit another id", () => {
+    // Signed for 666, whose first name holds other fields; split differently, it reads as 1's.
+    const mallory = signed({ id: 666, first_name: "A\nid=1\nlast_name=B", auth_date: now / 1000 - 10 });
+    const asAlice = { auth_date: now / 1000 - 10, first_name: "A", id: 1, last_name: "B\nid=666", hash: mallory.hash };
+    for (const data of [mallory, asAlice]) expect(verifyTelegramLogin(data, BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
+    for (const field of ["first_name", "last_name", "username", "photo_url"]) {
+      expect(verifyTelegramLogin(signed(fields({ [field]: "a\nb" })), BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
+    }
+  });
+
   test("non-scalar values are malformed", () => {
     expect(verifyTelegramLogin({ ...signed(fields()), username: { a: 1 } }, BOT_TOKEN, now)).toEqual({ ok: false, reason: "malformed" });
   });
@@ -605,6 +615,32 @@ describe("API: sign-in", () => {
     expect((await call("GET", "/api/me", { cookie: phone })).status).toBe(401);
     expect((await call("GET", "/api/me", { cookie: laptop })).status).toBe(401);
     expect((await call("GET", "/api/me", { cookie: other })).status).toBe(200);
+  });
+
+  test("logging out everywhere ends the account's own screen links and held downloads, not its groups' screens", async () => {
+    const { services, call, alice, bob, cookieOf } = world();
+    const cookie = cookieOf(alice.id);
+    const group = services.groups.createWeb(alice.id, "Mökki");
+    if (group === "limit") throw new Error("limit");
+    const link = (target: { accountId: string } | { groupId: string }, by: string) => {
+      const made = services.screens.create(target, by);
+      if (made === "limit") throw new Error("limit");
+      return made.token;
+    };
+    const [own, groups, others] = [link({ accountId: alice.id }, alice.id), link({ groupId: group.id }, alice.id), link({ accountId: bob.id }, bob.id)];
+    const told: string[] = [];
+    services.bus.subscribe((change) => void (change.screenHash && told.push(change.screenHash)));
+    const { url } = (await (await call("POST", "/api/account/gdpr-export", { cookie })).json()) as { url: string };
+    const file = new URL(url).pathname;
+    expect((await call("GET", file)).status).toBe(200);
+    const hash = services.screens.authenticate(own)!.hash;
+
+    expect((await call("POST", "/api/auth/logout-all", { cookie })).status).toBe(200);
+    expect(services.screens.authenticate(own)).toBeNull();
+    expect(told).toEqual([hash]); // an open screen stops at once
+    expect(services.screens.authenticate(groups)).not.toBeNull();
+    expect(services.screens.authenticate(others)).not.toBeNull();
+    expect((await call("GET", file)).status).toBe(404);
   });
 
   test("logging out everywhere needs a session and the CSRF checks", async () => {
