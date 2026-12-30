@@ -301,9 +301,9 @@
 
 <main class="page">
   <div class={["page-top", (offer || notFound) && "page-top-low"]}><span class="page-red" aria-hidden="true"></span>
-    <nav class="flex items-center gap-1.5 text-base text-white/80" aria-label={T.group.breadcrumb}>
-      <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-white hover:underline" href="/groups"><Icon name="users" /> {T.groups.title}</a>
-      {#if view || listed}<Icon name="chevron-right" /><span class="text-white" aria-current="page">{(view?.group ?? listed)?.name}</span>{/if}
+    <nav class="flex items-center gap-1.5 text-base text-on-header/80" aria-label={T.group.breadcrumb}>
+      <a class="inline-flex items-center gap-1.25 text-inherit no-underline hover:text-on-header hover:underline" href="/groups"><Icon name="users" /> {T.groups.title}</a>
+      {#if view || listed}<Icon name="chevron-right" /><span class="text-on-header" aria-current="page">{(view?.group ?? listed)?.name}</span>{/if}
     </nav>
     {#if !offer && !notFound && (view || listed)}
       {@const group = view?.group ?? listed!}
@@ -311,7 +311,7 @@
         {#if group.photo}<GroupAvatar {group} large />{/if}
         <div class="min-w-0">
           <h1 class="w-fit" data-morph="name" data-morph-key={id} use:largeTitle={group.name}>{group.name}</h1>
-          <p class="mt-1.5 mb-0 text-lg text-white/80">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}</p>
+          <p class="mt-1.5 mb-0 text-lg text-on-header/80">{T.groups.members(group.memberCount)} · {T.group.kinds[group.kind]}</p>
         </div>
       </div>
     {/if}

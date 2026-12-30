@@ -114,10 +114,10 @@
 <main class="page [&_code]:text-[0.9em]">
   <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span>
     <h1>{T.admin.title}</h1>
-    <p class="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-white/80">
+    <p class="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-on-header/80">
       {T.admin.intro}
       {#if view}{fill(T.admin.updated, { time: clock(view.now) })}{/if}
-      <button class="btn btn-ghost btn-sm text-white hover:bg-white/14" disabled={busy} onclick={load}><Icon name="repeat" /> {T.admin.refresh}</button>
+      <button class="btn btn-ghost btn-sm text-on-header hover:bg-on-header/14" disabled={busy} onclick={load}><Icon name="repeat" /> {T.admin.refresh}</button>
     </p>
   </div>
   {#if error}<ErrorToast message={error} />{/if}

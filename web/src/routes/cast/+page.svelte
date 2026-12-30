@@ -187,11 +187,11 @@
         <img class="size-[0.9em] flex-none rounded-[0.1em]" src="/kili-256.jpg" alt="" width="48" height="48" />
         {title}
       </h1>
-      <p class="mt-0.75 mb-0 text-[clamp(1rem,calc(1.8vw*var(--size,1)),calc(1.4rem*var(--k,1)))] text-white/85">
+      <p class="mt-0.75 mb-0 text-[clamp(1rem,calc(1.8vw*var(--size,1)),calc(1.4rem*var(--k,1)))] text-on-header/85">
         {fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}
       </p>
       {#if corner}
-          <p class={["absolute top-0 m-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] leading-tight text-white/85", flipped ? "left-0 text-left" : "right-0 text-right"]}>
+          <p class={["absolute top-0 m-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))] leading-tight text-on-header/85", flipped ? "left-0 text-left" : "right-0 text-right"]}>
             <ScreenCountdown newYear={newYear.now} event={eventClock.now} startsAt={view.startsAt} />
           </p>
         {/if}

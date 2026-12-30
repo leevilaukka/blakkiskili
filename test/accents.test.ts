@@ -59,8 +59,13 @@ describe("accent colours", () => {
   test("the list, app.css and app.html have the same colours", () => {
     const tops: Record<string, string[]> = {};
     for (const a of ALL) {
-      if (a.id !== DEFAULT_ACCENT) expect<string>(a.dot).toBe(look(a.id, "light")["--color-brand-2"]!);
-      for (const mode of ["light", "dark"] as const) expect<string>(a.top[mode]).toBe(look(a.id, mode)["--color-brand-4"]!);
+      const light: Record<string, string> = look(a.id, "light");
+      if (a.id !== DEFAULT_ACCENT) expect<string>(a.dot).toBe(light["--accent-header"] ?? light["--color-brand-2"]!);
+      expect("light" in a, `${a.id}: the tick on its tile`).toBe(contrast("#ffffff", a.dot) < 4.5);
+      for (const mode of ["light", "dark"] as const) {
+        const t: Record<string, string> = look(a.id, mode);
+        expect<string>(a.top[mode]).toBe(t["--accent-header"] ?? t["--color-brand-4"]!);
+      }
       if (a.id !== DEFAULT_ACCENT) tops[a.id] = [a.top.light, a.top.dark];
     }
     const inPage = /var tops = \{(.*?)\};/.exec(html)![1]!;
@@ -92,6 +97,11 @@ describe("accent colours", () => {
       for (const mode of ["light", "dark"] as const) {
         const t = look(a.id, mode);
         for (const step of [2, 3, 4]) expect(contrast("#ffffff", t[`--color-brand-${step}`]!)).toBeGreaterThanOrEqual(4.5);
+        // a header of its own: what is written on it, and its main button
+        const own: Record<string, string> = t;
+        if (!own["--accent-header"]) continue;
+        expect(contrast(own["--accent-on-header"]!, own["--accent-header"])).toBeGreaterThanOrEqual(4.5);
+        for (const bg of ["--accent-cta", "--accent-cta-hover"]) expect(contrast(own["--accent-cta-fg"]!, own[bg]!)).toBeGreaterThanOrEqual(4.5);
       }
       const light = look(a.id, "light");
       expect(contrast(light["--color-brand-2"]!, SITE["--color-page"]!)).toBeGreaterThanOrEqual(4.5);

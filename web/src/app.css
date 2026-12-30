@@ -51,11 +51,15 @@
   --color-brand-2: #bf1616;
   --color-brand-3: #960f0f;
   --color-brand-4: #52000a;
-  --color-header: var(--color-brand-4); /* the header and the page top, one surface; black in superdark */
+  /* The header and the page top, one surface, and what is on it. An accent with a light one (Lonkero)
+     sets the --accent-* of these; superdark and the New Year look set the --color-* over them. */
+  --color-header: var(--accent-header, var(--color-brand-4));
+  --color-on-header: var(--accent-on-header, #ffffff);
+  --header-dim: var(--accent-header-dim, 55%); /* what shows through the scrolled header, darkened */
   --color-night: #0b1030; /* the New Year look's sky (#lib/ui/newyearlook.ts) */
-  --color-cta: #ffffff; /* the main button on the page top (Lisää juoma) */
-  --color-cta-hover: #f3f4f6;
-  --color-cta-fg: var(--color-brand-4);
+  --color-cta: var(--accent-cta, #ffffff); /* the main button on the page top (Lisää juoma) */
+  --color-cta-hover: var(--accent-cta-hover, #f3f4f6);
+  --color-cta-fg: var(--accent-cta-fg, var(--color-brand-4));
   /* in the loading drinks' glasses (LoadingGlass); an accent colour fills those that suit it with its --drink */
   --color-wine: #bf1616;
   --color-beer: var(--color-star);
@@ -546,24 +550,38 @@ html {
 :root[data-screen][data-screen-accent="lonkero"],
 :root[data-cast="tv"][data-screen-accent="lonkero"] {
   --drink: #93bccf;
-  --color-brand-1: #3b82b5;
-  --color-brand-2: #2a6690;
-  --color-brand-3: #1f4f72;
-  --color-brand-4: #1d3a50;
-  --link-dark: #7dbbe6;
-  --link-more: #1f4f72;
-  --link-more-dark: #a9d5f2;
+  --color-brand-1: #2d74c4;
+  --color-brand-2: #1f559c;
+  --color-brand-3: #184580;
+  --color-brand-4: #143a6c;
+  /* the can's light blue, with its logo's navy on it */
+  --accent-header: #7cc9e2;
+  --accent-on-header: #0c2c59;
+  --accent-header-dim: 100%;
+  --accent-cta: #1f559c;
+  --accent-cta-hover: #184580;
+  --accent-cta-fg: #ffffff;
+  --link-dark: #7fcbe6;
+  --link-more: #143a6c;
+  --link-more-dark: #b5e3f5;
 }
 :root[data-site][data-accent="jallu"],
 :root[data-screen][data-screen-accent="jallu"],
 :root[data-cast="tv"][data-screen-accent="jallu"] {
   --drink: #b8651b;
-  --color-brand-1: #c2740a;
-  --color-brand-2: #a65300;
-  --color-brand-3: #8a4500;
-  --color-brand-4: #874800;
+  --color-brand-1: #a65300;
+  --color-brand-2: #8a4500;
+  --color-brand-3: #6e3700;
+  --color-brand-4: #4a2a10;
+  /* the label's tan, with its brown print on it */
+  --accent-header: #eab97c;
+  --accent-on-header: #3a1f0b;
+  --accent-cta: #4a2a10;
+  --accent-cta-hover: #341d0a;
+  --accent-cta-fg: #ffffff;
+  --accent-header-dim: 100%;
   --link-dark: #fbb550;
-  --link-more: #6e3700;
+  --link-more: #4a2a10;
   --link-more-dark: #fdd08f;
 }
 :root[data-site][data-accent="salmari"],
@@ -574,9 +592,14 @@ html {
   --color-brand-2: #4d4a57;
   --color-brand-3: #35333d;
   --color-brand-4: #1c1a21;
-  --link-dark: #c4b8e2;
+  --link-dark: #e3b27a;
   --link-more: #35333d;
-  --link-more-dark: #dcd4f0;
+  --link-more-dark: #f2d3ac;
+  --accent-header: #121114;
+  --accent-on-header: #dda566;
+  --accent-cta: #dda566;
+  --accent-cta-hover: #e8b67d;
+  --accent-cta-fg: #141217;
 }
 :root[data-site][data-accent="jekku"],
 :root[data-screen][data-screen-accent="jekku"],
@@ -589,6 +612,11 @@ html {
   --link-dark: #5fcf9f;
   --link-more: #0a4a30;
   --link-more-dark: #9be8c6;
+  --accent-header: #1d4a27;
+  --accent-on-header: #ffffff;
+  --accent-cta: #c24e0c;
+  --accent-cta-hover: #a84209;
+  --accent-cta-fg: #ffffff;
 }
 :root[data-site][data-accent="kilju"],
 :root[data-screen][data-screen-accent="kilju"],
@@ -601,6 +629,30 @@ html {
   --link-dark: #e3cf63;
   --link-more: #4d410a;
   --link-more-dark: #f0e29a;
+}
+:root[data-site][data-accent="mossu"],
+:root[data-screen][data-screen-accent="mossu"],
+:root[data-cast="tv"][data-screen-accent="mossu"] {
+  --drink: #7a55c8;
+  --color-brand-1: #7a55cf;
+  --color-brand-2: #5a35a8;
+  --color-brand-3: #472889;
+  --color-brand-4: #2a1a52;
+  --link-dark: #b7a2fb;
+  --link-more: #3b2073;
+  --link-more-dark: #d8ccff;
+}
+:root[data-site][data-accent="booli"],
+:root[data-screen][data-screen-accent="booli"],
+:root[data-cast="tv"][data-screen-accent="booli"] {
+  --drink: #e0488f;
+  --color-brand-1: #ea1f83;
+  --color-brand-2: #d1006c;
+  --color-brand-3: #ae005a;
+  --color-brand-4: #bd0062;
+  --link-dark: #ff85bd;
+  --link-more: #8f004a;
+  --link-more-dark: #ffbcda;
 }
 :root[data-site][data-accent="pohjasakka"],
 :root[data-screen][data-screen-accent="pohjasakka"],
@@ -616,8 +668,8 @@ html {
 }
 /* The accent's drink, in the loading glasses that suit it (LoadingGlass.svelte); the others keep their
    own, as does Peltimansikka, a beer. */
-:root[data-site]:is([data-accent="lonkero"], [data-accent="kilju"]) :is([data-drink-art="beer"], [data-drink-art="toast"]),
-:root[data-site]:is([data-accent="jallu"], [data-accent="salmari"], [data-accent="jekku"]) [data-drink-art="shots"],
+:root[data-site]:is([data-accent="lonkero"], [data-accent="kilju"], [data-accent="booli"]) :is([data-drink-art="beer"], [data-drink-art="toast"]),
+:root[data-site]:is([data-accent="jallu"], [data-accent="salmari"], [data-accent="jekku"], [data-accent="mossu"]) [data-drink-art="shots"],
 :root[data-site][data-accent="pohjasakka"] :is([data-drink-art="beer"], [data-drink-art="wine"]) {
   --color-wine: var(--drink);
   --color-beer: var(--drink);
@@ -647,26 +699,85 @@ html {
   --color-brand-3: #a01016;
   --color-brand-4: #7d0c12;
 }
-/* Near black would vanish into the dark page and its cards: Salmari is a little purple there. */
+/* Booli's pink too. */
+@media (prefers-color-scheme: dark) {
+  :root[data-site][data-accent="booli"]:where(:not([data-theme="light"])),
+  :root[data-screen][data-screen-accent="booli"]:where(:not([data-theme="light"])),
+  :root[data-cast="tv"][data-screen-accent="booli"]:where(:not([data-theme="light"])) {
+    --color-brand-1: #ea1f83;
+    --color-brand-2: #bd0062;
+    --color-brand-3: #9c0051;
+    --color-brand-4: #990050;
+  }
+}
+:root[data-site][data-accent="booli"][data-theme="dark"],
+:root[data-screen][data-screen-accent="booli"][data-theme="dark"],
+:root[data-cast="tv"][data-screen-accent="booli"][data-theme="dark"] {
+  --color-brand-1: #ea1f83;
+  --color-brand-2: #bd0062;
+  --color-brand-3: #9c0051;
+  --color-brand-4: #990050;
+}
+/* Lonkero's light blue too: deeper, with white on it. */
+@media (prefers-color-scheme: dark) {
+  :root[data-site][data-accent="lonkero"]:where(:not([data-theme="light"])),
+  :root[data-screen][data-screen-accent="lonkero"]:where(:not([data-theme="light"])),
+  :root[data-cast="tv"][data-screen-accent="lonkero"]:where(:not([data-theme="light"])) {
+    --accent-header: #0a6e93;
+    --accent-on-header: #ffffff;
+    --accent-header-dim: 55%;
+    --accent-cta: #ffffff;
+    --accent-cta-hover: #f3f4f6;
+    --accent-cta-fg: #0a6e93;
+  }
+}
+:root[data-site][data-accent="lonkero"][data-theme="dark"],
+:root[data-screen][data-screen-accent="lonkero"][data-theme="dark"],
+:root[data-cast="tv"][data-screen-accent="lonkero"][data-theme="dark"] {
+  --accent-header: #0a6e93;
+  --accent-on-header: #ffffff;
+  --accent-header-dim: 55%;
+  --accent-cta: #ffffff;
+  --accent-cta-hover: #f3f4f6;
+  --accent-cta-fg: #0a6e93;
+}
+/* Near black would vanish into the dark page and its cards: Salmari is a warmer, lighter black there. */
 @media (prefers-color-scheme: dark) {
   :root[data-site][data-accent="salmari"]:where(:not([data-theme="light"])),
   :root[data-screen][data-screen-accent="salmari"]:where(:not([data-theme="light"])),
   :root[data-cast="tv"][data-screen-accent="salmari"]:where(:not([data-theme="light"])) {
-    --drink: #7d6fa3;
-    --color-brand-1: #7d7396;
-    --color-brand-2: #5d5478;
-    --color-brand-3: #40385a;
-    --color-brand-4: #2e2840;
+    --drink: #8c8179;
+    --accent-header: #29231e;
   }
 }
 :root[data-site][data-accent="salmari"][data-theme="dark"],
 :root[data-screen][data-screen-accent="salmari"][data-theme="dark"],
 :root[data-cast="tv"][data-screen-accent="salmari"][data-theme="dark"] {
-  --drink: #7d6fa3;
-  --color-brand-1: #7d7396;
-  --color-brand-2: #5d5478;
-  --color-brand-3: #40385a;
-  --color-brand-4: #2e2840;
+  --drink: #8c8179;
+  --accent-header: #29231e;
+}
+/* Jallu's tan would glare: its brandy's brown there, with white on it. */
+@media (prefers-color-scheme: dark) {
+  :root[data-site][data-accent="jallu"]:where(:not([data-theme="light"])),
+  :root[data-screen][data-screen-accent="jallu"]:where(:not([data-theme="light"])),
+  :root[data-cast="tv"][data-screen-accent="jallu"]:where(:not([data-theme="light"])) {
+    --accent-header: #874800;
+    --accent-on-header: #ffffff;
+    --accent-header-dim: 55%;
+    --accent-cta: #ffffff;
+    --accent-cta-hover: #f3f4f6;
+    --accent-cta-fg: #874800;
+  }
+}
+:root[data-site][data-accent="jallu"][data-theme="dark"],
+:root[data-screen][data-screen-accent="jallu"][data-theme="dark"],
+:root[data-cast="tv"][data-screen-accent="jallu"][data-theme="dark"] {
+  --accent-header: #874800;
+  --accent-on-header: #ffffff;
+  --accent-header-dim: 55%;
+  --accent-cta: #ffffff;
+  --accent-cta-hover: #f3f4f6;
+  --accent-cta-fg: #874800;
 }
 
 /* Superdark: the dark theme (data-theme is "dark" too) on true black, the page top included. Cards are
@@ -675,6 +786,8 @@ html {
 :root[data-site][data-theme="dark"][data-superdark] {
   --color-page: #000000;
   --color-header: #000000;
+  --color-on-header: #ffffff;
+  --header-dim: 55%;
   --color-surface-1: #0b0b0d;
   --color-surface-2: #151518;
   --color-raised: #18181b;
@@ -696,6 +809,10 @@ html {
    scrolled. The accent keeps the rest. Superdark stays black: its rule above is the stronger one. */
 :root[data-site][data-newyear] {
   --color-header: var(--color-night);
+  --color-on-header: #ffffff;
+  --header-dim: 55%;
+  --color-cta: #ffffff;
+  --color-cta-hover: #f3f4f6;
   --color-cta-fg: var(--color-night);
 }
 :root[data-site][data-newyear][data-superdark] {
@@ -1007,13 +1124,13 @@ html {
   /* The top of a page: its heading (and what belongs to it) in white on --color-header, one with the
      header above. The red is the .page-red in it (an element, so the layout can slide it between pages): behind, across the window. It runs --over past the gap below,
      so the first card overlaps its edge; page-top-low ends it before the first card. It reaches far
-     up, behind the layout's notices. Text in it is white or text-white/80, fields keep their own. */
+     up, behind the layout's notices. Text in it is --color-on-header (text-on-header, /80), never white; fields keep their own. */
   .page-top {
     --gap: 1.25rem;
     --over: 3.5rem;
     position: relative;
     margin-bottom: var(--gap);
-    color: var(--color-white);
+    color: var(--color-on-header);
     & > .page-red {
       position: absolute;
       z-index: -1;
@@ -1028,7 +1145,7 @@ html {
       color: var(--color-fg);
     }
     & :focus-visible {
-      outline-color: var(--color-white);
+      outline-color: var(--color-on-header);
     }
   }
   .page-top-low {
@@ -1074,7 +1191,7 @@ html {
     & p {
       margin: 0.35rem 0 0;
       font-size: 1.05rem;
-      color: rgb(255 255 255 / 80%);
+      color: color-mix(in srgb, var(--color-on-header) 80%, transparent);
     }
     @media (min-width: 52rem) {
       --gap: 1.5rem;
@@ -1486,9 +1603,13 @@ html {
   }
   /* on the page top's red */
   .text-white\/80,
-  .text-white\/85,
-  .front-top p {
+  .text-white\/85 {
     color: var(--color-white);
+  }
+  .text-on-header\/80,
+  .text-on-header\/85,
+  .front-top p {
+    color: var(--color-on-header);
   }
   /* chosen, where only a slightly different background says so */
   .btn:is([aria-current="page"], [aria-pressed="true"]) {

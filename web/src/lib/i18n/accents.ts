@@ -1,8 +1,8 @@
 import { messages } from "./messages.ts";
 
 /**
- * The accent colours' names, by their id (#lib/ui/accents.ts): drinks and jokes about them. Jallu, a
- * brand's nickname with nothing to translate, stays in every language.
+ * The accent colours' names, by their id (#lib/ui/accents.ts): drinks and jokes about them. Jallu and
+ * Mossu have nothing to translate and stay in every language.
  */
 export default messages(
   {
@@ -11,6 +11,8 @@ export default messages(
     lonkero: "Lonkero",
     jallu: "Jallu",
     salmari: "Salmari",
+    mossu: "Mossu",
+    booli: "Booli",
     jekku: "Jekku",
     kilju: "Kilju",
     pohjasakka: "Pohjasakka",
@@ -21,6 +23,8 @@ export default messages(
     lonkero: "Long Drink",
     jallu: "Jallu",
     salmari: "Salmiak",
+    mossu: "Mossu",
+    booli: "Punch",
     jekku: "Jäger",
     kilju: "Homebrew",
     pohjasakka: "The Dregs",
@@ -31,6 +35,8 @@ export default messages(
     lonkero: "Longdrink",
     jallu: "Jallu",
     salmari: "Salmiak",
+    mossu: "Mossu",
+    booli: "Bål",
     jekku: "Jäger",
     kilju: "Hembränt",
     pohjasakka: "Bottensats",

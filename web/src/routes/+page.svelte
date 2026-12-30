@@ -162,22 +162,22 @@
           <div>
             <!-- the icon is out of the flow, so its touch target takes no room -->
             <div class="relative w-fit">
-              <h1 class="m-0 text-lg font-medium tracking-normal text-white/80">{T.home.estimate}</h1>
-              <button class="btn btn-ghost btn-icon absolute top-1/2 left-full -translate-y-1/2 text-white/80 hover:bg-white/15 hover:text-white" onclick={() => (helping = true)} aria-haspopup="dialog" aria-label={T.home.how.title} title={T.home.how.title}><Icon name="info" /></button>
+              <h1 class="m-0 text-lg font-medium tracking-normal text-on-header/80">{T.home.estimate}</h1>
+              <button class="btn btn-ghost btn-icon absolute top-1/2 left-full -translate-y-1/2 text-on-header/80 hover:bg-on-header/15 hover:text-on-header" onclick={() => (helping = true)} aria-haspopup="dialog" aria-label={T.home.how.title} title={T.home.how.title}><Icon name="info" /></button>
             </div>
             <p use:homeEstimate class="mt-0.5 mb-0 text-[clamp(3.6rem,16vw,5.5rem)] leading-none font-bold tracking-tighter tabular-nums">
               <!-- counts to each new estimate in step with the chart; screen readers get the value once -->
-              <span class="sr-only">{permille(dash.permille)}</span><span aria-hidden="true"><CountTo value={dash.permille} format={permille} /></span><span class="ml-[0.12em] text-[0.42em] tracking-normal text-white/80">‰</span>
+              <span class="sr-only">{permille(dash.permille)}</span><span aria-hidden="true"><CountTo value={dash.permille} format={permille} /></span><span class="ml-[0.12em] text-[0.42em] tracking-normal text-on-header/80">‰</span>
             </p>
             {#if rising}
               <p class="mt-2 mb-0 text-lg font-bold">{fill(T.home.rising, { peak: permille(rising.peak), time: clock(rising.at) })}</p>
             {/if}
             <!-- of the estimate only, never that someone is sober: it knows just the drinks logged -->
-            <p class={["mb-0 text-lg text-white/85", rising ? "mt-0.5" : "mt-2"]}>
+            <p class={["mb-0 text-lg text-on-header/85", rising ? "mt-0.5" : "mt-2"]}>
               {#if dash.soberAt}{fill(T.home.sober_at, { when: dayClock(dash.soberAt, dash.now) })}{:else if dash.session.drinks.length || dash.chart.lines.length}{T.home.at_zero}{:else}{T.home.nothing_logged}{/if}
             </p>
             {#if dash.calibration}
-              <p class="mt-1 mb-0 text-sm text-white/80">
+              <p class="mt-1 mb-0 text-sm text-on-header/80">
                 <a class="text-inherit" href="/calibrate">{T.home.model}</a>{fill(T.home.model_rest, {
                   dose: dash.calibration.doseFactor.toLocaleString(intlLocale(), { maximumFractionDigits: 3 }),
                   rate: dash.calibration.eliminationRate.toLocaleString(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
@@ -199,7 +199,7 @@
             <span class="text-3xl leading-none" aria-hidden="true">🎉</span>
             <span class="min-w-0 flex-1">
               <span class="block text-lg font-bold">{fill(T.home.year_title, { year: reviewYear })}</span>
-              <span class="block text-sm text-white/85">{T.home.year_text}</span>
+              <span class="block text-sm text-on-header/85">{T.home.year_text}</span>
             </span>
             <Icon name="chevron-right" />
           </a>
@@ -226,7 +226,7 @@
       <!-- nothing to tell before a drink: the chart's card says what to do -->
       {#if !quiet}
       <section class={["grid min-w-0 gap-2.5", wasQuiet && "animate-rise-in"]} aria-labelledby="tonight">
-        <h2 id="tonight" class="min-[62rem]:text-white">{T.home.tonight}</h2>
+        <h2 id="tonight" class="min-[62rem]:text-on-header">{T.home.tonight}</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
           <Stat label={T.home.standard_drinks} value={dash.session.standardDrinks} format={decimal1} />
           <Stat label={T.home.energy} value={dash.session.kcal} format={wholeKcal} unit="kcal" sub={dash.session.unknownKcal ? fill(T.home.unknown_kcal, { n: dash.session.unknownKcal }) : undefined} />

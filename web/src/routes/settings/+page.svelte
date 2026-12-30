@@ -478,7 +478,7 @@
 <div class="mx-auto max-w-[46rem]">
   <div class="page-top page-top-low"><span class="page-red" aria-hidden="true"></span>
     <h1 use:largeTitle={T.settings.title}>{T.settings.title}</h1>
-    <p class="mt-1.5 mb-0 text-lg text-white/80">{around(T.settings.intro, "name")[0]}<strong>{me.name}</strong>{around(T.settings.intro, "name")[1]}</p>
+    <p class="mt-1.5 mb-0 text-lg text-on-header/80">{around(T.settings.intro, "name")[0]}<strong>{me.name}</strong>{around(T.settings.intro, "name")[1]}</p>
   </div>
 
   <!-- Grouped like a phone's settings: a heading over each card, a row a setting (#lib/components/ui/SettingRow.svelte). -->

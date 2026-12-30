@@ -242,7 +242,7 @@
   <div class="mx-auto max-w-[46rem]">
     <div class="page-top"><span class="page-red" aria-hidden="true"></span>
       <h1 use:largeTitle={T.layout.nav.calibrate}>{T.layout.nav.calibrate}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-white/80">
+      <p class="mt-1.5 mb-0 text-lg text-on-header/80">
         {T.calibrate.intro}
       </p>
     </div>

@@ -457,7 +457,7 @@
   <div class="mb-5 max-[40rem]:mb-3">
     <h1 use:largeTitle={T.log.heading}>{T.log.heading}</h1>
     <!-- Phones: hidden, so the first screen holds drinks, not instructions. -->
-    <p class="mt-1.5 mb-0 text-lg text-white/80 max-[40rem]:hidden">{T.log.intro}</p>
+    <p class="mt-1.5 mb-0 text-lg text-on-header/80 max-[40rem]:hidden">{T.log.intro}</p>
   </div>
 
   <!-- Phones: one row (narrower select, Toista takes what is left, the star and Kumoa as icons), unless the date fields are open. -->
@@ -497,7 +497,7 @@
     <button class="btn shrink-0" disabled={busy || drinkNote.busy} onclick={undo} aria-label={T.log.undo_last} title={T.log.undo_last}><Icon name="undo" /> <span class="max-[40rem]:hidden">{T.log.undo_last}</span></button>
     {/if}
   </div>
-  {#if starHint && last && !favorites.length}<p class="mt-2 mb-0 text-sm text-white/80 min-[40rem]:hidden">{T.log.star_hint}</p>{/if}
+  {#if starHint && last && !favorites.length}<p class="mt-2 mb-0 text-sm text-on-header/80 min-[40rem]:hidden">{T.log.star_hint}</p>{/if}
   <!-- The time stays for the next drinks too (several forgotten ones): said, so it isn't left on by accident. -->
   <div role="status">{#if when !== "0"}<p class="mt-2 mb-0 animate-fade-in text-sm font-bold">{T.log.when_stays}</p>{/if}</div>
   </div>

@@ -20,12 +20,12 @@
 </script>
 
 <a
-  class="shrink-0 px-1 py-2 text-[1.45rem] leading-none font-bold tracking-tight whitespace-nowrap text-white tabular-nums no-underline"
+  class="shrink-0 px-1 py-2 text-[1.45rem] leading-none font-bold tracking-tight whitespace-nowrap text-on-header tabular-nums no-underline"
   href="/"
   onclick={tap}
   aria-label={`${T.home.estimate} ${text(permille)} ‰`}
   title={T.home.estimate}
   transition:fly={move()}
 >
-  <CountTo value={permille} format={text} /><span class="ml-[0.15em] text-[0.65em] text-white/80">‰</span>
+  <CountTo value={permille} format={text} /><span class="ml-[0.15em] text-[0.65em] text-on-header/80">‰</span>
 </a>

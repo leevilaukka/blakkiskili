@@ -98,7 +98,7 @@
   <div class="mx-auto max-w-[46rem]">
     <div class="page-top"><span class="page-red" aria-hidden="true"></span>
       <h1 use:largeTitle={T.hangovers.heading}>{T.hangovers.heading}</h1>
-      <p class="mt-1.5 mb-0 text-lg text-white/80">{T.hangovers.intro}</p>
+      <p class="mt-1.5 mb-0 text-lg text-on-header/80">{T.hangovers.intro}</p>
     </div>
 
     {#if error}<ErrorToast message={error} />{/if}

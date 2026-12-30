@@ -327,7 +327,7 @@
   const anonymous = $derived(around(T.screen.anonymous_html, "host"));
   const subtitle = "mt-0.75 mb-0 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]";
   const cornerFade = "transition-[opacity,visibility] duration-300 motion-reduce:transition-none";
-  const headerButton = "btn flex-none border-transparent bg-white/14 text-white shadow-none hover:bg-white/22 text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
+  const headerButton = "btn flex-none border-transparent bg-on-header/14 text-on-header shadow-none hover:bg-on-header/22 text-[clamp(1rem,1.3vw,calc(1.25rem*var(--k,1)))]";
   const themeButton =
     "rounded-(--radius-control) border border-line bg-raised px-2.5 py-1 text-secondary aria-expanded:bg-surface-2 aria-expanded:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg";
   const host = typeof location === "undefined" ? "" : location.host;
@@ -549,11 +549,11 @@
             {/if}
             {view.title}
           </h1>
-          <p class={[subtitle, bare ? "text-secondary" : "text-white/85"]}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
+          <p class={[subtitle, bare ? "text-secondary" : "text-on-header/85"]}>{fill(T.screen.estimated, { time: clock(view.now) })}{status === "reconnecting" ? T.screen.reconnecting_suffix : ""}</p>
         </div>
         <div class={sharing ? "ml-auto grid flex-none items-start justify-items-end *:[grid-area:1/1]" : "contents"}>
         {#if counting}
-          <p class={["m-0 ml-auto flex-none text-right leading-tight text-white/85 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]", cornerFade, sharing && buttonsShown && "opacity-0"]}>
+          <p class={["m-0 ml-auto flex-none text-right leading-tight text-on-header/85 text-[clamp(1rem,1.8vw,calc(1.4rem*var(--k,1)))]", cornerFade, sharing && buttonsShown && "opacity-0"]}>
             <ScreenCountdown newYear={newYear.now} event={eventClock.now} startsAt={view.startsAt} />
           </p>
         {/if}

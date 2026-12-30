@@ -256,16 +256,16 @@
     <div class="flex items-center justify-between gap-3">
       <h1 use:largeTitle={T.groups.title}>{T.groups.title}</h1>
       {#if !session.local && (editing || (groups?.length ?? 0) > 1)}
-        <button class="btn btn-sm border-white/25 bg-white/10 text-white shadow-none hover:bg-white/20" aria-pressed={editing} disabled={leaving} onclick={() => (editMode = !editing)}
+        <button class="btn btn-sm border-on-header/25 bg-on-header/10 text-on-header shadow-none hover:bg-on-header/20" aria-pressed={editing} disabled={leaving} onclick={() => (editMode = !editing)}
           ><Icon name={editing ? "check" : "edit"} /> {editing ? T.groups.edit_done : T.groups.edit}</button
         >
       {/if}
     </div>
     {#if session.local || groups?.length === 0}
-      <p class="mt-1.5 mb-0 text-lg text-white/80">{T.groups.intro}</p>
+      <p class="mt-1.5 mb-0 text-lg text-on-header/80">{T.groups.intro}</p>
     {/if}
     {#if editing}
-      <p class="mt-3 mb-0 text-white/80 min-h-[2.75rem] max-[40rem]:min-h-[3.9rem]">{filtering ? T.groups.edit_hint_filtered : T.groups.edit_hint}</p>
+      <p class="mt-3 mb-0 text-on-header/80 min-h-[2.75rem] max-[40rem]:min-h-[3.9rem]">{filtering ? T.groups.edit_hint_filtered : T.groups.edit_hint}</p>
     {:else if !session.local}
       <div class="mt-3 flex gap-2">
         {@render action("create", "plus", T.groups.create)}

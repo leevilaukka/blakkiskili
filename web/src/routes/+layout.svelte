@@ -150,14 +150,14 @@
     const group = /^\/groups\/([0-9a-f]{32,64})$/.exec(page.url.pathname)?.[1];
     if (group && session.me && !session.local) noteGroup(group);
   });
-  const navButton = "btn gap-1.75 border-transparent bg-transparent px-2.5 text-white shadow-none hover:bg-white/14 aria-[current=page]:bg-white/14 aria-expanded:bg-white/14 [&_svg]:size-[1.3rem]";
+  const navButton = "btn gap-1.75 border-transparent bg-transparent px-2.5 text-on-header shadow-none hover:bg-on-header/14 aria-[current=page]:bg-on-header/14 aria-expanded:bg-on-header/14 [&_svg]:size-[1.3rem]";
   // Holding the logo or a link here shows no text selection or iOS's link preview, as in an app's bar.
   // It stays at the top as an app's bar does, one with the page top's red (.page-top). Once the page is
   // scrolled (data-scrolled) it casts a shadow and lets the page show through, blurred and darkened first:
   // white cards would otherwise turn the red pink. Solid during a page change, whose picture of the header
   // has no blur behind it. Clear of the Mini App's full-screen buttons.
   const header =
-    "sticky top-0 z-20 flex items-center gap-3 bg-header px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 text-white backdrop-blur-md backdrop-brightness-55 backdrop-saturate-140 transition-[background-color,box-shadow] duration-200 select-none [-webkit-touch-callout:none] scrolled:not-navigating:bg-header/82 scrolled:shadow-(--shadow-red) navigating:transition-none navigating:[view-transition-name:site-header] [&_:focus-visible]:outline-white";
+    "sticky top-0 z-20 flex items-center gap-3 bg-header px-4 pt-[calc(0.5rem+var(--inset-top))] pb-2 text-on-header backdrop-blur-md backdrop-brightness-(--header-dim) backdrop-saturate-140 transition-[background-color,box-shadow] duration-200 select-none [-webkit-touch-callout:none] scrolled:not-navigating:bg-header/82 scrolled:shadow-(--shadow-red) navigating:transition-none navigating:[view-transition-name:site-header] [&_:focus-visible]:outline-on-header";
   let headerHeight = $state(0);
   const current = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
 
@@ -740,14 +740,14 @@
     <span class="grid min-w-0 grid-cols-[minmax(0,auto)] items-center">
       <span
         class={[
-          "col-start-1 row-start-1 overflow-x-clip text-[1.75rem] text-ellipsis whitespace-nowrap leading-none font-brand tracking-tight text-white transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
+          "col-start-1 row-start-1 overflow-x-clip text-[1.75rem] text-ellipsis whitespace-nowrap leading-none font-brand tracking-tight text-on-header transition-[opacity,translate] duration-300 max-[40rem]:text-[1.45rem]",
           titleInHeader && "max-[40rem]:-translate-y-2 max-[40rem]:opacity-0",
         ]}>Bläkkiskili</span
       >
       {#if pageTitle.text}
         <span
           class={[
-            "col-start-1 row-start-1 hidden truncate text-lg leading-tight font-bold text-white transition-[opacity,translate] duration-300 max-[40rem]:block",
+            "col-start-1 row-start-1 hidden truncate text-lg leading-tight font-bold text-on-header transition-[opacity,translate] duration-300 max-[40rem]:block",
             titleInHeader ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
           ]}
           aria-hidden="true">{pageTitle.text}</span

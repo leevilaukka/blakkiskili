@@ -9,10 +9,13 @@ export const ACCENTS = [
   // its dot is darker than its buttons (#bf1616), which are nearly Peltimansikka's
   { id: "punaviini", dot: "#7a0c14", top: { light: "#52000a", dark: "#52000a" } },
   { id: "peltimansikka", dot: "#c8161d", top: { light: "#a10f14", dark: "#7d0c12" } },
-  { id: "lonkero", dot: "#2a6690", top: { light: "#1d3a50", dark: "#1d3a50" } },
-  { id: "jallu", dot: "#a65300", top: { light: "#874800", dark: "#874800" } },
-  { id: "salmari", dot: "#4d4a57", top: { light: "#1c1a21", dark: "#2e2840" } },
-  { id: "jekku", dot: "#14704b", top: { light: "#06382a", dark: "#06382a" } },
+  // a light page top: its dot is that colour, and takes dark marks
+  { id: "lonkero", dot: "#7cc9e2", light: true, top: { light: "#7cc9e2", dark: "#0a6e93" } },
+  { id: "jallu", dot: "#eab97c", light: true, top: { light: "#eab97c", dark: "#874800" } },
+  { id: "salmari", dot: "#121114", top: { light: "#121114", dark: "#29231e" } },
+  { id: "mossu", dot: "#5a35a8", top: { light: "#2a1a52", dark: "#2a1a52" } },
+  { id: "booli", dot: "#d1006c", top: { light: "#bd0062", dark: "#990050" } },
+  { id: "jekku", dot: "#1d4a27", top: { light: "#1d4a27", dark: "#1d4a27" } },
   { id: "kilju", dot: "#786612", top: { light: "#665610", dark: "#665610" } },
 ] as const;
 
