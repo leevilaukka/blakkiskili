@@ -56,7 +56,10 @@
   --color-cta: #ffffff; /* the main button on the page top (Lisää juoma) */
   --color-cta-hover: #f3f4f6;
   --color-cta-fg: var(--color-brand-4);
-  --color-wine: #bf1616; /* in a glass (LoadingGlass): red whatever the accent */
+  /* in the loading drinks' glasses (LoadingGlass); an accent colour fills those that suit it with its --drink */
+  --color-wine: #bf1616;
+  --color-beer: var(--color-star);
+  --color-liqueur: var(--color-ok-border);
 
   --color-page: var(--color-surface-1); /* behind the cards; tinted on the site (data-site below) */
   --color-surface-1: #ffffff; /* cards, chart */
@@ -542,6 +545,7 @@ html {
 :root[data-site][data-accent="lonkero"],
 :root[data-screen][data-screen-accent="lonkero"],
 :root[data-cast="tv"][data-screen-accent="lonkero"] {
+  --drink: #93bccf;
   --color-brand-1: #3b82b5;
   --color-brand-2: #2a6690;
   --color-brand-3: #1f4f72;
@@ -553,6 +557,7 @@ html {
 :root[data-site][data-accent="jallu"],
 :root[data-screen][data-screen-accent="jallu"],
 :root[data-cast="tv"][data-screen-accent="jallu"] {
+  --drink: #b8651b;
   --color-brand-1: #c2740a;
   --color-brand-2: #a65300;
   --color-brand-3: #8a4500;
@@ -564,6 +569,7 @@ html {
 :root[data-site][data-accent="salmari"],
 :root[data-screen][data-screen-accent="salmari"],
 :root[data-cast="tv"][data-screen-accent="salmari"] {
+  --drink: #1c1a21;
   --color-brand-1: #6b6875;
   --color-brand-2: #4d4a57;
   --color-brand-3: #35333d;
@@ -575,6 +581,7 @@ html {
 :root[data-site][data-accent="jekku"],
 :root[data-screen][data-screen-accent="jekku"],
 :root[data-cast="tv"][data-screen-accent="jekku"] {
+  --drink: #633a22; /* dark in the glass: only its bottle is green */
   --color-brand-1: #1c8a5e;
   --color-brand-2: #14704b;
   --color-brand-3: #0f5839;
@@ -586,6 +593,7 @@ html {
 :root[data-site][data-accent="kilju"],
 :root[data-screen][data-screen-accent="kilju"],
 :root[data-cast="tv"][data-screen-accent="kilju"] {
+  --drink: #d6c566;
   --color-brand-1: #a08a1c;
   --color-brand-2: #786612;
   --color-brand-3: #5f500d;
@@ -597,6 +605,7 @@ html {
 :root[data-site][data-accent="pohjasakka"],
 :root[data-screen][data-screen-accent="pohjasakka"],
 :root[data-cast="tv"][data-screen-accent="pohjasakka"] {
+  --drink: #7a5c45;
   --color-brand-1: #8a7263;
   --color-brand-2: #6b574a;
   --color-brand-3: #54443a;
@@ -604,6 +613,20 @@ html {
   --link-dark: #d0b8a6;
   --link-more: #4a3b31;
   --link-more-dark: #e6d6c9;
+}
+/* The accent's drink, in the loading glasses that suit it (LoadingGlass.svelte); the others keep their
+   own, as does Peltimansikka, a beer. */
+:root[data-site]:is([data-accent="lonkero"], [data-accent="kilju"]) :is([data-drink-art="beer"], [data-drink-art="toast"]),
+:root[data-site]:is([data-accent="jallu"], [data-accent="salmari"], [data-accent="jekku"]) [data-drink-art="shots"],
+:root[data-site][data-accent="pohjasakka"] :is([data-drink-art="beer"], [data-drink-art="wine"]) {
+  --color-wine: var(--drink);
+  --color-beer: var(--drink);
+  --color-liqueur: var(--drink);
+  --foam: 0; /* only beer has a head */
+}
+/* Pohjasakka is what is left at the bottom: its glasses never fill (`lowering` there). */
+:root[data-site][data-accent="pohjasakka"] :is([data-drink-art="beer"], [data-drink-art="wine"]) {
+  --low: 1;
 }
 /* Peltimansikka's bright top would glare over the dark page: a deeper red there. */
 @media (prefers-color-scheme: dark) {
@@ -629,6 +652,7 @@ html {
   :root[data-site][data-accent="salmari"]:where(:not([data-theme="light"])),
   :root[data-screen][data-screen-accent="salmari"]:where(:not([data-theme="light"])),
   :root[data-cast="tv"][data-screen-accent="salmari"]:where(:not([data-theme="light"])) {
+    --drink: #7d6fa3;
     --color-brand-1: #7d7396;
     --color-brand-2: #5d5478;
     --color-brand-3: #40385a;
@@ -638,6 +662,7 @@ html {
 :root[data-site][data-accent="salmari"][data-theme="dark"],
 :root[data-screen][data-screen-accent="salmari"][data-theme="dark"],
 :root[data-cast="tv"][data-screen-accent="salmari"][data-theme="dark"] {
+  --drink: #7d6fa3;
   --color-brand-1: #7d7396;
   --color-brand-2: #5d5478;
   --color-brand-3: #40385a;

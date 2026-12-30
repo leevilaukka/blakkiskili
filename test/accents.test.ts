@@ -67,6 +67,19 @@ describe("accent colours", () => {
     expect(Object.fromEntries([...inPage.matchAll(/(\w+): \["(#\w+)", "(#\w+)"\]/g)].map((m) => [m[1]!, [m[2]!, m[3]!]]))).toEqual(tops);
   });
 
+  test("every accent has a drink's colour and glasses for it, unless its drinks are as drawn", () => {
+    for (const a of ALL) {
+      const own = a.id !== DEFAULT_ACCENT && a.id !== "peltimansikka"; // red wine and the rest; a beer
+      expect("--drink" in look(a.id, "light")).toBe(own);
+      expect(css.slice(css.indexOf("/* The accent's drink"), css.indexOf("--color-wine: var(--drink)")).includes(`[data-accent="${a.id}"]`)).toBe(own);
+      if (!own) continue;
+      for (const [mode, card] of [["light", "#ffffff"], ["dark", DARK["--color-surface-1"]!]] as const) {
+        const drink = look(a.id, mode)["--drink"]!;
+        expect(contrast(drink, card), `${a.id} ${mode}`).toBeGreaterThanOrEqual(1.6); // seen in its glass
+      }
+    }
+  });
+
   test("a dark accent is the same whether the system or Asetukset made it dark", () => {
     for (const a of ALL) {
       if (!css.includes(`${rule(a.id, DARK_THEME)} {`)) continue;
