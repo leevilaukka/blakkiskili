@@ -67,7 +67,7 @@ describe("groupYear", () => {
   });
 
   test("Finnish endings", () => {
-    expect([3, 8, 10, 11, 13, 20, 26, 100, 250].map(elative)).toEqual(["3:sta", "8:sta", "10:stä", "11:stä", "13:sta", "20:stä", "26:sta", "100:sta", "250:stä"]);
+    expect([3, 8, 10, 11, 12, 13, 20, 26, 100, 250].map(elative)).toEqual(["3:sta", "8:sta", "10:stä", "11:stä", "12:sta", "13:sta", "20:stä", "26:sta", "100:sta", "250:stä"]);
   });
 });
 

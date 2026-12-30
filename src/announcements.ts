@@ -105,8 +105,8 @@ Lörs lärä ja hyviä kellotteluja! Muista juoda vettä. 🐐`,
     buttons: [
       {
         text: "🎉 Avaa vuosikatsaus",
-        textEn: "🎉 Open your year review",
-        textSv: "🎉 Öppna din årssammanfattning",
+        textEn: "🎉 Open your year in review",
+        textSv: "🎉 Öppna din årsöversikt",
         url: "https://blakkiskili.party/year",
         miniapp: "/year",
       },

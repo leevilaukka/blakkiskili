@@ -471,7 +471,9 @@
               <p class="animate-story-in text-xl [animation-delay:1100ms]">{fill(T.year.sober_share, { pct: Math.round((sober / r.days) * 100) })}</p>
               {#if r.longestBreak}
                 <p class="animate-story-in text-lg opacity-90 [animation-delay:1500ms]">
-                  {fill(T.year.sober_break, { days: whole(r.longestBreak.days), from: longDay(r.longestBreak.from), to: longDay(r.longestBreak.to) })}
+                  {r.longestBreak.days === 1
+                    ? fill(T.year.sober_break_one, { date: longDay(r.longestBreak.from) })
+                    : fill(T.year.sober_break, { days: whole(r.longestBreak.days), from: longDay(r.longestBreak.from), to: longDay(r.longestBreak.to) })}
                 </p>
               {/if}
             {:else if slide === "months"}
@@ -584,7 +586,9 @@
                   {/each}
                 </ol>
               {/if}
-              <p class="animate-story-in text-lg opacity-90 [animation-delay:1900ms]">{fill(T.year.top_distinct, { n: whole(r.distinct) })}</p>
+              {#if r.distinct > 1}
+                <p class="animate-story-in text-lg opacity-90 [animation-delay:1900ms]">{fill(T.year.top_distinct, { n: whole(r.distinct) })}</p>
+              {/if}
             {:else if slide === "big" && r.biggestNight}
               <p class="animate-story-in text-lg font-bold opacity-85">{T.year.big_kicker}</p>
               <h1 class="animate-story-zoom text-[3.4rem] leading-[1.02] font-bold tracking-tighter [animation-delay:150ms]">{longDay(r.biggestNight.date)}</h1>
@@ -603,7 +607,7 @@
                 <span class="animate-story-zoom text-[5.5rem] leading-none font-bold tracking-tighter [animation-delay:150ms]"><CountUp value={r.kcal} format={whole} /></span>
                 <span class="animate-story-in text-3xl font-bold [animation-delay:300ms]">kcal</span>
               </p>
-              <p class="animate-story-in text-xl [animation-delay:1100ms]">{fill(T.year.energy_food, { n: whole(r.kcal / PIZZA_KCAL) })}</p>
+              <p class="animate-story-in text-xl [animation-delay:1100ms]">{T.year.energy_food(Math.round(r.kcal / PIZZA_KCAL), whole(r.kcal / PIZZA_KCAL))}</p>
               {@const pizzas = Math.max(1, Math.round(r.kcal / PIZZA_KCAL))}
               <p class={["flex flex-wrap items-center gap-1 leading-none", pizzas > 30 ? "text-[1.3rem]" : "text-[1.7rem]"]} aria-hidden="true">
                 {#each { length: Math.min(PIZZAS_SHOWN, pizzas) }, i (i)}

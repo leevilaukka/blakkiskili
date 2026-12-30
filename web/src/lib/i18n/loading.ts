@@ -17,7 +17,7 @@ export default messages(
     sign_up: "Valmistellaan rekisteröitymistä…",
     invite: "Ladataan kutsua…",
     shared: "Avataan jakamaasi sisältöä…",
-    year: "Ladataan vuottasi…",
+    year: "Ladataan vuotta…",
     event: "Ladataan tapahtuman koostetta…",
   },
   {
@@ -35,7 +35,7 @@ export default messages(
     sign_up: "Getting the sign-up ready…",
     invite: "Loading the invitation…",
     shared: "Opening what you shared…",
-    year: "Loading your year…",
+    year: "Loading the year…",
     event: "Loading the event's recap…",
   },
   {
@@ -53,7 +53,7 @@ export default messages(
     sign_up: "Förbereder registreringen…",
     invite: "Laddar inbjudan…",
     shared: "Öppnar det du delade…",
-    year: "Laddar ditt år…",
+    year: "Laddar året…",
     event: "Laddar evenemangets sammanfattning…",
   },
 );

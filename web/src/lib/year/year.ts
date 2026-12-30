@@ -175,7 +175,8 @@ export function quipOf(slide: SlideId, r: YearReview): QuipId | null {
       return `month_${r.months.indexOf(Math.max(...r.months))}` as QuipId;
     case "sober": {
       const b = r.longestBreak;
-      if (b && b.from <= `${r.year}-01-01` && b.to >= `${r.year}-01-31`) return "dry_january";
+      // A break begins after a drink, so the earliest is from 2 January (New Year's small hours).
+      if (b && b.from <= `${r.year}-01-02` && b.to >= `${r.year}-01-31`) return "dry_january";
       if (b && b.days >= 60) return "two_months_off";
       if (b && b.days >= 30) return "month_off";
       return (r.days - r.drinkingDays) / r.days >= 0.85 ? "mostly_sober" : null;

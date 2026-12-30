@@ -230,7 +230,7 @@ describe("quips (web/src/lib/year/year.ts)", () => {
     expect(quipOf("late", review({ latest: { date: "x", time: "23:40", name: "x" } }))).toBe("before_midnight");
     expect(quipOf("late", review({ latest: { date: "x", time: "01:00", name: "x" } }))).toBeNull();
     expect(quipOf("months", review({ months: [1, 1, 1, 1, 9, 1, 1, 1, 1, 1, 1, 1] }))).toBe("month_4");
-    expect(quipOf("sober", review({ days: 353, drinkingDays: 80, longestBreak: { days: 40, from: "2026-01-01", to: "2026-02-09" } }))).toBe("dry_january");
+    expect(quipOf("sober", review({ days: 353, drinkingDays: 80, longestBreak: { days: 39, from: "2026-01-02", to: "2026-02-09" } }))).toBe("dry_january");
     expect(quipOf("sober", review({ days: 353, drinkingDays: 80, longestBreak: { days: 61, from: "2026-03-01", to: "2026-04-30" } }))).toBe("two_months_off");
     expect(quipOf("kinds", review({ kinds: [{ kind: "longdrink", count: 3 }] }))).toBe("kind_longdrink");
     expect(quipOf("kinds", review({ kinds: [{ kind: "other", count: 3 }] }))).toBeNull();

@@ -612,7 +612,7 @@ export const SV: Strings = {
   inactivity_push_data: "Ladda ner uppgifter",
 
   group_year: {
-    text: "🎉 <b>Gruppens {year} är klart</b>\n\nKili räknade ihop gruppens år: den mest gemensamma kvällen, den mest gemensamma drycken och vilket slags gäng ni är. Inga namn nämns.\n\nÖversikten syns bara för gruppens medlemmar (gå med med /moro), och den finns på gruppens sida till och med 14.1.",
+    text: "🎉 <b>Gruppens {year} är klart</b>\n\nKili räknade ihop gruppens år: den mest gemensamma kvällen, den mest gemensamma drycken och vilket slags gäng ni är. Inga namn nämns.\n\nÖversikten syns bara för gruppens medlemmar (anslut dig med /moro), och den finns på gruppens sida till och med 14.1.",
     open: "🎉 Öppna gruppens år",
     off: "🔕 Inga fler sådana meddelanden",
     on: "🔔 Meddelandena är av, slå på",
