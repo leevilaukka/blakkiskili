@@ -770,6 +770,22 @@ describe("Discord: a server is a group", () => {
     expect(shown()).toMatchObject({ name: "user26", fullName: "User 26" });
   });
 
+  test("the server's own commands count as using the group that night, a drink logged there doesn't", async () => {
+    const h = await harness();
+    await h.register("45");
+    h.discord.members.add("45");
+    const nights = () => (h.services.deps.db.query("SELECT count(*) AS n FROM group_use_nights").get() as { n: number }).n;
+    await h.command("45", "promillet", [], {});
+    expect(nights()).toBe(0); // no group yet
+    await h.command("45", "moro", [], {});
+    expect(nights()).toBe(1);
+    h.clock.now += 24 * 60 * 60_000;
+    await h.command("45", "kalja05", [], {});
+    expect(nights()).toBe(1);
+    await h.command("45", "promillet", [], {});
+    expect(nights()).toBe(2);
+  });
+
   test("before anyone says /moro nothing is stored and the lists are empty; group commands need a server", async () => {
     const h = await harness();
     await h.register("44");

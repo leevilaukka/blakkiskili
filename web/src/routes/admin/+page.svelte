@@ -14,6 +14,7 @@
   import AdminFeatures from "#lib/components/pages/AdminFeatures.svelte";
   import AdminFeedback from "#lib/components/pages/AdminFeedback.svelte";
   import AdminGroups from "#lib/components/pages/AdminGroups.svelte";
+  import AdminGrowth from "#lib/components/pages/AdminGrowth.svelte";
   import AdminOverview from "#lib/components/pages/AdminOverview.svelte";
   import AdminProducts from "#lib/components/pages/AdminProducts.svelte";
   import AdminRestrictions from "#lib/components/pages/AdminRestrictions.svelte";
@@ -22,8 +23,8 @@
   import { session } from "#lib/session.svelte.ts";
   import { TrendView } from "#lib/admin-trends.svelte.ts";
 
-  type AdminTab = "overview" | "usage" | "features" | "analytics" | "server" | "feedback" | "products" | "adders" | "groups" | "restrictions";
-  const TAB_ORDER: AdminTab[] = ["overview", "usage", "features", "analytics", "server", "feedback", "products", "adders", "groups", "restrictions"];
+  type AdminTab = "overview" | "growth" | "usage" | "features" | "analytics" | "server" | "feedback" | "products" | "adders" | "groups" | "restrictions";
+  const TAB_ORDER: AdminTab[] = ["overview", "growth", "usage", "features", "analytics", "server", "feedback", "products", "adders", "groups", "restrictions"];
   let view = $state<AdminView | null>(null);
   /** The trend charts, on two tabs: one range for them all. */
   const trends = new TrendView();
@@ -149,6 +150,10 @@
     {#if activeTab === "overview"}
       <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" tabindex="0" class="grid gap-4">
         <AdminOverview {view} {trends} />
+      </div>
+    {:else if activeTab === "growth"}
+      <div id="admin-panel-growth" role="tabpanel" aria-labelledby="admin-tab-growth" tabindex="0" class="grid grid-cols-1 gap-4">
+        <AdminGrowth {trends} />
       </div>
     {:else if activeTab === "usage"}
       <div id="admin-panel-usage" role="tabpanel" aria-labelledby="admin-tab-usage" tabindex="0" class="grid gap-4">

@@ -6,6 +6,7 @@ import { bucketOf, trendBuckets, trendStep, type Buckets } from "../lib/trends.t
 import { drinkName } from "../lib/recap.ts";
 import type { AdminApiUsage, AdminAppUsage, AdminGroupKind, AdminLocaleCounts, AdminLocalAccounts, AdminLoginMethod, AdminFeatureUsage, AdminSignupSource, AdminTopDrink, AdminTrends, AdminView, AppInstallEvent, AppInstallMethod, AppInstallSource, SignupMethod, SignupSource, YearReviewEvent } from "../../shared/api.ts";
 import { SPEED_DEVICES, SPEED_METRICS, SPEED_OVER, SPEED_PAGES, SPEED_STEPS, speedStep, type AdminPageSpeed, type PageSpeedRequest } from "../../shared/pagespeed.ts";
+import { JOINED_AT } from "./growth.ts";
 import type { Deps } from "./index.ts";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -37,6 +38,9 @@ function hourKey(ms: number): string {
   for (const part of hourFormat.formatToParts(new Date(ms))) out[part.type] = part.value;
   return `${out.year}-${out.month}-${out.day}T${out.hour}`;
 }
+
+/** When a row was made: for an account, when it joined here. */
+const madeAt = (table: "drinks" | "users" | "groups") => (table === "users" ? JOINED_AT : "created_at");
 
 export interface TopEntry {
   name: string;
@@ -425,7 +429,7 @@ export class Stats {
   trends(from?: number, to = Infinity): AdminTrends {
     const now = this.deps.now();
     const until = Math.min(to, now + 1);
-    const first = (this.deps.db.query("SELECT min(created_at) AS at FROM users").get() as { at: number | null }).at ?? now;
+    const first = (this.deps.db.query(`SELECT min(${JOINED_AT}) AS at FROM users`).get() as { at: number | null }).at ?? now;
     const since = Math.min(from ?? first, until - 1);
     const step = trendStep(since, until);
     const hourly = trendBuckets(since, until, step);
@@ -436,7 +440,7 @@ export class Stats {
     const timed = (table: "drinks" | "users" | "groups", kind?: AdminGroupKind) => {
       const counts = hourly.at.map(() => 0);
       const rows = this.deps.db
-        .query(`SELECT created_at / ${QUARTER} AS quarter, count(*) AS n FROM ${table} WHERE created_at >= ? AND created_at < ?${kind ? " AND kind = ?" : ""} GROUP BY quarter`)
+        .query(`SELECT ${madeAt(table)} / ${QUARTER} AS quarter, count(*) AS n FROM ${table} WHERE ${madeAt(table)} >= ? AND ${madeAt(table)} < ?${kind ? " AND kind = ?" : ""} GROUP BY quarter`)
         .all(hourly.at[0]!, hourly.end, ...(kind ? [kind] : [])) as { quarter: number; n: number }[];
       for (const r of rows) counts[bucketOf(hourly, r.quarter * QUARTER)]! += r.n;
       return counts;
@@ -486,7 +490,7 @@ export class Stats {
     const start = now - (days + 2) * DAY_MS;
     const grouped = (table: "drinks" | "users" | "groups", kind?: AdminGroupKind) => {
       const rows = this.deps.db
-        .query(`SELECT created_at FROM ${table} WHERE created_at >= ? AND created_at <= ?${kind ? " AND kind = ?" : ""}`)
+        .query(`SELECT ${madeAt(table)} AS created_at FROM ${table} WHERE ${madeAt(table)} >= ? AND ${madeAt(table)} <= ?${kind ? " AND kind = ?" : ""}`)
         .all(start, now + DAY_MS, ...(kind ? [kind] : [])) as { created_at: number }[];
       const counts = new Map<string, number>();
       for (const row of rows) {
@@ -521,7 +525,7 @@ export class Stats {
     const start = now - (hours + 2) * HOUR_MS;
     const grouped = (table: "drinks" | "users") => {
       const rows = this.deps.db
-        .query(`SELECT created_at FROM ${table} WHERE created_at >= ? AND created_at <= ?`)
+        .query(`SELECT ${madeAt(table)} AS created_at FROM ${table} WHERE ${madeAt(table)} >= ? AND ${madeAt(table)} <= ?`)
         .all(start, now + HOUR_MS) as { created_at: number }[];
       const counts = new Map<string, number>();
       for (const row of rows) {
@@ -640,8 +644,8 @@ export class Stats {
       groupMembers: one("SELECT count(*) AS n FROM group_members"),
       telegramGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'telegram'"),
       discordGroups: one("SELECT count(*) AS n FROM groups WHERE kind = 'discord'"),
-      newUsers7: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 7 * DAY_MS),
-      newUsers30: one("SELECT count(*) AS n FROM users WHERE created_at > ?", now - 30 * DAY_MS),
+      newUsers7: one(`SELECT count(*) AS n FROM users WHERE ${JOINED_AT} > ?`, now - 7 * DAY_MS),
+      newUsers30: one(`SELECT count(*) AS n FROM users WHERE ${JOINED_AT} > ?`, now - 30 * DAY_MS),
       activeUsers30: activeUsers(30),
       drinks: one("SELECT count(*) AS n FROM drinks"),
       drinks7: one("SELECT count(*) AS n FROM drinks WHERE created_at > ?", now - 7 * DAY_MS),

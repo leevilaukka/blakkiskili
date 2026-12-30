@@ -439,6 +439,8 @@ describe("bot end-to-end", () => {
     // command for groups from before it was kept
     const gid = h.services.groups.listFor(h.account(A))[0]!.id;
     expect(h.services.groups.telegramChatId(gid)).toBe(G.id);
+    // the evening is noted as one when the group was used, for the first /moro too
+    expect(h.services.deps.db.query("SELECT group_id AS id FROM group_use_nights").all()).toEqual([{ id: gid }]);
     // the yearly post's button: anyone in the group turns them off and on; the link stays
     const postsOff = () => (h.services.deps.db.query("SELECT posts_off AS off FROM groups WHERE id = ?").get(gid) as { off: number }).off;
     const post = [[{ text: "Avaa", url: "https://kili.test/x" }], [{ text: "Pois", callback_data: "gp:off" }]];

@@ -68,6 +68,7 @@ export function discordRoutes(api: Api): Routes {
 
         const made = services.screens.createActivity(groupId, instanceId, signedIn.userId);
         if (made === "limit") return fail(409, "too_many_screens");
+        services.growth.groupUsed(groupId);
         return json({ token: made.token, expiresAt: made.expiresAt, accessToken: signedIn.accessToken } satisfies ActivitySession);
       })),
     ),

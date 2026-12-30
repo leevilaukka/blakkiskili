@@ -940,6 +940,26 @@ export const MIGRATIONS: Migration[] = [
   ) STRICT;
   CREATE INDEX feedback_user ON feedback (user_id);
   `,
+
+  /* 71: whether people and groups stay (src/services/growth.ts) */ `
+  -- The evenings a group was itself used: a command in its chat or server, or its page or screen
+  -- opened. One row however often, never who or what. That members drink on the same night can be
+  -- chance in a big group; this tells they used Bläkkiskili together. Goes with the group.
+  CREATE TABLE group_use_nights (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    night    TEXT NOT NULL,                      -- the Helsinki date the noon-to-noon night begins on, YYYY-MM-DD
+    PRIMARY KEY (group_id, night)
+  ) STRICT, WITHOUT ROWID;
+
+  -- Deleted accounts by the month they joined, so that a month's newcomers don't seem to have been
+  -- fewer, or to have stayed better, than they did. No user, and only months.
+  CREATE TABLE account_deletions (
+    joined  TEXT NOT NULL,                       -- Helsinki month, YYYY-MM
+    deleted TEXT NOT NULL,                       -- Helsinki month, YYYY-MM
+    uses    INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (joined, deleted)
+  ) STRICT;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

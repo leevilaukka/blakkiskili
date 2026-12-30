@@ -15,6 +15,11 @@ paths:
   - "test/recap.test.ts"
   - "src/lib/trends.ts"
   - "web/src/lib/admin-trends.svelte.ts"
+  - "src/lib/growth.ts"
+  - "src/services/growth.ts"
+  - "web/src/lib/components/pages/AdminGrowth.svelte"
+  - "web/src/lib/components/pages/AdminCohorts.svelte"
+  - "test/growth.test.ts"
 ---
 
 # Charts, `/kuvaaja`, `/yhteenveto`, motion
@@ -50,3 +55,12 @@ paths:
 - One `TrendView` (`#lib/admin-trends.svelte.ts`) holds the range of every chart on the page: ready ranges, typed days, zooming and the way back. `AdminTrendRange` steers it, and dragging over an `AdminTrend` with a mouse or pen zooms; a finger reads the values. The server tab's charts (`LoadChart`) have their own window.
 - The route has the `admin` guard, not `adminWatching`: these are people's doings, if only as totals. Hours are the finest step for the same reason.
 - The CSV and Excel export keeps its fixed 30 days and 72 hours (`dailyActivity`, `hourlyActivity`), whatever the charts show.
+
+## The admin page's growth tab
+
+- `GET /api/admin/growth?from=&to=` (`src/services/growth.ts`; the definitions, with their reasons, are at the top of `src/lib/growth.ts`): whether people and groups stay. Active is having logged a drink, never opening something: `last_active_at` is only the latest use and has no history. Don't optimise for daily use: those who are away are "quiet", never lost.
+- An account joined when its terms were accepted (`JOINED_AT`), never at `created_at`, which an import sets to the original bot's. Drinks from before that day are no activity. The other tabs, `/metrics`' history and any new count of new accounts must use it too.
+- A share has the number it is known of (`AdminRate`): those whose time to come back isn't over are left out, not counted as gone, and fewer than `RATE_MIN` get none.
+- A group is active on a night (noon to noon) when two of its members logged a drink. `group_use_nights` tells apart from it when the group itself was used (`Growth.groupUsed`: a group command, its page, a screen or Activity opened); call it from a new way to use a group, and keep the two numbers apart, as it has no history before 2027. The overview's older "groups where someone logged" is one member's drink anywhere.
+- Deleted accounts are only in `account_deletions`, by month. Groups are shown by platform and size, never by name, and a sign-up's source is never joined to an account (`website-auth.md`).
+- What was read is kept 10 minutes (`GROWTH_KEEP_MS`); ranges are worked out from it. Demo: `DEMO_GROWTH=1 bun run web:demo`.

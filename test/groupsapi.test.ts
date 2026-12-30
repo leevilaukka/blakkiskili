@@ -137,13 +137,14 @@ describe("groups API", () => {
   });
 
   test("only the owner manages the group", async () => {
-    const { call, json, party, bob, alice } = world();
+    const { call, json, party, services, bob, alice } = world();
     const { id } = await party();
     expect((await call("PATCH", `/api/groups/${id}`, { as: bob, body: { name: "Mine" } })).status).toBe(403);
     expect((await call("DELETE", `/api/groups/${id}`, { as: bob })).status).toBe(403);
     expect((await call("POST", `/api/groups/${id}/invite`, { as: bob })).status).toBe(403);
 
     const view = await json(await call("GET", `/api/groups/${id}`, { as: bob }));
+    expect(services.deps.db.query("SELECT count(*) AS n FROM group_use_nights WHERE group_id = ?").get(id)).toEqual({ n: 1 });
     expect(view.inviteExpiresAt).toBeNull(); // members don't see invite details
     const aliceRef = view.members.find((m: any) => m.name === "Alice Aalto").ref;
     expect((await call("DELETE", `/api/groups/${id}/members/${aliceRef}`, { as: bob })).status).toBe(403);

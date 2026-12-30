@@ -170,6 +170,7 @@ export function groupRoutes(api: Api): Routes {
       // A Telegram group's admins are asked first (cached), so the page knows whether to offer stopping any screen link.
       GET: member(async (c, g) => {
         if (g.info.kind === "telegram") await groupAdmins.isAdmin(g.id, c.user.id);
+        services.growth.groupUsed(g.id);
         return view(c, g);
       }),
 

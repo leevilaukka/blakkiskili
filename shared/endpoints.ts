@@ -14,7 +14,7 @@ import type {
   AdminLoadNow,
   AdminLoadView,
   AdminRestrictRequest,
-  AdminTrends,
+  AdminGrowth, AdminTrends,
   AdminView,
   AnnouncementsView,
   ApiTokenItem,
@@ -193,6 +193,7 @@ export interface Endpoints {
   // Admin
   "GET /api/admin": { res: AdminView };
   "GET /api/admin/trends": { query: { from?: number; to?: number }; res: AdminTrends };
+  "GET /api/admin/growth": { query: { from?: number; to?: number }; res: AdminGrowth };
   "GET /api/admin/load": { res: AdminLoadView };
   "GET /api/admin/load/now": { res: AdminLoadNow };
   "PUT /api/admin/products/:ean": { body: CustomProductRequest; res: Ok };

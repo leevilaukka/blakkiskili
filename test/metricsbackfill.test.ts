@@ -14,7 +14,8 @@ function world() {
   const { db } = s.services.deps;
   const account = (n: number, at: number) => {
     const { id } = s.services.accounts.register(tg(n), { name: "Alice", weight: 80, height: 180, gender: "mies" }).profile;
-    db.query("UPDATE users SET created_at = ? WHERE id = ?").run(at, id);
+    // created_at as an import from the original bot leaves it: it mustn't count
+    db.query("UPDATE users SET accepted_terms_at = ?1, created_at = ?1 - 86400000000 WHERE id = ?2").run(at, id);
     return id;
   };
   const group = (owner: string, at: number) => {

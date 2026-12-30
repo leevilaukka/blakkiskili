@@ -259,6 +259,8 @@ export function createDiscordBot(config: Config, services: Services, opts: Disco
         // Starting a command abandons a flow in progress, as on Telegram.
         if (fresh.kili.identityId) services.pending.clear(fresh.kili.identityId);
         await answer(i, fresh, await def.run(fresh, input)).catch(failed(i));
+        // The server's own commands, not a person's drink logged there. After /moro, which may have made the group.
+        if (fresh.guildId && (def.guildOnly || def.isPublic)) services.growth.groupUsed(services.groups.discordGroupId(fresh.guildId));
       }),
     );
     return json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: shared ? 0 : privately(i) } });

@@ -13,6 +13,7 @@
     end,
     parts,
     average = false,
+    level = false,
     onzoom,
   }: {
     /** What is counted, without the step: "Uusia ryhmiä". */
@@ -25,6 +26,9 @@
     parts: { name?: string; values: number[] }[];
     /** The values are averages per day, which can't be added up. */
     average?: boolean;
+    /** The values are how things stood as each step ended: neither per step nor added up. Also counts of people
+        who are in several steps: say the step in `label`. */
+    level?: boolean;
     /** The times dragged over, whole steps. */
     onzoom?: (from: number, to: number) => void;
   } = $props();
@@ -38,7 +42,7 @@
   const stacked = $derived(parts.length > 1);
   const values = $derived(at.map((_, i) => parts.reduce((sum, part) => sum + (part.values[i] ?? 0), 0)));
   const total = (list: number[]) => list.reduce((sum, value) => sum + value, 0);
-  const title = $derived(average ? `${label} ${T.admin.trend.per.day}${step === "week" || step === "month" ? `, ${T.admin.trend.average}` : ""}` : `${label} ${T.admin.trend.per[step]}`);
+  const title = $derived(level ? label : average ? `${label} ${T.admin.trend.per.day}${step === "week" || step === "month" ? `, ${T.admin.trend.average}` : ""}` : `${label} ${T.admin.trend.per[step]}`);
 
   const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(), { ...options, timeZone: TIME_ZONE });
   const DATE = { day: "numeric", month: "numeric", year: "numeric" } as const;
@@ -124,14 +128,14 @@
 <figure class="m-0 min-w-0" style:--c-light={seriesColor(0, "light")} style:--c-dark={seriesColor(0, "dark")}>
   <figcaption class="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-medium">
     {title}
-    {#if !average}<span class="text-xs font-normal text-secondary tabular-nums">{fill(T.admin.trend.total, { n: n.format(total(values)) })}</span>{/if}
+    {#if !average && !level}<span class="text-xs font-normal text-secondary tabular-nums">{fill(T.admin.trend.total, { n: n.format(total(values)) })}</span>{/if}
   </figcaption>
   {#if stacked}
     <ul class="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary">
       {#each parts as part, p (p)}
         <li class="flex items-center gap-1.5" style:--c-light={seriesColor(p, "light")} style:--c-dark={seriesColor(p, "dark")}>
           <svg class="series size-2.5" viewBox="0 0 10 10" aria-hidden="true"><rect class="fill-(--c)" width="10" height="10" rx="2" /></svg>
-          {part.name} <span class="tabular-nums">{n.format(total(part.values))}</span>
+          {part.name}{#if !level}{" "}<span class="tabular-nums">{n.format(total(part.values))}</span>{/if}
         </li>
       {/each}
     </ul>

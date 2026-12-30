@@ -22,6 +22,7 @@ export function screenRoutes({ services, views, live, cookies, pictures }: Api):
         if (!data) return fail(400, "bad_request");
         const access = screens.authenticate(data.token);
         if (!access) return fail(404, "invalid_screen");
+        if (access.groupId) services.growth.groupUsed(access.groupId);
         return json({ ok: true }, 200, { "set-cookie": cookies.set(cookies.screen, data.token, access.expiresAt) });
       })),
     },

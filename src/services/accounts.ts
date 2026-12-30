@@ -12,6 +12,7 @@ import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
 import { exportPages } from "./exportpages.ts";
+import { countDeletion } from "./growth.ts";
 import type { Deps } from "./index.ts";
 import type { GroupKind } from "./groups.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
@@ -273,6 +274,7 @@ export class Accounts {
       this.deps.db
         .query("UPDATE activity_screens SET identity = NULL WHERE identity IN (SELECT id FROM identities WHERE account_id = ?)")
         .run(userId);
+      countDeletion(this.deps, userId);
       this.deps.db.query("DELETE FROM users WHERE id = ?").run(userId);
     })();
     this.bus.emit({ accountId: userId });

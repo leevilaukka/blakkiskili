@@ -314,6 +314,7 @@ const server = {
 
   admin: () => call("GET /api/admin"),
   adminTrends: (query: Endpoints["GET /api/admin/trends"]["query"]) => call("GET /api/admin/trends", { query }),
+  adminGrowth: (query: Endpoints["GET /api/admin/growth"]["query"]) => call("GET /api/admin/growth", { query }),
   adminLoad: () => call("GET /api/admin/load"),
   adminLoadNow: (signal: AbortSignal) => call("GET /api/admin/load/now", { quiet: true, signal }),
   adminEditProduct: (ean: string, body: CustomProductRequest) => call("PUT /api/admin/products/:ean", { params: { ean }, body }),

@@ -199,8 +199,38 @@ if (process.env.DEMO_GROUPS) {
     for (const p of [demo, friend, ...extra.slice(i)]) services.groups.redeemInvite(code, p.id);
   });
   // Made over the past month, and the accounts over the past year, for the admin page's trend charts
-  services.deps.db.query("UPDATE users SET created_at = created_at - (rowid * 97 % 400) * ?").run(24 * 60 * MINUTE_MS);
+  services.deps.db.query("UPDATE users SET created_at = created_at - (rowid * 97 % 400) * ?1, accepted_terms_at = accepted_terms_at - (rowid * 97 % 400) * ?1").run(24 * 60 * MINUTE_MS);
   services.deps.db.query("UPDATE groups SET created_at = created_at - (rowid * 7 % 12) * ?").run(2 * 24 * 60 * MINUTE_MS);
+}
+// DEMO_GROWTH=1: 160 more accounts over the past ten months, some of whom come back, for /admin's growth tab
+if (process.env.DEMO_GROWTH) {
+  let seed = 3;
+  const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  const DAY = 24 * 60 * MINUTE_MS;
+  const { db } = services.deps;
+  const drink = db.query("INSERT OR IGNORE INTO drinks (user_id, alcohol_mg, description, created_at) VALUES (?, 12000, 'Olut', ?)");
+  const crowds: { id: string; at: number; ids: string[] }[] = [];
+  for (let i = 0; i < 160; i += 1) {
+    const joined = now - Math.floor((1 - i / 160) * 300 + random() * 8) * DAY;
+    const { id } = services.accounts.register({ platform: i % 4 ? "telegram" : "discord", platformUserId: 90_000 + i }, { name: `joukko${i}`, weight: 75, height: 175, gender: "mies" }).profile;
+    db.query("UPDATE users SET created_at = ?1 - ?3, accepted_terms_at = ?1 WHERE id = ?2").run(joined, id, i % 5 === 0 ? 400 * DAY : 0);
+    if (i % 12 === 0) {
+      const g = services.groups.createWeb(id, `Kilta ${i}`);
+      if (g !== "limit") crowds.push({ id: g.id, at: joined, ids: [id] });
+      if (g !== "limit") db.query("UPDATE groups SET created_at = ? WHERE id = ?").run(joined, g.id);
+    } else if (i % 3) {
+      const crowd = crowds.at(-1)!;
+      services.groups.redeemInvite(services.groups.createInvite(crowd.id, crowd.ids[0]!).code, id);
+      crowd.ids.push(id);
+    }
+    db.query("UPDATE group_members SET joined_at = ? WHERE user_id = ?").run(joined, id);
+    const keen = random();
+    for (let at = joined + 2 * 60 * MINUTE_MS; at < now; at += Math.ceil(random() * (keen > 0.6 ? 14 : 70)) * DAY) {
+      if (keen < 0.15) break;
+      for (let k = 0; k < 1 + random() * 5; k += 1) if (at + k * 40 * MINUTE_MS < now) drink.run(id, at + k * 40 * MINUTE_MS);
+    }
+  }
+  for (const c of crowds.slice(-6)) services.growth.groupUsed(c.id);
 }
 services.groups.setScreen(extra[2]!.id, group.id, "anonymous"); // shows as "Nimetön 1" on screens
 services.groups.setNote(group.id, { text: "**Sauna** on lämmin *klo 20 alkaen*.\n- Osoite: [Kiliraitti 3 B](https://www.openstreetmap.org)\n- Oma pyyhe mukaan", onScreen: true });

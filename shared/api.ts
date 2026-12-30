@@ -1485,6 +1485,122 @@ export interface AdminTrends {
   daily: AdminTrendCounts<AdminDailyTrend>;
 }
 
+/** After how many days from joining the growth tab asks whether people came back. */
+export const GROWTH_DAYS = [7, 30, 60, 90] as const;
+
+/**
+ * How many of those it can be known of did something. `known`: their time to do it is over (0: not
+ * yet known, never a zero). `active` is null when they are so few that a share would mislead, or tell of one person.
+ */
+export interface AdminRate {
+  known: number;
+  active: number | null;
+}
+
+/** Those who joined (or groups made) in the same week or month, and how many came back. */
+export interface AdminCohort {
+  /** When the week or month begins. */
+  at: number;
+  /** How many of them there still are. */
+  n: number;
+  /** Deleted since, as far as counted; 0 for weeks, of which it isn't known. */
+  deleted: number;
+  /** Active in the 30 days that begin so many days (GROWTH_DAYS) after joining. */
+  days: AdminRate[];
+  /** Active in each calendar month after it, up to the one under way (months only). Null: too few to tell. */
+  months: (number | null)[];
+}
+
+/** The active ones of each calendar month: joined in it, active the month before too, or back after a pause. */
+export interface AdminMonthSplit {
+  at: number[];
+  end: number;
+  joined: number[];
+  kept: number[];
+  returned: number[];
+}
+
+/** What people and groups have in common on the growth tab. */
+export interface AdminStaying {
+  days: AdminRate[];
+  /** Active in a later calendar month than the one they joined in; known once the first such month is over. */
+  later: AdminRate;
+  months: AdminCohort[];
+  split: AdminMonthSplit;
+  /** Active in the last 30 days; active before, quiet now; never active. */
+  active: number;
+  quiet: number;
+  never: number;
+  /** How many have been active in exactly 1, 2 and 3 calendar months, and in 4 or more. */
+  activeMonths: [number, number, number, number];
+  /** How many have come back after a pause of 30 days or more. */
+  returned: number;
+}
+
+export interface AdminGrowthPeriod {
+  accounts: number;
+  active: number;
+  drinks: number;
+  /** People's evenings with a drink, added up. */
+  evenings: number;
+  groups: number;
+}
+
+/** How a kind of newcomers has stayed. */
+export interface AdminOrigin {
+  by: "login" | "import" | "group";
+  /** The login's platform, or "yes" / "no". */
+  key: string;
+  n: number;
+  /** How many have logged a drink. */
+  logged: number;
+  days: AdminRate[];
+  later: AdminRate;
+}
+
+/** A group many joined Bläkkiskili for: no name, as admins don't see those. */
+export interface AdminBringer {
+  kind: AdminGroupKind;
+  members: number;
+  brought: number;
+  /** Of those it brought, active in the 30 days beginning a week after joining. */
+  stayed: AdminRate;
+}
+
+/**
+ * GET /api/admin/growth?from=&to= (ms): whether people and groups stay (src/lib/growth.ts has the
+ * definitions). Active is having logged a drink since joining, never merely opening something. Totals without who.
+ */
+export interface AdminGrowth {
+  now: number;
+  /** When the numbers were read from the database: they are kept a while. */
+  asOf: number;
+  /** The day the first account joined. */
+  first: number;
+  accounts: number;
+  drinks: number;
+  /** Drinks from before their account joined (brought from the original bot): in no other number here. */
+  drinksBefore: number;
+  active: { day: number; week: number; month: number };
+  /** New accounts in the last so many days, and in as many before them (null: from before the start). */
+  rolling: { days: number; n: number; before: number | null }[];
+  /** The range asked for up to today, and as many days before it (null: from before the start). */
+  period: { days: number; now: AdminGrowthPeriod; before: AdminGrowthPeriod | null };
+  /** In steps of a day at the finest. `day` is the days' average; `accounts`, `week`, `month` and `groups` are as each step ended. */
+  series: AdminTrendCounts<"accounts" | "joined" | "drinks" | "day" | "week" | "month" | "groups">;
+  people: AdminStaying & { weeks: AdminCohort[] };
+  groups: AdminStaying & {
+    total: number;
+    active7: number;
+    /** Members with a drink on an active group's active nights in the last 30 days, on average; null without any. */
+    membersPerActive: number | null;
+    /** Groups used themselves (group_use_nights), since the first such night there is; null before any. */
+    used: { since: number; last7: number; last30: number; months2: number } | null;
+  };
+  origins: AdminOrigin[];
+  bringers: AdminBringer[];
+}
+
 /** GET /api/admin: only for sessions signed in with a Telegram account in ADMIN_IDS. */
 export interface AdminView {
   now: number;

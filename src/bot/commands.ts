@@ -485,6 +485,7 @@ export function registerCommands(bot: Bot<BotContext>) {
       // The group's photo on the website's event screens needs its chat id. After the command, so
       // a group /moro just created counts too.
       if (!priv && ctx.chat && ctx.kili.config.web.enabled) services.groups.rememberChat(ctx.chat.id);
+      if (!priv && ctx.chat) services.growth.groupUsed(services.deps.crypto.groupKey(ctx.chat.id));
     });
   }
 }

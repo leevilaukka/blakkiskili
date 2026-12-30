@@ -15,6 +15,7 @@ import { Favorites } from "./favorites.ts";
 import { Mixes } from "./mixes.ts";
 import { Hangovers } from "./hangovers.ts";
 import { Groups } from "./groups.ts";
+import { Growth } from "./growth.ts";
 import { Stats } from "./stats.ts";
 import { Importer } from "./importer.ts";
 import { Pending } from "./pending.ts";
@@ -62,6 +63,7 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const hangovers = new Hangovers(deps, drinks);
   const groups = new Groups(deps, bus, opts.groupEvents ?? false);
   const stats = new Stats(deps);
+  const growth = new Growth(deps);
   const importer = new Importer(deps, accounts, identities, bus);
   const pending = new Pending(deps);
   const inactivity = new Inactivity(deps, accounts, identities);
@@ -80,7 +82,7 @@ export function createServices(deps: Deps, opts: ServiceOptions = {}) {
   const calibration = new Calibration(deps, bus);
   const oldDrinks = new OldDrinks(deps, bus);
   const research = new Research(deps);
-  return { passkeys, identities, accounts, adminActions, exports, drinks, favorites, mixes, hangovers, groups, stats, importer, pending, inactivity, announcements, products, barcodes, customProducts, feedback, webSessions, apiTokens, screens, push, calibration, oldDrinks, research, restrictions, bus, deps };
+  return { passkeys, identities, accounts, adminActions, exports, drinks, favorites, mixes, hangovers, groups, stats, growth, importer, pending, inactivity, announcements, products, barcodes, customProducts, feedback, webSessions, apiTokens, screens, push, calibration, oldDrinks, research, restrictions, bus, deps };
 }
 
 export type Services = ReturnType<typeof createServices>;

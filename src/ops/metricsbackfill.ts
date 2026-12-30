@@ -3,7 +3,8 @@
 // which promtool turns into Prometheus's own; deploy/grafana/backfill.sh does all of it (RUNBOOK §14).
 //
 // Totals only, never who. The database is opened read-only. What has been deleted since isn't in
-// them, and an imported drink counts on the day it was drunk.
+// them, and an imported drink counts on the day it was drunk. An account counts from when the terms
+// were accepted: an import may have set its created_at to the original bot's.
 //
 // It imports nothing of ours, so that it can also be piped to a container whose image is older:
 //   docker compose exec -T kili bun run - --days 365 < src/ops/metricsbackfill.ts
@@ -27,7 +28,7 @@ export interface BackfillOptions {
 /** The lines, metric by metric and each in the order of time, as the format wants. */
 export function* backfill(db: Database, { now, days, instance, job }: BackfillOptions): Generator<string> {
   const times = (sql: string) => (db.query(sql).all() as { at: number }[]).map((r) => r.at);
-  const accounts = times("SELECT created_at AS at FROM users ORDER BY created_at");
+  const accounts = times("SELECT coalesce(accepted_terms_at, created_at) AS at FROM users ORDER BY at");
   const groups = db.query("SELECT kind, created_at AS at FROM groups ORDER BY created_at").all() as { kind: string; at: number }[];
   const drinks = db.query("SELECT user_id AS user, created_at AS at FROM drinks ORDER BY created_at").all() as { user: string; at: number }[];
   const until = Math.floor((now - RECENT_MS) / STEP_MS) * STEP_MS;
