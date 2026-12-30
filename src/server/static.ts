@@ -316,16 +316,18 @@ function readPagePreloads(root: string): PagePreloads {
 
 /**
  * / and /login with their code preloaded. / becomes the sign-in page for anyone signed out, which only
- * the browser knows: what both need is preloaded here, and app.html's script picks the rest from a list.
+ * the browser knows: what both need is preloaded here, and the rest waits in a template for each page
+ * (nothing in one is fetched), of which app.html's script puts one's links in the page.
  */
 export function withPagePreloads(html: string, pathname: string, preloads: PagePreloads): string {
   if (pathname !== "/" && pathname !== "/login") return html;
   const missing = (page: "home" | "login") => (preloads[page] ?? []).map((f) => `/${attr(f)}`).filter((f) => !html.includes(`"${f}"`));
   const login = missing("login");
   const home = pathname === "/" ? missing("home") : login;
-  const added = login.filter((f) => home.includes(f)).map((f) => `<link rel="modulepreload" href="${f}">`);
+  const links = (files: string[]) => files.map((f) => `<link rel="modulepreload" href="${f}">`);
+  const added = links(login.filter((f) => home.includes(f)));
   const only = { home: home.filter((f) => !login.includes(f)), login: login.filter((f) => !home.includes(f)) };
-  if (only.home.length || only.login.length) added.push(jsonBlock('id="kili-preloads" type="application/json"', only));
+  for (const page of ["home", "login"] as const) if (only[page].length) added.push(`<template id="kili-preloads-${page}">${links(only[page]).join("")}</template>`);
   return added.length ? html.replace("</head>", () => `    ${added.join("\n    ")}\n  </head>`) : html;
 }
 

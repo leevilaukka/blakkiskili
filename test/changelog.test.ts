@@ -42,7 +42,7 @@ describe("changelog", () => {
   });
 
   test("links to the site's own pages lead to a page", () => {
-    const pages = items.flatMap((i) => LOCALES.flatMap((l) => targets(i[l]))).filter((t) => t.startsWith(SITE));
+    const pages = items.flatMap((i) => LOCALES.flatMap((l) => targets(i[l]))).filter((t) => t.startsWith(`${SITE}/`));
     const missing = pages.filter((t) => !existsSync(`${import.meta.dir}/../web/src/routes${new URL(t).pathname.replace(/\/$/, "")}/+page.svelte`));
     expect(missing).toEqual([]);
   });

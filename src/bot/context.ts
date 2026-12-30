@@ -246,7 +246,7 @@ const changelogItems = (post: ChangelogPost, config: Config, commits: boolean) =
 export function changelogText(config: Config, max: number, posts: readonly ChangelogPost[] = CHANGELOG): string {
   const more = config.web.enabled ? fmt(S.changelog.more, { url: `${config.web.origin}/changelog` }) : "";
   // Tags don't count, as in Telegram's own limit: links must not push posts out.
-  const visible = (html: string) => html.replace(/<[^>]*>/g, "").length;
+  const visible = (html: string) => html.length - (html.match(/<[^>]*>/g) ?? []).join("").length;
   let text = "";
   for (const post of posts) {
     const next = `${text ? "\n\n" : ""}<b>${changelogDate(post)}</b>\n${changelogItems(post, config, false)}`;

@@ -171,17 +171,13 @@
   <!-- a page's code is fetched once a link to it is on screen (the service worker usually has it),
        so a tap draws the next page at once; the pages load their data themselves, so nothing else -->
   <body data-sveltekit-preload-code="viewport">
-    <!-- / as the server sends it lists the code of both pages it can become (src/server/static.ts,
-         withPagePreloads): the one chosen above is fetched while the rest loads -->
+    <!-- / as the server sends it has the code of both pages it can become, each in a template
+         (src/server/static.ts, withPagePreloads): the one chosen above is fetched while the rest loads -->
     <script>
-      try {
-        JSON.parse(document.getElementById("kili-preloads").textContent)[document.documentElement.hasAttribute("data-intro") ? "login" : "home"].forEach(function (file) {
-          var link = document.createElement("link");
-          link.rel = "modulepreload";
-          link.href = file;
-          document.head.appendChild(link);
-        });
-      } catch (e) {}
+      (function () {
+        var preloads = document.getElementById(document.documentElement.hasAttribute("data-intro") ? "kili-preloads-login" : "kili-preloads-home");
+        if (preloads) document.head.appendChild(preloads.content);
+      })();
     </script>
     <div id="app">
       <!-- the top of the sign-in page (routes/login), hidden unless the script above chose it: the

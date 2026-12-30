@@ -44,11 +44,12 @@ describe("the sign-in page's first paint", () => {
 
   test("/ and /login preload their pages' code, once each, and other pages don't", async () => {
     const preloads = { home: ["_app/a.js", "_app/both.js", "_app/home.js"], login: ["_app/a.js", "_app/both.js", "_app/login.js"] };
-    const added = (path: string) => [...withPagePreloads(PAGE, path, preloads).matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
-    const either = (html: string) => JSON.parse(/<script id="kili-preloads" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "null");
+    const links = (html: string) => [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    const added = (path: string) => links(withPagePreloads(PAGE, path, preloads).replace(/<template.*?<\/template>/g, ""));
+    const either = (html: string) => Object.fromEntries([...html.matchAll(/<template id="kili-preloads-(\w+)">(.*?)<\/template>/g)].map((m) => [m[1], links(m[2]!)]));
     expect(added("/")).toEqual(["/_app/both.js"]);
     expect(either(withPagePreloads(PAGE, "/", preloads))).toEqual({ home: ["/_app/home.js"], login: ["/_app/login.js"] }); // app.html's script picks
-    expect(either(withPagePreloads(PAGE, "/login", preloads))).toBeNull();
+    expect(either(withPagePreloads(PAGE, "/login", preloads))).toEqual({});
     expect(added("/login")).toEqual(["/_app/both.js", "/_app/login.js"]);
     expect(added("/help")).toEqual([]);
     expect(withPagePreloads(PAGE, "/", {})).toBe(PAGE); // a build without the list
