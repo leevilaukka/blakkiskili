@@ -1,8 +1,8 @@
 import { messages } from "./messages.ts";
 
 /**
- * The accent colours' names, by their id (#lib/ui/accents.ts): drinks and jokes about them. A nickname
- * with nothing to translate (Jallu, Jekku) stays; so does what Finland's Swedish says as Finnish does.
+ * The accent colours' names, by their id (#lib/ui/accents.ts): drinks and jokes about them. Jallu, a
+ * brand's nickname with nothing to translate, stays in every language.
  */
 export default messages(
   {
@@ -16,22 +16,22 @@ export default messages(
     pohjasakka: "Pohjasakka",
   },
   {
-    punaviini: "Wine",
+    punaviini: "Red Wine",
     peltimansikka: "Tin Strawberry",
     lonkero: "Long Drink",
     jallu: "Jallu",
     salmari: "Salmiak",
-    jekku: "Jägi",
-    kilju: "Moonshine",
+    jekku: "Jäger",
+    kilju: "Homebrew",
     pohjasakka: "The Dregs",
   },
   {
     punaviini: "Rödvin",
     peltimansikka: "Plåtjordgubbe",
-    lonkero: "Grogg",
+    lonkero: "Longdrink",
     jallu: "Jallu",
     salmari: "Salmiak",
-    jekku: "Jägi",
+    jekku: "Jäger",
     kilju: "Hembränt",
     pohjasakka: "Bottensats",
   },

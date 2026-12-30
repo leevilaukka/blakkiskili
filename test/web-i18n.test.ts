@@ -15,7 +15,7 @@ function leaves(value: unknown, path = ""): Leaf[] {
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 // Words English keeps as they are (names, Finnish words people meet in Finland, the screens' "Nimetön n").
-const FINNISH_OK = /Bläkkiskili|Bläkkisvuohi|Päihdelinkki|Bäää|Kuoletettu|Jälkikellotus|lonkero|Lonkero|Nimetön|Jägi/g;
+const FINNISH_OK = /Bläkkiskili|Bläkkisvuohi|Päihdelinkki|Bäää|Kuoletettu|Jälkikellotus|lonkero|Lonkero|Nimetön|Jäger/g;
 
 describe("website texts", () => {
   for (const [area, texts] of Object.entries(AREAS))
