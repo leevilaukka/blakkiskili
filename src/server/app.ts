@@ -59,6 +59,11 @@ import { withSecurityHeaders } from "./static.ts";
 
 export type { WebAppOptions } from "./api/context.ts";
 
+/** On every answer of the API, for whoever looks at the headers. */
+const goat = (res: Response): Response => {
+  res.headers.set("x-goat", "baa");
+  return res;
+};
 /** Left out of the numbers it shows, unless it fails. */
 const WATCHING = "GET /api/admin/load/now";
 /** The API for people's own scripts, whose use is counted (Stats.recordApiRequest). */
@@ -160,7 +165,7 @@ export function createWebApp(opts: WebAppOptions) {
         }
         // Only what a token opened: a wrong or expired one, or one asking too often, isn't use.
         if (c.hasUser && path.startsWith(V1)) services.stats.recordApiRequest(`${method} ${path.slice(V1.length - 1)}`, res.ok);
-        return withSecurityHeaders(res);
+        return withSecurityHeaders(path.startsWith("/api/") ? goat(res) : res);
       };
       try {
         const res = answer(await sameOrigin(h)(c));
@@ -191,7 +196,7 @@ export function createWebApp(opts: WebAppOptions) {
     routes[path] = Object.fromEntries(Object.entries(methods).map(([method, h]) => [method, toBun(h, method, path)]));
   }
   // Unknown paths and methods (Bun falls through to here when a route lacks the method).
-  routes["/api/*"] = async () => withSecurityHeaders(fail(404, "not_found"));
+  routes["/api/*"] = async () => withSecurityHeaders(goat(fail(404, "not_found")));
 
   /** A page request (outside /api, so without the guards): the Spotify client id if a tester's session sent it. */
   const spotify = (req: Request): string | null => {

@@ -243,6 +243,8 @@ const telegramReturn = { state: "x", result: { id: 1, auth_date: 1, hash: "x" } 
 const ROUTES: Record<string, Access> = {
   // Pages and files for everyone
   "GET /api/config": anyone(200),
+  "GET /api/coffee": anyone(418),
+  "GET /api/tea": anyone(200),
   "GET /api/docs/:page": anyone(200, { params: { page: "privacy" } }),
   "GET /robots.txt": anyone(200),
   "GET /sitemap.xml": anyone(404),

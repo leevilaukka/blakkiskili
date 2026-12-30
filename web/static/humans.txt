@@ -1,0 +1,18 @@
+/* THE HERD */
+Head of Permilles:  Kili
+Emeritus:           Bläkkisvuohi, by @ultsi
+                    (retired to pasture)
+Shepherd:           whoever pushes to main
+Quality control:    ate the test plan
+
+/* THE BARN */
+Runs on:            Bun, TypeScript, SQLite
+Looks by:           Svelte, Tailwind
+Drinks from:        Alkometriikka
+Speaks:             suomi, English, svenska, bäää
+
+/* FOUND THIS? */
+Source:             https://github.com/leevilaukka/blakkiskili
+Also try:           /api/coffee, /api/tea
+To BREW:            X-HTTP-Method-Override: BREW
+                    (the server won't take the real method)

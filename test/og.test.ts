@@ -49,7 +49,7 @@ function world({ indexable = true } = {}) {
     void server.stop(true);
     rmSync(dir, { recursive: true, force: true });
   });
-  const get = (path: string, ip = "1.2.3.4") => fetch(`http://127.0.0.1:${server.port}${path}`, { headers: { "cf-connecting-ip": ip } });
+  const get = (path: string, ip = "1.2.3.4", headers: Record<string, string> = {}) => fetch(`http://127.0.0.1:${server.port}${path}`, { headers: { "cf-connecting-ip": ip, ...headers } });
   const tags = async (path: string) => {
     const html = await (await get(path)).text();
     return Object.fromEntries([...html.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)"/g)].map((m) => [m[1], m[2]]));
@@ -182,6 +182,19 @@ describe("link previews", () => {
     expect((await w.get("/api/me")).headers.get("x-robots-tag")).toBe("noindex");
     expect((await w.get("/api/nothing")).headers.get("x-robots-tag")).toBeNull(); // the fallback isn't wrapped; it is a 404 anyway
     expect((await w.get("/api/og/site")).headers.get("x-robots-tag")).toBeNull();
+  });
+
+  test("the API's answers carry the goat, errors and unknown addresses too; pages don't; coffee is a teapot", async () => {
+    const w = world();
+    for (const path of ["/api/config", "/api/me", "/api/nothing", "/api/og/site"]) expect((await w.get(path)).headers.get("x-goat")).toBe("baa");
+    for (const path of ["/", "/robots.txt"]) expect((await w.get(path)).headers.get("x-goat")).toBeNull();
+    const coffee = await w.get("/api/coffee");
+    expect(coffee.status).toBe(418);
+    expect(await coffee.json()).toEqual({ error: "teapot", message: "Bäää. Kili ei keitä kahvia." });
+    const brewed = await w.get("/api/coffee", undefined, { "x-http-method-override": "BREW" });
+    expect(brewed.status).toBe(418);
+    expect(((await brewed.json()) as { message: string }).message).toStartWith("Luit RFC:n.");
+    expect((await w.get("/api/tea")).status).toBe(200);
   });
 
   test("?lang= gives a page's tags, its card and <html lang> in that language; the public pages name each other as alternates", async () => {

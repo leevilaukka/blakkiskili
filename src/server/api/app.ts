@@ -10,6 +10,19 @@ import { installEventRequest, pageSpeedRequest } from "../schemas.ts";
 
 export function appRoutes({ services, auth }: Api): Routes {
   return {
+    // For the curious (web/static/humans.txt tells of them): RFC 2324's teapot, which is a goat. The
+    // RFC's own method is BREW, but Bun answers 501 to a method it doesn't know before any route
+    // sees it, so it comes in the usual override header.
+    "/api/coffee": {
+      GET: (c) => {
+        const brew = c.req.headers.get("x-http-method-override")?.toUpperCase() === "BREW";
+        return json({ error: "teapot", message: brew ? "Luit RFC:n. Kunnioitettavaa. Kili on silti teekannu." : "Bäää. Kili ei keitä kahvia." }, 418);
+      },
+    },
+    "/api/tea": {
+      GET: () => json({ message: "Vihdoin joku kysyy oikein." }),
+    },
+
     // This session was opened in the installed app's window.
     "/api/app/opened": {
       POST: signedIn(
