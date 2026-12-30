@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 41,
- "version": 3,
+ "version": 4,
  "editable": true,
  "graphTooltip": 1,
  "refresh": "30s",
@@ -49,7 +49,7 @@
     "filter": {
      "exclude": false,
      "ids": [
-      14
+      53
      ]
     }
    }
@@ -877,12 +877,12 @@
    "gridPos": {
     "x": 0,
     "y": 14,
-    "w": 8,
+    "w": 6,
     "h": 8
    },
    "type": "timeseries",
    "title": "Bot's memory",
-   "description": "JavaScript heap is on the right axis. A purple mark: it fell by over 3 MB, so garbage was collected.",
+   "description": "",
    "targets": [
     {
      "refId": "A",
@@ -902,16 +902,6 @@
      },
      "expr": "kili_container_memory_limit_bytes{job=\"blakkiskili\"}",
      "legendFormat": "Limit",
-     "range": true
-    },
-    {
-     "refId": "C",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
-     },
-     "expr": "kili_heap_used_bytes{job=\"blakkiskili\"}",
-     "legendFormat": "JavaScript heap",
      "range": true
     }
    ],
@@ -995,29 +985,6 @@
         "value": 0
        }
       ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "JavaScript heap"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "purple"
-        }
-       },
-       {
-        "id": "custom.axisPlacement",
-        "value": "right"
-       },
-       {
-        "id": "custom.lineWidth",
-        "value": 1
-       }
-      ]
      }
     ]
    },
@@ -1035,15 +1002,105 @@
    }
   },
   {
+   "id": 53,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 14,
+    "w": 6,
+    "h": 8
+   },
+   "type": "timeseries",
+   "title": "JavaScript heap",
+   "description": "The part of the bot's memory that holds JavaScript's objects. A purple mark: it fell by over 3 MB, so garbage was collected.",
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "kili_heap_used_bytes{job=\"blakkiskili\"}",
+     "legendFormat": "JavaScript heap",
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "auto",
+      "pointSize": 4,
+      "spanNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       }
+      ]
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "JavaScript heap"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
    "id": 15,
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 8,
+    "x": 12,
     "y": 14,
-    "w": 8,
+    "w": 6,
     "h": 8
    },
    "type": "timeseries",
@@ -1121,9 +1178,9 @@
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 16,
+    "x": 18,
     "y": 14,
-    "w": 8,
+    "w": 6,
     "h": 8
    },
    "type": "timeseries",
