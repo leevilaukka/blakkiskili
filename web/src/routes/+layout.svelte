@@ -44,6 +44,7 @@
   import ConfirmLogin from "#lib/components/layout/ConfirmLogin.svelte";
   import { finishConfirm } from "#lib/auth/stepup.svelte.ts";
   import ShortcutHelp from "#lib/components/layout/ShortcutHelp.svelte";
+  import { greetConsole } from "#lib/ui/consolegoat.ts";
   import { watchKeyboard } from "#lib/ui/keyboard.ts";
   import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
   import PullToRefresh from "#lib/components/layout/PullToRefresh.svelte";
@@ -503,6 +504,7 @@
       session.ready = true;
       return;
     }
+    greetConsole();
     // Most likely on the way to the sign-in: its code comes while the session is asked, not after.
     if (!wasSignedIn && !onLogin && !onDocs && !launch) void preloadCode("/login").catch(() => {});
     if (launch) {
