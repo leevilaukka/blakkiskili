@@ -44,7 +44,7 @@ export function logServing(ctx: MenuCtx, profile: Profile, drink: CatalogDrink, 
   const description = servingDescription(drink, serving);
   // drinks.product_id is an Alko product number; user-added products have none.
   const productId = isAlkoProductId(serving.productId) ? serving.productId : null;
-  ctx.kili.services.drinks.add(profile.id, serving.mg, description, { productId, kcal: serving.kcal });
+  ctx.kili.services.drinks.add(profile.id, serving.mg, description, { at: ctx.kili.sentAt, productId, kcal: serving.kcal });
   return description;
 }
 

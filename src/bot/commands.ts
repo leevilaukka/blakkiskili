@@ -60,7 +60,7 @@ const daysArg = (args: string) => {
 
 /** /kalja033, /kalja05: logs the preset; the reply. */
 export function drinkShortcutText(ctx: MenuCtx, p: Profile, preset: DrinkPreset): string {
-  ctx.kili.services.drinks.add(p.id, preset.mg, preset.name, { kcal: preset.kcal });
+  ctx.kili.services.drinks.add(p.id, preset.mg, preset.name, { at: ctx.kili.sentAt, kcal: preset.kcal });
   const energy = sessionEnergyText(ctx, p);
   return `${escapeHtml(randomDrinkResponse())}\n\n${shortPermilles(ctx, p)}${energy ? "\n" + energy : ""}`;
 }

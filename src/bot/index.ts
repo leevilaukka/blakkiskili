@@ -2,7 +2,7 @@ import { sequentialize } from "@grammyjs/runner";
 import { Bot, GrammyError, HttpError, type Transformer } from "grammy";
 import type { Config } from "../config.ts";
 import type { Services } from "../services/index.ts";
-import { displayName, fullName, type BotContext } from "./context.ts";
+import { displayName, fullName, waitedSince, type BotContext } from "./context.ts";
 import { CB_CHART, CB_CHART_DEMO, commandMenus, handleChartPage, handleDemoChartPage, registerCommands } from "./commands.ts";
 import { handleMenuCallback, routeNode, searchResultsView } from "./menu.ts";
 import { handleFlowText, handleImportDocument } from "./flows.ts";
@@ -129,6 +129,7 @@ export function createBot(config: Config, services: Services, opts: BotOptions =
       services,
       config,
       locale,
+      sentAt: waitedSince(ctx.message?.date, services.deps.now()),
       platform: {
         ref,
         names: from ? { name: displayName(from), fullName: fullName(from) } : null,

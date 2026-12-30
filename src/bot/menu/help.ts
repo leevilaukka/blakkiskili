@@ -51,7 +51,7 @@ export const HELP_NODES: Record<string, Handler> = {
       back("h"),
     ],
   }),
-  hfj: () => textNode(S.help.faq.juominen.title, S.help.faq.juominen.text + S.help.faq.juominen.bot, "hf"),
+  hfj: (ctx) => textNode(S.help.faq.juominen.title, S.help.faq.juominen.text + S.help.faq.juominen.bot + (ctx.kili.config.web.enabled ? S.help.faq.juominen.web : ""), "hf"),
   hfr: (ctx) =>
     textNode(S.help.faq.ryhmat.title, S.help.faq.ryhmat.text + (ctx.kili.config.web.enabled ? S.help.faq.ryhmat.web : ""), "hf"),
   hfk: (ctx) => textNode(S.help.faq.koodi.title, fmt(S.help.faq.koodi.text, contactExtras(ctx.kili.config)), "hf"),

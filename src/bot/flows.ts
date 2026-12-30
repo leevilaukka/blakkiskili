@@ -110,7 +110,7 @@ export async function flowStep(ctx: MenuCtx, state: PendingState, text: string):
       const mg = alcoholMgFromClPercent(cl, vol);
       if (isAlcoholAmountOutOfLimits(mg)) return stay(customDrinkView(S.juo.oma.error_exceeds));
       const name = fmt(S.juo.oma.description, { cl, vol });
-      services.drinks.add(profile.id, mg, name);
+      services.drinks.add(profile.id, mg, name, { at: ctx.kili.sentAt });
       // Stay in the flow so another custom drink can be typed right away.
       return stay(juoView(ctx, profile, drankText(ctx, profile, name)), true);
     }

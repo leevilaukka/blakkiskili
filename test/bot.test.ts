@@ -2,6 +2,7 @@
 // be HTML that Telegram would accept (only <b>/<code>, balanced, no stray "<" or "&").
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { HOUR_MS } from "../src/lib/units.ts";
 import type { Update } from "grammy/types";
 import { ALLOWED_UPDATES, createBot } from "../src/bot/index.ts";
 import { privacyHtml } from "../src/bot/context.ts";
@@ -108,12 +109,12 @@ function harness(
   const chatOf = (id: number, group?: string) =>
     group ? { id, type: "supergroup" as const, title: group } : { id, type: "private" as const, first_name: "x" };
 
-  const send = async (from: number, text: string, group?: { id: number; title: string }) => {
+  const send = async (from: number, text: string, group?: { id: number; title: string }, date = 0) => {
     const isCmd = text.startsWith("/");
     const update = {
       update_id: ++updateId,
       message: {
-        message_id: ++messageId, date: 0, text,
+        message_id: ++messageId, date, text,
         from: user(from, `user${from}`),
         chat: group ? chatOf(group.id, group.title) : chatOf(from),
         entities: isCmd ? [{ type: "bot_command", offset: 0, length: text.split(" ")[0]!.length }] : undefined,
@@ -1944,5 +1945,37 @@ describe("Ryhmät: web groups in the menu", () => {
     made(h, 6411, "Piilossa");
     expect(hasButton(await h.press(6411, "m:w"))).toBe(false);
     expect(textOf(await h.press(6411, "m:g"))).not.toContain("Piilossa");
+  });
+});
+
+describe("messages that waited while the bot was down", () => {
+  const A = 6501;
+  const drinksOf = (h: ReturnType<typeof harness>) => h.services.drinks.since(h.account(A), 0).map((d) => d.createdAt);
+
+  test("a typed drink is dated when its message reached Telegram", async () => {
+    const h = harness();
+    await registerUser(h, A);
+    const sent = Math.floor(h.clock.now / 1000) * 1000 - 3 * HOUR_MS;
+    await h.send(A, "/kalja05", undefined, sent / 1000);
+    await h.press(A, "m:jo");
+    await h.send(A, "33 5.1", undefined, sent / 1000 + 600);
+    expect(drinksOf(h)).toEqual([sent, sent + 600_000]);
+  });
+
+  test("one that didn't wait, or can't have, is dated now", async () => {
+    for (const ago of [2_000, -5_000, 26 * HOUR_MS]) {
+      const h = harness();
+      await registerUser(h, A);
+      await h.send(A, "/kalja05", undefined, Math.floor((h.clock.now - ago) / 1000));
+      expect(drinksOf(h)).toEqual([h.clock.now]);
+    }
+  });
+
+  test("the help points to the website for logging without a connection, where there is one", async () => {
+    const web = { enabled: true, origin: "https://kili.test", port: 0, distDir: "" };
+    const on = textOf(await harness(undefined, [], undefined, { web }).press(A, "m:hfj"));
+    expect(on).toContain("Entä jos minulla ei ole yhteyttä?");
+    expect(on.length).toBeLessThan(4096);
+    expect(textOf(await harness(undefined, [], undefined, { web: { ...web, enabled: false } }).press(A, "m:hfj"))).not.toContain("Entä jos minulla ei ole yhteyttä?");
   });
 });

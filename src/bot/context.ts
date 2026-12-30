@@ -6,6 +6,7 @@ import type { IdentityRef } from "../services/identities.ts";
 import type { ImportResult, ZipImportResult } from "../services/importer.ts";
 import type { Services } from "../services/index.ts";
 import { escapeHtml, fmt, raw } from "../lib/format.ts";
+import { HOUR_MS, MINUTE_MS } from "../lib/units.ts";
 import { PLATFORM_NAMES, S } from "../strings.ts";
 import { CHANGELOG, commitUrl, type ChangelogPost } from "../changelog.ts";
 import { currentLocale, INTL_LOCALES, LOCALES, withLocale, type Locale } from "../i18n.ts";
@@ -27,6 +28,22 @@ export interface KiliFlavor {
    * for code that runs outside it, such as the error handler.
    */
   locale: Locale;
+  /**
+   * When the message being handled reached Telegram, if the bot got it only later (it was down):
+   * a drink typed in it is dated then. Undefined otherwise, for button presses (they carry no
+   * time) and on Discord (nothing waits there).
+   */
+  sentAt?: number;
+}
+
+/** Telegram keeps updates for the bot for a day; anything older isn't a message that waited. */
+const WAITED_MAX_MS = 25 * HOUR_MS;
+
+/** KiliFlavor.sentAt from a message's `date` (seconds). Under a minute is no wait: now is more exact. */
+export function waitedSince(date: number | undefined, now: number): number | undefined {
+  if (date === undefined) return undefined;
+  const waited = now - date * 1000;
+  return waited >= MINUTE_MS && waited <= WAITED_MAX_MS ? date * 1000 : undefined;
 }
 
 /**
@@ -203,7 +220,7 @@ export function docsHtml(config: Config): Record<DocPage, string> {
     help: [
       `<h2>${help.site.title}</h2>\n${help.site.text}`,
       `<h2>${help.faq.juominen.title}</h2>\n${help.faq.juominen.text}`,
-      `<h2>${help.bot_title}</h2>\n${help.web_note}\n\n${help.general.text}${help.faq.juominen.bot}`,
+      `<h2>${help.bot_title}</h2>\n${help.web_note}\n\n${help.general.text}${help.faq.juominen.bot}${config.web.enabled ? help.faq.juominen.web : ""}`,
       ...faq.map(([title, text]) => `<h2>${title}</h2>\n${text}`),
       // The about text ends with a pointer to /terms, which the site links in its own footer.
       `<h2>${help.about_title}</h2>\n${fmt(S.about, extras).replace(/\n+[^\n]*: \/terms\s*$/, "")}`,
