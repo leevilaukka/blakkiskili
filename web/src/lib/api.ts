@@ -13,7 +13,11 @@ import type {
   DocPage,
   Locale,
   Me,
+  Dashboard,
+  DrinkItem,
   DrinkLog,
+  Favorites,
+  Mixes,
   ImportOutcome,
   ImportZipOutcome,
   AssignableRole,
@@ -96,6 +100,41 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   return (await res.json().catch(() => ({}))) as T;
 }
 
+/** The server can't be reached or can't answer now; not an answer about the request itself. */
+export const unreachable = (e: unknown) => !(e instanceof ApiError) || e.status >= 500 || e.status === 429;
+
+/** No answer in this time: what this device knows is shown instead (weak wifi may leave a request hanging for minutes). */
+export const PATIENCE_MS = 5_000;
+/** The same at the start, when there is nothing on screen yet. */
+export const START_MS = 3_000;
+
+/** What this device can answer itself while the server can't be reached; set by #lib/offline/offline.ts, which imports this module. */
+interface Kept {
+  dashboard(): Promise<Dashboard | null>;
+  favorites(): Favorites | null;
+  mixes(): Mixes | null;
+  lastDrink(): { drink: DrinkItem | null } | null;
+}
+let kept: Kept | null = null;
+export const onUnreachable = (answers: Kept) => void (kept = answers);
+
+/** The server's answer, or this device's when none comes in PATIENCE_MS or the server is out of reach; at once while the site is open from its copy. */
+async function orKept<T>(ask: Promise<T>, own: (k: Kept) => T | null | Promise<T | null>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<"slow">((resolve) => (timer = setTimeout(() => resolve("slow"), session.unconfirmed ? 0 : PATIENCE_MS)));
+  try {
+    const first = await Promise.race([ask, slow]);
+    if (first !== "slow") return first as T;
+    return (kept && (await own(kept))) ?? (await ask);
+  } catch (e) {
+    const answer = kept && unreachable(e) ? await own(kept) : null;
+    if (answer === null) throw e;
+    return answer;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** POST of a raw text body (an imported CSV file). */
 async function postText<T>(path: string, text: string): Promise<T> {
   const res = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "text/csv", "x-kili": "1" }, body: text });
@@ -160,10 +199,10 @@ export async function meAtStart(): Promise<Me> {
 const server = {
   config: () => (config ??= call("GET /api/config").catch((e) => ((config = null), Promise.reject(e)))),
   docs: (page: DocPage, locale: Locale) => call("GET /api/docs/:page", { params: { page }, query: { lang: locale } }),
-  favorites: () => call("GET /api/favorites"),
+  favorites: () => orKept(call("GET /api/favorites"), (k) => k.favorites()),
   pinFavorite: (drinkId: number) => call("POST /api/favorites", { body: { drinkId } }),
   unpinFavorite: (id: number) => call("DELETE /api/favorites/:id", { params: { id } }),
-  mixes: () => call("GET /api/mixes"),
+  mixes: () => orKept(call("GET /api/mixes"), (k) => k.mixes()),
   addMix: (body: MixRequest) => call("POST /api/mixes", { body }),
   updateMix: (id: number, body: MixRequest) => call("PUT /api/mixes/:id", { params: { id }, body }),
   deleteMix: (id: number) => call("DELETE /api/mixes/:id", { params: { id } }),
@@ -176,11 +215,13 @@ const server = {
   importFile: (text: string) => postText<ImportOutcome>("/api/account/import", text),
   importZip: (file: Blob) => postFile<ImportZipOutcome>("/api/account/import-zip", file),
   deleteAccount: () => call("DELETE /api/account", { body: { confirm: true } }),
-  me: () => call("GET /api/me"),
+  me: (signal?: AbortSignal) => call("GET /api/me", { signal }),
   oldDrinks: () => call("GET /api/account/old-drinks"),
   setOldDrinks: (months: Endpoints["PUT /api/account/old-drinks"]["body"]["months"]) => call("PUT /api/account/old-drinks", { body: { months } }),
   patchMe: (body: Endpoints["PATCH /api/me"]["body"]) => call("PATCH /api/me", { body }),
-  dashboard: () => call("GET /api/dashboard"),
+  dashboard: () => orKept(call("GET /api/dashboard"), (k) => k.dashboard()),
+  /** What this browser keeps to work without a connection (#lib/offline/). */
+  offline: (signal?: AbortSignal) => call("GET /api/offline", { signal }),
   /** The year review (routes/year). */
   year: (year: number) => call("GET /api/year/:year", { params: { year } }),
   /** The year review's counts (opened, finished, shared): to the server for local accounts too. */
@@ -201,7 +242,7 @@ const server = {
   drinks: (query: Endpoints["GET /api/drinks"]["query"]) => call("GET /api/drinks", { query }),
   /** The estimate over a past session, first to last drink (epoch ms). */
   sessionChart: (from: number, to: number) => call("GET /api/drinks/chart", { query: { from, to } }),
-  lastDrink: () => call("GET /api/drinks/last"),
+  lastDrink: () => orKept(call("GET /api/drinks/last"), (k) => k.lastDrink()),
   undo: () => call("POST /api/drinks/undo"),
   /** Another time for a logged drink. */
   moveDrink: (id: number, at: number) => call("PATCH /api/drinks/:id", { params: { id }, body: { at } }),

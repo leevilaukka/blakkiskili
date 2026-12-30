@@ -4,6 +4,7 @@
 import { checkMix, MAX_MIXES } from "../../lib/mix.ts";
 import { toStandardDrinks } from "../../lib/units.ts";
 import type { Mix } from "../../services/mixes.ts";
+import type { Services } from "../../services/index.ts";
 import type { MixItem, Mixes } from "../../../shared/api.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Ctx, Routes } from "./context.ts";
@@ -18,9 +19,12 @@ export const toMixItem = (m: Mix): MixItem => ({
   kcal: m.kcal,
 });
 
+/** An account's mixed drinks, as GET /api/mixes answers them. */
+export const mixesOf = (services: Services, userId: string): Mixes => ({ mixes: services.mixes.list(userId).map(toMixItem), max: MAX_MIXES });
+
 export function mixRoutes({ services }: Api): Routes {
   const { mixes } = services;
-  const answer = (userId: string, saved?: number) => json({ mixes: mixes.list(userId).map(toMixItem), max: MAX_MIXES, ...(saved ? { saved } : {}) } satisfies Mixes);
+  const answer = (userId: string, saved?: number) => json({ ...mixesOf(services, userId), ...(saved ? { saved } : {}) } satisfies Mixes);
 
   async function save(c: Ctx, id?: number) {
     const recipe = checkMix(await c.body());

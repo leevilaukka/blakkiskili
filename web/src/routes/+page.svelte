@@ -27,6 +27,8 @@
   import { fill, intlLocale, T } from "#lib/i18n.svelte.ts";
   import { stillRising } from "#lib/drinks/rising.ts";
   import { REORDER_MS, reducedMotion } from "#lib/ui/motion.ts";
+  import { cancel, outbox } from "#lib/drinks/outbox.svelte.ts";
+  import { withWaiting } from "#lib/offline/offline.ts";
   import { homeCardYear, wasSeen } from "#lib/year/year.ts";
 
   // A drink added slides into the list and one taken back folds away (only changes: the first
@@ -52,7 +54,8 @@
 
   async function load() {
     try {
-      const fresh = keep("dashboard", await api.dashboard());
+      const answer = await api.dashboard();
+      const fresh = keep("dashboard", outbox.waiting.length ? await withWaiting(answer) : answer);
       dash = fresh;
       noteEstimate(fresh.permille);
       error = "";
@@ -79,10 +82,16 @@
     }
     // The server pushes a fresh dashboard whenever something changes (a drink from the bot or
     // another tab) and every 15 s as the estimate falls with the clock.
+    // Without a connection the stream is silent: this device works the estimate out meanwhile (#lib/offline/).
+    let heard = Date.now();
+    const quietly = setInterval(() => document.visibilityState === "visible" && Date.now() - heard > 20_000 && void load(), 15_000);
+    const queued = (e: Event) => ["queued", "note"].includes((e as CustomEvent).detail) && void load();
+    window.addEventListener("kili:drinks", queued);
     const live = follow<Dashboard>("/api/events?chart=packed", {
       ask: api.dashboard,
-      update(view) {
-        const fresh = keep<Dashboard>("dashboard", view);
+      async update(view) {
+        heard = Date.now();
+        const fresh = keep<Dashboard>("dashboard", outbox.waiting.length ? await withWaiting(view) : view);
         dash = fresh;
         noteEstimate(fresh.permille); // the header's, once this page's has scrolled away
         void updateBadge(fresh); // the icon's drink count (#lib/app/badge.ts), when on
@@ -100,7 +109,11 @@
         if (e instanceof ApiError && e.status === 401) session.me = null;
       },
     });
-    return live.stop;
+    return () => {
+      clearInterval(quietly);
+      window.removeEventListener("kili:drinks", queued);
+      live.stop();
+    };
   });
 
   // The row folds away at once, as a phone's own lists do; the estimate follows the server's
@@ -114,7 +127,9 @@
     const without = (dash = { ...dash, session: { ...dash.session, drinks: dash.session.drinks.filter((d) => d.id !== id) } });
     busy = true;
     try {
-      await api.remove(id);
+      const queued = id < 0 && outbox.waiting.find((w) => w.request.at === d.createdAt); // not sent yet
+      if (queued) await cancel(queued);
+      else await api.remove(id);
       await load();
     } catch (e) {
       if (dash === without) dash = before; // unless a fresher dashboard arrived meanwhile

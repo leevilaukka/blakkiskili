@@ -34,6 +34,8 @@ interface Queued {
 export interface QueuedDrink extends Queued {
   /** With `at` (when it was tapped) and `key`. */
   request: LogDrinkRequest & { at: number; key: string };
+  /** How much it is, when the page knew: for this device's own estimate meanwhile (#lib/offline/core.ts), never sent. */
+  standardDrinks?: number;
   undo?: undefined;
 }
 

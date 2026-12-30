@@ -79,6 +79,7 @@ import type {
   SignupSourceRequest,
   TelegramReturn,
   GroupYearAnswer,
+  OfflineCopy,
   YearReview,
   YearReviewEvent,
 } from "./api.ts";
@@ -95,6 +96,7 @@ export interface Endpoints {
   "GET /api/me": { res: Me };
   "PATCH /api/me": { body: Partial<Pick<Me, "name" | "nameFollows" | "chartName" | "weight" | "height" | "gender" | "locale" | "announcementMessages">>; res: Me };
   "GET /api/dashboard": { res: Dashboard };
+  "GET /api/offline": { res: OfflineCopy };
   "GET /api/year/:year": { res: YearReview };
   "POST /api/year/:year/event": { body: { event: YearReviewEvent }; res: Ok };
 

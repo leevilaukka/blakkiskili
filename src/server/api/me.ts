@@ -5,7 +5,11 @@ import { isLocale } from "../../i18n.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user, whileSuspended } from "./guards.ts";
-import { toMe } from "./views.ts";
+import { favoritesOf } from "./favorites.ts";
+import { mixesOf } from "./mixes.ts";
+import { toItem, toMe } from "./views.ts";
+import { EBAC_WINDOW_MS } from "../../services/drinks.ts";
+import type { OfflineCopy } from "../../../shared/api.ts";
 
 export function meRoutes({ services, views, live, opts, spotifyFor }: Api): Routes {
   const hasTelegram = (accountId: string) => services.identities.find(accountId, "telegram") !== null;
@@ -59,6 +63,25 @@ export function meRoutes({ services, views, live, opts, spotifyFor }: Api): Rout
 
     "/api/dashboard": {
       GET: user((c) => json(views.dashboard(c.user))),
+    },
+
+    // What the browser keeps so that the site opens, logs and estimates without a connection
+    // (web/src/lib/offline/). Not for a suspended account.
+    "/api/offline": {
+      GET: user((c) => {
+        const { id } = c.user;
+        const last = services.drinks.last(id);
+        return json({
+          at: services.deps.now(),
+          me: { ...toMe(c.user, c.admin, hasTelegram(id), restrictions(id), [], services.oldDrinks.get(id)), ...extras(id) },
+          chartId: id,
+          model: [...(c.user.model ?? [])],
+          drinks: services.drinks.since(id, services.deps.now() - EBAC_WINDOW_MS).map(toItem),
+          last: last && toItem(last),
+          favorites: favoritesOf(services, id),
+          mixes: mixesOf(services, id),
+        } satisfies OfflineCopy);
+      }),
     },
 
     "/api/events": {

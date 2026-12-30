@@ -238,7 +238,7 @@
     doneTimer = setTimeout(() => (done = false), 900);
     replay(circle, "animate-pop");
     try {
-      const result = await logDrink(c.drink, label);
+      const result = await logDrink(c.drink, label, c.standardDrinks);
       if (result.queued) {
         settleNote(note, fill(T.parts.note.queued, { drink: result.queued.label }), { undo: true, queued: { key: result.queued.key, label: result.queued.label } });
         return;

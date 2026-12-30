@@ -15,7 +15,7 @@
 
   /** `code`: a barcode to look up at once (one shared to the app, routes/share). */
   // `log`'s label names the drink in the note if it has to wait for a connection (#lib/drinks/outbox.svelte.ts).
-  let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest, label: string) => Promise<void>; code?: string | null } = $props();
+  let { busy, log, code = null }: { busy: boolean; log: (drink: LogDrinkRequest, label: string, standardDrinks?: number) => Promise<void>; code?: string | null } = $props();
 
   const num = (n: number) => plainNumber(Math.round(n * 100) / 100);
 
@@ -123,7 +123,7 @@
         <p class="m-0">
           {T.products.panel.barcode} <code>{result.ean}</code> {custom ? T.products.panel.belongs_custom : T.products.panel.belongs}
         </p>
-        <ProductCard {product} {busy} onLog={(serving) => log({ kind: "product", productId: product.id, serving }, `${product.name} ${product.servings.find((v) => v.key === serving)?.label ?? ""}`.trim())}>
+        <ProductCard {product} {busy} onLog={(serving) => log({ kind: "product", productId: product.id, serving }, `${product.name} ${product.servings.find((v) => v.key === serving)?.label ?? ""}`.trim(), product.servings.find((v) => v.key === serving)?.standardDrinks)}>
           {#if custom}
             <p class="m-0 text-sm text-secondary">
               {T.products.kinds[custom.kind]}{#if custom.kcal100 !== null}{" · "}{num(custom.kcal100)} kcal / 100 ml{/if}<br />

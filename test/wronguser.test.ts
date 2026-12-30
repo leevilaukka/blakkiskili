@@ -304,6 +304,7 @@ const ROUTES: Record<string, Access> = {
   "GET /api/me": own(),
   "PATCH /api/me": own({ body: { weight: 91 } }),
   "GET /api/dashboard": own(),
+  "GET /api/offline": own(),
   "GET /api/events": own(),
   "GET /api/account/gdpr-export": own(),
   "POST /api/account/gdpr-export": own(),

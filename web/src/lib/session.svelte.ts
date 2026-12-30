@@ -9,6 +9,8 @@ export const session = $state<{
   me: Me | null;
   ready: boolean;
   offline: boolean;
+  /** Opened from this device's copy (#lib/offline/), as the server didn't answer: the layout goes on asking it. */
+  unconfirmed: boolean;
   local: boolean;
   /** Inside the bot's Telegram Mini App (#lib/app/miniapp.ts): signed in by Telegram, so no sign-out. */
   miniApp: boolean;
@@ -21,6 +23,7 @@ export const session = $state<{
   me: null,
   ready: false,
   offline: false,
+  unconfirmed: false,
   local: false,
   miniApp: false,
   miniAppSignup: false,

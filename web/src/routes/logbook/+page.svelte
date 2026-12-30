@@ -310,7 +310,7 @@
     const note = pendingNote(fill(T.parts.note.added, { drink: d.description }));
     haptic("success");
     try {
-      const result = await logDrink({ kind: "again", drinkId: d.id }, d.description);
+      const result = await logDrink({ kind: "again", drinkId: d.id }, d.description, d.standardDrinks);
       if (result.queued) {
         settleNote(note, fill(T.parts.note.queued, { drink: d.description }), { undo: true, queued: { key: result.queued.key, label: d.description } });
         return;

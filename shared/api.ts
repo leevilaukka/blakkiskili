@@ -476,6 +476,23 @@ export interface Dashboard {
   calibration?: PersonalParamsView & { since: number };
 }
 
+/** GET /api/offline: what the website keeps in the browser to open, log and estimate without a connection. */
+export interface OfflineCopy {
+  /** When the server gave it. */
+  at: number;
+  me: Me;
+  /** The person's line in the dashboard's chart (ChartLine.id), which decides its colour. */
+  chartId: string;
+  /** The personal model's segments (src/lib/bac.ts), ascending; empty: the default model. */
+  model: { from: number; params: PersonalParamsView | null }[];
+  /** The drinks the estimate counts (three days), oldest first. */
+  drinks: DrinkItem[];
+  /** The latest drink of any time. */
+  last: DrinkItem | null;
+  favorites: Favorites;
+  mixes: Mixes;
+}
+
 export interface ServingItem {
   key: string;
   label: string;

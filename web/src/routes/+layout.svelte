@@ -6,9 +6,10 @@
   import { afterNavigate, beforeNavigate, goto, onNavigate, preloadCode } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
-  import { api, ApiError, errorText, meAtStart } from "#lib/api.ts";
+  import { api, ApiError, errorText, meAtStart, START_MS, unreachable } from "#lib/api.ts";
   import { fill, lang, setLocale, T, takeUrlLocale } from "#lib/i18n.svelte.ts";
   import Icon, { type IconName } from "#lib/components/ui/Icon.svelte";
+  import ConnectionPin from "#lib/components/layout/ConnectionPin.svelte";
   import CastButton from "#lib/components/layout/CastButton.svelte";
   import HeaderEstimate from "#lib/components/layout/HeaderEstimate.svelte";
   import { headerEstimate, refreshEstimate, resetEstimate } from "#lib/ui/headerestimate.svelte.ts";
@@ -48,11 +49,15 @@
   import { watchKeyboard } from "#lib/ui/keyboard.ts";
   import { reducedMotion, scrollToTop } from "#lib/ui/motion.ts";
   import PullToRefresh from "#lib/components/layout/PullToRefresh.svelte";
-  import { flush, outbox, startOutbox } from "#lib/drinks/outbox.svelte.ts";
+  import { startOutbox } from "#lib/drinks/outbox.svelte.ts";
+  import { forgetCopy, readCopy } from "#lib/offline/copy.ts";
+  import { refreshCopy } from "#lib/offline/offline.ts";
   import { clearBadge, updateBadge } from "#lib/app/badge.ts";
   import { keepStorage, notePage, pageToResume } from "#lib/app/resume.ts";
 
   let { children } = $props();
+
+  const sleep = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
 
   // The sign-in page's top is on screen as app.html drew it before this code arrived (#intro).
   let intro = $state(document.documentElement.hasAttribute("data-intro"));
@@ -95,6 +100,7 @@
     if (!session.me) {
       forgetRecentGroups();
       noteCast(false);
+      forgetCopy();
     }
     try {
       if (session.me) localStorage.setItem(FRAME_KEY, session.local ? "local" : "1");
@@ -523,8 +529,15 @@
       }
     }
     try {
-      session.me = await (launch?.initData ? api.me() : meAtStart());
-      if (!session.me.restrictions.some((r) => r.scope === "all")) await loadAnnouncements();
+      const asked = launch?.initData ? api.me() : meAtStart();
+      const first = await Promise.race([asked.catch((e) => (unreachable(e) ? null : Promise.reject(e))), sleep(START_MS)]);
+      // No answer (or none in a while: weak wifi can keep a request hanging for minutes): the site
+      // opens from this device's copy, and the session is asked again until the server answers.
+      const copy = first || launch || lastFrame !== "1" ? null : readCopy();
+      session.unconfirmed = !!copy;
+      if (copy) void asked.then(() => confirmSession(), () => {}); // only slow: there it is
+      session.me = first || (copy ? copy.me : await asked);
+      if (!copy && !session.me.restrictions.some((r) => r.scope === "all")) await Promise.race([loadAnnouncements(), sleep(START_MS)]);
     } catch (e) {
       session.me = null;
       // Not signed in on the server (or it can't be reached): a local account on this device is
@@ -545,12 +558,9 @@
       }
     }
     if (session.me) {
-      if (!session.local) await finishConfirm(); // back from confirming on a provider's page
+      if (!session.local && !session.unconfirmed) await finishConfirm(); // back from confirming on a provider's page
       void keepStorage();
-      // Notifications are on in this browser: the server hears of a subscription the browser has changed.
-      if (!session.local && !session.miniApp && "Notification" in window && Notification.permission === "granted") {
-        void import("#lib/app/push.ts").then((m) => m.renewPush()).catch(() => {});
-      }
+      if (!session.unconfirmed) renewNotifications();
       // Back where the app was left, before a page is drawn (no flash of home); / stays under it for Back.
       if (resumeTo && !session.miniApp && !session.me.restrictions.some((r) => r.scope === "all") && page.url.pathname === "/") {
         await goto(resumeTo).catch(() => {});
@@ -559,6 +569,77 @@
     session.ready = true;
     // The page is on its way now: how long it took, for the admins' counts (#lib/app/pagespeed.ts).
     setTimeout(() => void import("#lib/app/pagespeed.ts").then((m) => m.measurePageSpeed(page.route.id)).catch(() => {}), 1000);
+  });
+
+  /** Notifications are on in this browser: the server hears of a subscription the browser has changed. */
+  function renewNotifications() {
+    if (!session.local && !session.miniApp && "Notification" in window && Notification.permission === "granted") {
+      void import("#lib/app/push.ts").then((m) => m.renewPush()).catch(() => {});
+    }
+  }
+
+  // Opened without an answer from the server, from this device's copy or to "can't reach the
+  // server": asked again until it answers, and the page goes on as if it had at once.
+  let confirming = false;
+  async function confirmSession() {
+    if (confirming || document.visibilityState !== "visible") return;
+    confirming = true;
+    try {
+      const me = await api.me(AbortSignal.timeout(12_000));
+      // Signed in to another account in another tab meanwhile: nothing drawn here is theirs.
+      if (session.me && session.me.outboxTag !== me.outboxTag) {
+        forgetCopy();
+        return location.reload();
+      }
+      session.me = me;
+      session.offline = session.unconfirmed = false;
+      renewNotifications();
+      if (!me.restrictions.some((r) => r.scope === "all")) void loadAnnouncements();
+    } catch (e) {
+      if (unreachable(e)) return;
+      session.me = null; // the session ended meanwhile; drinks waiting here stay for their account
+      session.offline = session.unconfirmed = false;
+      showError(errorText(e));
+    } finally {
+      confirming = false;
+    }
+  }
+  const unanswered = $derived(session.ready && !onScreen && (session.unconfirmed || (session.offline && !session.me)));
+  $effect(() => {
+    if (!unanswered) return;
+    const ask = () => void confirmSession();
+    const timer = setInterval(ask, 15_000);
+    window.addEventListener("online", ask);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", ask);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  });
+
+  // This device's copy for opening without a connection (#lib/offline/), taken anew as the account
+  // or its drinks change (in the bots too: every few minutes while the page is seen).
+  const COPY_EVERY_MS = 5 * 60_000;
+  $effect(() => {
+    if (!session.ready || !session.me || session.local || onScreen || suspension || session.unconfirmed) return;
+    let at = 0;
+    const take = (olderThan = 0) => {
+      if (document.visibilityState !== "visible" || Date.now() - at < olderThan) return;
+      at = Date.now();
+      untrack(() => void refreshCopy());
+    };
+    const changed = (e: Event) => (e as CustomEvent).detail !== "queued" && take();
+    const seen = () => take(60_000);
+    take();
+    const timer = setInterval(seen, COPY_EVERY_MS);
+    window.addEventListener("kili:drinks", changed);
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("kili:drinks", changed);
+      document.removeEventListener("visibilitychange", seen);
+    };
   });
 
   // Signed out (first load, expired session or logout): the only page is the sign-in. The Mini
@@ -618,12 +699,6 @@
   const tabClass = "flex min-h-[3.5rem] min-w-0 flex-1 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 text-[0.79rem] leading-tight no-underline [&_svg]:size-[1.35rem]";
   /** Where the bar's marker sits (the tabs are equal fifths); none on Juo, whose circle lights up instead. */
   const markerAt = $derived(tabs.findIndex((t) => t.href !== "/log" && currentTab(t.href)));
-  // Without a connection a slim notice says so at once, as a phone's own apps do, and that drinks
-  // still save (the outbox). The outbox's own notice says it once drinks wait; a local account
-  // works offline anyway.
-  let online = $state(typeof navigator === "undefined" || navigator.onLine);
-  const offlineNotice = $derived(!online && !!session.me && !session.local && !onScreen && outbox.waiting.length === 0);
-
   // The page's name in the header once its heading has scrolled away (phones only).
   const titleInHeader = $derived(pageTitle.shown && pageTitle.text !== "");
   // While hidden it stays over the tab it left, so it fades there rather than sliding away.
@@ -667,6 +742,7 @@
     {#if newYear}
       <button class={[navButton, "shrink-0 scrolled:hidden"]} onclick={() => openShow(false)} aria-haspopup="dialog" aria-label={T.layout.fireworks} title={T.layout.fireworks}><span class="text-[1.3rem] leading-none" aria-hidden="true">🎆</span></button>
     {/if}
+    {#if session.me}<ConnectionPin class={navButton} />{/if}
     <!-- before the Cast button, which then stays put as this comes and goes -->
     {#if estimateShown}<HeaderEstimate permille={headerEstimate.permille ?? 0} />{/if}
     {#if session.me}<CastButton class={navButton} />{/if}
@@ -722,7 +798,6 @@
   </header>
 {/if}
 
-<svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 <!-- the notices, over the page top's red -->
 {#if !onScreen || session.notice}
   <div class="relative z-1">
@@ -751,22 +826,6 @@
       </div>
     {/if}
 
-    {#if offlineNotice}
-      <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] animate-fade-in [&_svg]:shrink-0" role="status">
-        <Icon name="cloud-off" />
-        <span>{T.layout.offline}</span>
-      </div>
-    {/if}
-    {#if !onScreen && outbox.waiting.length > 0}
-      <!-- Drinks logged without a connection (#lib/drinks/outbox.svelte.ts): they go by themselves, dated when tapped. -->
-      <div class="notice mx-auto mt-4 w-[calc(100%-2rem)] max-w-[74rem] [&_svg]:shrink-0" role="status">
-        <Icon name="cloud-off" />
-        <span>
-          {T.layout.waiting(outbox.waiting.length)} {fill(T.layout.waiting_rest, { drinks: outbox.waiting.map((d) => d.label).join(", ") })}
-        </span>
-        <button class="btn btn-sm ml-auto shrink-0" disabled={outbox.sending} onclick={() => void flush("manual")}>{T.layout.send_now}</button>
-      </div>
-    {/if}
   </div>
 {/if}
 

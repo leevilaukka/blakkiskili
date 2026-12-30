@@ -1,10 +1,11 @@
 // The service worker that makes the site installable as an app and lets it open without a
 // connection (it then shows the layout's "offline" notice). It caches only the app itself: the
 // built files, `static/` and the index.html shell. Nothing under /api is ever cached, so no
-// drinks, groups or session data are stored on the device by it.
+// drinks, groups or session data are stored on the device by it (the page keeps the account's copy
+// for opening without a connection itself, #lib/offline/).
 //
 // Pages are network first (a deploy is seen at once); the shell from the cache is the fallback
-// when the network fails or answers 5xx (the bot restarting, Cloudflare's 502). Built files have
+// when the network fails, takes over PAGE_MS or answers 5xx (the bot restarting, Cloudflare's 502). Built files have
 // hashed names, so they are served from the cache.
 
 import { self } from "$app/service-worker";
@@ -54,7 +55,22 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function page(request: Request): Promise<Response> {
+/** Weak wifi may leave a request hanging for minutes: past this the kept shell opens the app. */
+const PAGE_MS = 3_000;
+
+/** Only a shell whose built files this worker has: a newer build's wouldn't open without a connection. */
+const ownBuild = (html: string) => (html.match(/\/_app\/immutable\/[^"'\s)]+/g) ?? []).every((p) => IMMUTABLE.has(p));
+
+async function page(event: FetchEvent): Promise<Response> {
+  const { request } = event;
+  const answer = fromServer(request);
+  event.waitUntil(answer.catch(() => {})); // a late one still becomes the shell
+  if (OWN_POLICY.includes(new URL(request.url).pathname)) return answer;
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), PAGE_MS));
+  return (await Promise.race([answer, late])) ?? (await (await caches.open(CACHE)).match(SHELL)) ?? answer;
+}
+
+async function fromServer(request: Request): Promise<Response> {
   const cache = await caches.open(CACHE);
   try {
     const res = await fetch(request);
@@ -64,7 +80,8 @@ async function page(request: Request): Promise<Response> {
       // Not the Discord Activity's or Google Cast's pages: their policies let Discord frame them, or
       // let Google's scripts run; nor the Spotify test's, which is its testers' alone.
       if (res.ok && !res.redirected && !OWN_POLICY.includes(new URL(request.url).pathname) && res.headers.get("content-type")?.startsWith("text/html")) {
-        await cache.put(SHELL, res.clone());
+        const copy = res.clone();
+        if (ownBuild(await res.clone().text())) await cache.put(SHELL, copy);
       }
       return res;
     }
@@ -122,7 +139,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(page(request));
+    event.respondWith(page(event));
   } else if (IMMUTABLE.has(url.pathname) || ASSETS.has(url.pathname)) {
     event.respondWith(cacheFirst(request, url.pathname));
   }

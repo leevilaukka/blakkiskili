@@ -6,6 +6,8 @@
  */
 import { api } from "../api.ts";
 import { keep } from "../cache.ts";
+import { outbox } from "../drinks/outbox.svelte.ts";
+import { withWaiting } from "../offline/offline.ts";
 import { estimateFeed } from "./headerestimate-core.ts";
 import { watchUnderHeader } from "./underheader.ts";
 
@@ -13,7 +15,8 @@ export const headerEstimate = $state<{ permille: number | null; homeScrolledAway
 
 const feed = estimateFeed({
   async ask() {
-    const dash = await api.dashboard();
+    const answer = await api.dashboard();
+    const dash = outbox.waiting.length ? await withWaiting(answer) : answer;
     return { permille: dash.permille, keep: () => void keep("dashboard", dash) }; // home then opens with the same number
   },
   set: (permille) => void (headerEstimate.permille = permille),

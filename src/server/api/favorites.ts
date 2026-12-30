@@ -3,6 +3,7 @@
 import { toStandardDrinks } from "../../lib/units.ts";
 import { MAX_FAVORITES, type AddFavoriteResult, type Favorite } from "../../services/favorites.ts";
 import type { FavoriteItem, Favorites } from "../../../shared/api.ts";
+import type { Services } from "../../services/index.ts";
 import { fail, json } from "../http.ts";
 import type { Api, Routes } from "./context.ts";
 import { user } from "./guards.ts";
@@ -16,10 +17,13 @@ export const toFavoriteItem = (f: Favorite): FavoriteItem => ({
   productId: f.productId,
 });
 
+/** An account's favourites, as GET /api/favorites answers them. */
+export const favoritesOf = (services: Services, userId: string): Favorites => ({ favorites: services.favorites.list(userId).map(toFavoriteItem), max: MAX_FAVORITES });
+
 export function favoriteRoutes({ services }: Api): Routes {
   const { favorites, drinks } = services;
   const answer = (userId: string, result?: AddFavoriteResult) =>
-    json({ favorites: favorites.list(userId).map(toFavoriteItem), max: MAX_FAVORITES, ...(result ? { result } : {}) } satisfies Favorites);
+    json({ ...favoritesOf(services, userId), ...(result ? { result } : {}) } satisfies Favorites);
 
   return {
     "/api/favorites": {

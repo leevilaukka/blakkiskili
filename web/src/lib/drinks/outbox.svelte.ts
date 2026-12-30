@@ -25,6 +25,7 @@ import { api, ApiError, errorText } from "../api.ts";
 import { showNote } from "./drinknote.svelte.ts";
 import { ANSWER_MS, createCourier, OUTBOX_LOCK, outcomeOf, undoOf, type Trigger } from "./outbox-core.ts";
 import { clearQueue, dequeue, enqueue, queued, replace, type QueuedDrink, type QueuedItem } from "./outbox-store.ts";
+import { forgetCopy, noteLogged } from "../offline/copy.ts";
 import { session } from "../session.svelte.ts";
 import { showError } from "../ui/toasts.svelte.ts";
 
@@ -52,15 +53,15 @@ const lostConnection = (e: unknown) =>
 
 /**
  * Logs a drink, or queues it when it can't be sent now. `label` is what the note calls a queued
- * drink (the server names a logged one).
+ * drink (the server names a logged one), `standardDrinks` how much it is, if known, for the estimate meanwhile.
  */
-export async function logDrink(drink: LogDrinkRequest, label: string): Promise<{ drink: DrinkItem; queued?: undefined } | { queued: QueuedDrink; drink?: undefined }> {
+export async function logDrink(drink: LogDrinkRequest, label: string, standardDrinks?: number): Promise<{ drink: DrinkItem; queued?: undefined } | { queued: QueuedDrink; drink?: undefined }> {
   const tag = owner();
   if (!tag) return { drink: await api.log(drink) };
   const sent = { ...drink, at: drink.at ?? Date.now(), key: drink.key ?? newKey() };
   // A drink tapped "now" is sent without `at`, so the server's clock dates it as before; queued, it keeps the tap's time.
   const now = drink.at === undefined ? { ...sent, at: undefined } : sent;
-  const waiting: QueuedDrink = { key: sent.key, owner: tag, request: sent, label };
+  const waiting: QueuedDrink = { key: sent.key, owner: tag, request: sent, label, standardDrinks };
   onTheirWay.add(sent.key);
   const kept = enqueue(waiting); // beside the request, not before it: the tap isn't slower for it
   const drop = () => void kept.then(() => dequeue(sent.key)).catch(() => {}).finally(() => onTheirWay.delete(sent.key));
@@ -70,6 +71,7 @@ export async function logDrink(drink: LogDrinkRequest, label: string): Promise<{
   try {
     const logged = await api.log({ ...now, owner: tag }, abort.signal);
     if (typeof logged.id !== "number") throw new TypeError("the answer was cut off");
+    noteLogged(tag, logged);
     drop();
     return { drink: logged };
   } catch (e) {
@@ -82,6 +84,7 @@ export async function logDrink(drink: LogDrinkRequest, label: string): Promise<{
     outbox.waiting = [...outbox.waiting.filter((d) => d.key !== sent.key), waiting].sort((a, b) => a.request.at - b.request.at);
     courier.failed();
     void askBackgroundSync();
+    window.dispatchEvent(new CustomEvent("kili:drinks", { detail: "queued" })); // the estimate counts it
     return { queued: waiting };
   } finally {
     clearTimeout(timer);
@@ -124,7 +127,11 @@ const courier = createCourier({
   send: async (d, signal) => {
     // signed out, or in to another account, in the middle of a pass: the rest wait for theirs
     if (owner() !== d.owner) throw new ApiError(401, "unauthorized");
-    await (d.undo !== undefined ? api.unlog(d.undo, d.owner, signal) : api.log({ ...d.request, owner: d.owner }, signal));
+    if (d.undo !== undefined) await api.unlog(d.undo, d.owner, signal);
+    else {
+      const logged = await api.log({ ...d.request, owner: d.owner }, signal);
+      if (typeof logged.id === "number") noteLogged(d.owner, logged);
+    }
   },
   remove: async (key) => {
     await dequeue(key);
@@ -203,5 +210,6 @@ export async function forgetOutbox() {
   outbox.waiting = [];
   outbox.undoing = 0;
   courier.reset();
+  forgetCopy();
   if (tag) await clearQueue(tag).catch(() => {});
 }

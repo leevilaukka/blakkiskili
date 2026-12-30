@@ -7,7 +7,7 @@
   import { scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import type { Config, DrinkItem, FavoriteItem, Favorites, LogDrinkRequest, MixItem, Mixes, PresetItem, ProductItem } from "#shared/api.ts";
-  import { api, errorText } from "#lib/api.ts";
+  import { api, errorText, unreachable } from "#lib/api.ts";
   import { cached, keep } from "#lib/cache.ts";
   import { drinkNote, pendingNote, settleNote, showNote, undoLast } from "#lib/drinks/drinknote.svelte.ts";
   import { logDrink } from "#lib/drinks/outbox.svelte.ts";
@@ -108,7 +108,7 @@
     const before = builder?.mix ?? null;
     mixes = keep("mixes", list.mixes);
     builder = null;
-    if (saved && logIt) void log({ kind: "mix", id: saved.id }, saved.name);
+    if (saved && logIt) void log({ kind: "mix", id: saved.id }, saved.name, saved.standardDrinks);
     else showNote(saved ? fill(T.mixes.saved, { name: saved.name }) : fill(T.mixes.deleted, { name: before?.name ?? "" }));
   }
   function newMix() {
@@ -223,7 +223,8 @@
       if (!q) keep("products", found); // what the page opens with; searches aren't kept
       products = found;
     } catch (e) {
-      error = errorText(e);
+      // The recent products the page opens with: without a connection the header's cloud says it.
+      if (query.trim() || !unreachable(e)) error = errorText(e);
     }
   }
 
@@ -238,7 +239,7 @@
     replaceState("/log", page.state);
     await loadLast();
     if (last === null) return void showNote(T.log.nothing_to_repeat, { error: true });
-    await log(repeatLast(), last?.description ?? "Toista");
+    await log(repeatLast(), last?.description ?? "Toista", last?.standardDrinks);
   }
 
   // A favourite's own link (/log?suosikki=<id>, FavoriteLinks.svelte), from an NFC tag or a QR code.
@@ -260,7 +261,7 @@
     if (!f) return void showNote(T.log.link_unknown, { error: true });
     if (!(await ask({ text: fill(T.log.link_ask, { drink: f.description }), ok: T.log.link_ok }))) return;
     when = "0"; // the tag was tapped now, whatever was chosen here before
-    await log({ kind: "favorite", id: f.id }, f.description);
+    await log({ kind: "favorite", id: f.id }, f.description, f.standardDrinks);
   }
 
   /** The drink "Toista" names; "repeat" (the server's latest when it gets there) only while none is known. */
@@ -326,8 +327,10 @@
   /** What the note calls a product's drink while it waits to be sent (the server names it once logged). */
   const productLabel = (p: ProductItem, serving: string) => `${p.name} ${p.servings.find((s) => s.key === serving)?.label ?? ""}`.trim();
 
+  const servingSize = (p: ProductItem, serving: string) => p.servings.find((s) => s.key === serving)?.standardDrinks;
+
   /** `label`: the drink's name for the note if it has to wait for a connection (#lib/drinks/outbox.svelte.ts). */
-  async function log(drink: LogDrinkRequest, label: string) {
+  async function log(drink: LogDrinkRequest, label: string, standardDrinks?: number) {
     const at = chosenTime();
     if (at === null) {
       error = T.log.bad_time;
@@ -342,7 +345,7 @@
     const note = pendingNote(fill(T.parts.note.added, { drink: label + when }));
     haptic("success");
     try {
-      const result = await logDrink(at === undefined ? drink : { ...drink, at }, label);
+      const result = await logDrink(at === undefined ? drink : { ...drink, at }, label, standardDrinks);
       if (result.queued) {
         settleNote(note, fill(T.parts.note.queued, { drink: label + when }), { undo: true, queued: { key: result.queued.key, label } });
         return;
@@ -477,7 +480,7 @@
     <!-- Nothing to repeat, pin or undo before the first drink. -->
     {#if last !== null}
     <!-- A long drink name is cut short rather than widening the page (the title has it in full). -->
-    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy} onclick={() => log(repeatLast(), last?.description ?? T.log.repeat)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
+    <button class="btn max-w-full min-w-0 max-[40rem]:flex-1 max-[40rem]:basis-[7rem]" disabled={busy} onclick={() => log(repeatLast(), last?.description ?? T.log.repeat, last?.standardDrinks)} title={last ? fill(T.log.repeat_drink, { drink: last.description }) : undefined}>
       <Icon name="repeat" /> <span class="truncate">{last ? fill(T.log.repeat_drink, { drink: last.description }) : T.log.repeat_last}</span>
     </button>
     <!-- The latest drink to the favourites, or off them when it is there already. -->
@@ -509,7 +512,7 @@
         <h2 id="shared-heading" class="m-0">{T.log.shared}</h2>
         <button class="btn btn-ghost btn-sm btn-icon" onclick={() => (shared = null)} aria-label={T.parts.close} title={T.parts.close}><Icon name="x" /></button>
       </div>
-      <div class="mt-3"><ProductCard product={shared} {busy} onLog={(serving) => log({ kind: "product", productId: shared!.id, serving }, productLabel(shared!, serving))} /></div>
+      <div class="mt-3"><ProductCard product={shared} {busy} onLog={(serving) => log({ kind: "product", productId: shared!.id, serving }, productLabel(shared!, serving), servingSize(shared!, serving))} /></div>
     </section>
   {/if}
 
@@ -529,7 +532,7 @@
         {#each favorites as f (f.id)}
           <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => void askUnpin(f)} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
             <!-- Wider screens: one line, a long name cut short (the title has it in full). -->
-            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy || editingFavorites} onclick={() => log({ kind: "favorite", id: f.id }, f.description)} title={f.description}>
+            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy || editingFavorites} onclick={() => log({ kind: "favorite", id: f.id }, f.description, f.standardDrinks)} title={f.description}>
               <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">{f.description}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(f.standardDrinks) })}</span>
             </button>
             <button class={["btn btn-ghost btn-sm btn-icon", !editingFavorites && "max-[40rem]:sr-only"]} disabled={busy} onclick={() => unpin(f)} aria-label={fill(T.log.unpin_drink, { drink: f.description })} title={T.log.unpin}>
@@ -554,7 +557,7 @@
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2 max-[40rem]:grid-cols-2">
         {#each mixes as m (m.id)}
           <li class="flex min-w-0 items-stretch gap-1 select-none [-webkit-touch-callout:none]" use:hold={busy ? null : () => (builder = { mix: m })} animate:flip={{ duration: favMs }} in:scale={{ duration: favMs, start: 0.6, easing: backOut }} out:scale={{ duration: favMs / 2, start: 0.8 }}>
-            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "mix", id: m.id }, m.name)} title={m.name}>
+            <button class="btn min-w-0 flex-1 justify-between text-left max-[40rem]:flex-col max-[40rem]:items-start max-[40rem]:gap-0.5 max-[40rem]:whitespace-normal" disabled={busy} onclick={() => log({ kind: "mix", id: m.id }, m.name, m.standardDrinks)} title={m.name}>
               <span class="truncate max-[40rem]:line-clamp-2 max-[40rem]:whitespace-normal">🍹 {m.name}</span> <span class="text-sm whitespace-nowrap text-secondary">{fill(T.log.std_short, { n: decimal1(m.standardDrinks) })}</span>
             </button>
             <button class="btn btn-ghost btn-sm btn-icon" disabled={busy} onclick={() => (builder = { mix: m })} aria-label={fill(T.mixes.edit, { name: m.name })} title={fill(T.mixes.edit, { name: m.name })}>
@@ -592,7 +595,7 @@
         <ul class={["rounded-(--radius-control) border border-line bg-surface-1", !recentOnly && "mt-3"]}>
           {#each products as p, i (p.id)}
             <li class={["border-t border-line-soft px-3.5 py-3 first:border-t-0", recentOnly && !allRecent && i >= RECENT_ON_PHONE && "max-[40rem]:hidden"]}>
-              <ProductCard product={p} {busy} onLog={(serving) => log({ kind: "product", productId: p.id, serving }, productLabel(p, serving))} />
+              <ProductCard product={p} {busy} onLog={(serving) => log({ kind: "product", productId: p.id, serving }, productLabel(p, serving), servingSize(p, serving))} />
             </li>
           {/each}
         </ul>

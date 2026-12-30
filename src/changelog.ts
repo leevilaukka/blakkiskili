@@ -37,6 +37,17 @@ export const commitUrl = (hash: string) => `${REPO_URL}/commit/${hash}`;
 /** Newest first. */
 export const CHANGELOG: readonly ChangelogPost[] = [
   {
+    date: "2026-12-30",
+    items: [
+      {
+        kind: "new",
+        fi: "Sivusto aukeaa ja arvio toimii nyt myös ilman yhteyttä.",
+        en: "The site now opens and the estimate works without a connection too.",
+        sv: "Webbplatsen öppnas och uppskattningen fungerar nu även utan anslutning.",
+      },
+    ],
+  },
+  {
     date: "2026-12-29",
     items: [
       {
