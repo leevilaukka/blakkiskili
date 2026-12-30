@@ -7,6 +7,10 @@ export default messages(
     new_year_soon: "Vuosi vaihtuu",
     new_year_kicker: "Bäää!",
     new_year: "Hyvää uutta vuotta {year}!",
+    new_year_wish: "Hyvää uutta vuotta!",
+    new_year_watch: "Katso ilotulitus",
+    new_year_show: "Ilotulitus: {year}",
+    new_year_tap: "Napauta taivasta, niin ammut raketin",
 
     // last night
     night: "Viime yö ryhmässä",
@@ -92,6 +96,10 @@ export default messages(
     new_year_soon: "New year in",
     new_year_kicker: "Baaa!",
     new_year: "Happy New Year {year}!",
+    new_year_wish: "Happy New Year!",
+    new_year_watch: "Watch the fireworks",
+    new_year_show: "Fireworks: {year}",
+    new_year_tap: "Tap the sky to launch a rocket",
 
     night: "Last night in the group",
     night_totals: "{drinks} · {std} standard drinks · {people}",
@@ -173,6 +181,10 @@ export default messages(
     new_year_soon: "Nytt år om",
     new_year_kicker: "Bäää!",
     new_year: "Gott nytt år {year}!",
+    new_year_wish: "Gott nytt år!",
+    new_year_watch: "Se fyrverkeriet",
+    new_year_show: "Fyrverkeri: {year}",
+    new_year_tap: "Tryck på himlen för att skjuta upp en raket",
 
     night: "I natt i gruppen",
     night_totals: "{drinks} · {std} portioner · {people}",

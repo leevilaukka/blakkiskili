@@ -12,6 +12,7 @@
 // themselves and call applyTheme() when they let go of it.
 
 import { type Accent, accentOf, DEFAULT_ACCENT } from "./accents.ts";
+import { isNewYear, NIGHT, newYearWanted } from "./newyearlook.ts";
 
 export type ThemeChoice = "auto" | "light" | "dark" | "superdark";
 
@@ -101,6 +102,7 @@ export function applyTheme() {
   const accent = accentOf(accentChoice());
   const root = document.documentElement;
   root.toggleAttribute("data-superdark", superdark);
+  root.toggleAttribute("data-newyear", isNewYear(Date.now()) && newYearWanted());
   if (accent.id === DEFAULT_ACCENT) root.removeAttribute("data-accent");
   else root.setAttribute("data-accent", accent.id);
   if (theme) root.setAttribute("data-theme", theme);
@@ -115,11 +117,12 @@ export function paintBars() {
   const theme = root.getAttribute("data-theme") as "light" | "dark" | null;
   const superdark = root.hasAttribute("data-superdark");
   const accent = accentOf(ownLook ? accentChoice() : screenAccent);
+  const night = ownLook && root.hasAttribute("data-newyear");
   // app.html has one theme-color per system setting: a fixed theme gives both its own colour.
   // (getAttribute: the Chromecast's Chrome 92 has no meta.media, and an error here leaves a blank page.)
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const shade = theme ?? (meta.getAttribute("media")?.includes("dark") ? "dark" : "light");
-    meta.content = barColor(ownLook && superdark && bar !== "plain" ? SUPERDARK_BAR : bar === "red" ? accent.top[shade] : BARS[bar][shade]);
+    meta.content = barColor(ownLook && superdark && bar !== "plain" ? SUPERDARK_BAR : bar === "red" ? (night ? NIGHT : accent.top[shade]) : BARS[bar][shade]);
   }
 }
 

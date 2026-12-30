@@ -24,6 +24,10 @@
         var accent = localStorage.getItem("kili-accent");
         var accentTop = Object.prototype.hasOwnProperty.call(tops, accent) ? tops[accent] : null;
         if (accentTop) document.documentElement.setAttribute("data-accent", accent);
+        // the New Year look's night sky on December 31 and January 1 (#lib/ui/newyearlook.ts)
+        var day = new Date();
+        var night = /^(11-31|0-1)$/.test(day.getMonth() + "-" + day.getDate()) && localStorage.getItem("kili-newyear") !== "off";
+        if (night) document.documentElement.setAttribute("data-newyear", "");
       } catch (e) {}
       // The site's own look (app.css, data-site) from the first paint, except on the Discord
       // Activity (also / with its launch parameters, src/hooks.ts); the layout keeps it afterwards.
@@ -64,7 +68,7 @@
           document.documentElement.setAttribute("data-intro", lang);
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
             var dark = t === "dark" || (t !== "light" && /dark/.test(m.getAttribute("media") || ""));
-            m.content = t === "superdark" ? "#000000" : accentTop ? accentTop[dark ? 1 : 0] : "#52000a";
+            m.content = t === "superdark" ? "#000000" : night ? "#0b1030" : accentTop ? accentTop[dark ? 1 : 0] : "#52000a";
           });
           // The home page would only send them on, once its code had come too. An address with
           // something in it (?lang=, #...) goes the long way: the layout reads it first.

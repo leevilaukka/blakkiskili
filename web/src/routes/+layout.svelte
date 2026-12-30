@@ -34,7 +34,8 @@
   import InstallPrompt from "#lib/components/layout/InstallPrompt.svelte";
   import UpdateBanner from "#lib/components/layout/UpdateBanner.svelte";
   import { install, noteUse, openPopup, popupDue, watchInstall } from "#lib/app/install.svelte.ts";
-  import { applyTheme, setBar } from "#lib/ui/theme.ts";
+  import { applyTheme, onThemeChange, setBar } from "#lib/ui/theme.ts";
+  import { newYearOf, newYearWanted, untilNextLook, yearToGreet } from "#lib/ui/newyearlook.ts";
   import Suspended from "#lib/components/layout/Suspended.svelte";
   import Toasts from "#lib/components/ui/Toasts.svelte";
   import { showError } from "#lib/ui/toasts.svelte.ts";
@@ -166,6 +167,48 @@
     else root.removeAttribute("data-cast");
     setBar(hasHeader || screen || path === "/cast/send" || path === "/login" || intro ? "red" : onScreen ? "plain" : "page", !onScreen);
   });
+
+  // The New Year look (#lib/ui/newyearlook.ts): theme.ts decides whether it is on, looked at again at
+  // midnight and when the page is seen again. Its parts are fetched only then.
+  let newYear = $state(document.documentElement.hasAttribute("data-newyear"));
+  let greeting = $state<number | null>(null);
+  let greeted = $state<number | null>(null); // the last one: the page top's fireworks go off again
+  let showOpen = $state(false); // the firework show, from the header or the greeting
+  let showGreets = $state(false);
+  function openShow(greets: boolean) {
+    greeting = null;
+    showGreets = greets;
+    showOpen = true;
+  }
+  afterNavigate(() => void (showOpen = false));
+  $effect(() => onThemeChange(() => (newYear = document.documentElement.hasAttribute("data-newyear"))));
+  $effect(() => {
+    if (onScreen) return;
+    let openedAt = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => {
+      clearTimeout(timer);
+      applyTheme();
+      const now = Date.now();
+      const year = yearToGreet(now, openedAt);
+      if (year && newYearWanted() && document.visibilityState === "visible") {
+        openedAt = now; // once
+        greeted = year;
+        if (showOpen) showGreets = true;
+        else greeting = year;
+      }
+      timer = setTimeout(look, untilNextLook(now));
+    };
+    timer = setTimeout(look, untilNextLook(openedAt));
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  });
+  const newYearParts = $derived(newYear && !onScreen ? Promise.all([import("#lib/components/layout/NightSky.svelte"), import("#lib/components/layout/NewYearCard.svelte"), import("#lib/components/layout/FireworkShow.svelte")])
+          .then(([sky, card, show]) => ({ NightSky: sky.default, NewYearCard: card.default, FireworkShow: show.default }))
+          .catch(() => null) : null);
 
   // The pages' kept answers (#lib/cache.ts) belong to the account they were asked for: signing
   // out, deleting the account or moving a local account online forgets them.
@@ -618,6 +661,10 @@
 {#if (session.me || loadingFrame) && !onScreen}
   <header class={header} data-titlebar bind:clientHeight={headerHeight}>
     {@render brand("/", T.layout.brand_home)}
+    <!-- the New Year look's firework show; only at the top of the page, where the sky shows -->
+    {#if newYear}
+      <button class={[navButton, "shrink-0 scrolled:hidden"]} onclick={() => openShow(false)} aria-haspopup="dialog" aria-label={T.layout.fireworks} title={T.layout.fireworks}><span class="text-[1.3rem] leading-none" aria-hidden="true">🎆</span></button>
+    {/if}
     <!-- before the Cast button, which then stays put as this comes and goes -->
     {#if estimateShown}<HeaderEstimate permille={headerEstimate.permille ?? 0} />{/if}
     {#if session.me}<CastButton class={navButton} />{/if}
@@ -728,6 +775,13 @@
 <DrinkNote />
 {#if session.me && !onScreen}<PullToRefresh top={headerHeight} />{/if}
 {#if !onScreen}<InstallPrompt />{/if}
+{#await newYearParts then parts}
+  {#if parts}
+    <parts.NightSky {headerHeight} greeting={greeted} />
+    <parts.NewYearCard year={greeting} onshow={() => openShow(true)} onclose={() => (greeting = null)} />
+    {#if showOpen}<parts.FireworkShow year={newYearOf(Date.now())} greet={showGreets} onclose={() => (showOpen = false)} />{/if}
+  {/if}
+{/await}
 <ConfirmSheet />
 <ConfirmLogin />
 <ShortcutHelp open={helpOpen} pages={helpPages} ondismiss={() => (helpOpen = false)} />

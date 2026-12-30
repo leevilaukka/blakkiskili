@@ -4,12 +4,14 @@
 -->
 <script lang="ts">
   import AccentTiles from "#lib/components/ui/AccentTiles.svelte";
+  import SettingRow from "#lib/components/ui/SettingRow.svelte";
   import SettingFold from "#lib/components/ui/SettingFold.svelte";
   import ThemeTiles from "#lib/components/ui/ThemeTiles.svelte";
   import { T } from "#lib/i18n.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
   import { type Accent, accentOf } from "#lib/ui/accents.ts";
-  import { accentChoice, chooseAccent, chooseTheme, type ThemeChoice, themeChoice } from "#lib/ui/theme.ts";
+  import { isNewYear, newYearWanted, wantNewYear } from "#lib/ui/newyearlook.ts";
+  import { accentChoice, applyTheme, chooseAccent, chooseTheme, type ThemeChoice, themeChoice } from "#lib/ui/theme.ts";
 
   // Light, dark or superdark, or the device's (in the Mini App, Telegram's).
   let theme = $state<ThemeChoice>(themeChoice());
@@ -28,3 +30,16 @@
 <SettingFold title={T.settings.accent} value={accentOf(accent).name} valueLang="fi" dot={accentOf(accent).dot} hint={T.settings.accent_text}>
   <AccentTiles value={accent} label={T.settings.accent} onpick={(a) => chooseAccent((accent = a))} />
 </SettingFold>
+{#if isNewYear(Date.now())}
+  <SettingRow label title={T.settings.new_year} hint={T.settings.new_year_text}>
+    <input
+      type="checkbox"
+      switch
+      checked={newYearWanted()}
+      onchange={(e) => {
+        wantNewYear(e.currentTarget.checked);
+        applyTheme();
+      }}
+    />
+  </SettingRow>
+{/if}

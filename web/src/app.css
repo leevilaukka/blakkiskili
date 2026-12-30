@@ -52,6 +52,7 @@
   --color-brand-3: #960f0f;
   --color-brand-4: #52000a;
   --color-header: var(--color-brand-4); /* the header and the page top, one surface; black in superdark */
+  --color-night: #0b1030; /* the New Year look's sky (#lib/ui/newyearlook.ts) */
   --color-cta: #ffffff; /* the main button on the page top (Lisää juoma) */
   --color-cta-hover: #f3f4f6;
   --color-cta-fg: var(--color-brand-4);
@@ -280,6 +281,12 @@
      bars grow from their base, the days pop in, the glows drift, and the top bar fills for the
      card's time (--story-ms) and says it ended with animationend. */
   --animate-story-in: story-in 650ms var(--ease-spring) both;
+  --animate-twinkle: twinkle 4s ease-in-out infinite;
+  @keyframes twinkle {
+    50% {
+      opacity: 0.12;
+    }
+  }
   @keyframes story-in {
     from {
       opacity: 0;
@@ -646,6 +653,24 @@ html {
 }
 :root[data-site][data-superdark] .page-red {
   box-shadow: none;
+}
+
+/* The New Year look (#lib/ui/newyearlook.ts), December 31 and January 1: the page top is a night sky with
+   fireworks (NightSky.svelte puts them in .page-red), and the header over it is clear until the page is
+   scrolled. The accent keeps the rest. Superdark stays black: its rule above is the stronger one. */
+:root[data-site][data-newyear] {
+  --color-header: var(--color-night);
+  --color-cta-fg: var(--color-night);
+}
+:root[data-site][data-newyear][data-superdark] {
+  --color-cta-fg: #ffffff;
+}
+:root[data-site][data-newyear] .page-red {
+  overflow: clip;
+}
+:root[data-site][data-newyear]:not([data-scrolled]) header[data-titlebar] {
+  background-color: transparent;
+  backdrop-filter: none;
 }
 
 /* The brand's own red whatever the accent: what is printed or shown to others (the invite's poster and
