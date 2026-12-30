@@ -1,6 +1,7 @@
 // Downloads of all of an account's data, on the site and in the bots, counted together: one account
 // gets a few an hour, and the admins hear when unusually many accounts download theirs within an
-// hour, which could be someone emptying accounts they have got into. In memory only.
+// hour, which could be someone emptying accounts they have got into. Made one at a time, the others
+// waiting for their turn, so that many at once don't slow down everyone else. In memory only.
 
 import { HOUR_MS } from "../lib/units.ts";
 import type { Accounts } from "./accounts.ts";
@@ -14,6 +15,8 @@ export const EXPORT_ALERT_ACCOUNTS = 10;
 export class Exports {
   /** When each account's exports of the last hour were made. */
   private readonly made = new Map<string, number[]>();
+  /** Settles when the last export in the queue is done; never rejects. */
+  private last: Promise<unknown> = Promise.resolve();
   /** Many accounts downloaded their data within an hour (set in src/index.ts); called for each one after that too. */
   onMany?: (accounts: number) => void;
 
@@ -39,7 +42,9 @@ export class Exports {
     if (times.length >= EXPORTS_PER_HOUR) return "too_many";
     // Counted before it is made, so several at once don't all get through.
     this.made.set(accountId, [...times, now]);
-    const archive = await make();
+    const turn = this.last.then(make);
+    this.last = turn.catch(() => {}); // one that fails doesn't stop the next
+    const archive = await turn;
     if (archive === null) {
       this.made.delete(accountId);
       return null;

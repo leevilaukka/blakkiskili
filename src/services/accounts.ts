@@ -6,9 +6,12 @@ import type { BacModelChoice, ScreenPresence } from "../../shared/api.ts";
 import { CHAT_PLATFORMS, legacyHash } from "../lib/ids.ts";
 import { openBody, sealBody } from "../db/body.ts";
 import { openReading } from "../db/reading.ts";
+import type { MixPart } from "../lib/mix.ts";
+import { inSlices } from "../lib/slices.ts";
 import { toCsv } from "../lib/csv.ts";
 import { modelHistory } from "./bacmodel.ts";
 import { ChangeBus } from "./changebus.ts";
+import { exportPages } from "./exportpages.ts";
 import type { Deps } from "./index.ts";
 import type { GroupKind } from "./groups.ts";
 import type { Identities, IdentityRef } from "./identities.ts";
@@ -16,8 +19,11 @@ import type { Identities, IdentityRef } from "./identities.ts";
 export type ChartName = "full" | "username";
 export type NameFollows = "telegram" | "discord";
 
-/** The personal-data export: file name → the JSON document in it (Accounts.exportGdpr). */
-export type GdprExport = Record<`${string}.json`, Record<string, unknown>>;
+/**
+ * The personal-data export: file name → the JSON document in it. Inferred, so that a new file or
+ * field doesn't type check before it has a page and a label (src/exporttexts.ts, src/services/exportpages.ts).
+ */
+export type GdprExport = NonNullable<ReturnType<Accounts["exportGdpr"]>>;
 
 export interface Profile {
   id: string;
@@ -424,13 +430,25 @@ export class Accounts {
   }
 
   /**
-   * The personal-data export as a zip of JSON files (exportGdpr), or null without an account.
+   * The personal-data export as a zip, or null without an account: the JSON files (exportGdpr) in
+   * json/, and index.html with the pages in html/ to look at them with, in the language in force.
    */
   async exportGdprZip(userId: string): Promise<Uint8Array | null> {
+    // Read in one go, so the parts belong together; the pages are made from it in slices.
     const files = this.exportGdpr(userId);
     if (!files) return null;
-    const entries = Object.fromEntries(Object.entries(files).map(([name, doc]) => [name, `${JSON.stringify(doc, null, 2)}\n`]));
-    return new Bun.Archive(entries, { format: "zip" }).bytes();
+    const entries = await inSlices(
+      (function* () {
+        const out = yield* exportPages(files);
+        for (const [name, doc] of Object.entries(files)) {
+          out[`json/${name}`] = `${JSON.stringify(doc, null, 2)}\n`;
+          yield;
+        }
+        return out;
+      })(),
+    );
+    const archive = await new Bun.Archive(entries, { format: "zip" }).bytes();
+    return this.get(userId) ? archive : null; // the account may have been deleted meanwhile
   }
 
   /**
@@ -439,7 +457,7 @@ export class Accounts {
    * user's data held by another account or by the global catalogue. Stored credentials are
    * represented by metadata only; token and HMAC values are not exported.
    */
-  exportGdpr(userId: string): GdprExport | null {
+  exportGdpr(userId: string) {
     const row = this.deps.db
       .query(
         `SELECT id, name_enc, full_name_enc, name_follows, chart_name, body_enc, accepted_terms_at,
@@ -516,7 +534,7 @@ export class Accounts {
     ).map((m) => ({
       id: m.id,
       name: this.deps.crypto.open("mixes.name_enc", userId, m.name_enc),
-      parts: JSON.parse(this.deps.crypto.open("mixes.parts_enc", userId, m.parts_enc)) as unknown,
+      parts: JSON.parse(this.deps.crypto.open("mixes.parts_enc", userId, m.parts_enc)) as MixPart[],
       alcoholMg: m.alcohol_mg,
       kcal: m.kcal,
       createdAt: iso(m.created_at),
@@ -841,7 +859,7 @@ export class Accounts {
     return sections;
   }
 
-  private passkeysExport(userId: string): unknown[] {
+  private passkeysExport(userId: string) {
     const rows = (
       this.deps.db
         .query(

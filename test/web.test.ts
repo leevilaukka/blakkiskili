@@ -2021,10 +2021,13 @@ describe("API: the account's data", () => {
     const res = await call("GET", "/api/account/gdpr-export", { cookie });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="blakkiskili-gdpr-\d{4}-\d\d-\d\d\.zip"$/);
-    // One JSON file per part, each listed in account.json.
+    // One JSON file per part, each listed in account.json, and the pages to look at them with.
     const entries = await new Bun.Archive(await res.bytes()).files();
-    const file = async (name: string) => JSON.parse(await entries.get(name)!.text()) as any;
-    const names = [...entries.keys()].sort();
+    const file = async (name: string) => JSON.parse(await entries.get(`json/${name}`)!.text()) as any;
+    const names = [...entries.keys()].filter((n) => n.startsWith("json/")).map((n) => n.slice(5)).sort();
+    expect(await entries.get("index.html")!.text()).toContain("Paikallinen nimi");
+    expect(await entries.get("html/drinks.html")!.text()).toContain("Yksi juoma");
+    expect([...entries.keys()]).toContain("README.txt");
     expect(names).toEqual(
       ["account.json", "calibration.json", "drinks.json", "favorites.json", "feedback.json", "groups.json", "logins.json", "mixed-drinks.json", "mornings-after.json", "notifications.json", "products.json"],
     );
