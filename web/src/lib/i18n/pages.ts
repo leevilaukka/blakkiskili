@@ -3,6 +3,8 @@ import { messages } from "./messages.ts";
 
 const fi = {
   docs: { help: "Ohje", terms: "Käyttöehdot", privacy: "Yksityisyys", changelog: "Mitä uutta" },
+  contents: "Sisällys",
+  to_top: "Takaisin ylös",
   tg: {
     title: "Avaa Bläkkiskili selaimessa",
     text: "Telegramin selainversiossa Bläkkiskili ei voi kirjata sinua sisään. Avaa se selaimessa tai Telegram-sovelluksessa puhelimella tai tietokoneella.",
@@ -49,6 +51,8 @@ const fi = {
 
 const en: typeof fi = {
   docs: { help: "Help", terms: "Terms of use", privacy: "Privacy", changelog: "What's new" },
+  contents: "Contents",
+  to_top: "Back to top",
   tg: {
     title: "Open Bläkkiskili in a browser",
     text: "Bläkkiskili can't sign you in on Telegram Web. Open it in a browser, or in the Telegram app on your phone or computer.",
@@ -95,6 +99,8 @@ const en: typeof fi = {
 
 const sv: typeof fi = {
   docs: { help: "Hjälp", terms: "Användarvillkor", privacy: "Integritet", changelog: "Nyheter" },
+  contents: "Innehåll",
+  to_top: "Tillbaka upp",
   tg: {
     title: "Öppna Bläkkiskili i webbläsaren",
     text: "I Telegrams webbversion kan Bläkkiskili inte logga in dig. Öppna det i webbläsaren eller i Telegram-appen på telefonen eller datorn.",
