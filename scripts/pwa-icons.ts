@@ -57,4 +57,9 @@ console.log("web/static/icon-monochrome-512.png");
 // The same goat in the middle of QR codes, built into the page (web/src/lib/groups/qrgoat.ts).
 copyFileSync("web/static/icon-monochrome-512.png", "web/src/lib/assets/qr-goat.png");
 console.log("web/src/lib/assets/qr-goat.png");
+// The goat itself with its white sticker edge (the outline grown by the edge's width), cut out of the
+// app icon: it looks over the 404 page's card (web/src/routes/+error.svelte).
+magick(join(tmp, "mask.png"), "-morphology", "Dilate", "Disk:3.5", "-blur", "0x0.8", join(tmp, "cutout.png"));
+magick("web/static/icon-512.png", "-colorspace", "sRGB", join(tmp, "cutout.png"), "-alpha", "off", "-compose", "CopyOpacity", "-composite", "-trim", "+repage", "-resize", "320x", "-strip", "-quality", "82", "web/src/lib/assets/goat-cutout.webp");
+console.log("web/src/lib/assets/goat-cutout.webp");
 rmSync(tmp, { recursive: true, force: true });

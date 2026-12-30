@@ -1076,6 +1076,22 @@ html {
     padding: 1.25rem;
     background: var(--color-surface-1);
   }
+  /* The 404 page's card, its top right corner eaten by the goat: round bites cut out with a mask. The
+     mask would cut the card's own shadow too, so the box around it casts one along the bites. */
+  .bitten {
+    filter: drop-shadow(0 2px 5px rgb(20 0 0 / 16%));
+    & > .card {
+      --bite: #0000 calc(100% - 0.5px), #000;
+      position: relative;
+      box-shadow: none;
+      mask:
+        radial-gradient(circle 1.35rem at calc(100% - 3.6rem) -0.35rem, var(--bite)),
+        radial-gradient(circle 1.6rem at calc(100% - 1.7rem) 0.75rem, var(--bite)),
+        radial-gradient(circle 1.35rem at 100% 0.4rem, var(--bite)),
+        radial-gradient(circle 1.35rem at calc(100% + 0.1rem) 2.6rem, var(--bite));
+      mask-composite: intersect;
+    }
+  }
   /* A form or settings block: grey panel, white inputs. */
   .card-panel {
     background: var(--card-panel);

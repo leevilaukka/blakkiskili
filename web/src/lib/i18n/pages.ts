@@ -38,6 +38,7 @@ const fi = {
   },
   error: {
     not_found: "Sivua ei löytynyt",
+    eaten: "Kili söi tämän sivun",
     error: "Virhe",
     failed: "Jokin meni pieleen",
     not_found_text: "Osoitteessa ei ole sivua. Linkki voi olla vanha tai kirjoitettu väärin.",
@@ -83,6 +84,7 @@ const en: typeof fi = {
   },
   error: {
     not_found: "Page not found",
+    eaten: "Kili ate this page",
     error: "Error",
     failed: "Something went wrong",
     not_found_text: "There's no page at this address. The link may be old or mistyped.",
@@ -128,6 +130,7 @@ const sv: typeof fi = {
   },
   error: {
     not_found: "Sidan hittades inte",
+    eaten: "Kili åt upp den här sidan",
     error: "Fel",
     failed: "Något gick snett",
     not_found_text: "Det finns ingen sida på den här adressen. Länken kan vara gammal eller felskriven.",
