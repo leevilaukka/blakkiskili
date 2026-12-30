@@ -95,7 +95,7 @@ export function registerInline(bot: Bot<BotContext>, opts: InlineOptions = {}) {
   bot.on("chosen_inline_result", async (ctx) => {
     const { services, profile } = ctx.kili;
     const from = ctx.chosenInlineResult.from;
-    lastChosenAt.set(from.id, Date.now());
+    lastChosenAt.set(from.id, services.deps.now());
     // A card shared from the Mini App, not a drink picked in search.
     if (ctx.chosenInlineResult.result_id.startsWith(SHARED_RESULT_PREFIX)) return;
     if (!profile) return;
@@ -134,7 +134,7 @@ export function registerInline(bot: Bot<BotContext>, opts: InlineOptions = {}) {
   bot.chatType("private").on("message", async (ctx, next) => {
     if (ctx.message.via_bot?.id !== ctx.me.id) return next();
     const userId = ctx.from.id;
-    const sentAt = Date.now();
+    const sentAt = ctx.kili.services.deps.now();
     setTimeout(() => {
       if ((lastChosenAt.get(userId) ?? 0) >= sentAt - graceMs || warned.has(userId)) return;
       warned.add(userId);

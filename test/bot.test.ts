@@ -824,8 +824,9 @@ describe("bot end-to-end", () => {
     expect(textOf(h.calls.slice(-1))).not.toContain("inline-palaute");
 
     // If BotFather inline feedback is off, no chosen_inline_result comes: tell the user once
+    h.clock.now += 60_000; // well past the pick above
     await h.sendViaBot(A, "🍺 Karjala (50 cl)");
-    await Bun.sleep(40);
+    for (let i = 0; i < 100 && !textOf(h.calls.slice(-1)).includes("inline-palaute"); i++) await Bun.sleep(20);
     expect(textOf(h.calls.slice(-1))).toContain("inline-palaute on pois päältä");
   });
 
