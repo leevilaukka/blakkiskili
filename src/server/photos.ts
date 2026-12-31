@@ -19,15 +19,20 @@ const MISSING_TTL_MS = 3600_000;
 interface CacheOptions {
   now?: () => number;
   maxBytes?: number;
-  /** How long a found photo is kept; Infinity = until memory runs out. */
+  /** How long a found photo is shown without asking again; Infinity = until memory runs out. */
   foundTtlMs?: number;
 }
+
+/** Counted from its fetch, a photo past its time is still shown this long, while a new one is fetched for the next to ask. */
+const STALE_MAX_MS = 24 * 3600_000;
+
+type Kept = Photo & { freshUntil: number; until: number };
 
 class PhotoCache {
   private readonly now: () => number;
   private readonly maxBytes: number;
   private readonly foundTtlMs: number;
-  private readonly found = new Map<string, Photo & { until: number }>(); // insertion order = LRU first
+  private readonly found = new Map<string, Kept>(); // insertion order = LRU first
   private bytes = 0;
   private readonly missing = new Map<string, number>(); // key → until
   private readonly inFlight = new Map<string, Promise<PhotoResult>>();
@@ -44,6 +49,7 @@ class PhotoCache {
       this.forget(key);
       if (hit.until > this.now()) {
         this.keep(key, hit);
+        if (hit.freshUntil <= this.now()) void this.fetch(key, load); // never rejects
         return Promise.resolve({ bytes: hit.bytes, type: hit.type });
       }
     }
@@ -52,13 +58,21 @@ class PhotoCache {
       if (until > this.now()) return Promise.resolve("missing");
       this.missing.delete(key);
     }
+    return this.fetch(key, load);
+  }
+
+  /** Asks for the photo, once for everyone waiting. A kept one stays if the source can't be asked, and goes if there is none any more. */
+  private fetch(key: string, load: () => Promise<PhotoResult>): Promise<PhotoResult> {
     let pending = this.inFlight.get(key);
     if (!pending) {
       pending = load()
         .catch((): PhotoResult => "unavailable")
         .then((result) => {
-          if (result === "missing") this.missing.set(key, this.now() + MISSING_TTL_MS);
-          else if (result !== "unavailable") this.keep(key, { ...result, until: this.now() + this.foundTtlMs });
+          if (result === "unavailable") return result;
+          this.forget(key);
+          const now = this.now();
+          if (result === "missing") this.missing.set(key, now + MISSING_TTL_MS);
+          else this.keep(key, { ...result, freshUntil: now + this.foundTtlMs, until: now + Math.max(this.foundTtlMs, STALE_MAX_MS) });
           return result;
         })
         .finally(() => this.inFlight.delete(key));
@@ -67,7 +81,7 @@ class PhotoCache {
     return pending;
   }
 
-  private keep(key: string, photo: Photo & { until: number }) {
+  private keep(key: string, photo: Kept) {
     this.found.set(key, photo);
     this.bytes += photo.bytes.byteLength;
     for (const [oldKey] of this.found) {
@@ -159,7 +173,7 @@ export interface GroupPhotosOptions {
 
 /**
  * A Telegram group's photo (its small 160×160 version) through the Bot API: getChat, getFile,
- * download. Kept an hour, so a changed photo shows up. URLs carry the bot token: never log them.
+ * download. Asked again after an hour, so a changed photo shows up. URLs carry the bot token: never log them.
  */
 export class GroupPhotos {
   private readonly fetchFn: typeof fetch;
@@ -216,7 +230,7 @@ export interface GuildIconsOptions {
   now?: () => number;
 }
 
-/** A Discord server's icon (128×128): the hash from the bot, the image from Discord's CDN. Kept an hour. */
+/** A Discord server's icon (128×128): the hash from the bot, the image from Discord's CDN. Asked again after an hour. */
 export class GuildIcons {
   private readonly fetchFn: typeof fetch;
   private readonly cache: PhotoCache;
