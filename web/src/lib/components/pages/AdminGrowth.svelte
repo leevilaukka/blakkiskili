@@ -1,8 +1,8 @@
 <script lang="ts">
   // The admin page's growth tab: whether people and groups stay (src/lib/growth.ts has the definitions).
   // Asked only when the tab is opened, and again when the trend charts' range changes, which it shares.
-  import type { AdminGrowth, AdminRate, AdminStaying } from "#shared/api.ts";
-  import { GROWTH_DAYS } from "#shared/api.ts";
+  import type { AdminBringer, AdminGrowth, AdminRate, AdminStaying } from "#shared/api.ts";
+  import { GROWTH_DAYS, RATE_MIN } from "#shared/api.ts";
   import { TIME_ZONE } from "#core/format.ts";
   import { percent, PLATFORMS, ROW } from "#lib/admin-parts.ts";
   import type { TrendView } from "#lib/admin-trends.svelte.ts";
@@ -40,11 +40,19 @@
 
   const n = $derived(new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }));
   const date = $derived(new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "numeric", year: "numeric", timeZone: TIME_ZONE }));
+  const dayMonth = $derived(new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "long", timeZone: TIME_ZONE }));
+  const month = $derived(new Intl.DateTimeFormat(intlLocale(), { month: "long", year: "numeric", timeZone: TIME_ZONE }));
   const tiles = "grid grid-cols-2 gap-2.5 md:grid-cols-4";
   const zoom = (from: number, to: number) => trends.zoom(from, to);
 
   const share = (r: AdminRate) => (r.known === 0 ? t.unknown : r.active === null ? t.few : percent(r.active / r.known));
   const outOf = (r: AdminRate) => (r.active === null ? undefined : fill(t.of, { active: n.format(r.active), known: n.format(r.known) }));
+  /** A group's share, or why there is none yet. */
+  const stayed = (b: AdminBringer) =>
+    b.stayed.active !== null ? share(b.stayed)
+    : b.knownFrom === null ? t.bringers.more
+    : b.stayed.known ? fill(t.bringers.few, { n: n.format(b.stayed.known), min: n.format(RATE_MIN) })
+    : fill(t.bringers.from, { date: dayMonth.format(b.knownFrom) });
   const compared = (days: number, before: number | null | undefined) => (before == null ? t.no_before : fill(t.before, { days, n: n.format(before) }));
   /** Groups active in two calendar months or more. */
   const established = $derived(view ? view.groups.activeMonths[1] + view.groups.activeMonths[2] + view.groups.activeMonths[3] : 0);
@@ -183,8 +191,8 @@
         <ol>
           {#each view.bringers as b, i (i)}
             <li class={[ROW, "items-center"]}>
-              <span>{T.admin.trends.group_kinds[b.kind]}<span class="block text-xs text-muted">{fill(t.bringers.members, { n: n.format(b.members) })}</span></span>
-              <span class="text-right"><strong>{fill(t.bringers.brought, { n: n.format(b.brought) })}</strong><span class="block text-xs text-muted">{fill(t.bringers.stayed, { rate: share(b.stayed) })}</span></span>
+              <span>{T.admin.trends.group_kinds[b.kind]}<span class="block text-xs text-muted">{fill(t.bringers.members, { n: n.format(b.members), month: month.format(b.created) })}</span></span>
+              <span class="text-right"><strong>{fill(t.bringers.brought, { n: n.format(b.brought) })}</strong><span class="block text-xs text-muted">{fill(t.bringers.stayed, { rate: stayed(b) })}</span></span>
             </li>
           {/each}
         </ol>

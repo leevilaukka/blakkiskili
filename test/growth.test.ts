@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "bun:test";
 import type { AdminRate } from "../shared/api.ts";
-import { activeWithin, cameBack, cohorts, dayAndNight, dayStart, monthSplit, staying, type Member } from "../src/lib/growth.ts";
+import { activeWithin, cameBack, cohorts, dayAndNight, dayStart, knownFrom, monthSplit, staying, type Member } from "../src/lib/growth.ts";
 import { nightOf } from "../src/lib/hangover.ts";
 import { legacyHash } from "../src/lib/ids.ts";
 import { DAY_MS, MINUTE_MS } from "../src/lib/units.ts";
@@ -49,6 +49,17 @@ describe("coming back", () => {
 
   test("too few to tell gives no share", () => {
     expect(cameBack(five({ joined, days: [] }).slice(1), 7, joined + 100)).toEqual(rate(4, null));
+  });
+});
+
+describe("when a share is known", () => {
+  test("the day the fifth one's time is over, by when they joined and not in which order", () => {
+    const members = [9, 0, 3, 1, 2, 4].map((d) => ({ joined: day("2026-11-05") + d, days: [] }));
+    const from = knownFrom(members, 7)!;
+    expect(from).toBe(day("2026-11-05") + 4 + 37);
+    expect(cameBack(members, 7, from - 1)).toEqual(rate(4, null));
+    expect(cameBack(members, 7, from)).toEqual(rate(5, 0));
+    expect(knownFrom(members.slice(2), 7)).toBeNull();
   });
 });
 
@@ -188,7 +199,8 @@ describe("from the database", () => {
     w.on("2026-11-07T18:00Z");
     w.services.groups.redeemInvite(w.services.groups.createInvite(g, owner).code, w.join()); // came with the group too
     const v = w.view();
-    expect(v.bringers).toEqual([{ kind: "web", members: 4, brought: 4, stayed: rate(0, null) }]);
+    // Created on the 5th: only the month is told.
+    expect(v.bringers).toEqual([{ kind: "web", created: at("2026-11-01T00:00+02:00"), members: 4, brought: 4, stayed: rate(0, null), knownFrom: null }]);
     const text = JSON.stringify(v);
     for (const secret of [g, owner, "Sala"]) expect(text).not.toContain(secret);
   });

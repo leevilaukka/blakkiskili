@@ -170,9 +170,12 @@ const fi = {
     bringers: {
       title: "Uusia ihmisiä tuoneet ryhmät",
       text: "Montako liittyi Bläkkiskiliin ja ryhmään saman vuorokauden aikana. Nimiä ei näytetä.",
-      members: "Jäseniä nyt: {n}",
+      members: "Jäseniä nyt: {n} · luotu: {month}",
       brought: "Toi {n}",
       stayed: "palasi 7 vrk:n jälkeen: {rate}",
+      from: "tiedossa {date} alkaen",
+      few: "liian vähän ({n}/{min})",
+      more: "vaatii lisää ihmisiä",
       none: "Mikään ryhmä ei ole vielä tuonut kolmea.",
     },
     how: {
@@ -814,9 +817,12 @@ const en: typeof fi = {
     bringers: {
       title: "Groups that brought new people",
       text: "How many joined Bläkkiskili and the group within the same 24 hours. No names are shown.",
-      members: "Members now: {n}",
+      members: "Members now: {n} · created {month}",
       brought: "Brought {n}",
       stayed: "came back after 7 d: {rate}",
+      from: "known from {date}",
+      few: "too few ({n} of {min} needed)",
+      more: "needs more people",
       none: "No group has brought three people yet.",
     },
     how: {

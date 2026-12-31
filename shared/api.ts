@@ -1487,6 +1487,8 @@ export interface AdminTrends {
 
 /** After how many days from joining the growth tab asks whether people came back. */
 export const GROWTH_DAYS = [7, 30, 60, 90] as const;
+/** Shares of fewer than this aren't given: one person would swing them, and they could tell of someone. */
+export const RATE_MIN = 5;
 
 /**
  * How many of those it can be known of did something. `known`: their time to do it is over (0: not
@@ -1561,10 +1563,14 @@ export interface AdminOrigin {
 /** A group many joined Bläkkiskili for: no name, as admins don't see those. */
 export interface AdminBringer {
   kind: AdminGroupKind;
+  /** When the month it was created in began: with the platform and size, the day could tell which group it is. */
+  created: number;
   members: number;
   brought: number;
   /** Of those it brought, active in the 30 days beginning a week after joining. */
   stayed: AdminRate;
+  /** The day enough of them have had that time for a share; null when it has brought too few. */
+  knownFrom: number | null;
 }
 
 /**

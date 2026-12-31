@@ -6,7 +6,7 @@
 
 import { GROWTH_DAYS, type AdminBringer, type AdminGroupKind, type AdminGrowth, type AdminGrowthPeriod, type AdminOrigin } from "../../shared/api.ts";
 import { errorText } from "../lib/errortext.ts";
-import { activeWithin, anyWithin, cameBack, cameBackLater, cohorts, dayAndNight, dayStart, GROUP_NIGHT_MEMBERS, monthKey, monthOf, RETURN_DAYS, staying, type Member } from "../lib/growth.ts";
+import { activeWithin, anyWithin, cameBack, cameBackLater, cohorts, dayAndNight, dayStart, firstDayOf, GROUP_NIGHT_MEMBERS, knownFrom, monthKey, monthOf, RETURN_DAYS, staying, type Member } from "../lib/growth.ts";
 import { nightOf } from "../lib/hangover.ts";
 import { trendBuckets, trendStep } from "../lib/trends.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../lib/units.ts";
@@ -39,6 +39,8 @@ interface Person extends Member {
 
 interface GroupFacts extends Member {
   kind: AdminGroupKind;
+  /** The calendar month it was created in. */
+  created: number;
   members: number;
 }
 
@@ -221,7 +223,8 @@ export class Growth {
 
     const groups = new Map<string, GroupFacts & { days: number[] }>();
     for (const g of db.query("SELECT id, kind, created_at AS at FROM groups").all() as { id: string; kind: AdminGroupKind; at: number }[]) {
-      groups.set(g.id, { kind: g.kind, joined: dayAndNight(g.at).night, days: [], members: 0 });
+      const { day, night } = dayAndNight(g.at);
+      groups.set(g.id, { kind: g.kind, created: monthOf(day), joined: night, days: [], members: 0 });
     }
     const memberships = (db.query("SELECT user_id AS person, group_id AS grp, joined_at AS at FROM group_members ORDER BY joined_at, rowid").all() as { person: string; grp: string; at: number }[]).map((m) => ({
       ...m,
@@ -298,5 +301,9 @@ function bringers(people: readonly Person[], groups: ReadonlyMap<string, GroupFa
     .filter(([, own]) => own.length >= BROUGHT_MIN)
     .sort(([, a], [, b]) => b.length - a.length)
     .slice(0, BRINGERS_SHOWN)
-    .map(([id, own]) => ({ kind: groups.get(id)!.kind, members: groups.get(id)!.members, brought: own.length, stayed: cameBack(own, GROWTH_DAYS[0], today) }));
+    .map(([id, own]) => {
+      const { kind, created, members } = groups.get(id)!;
+      const known = knownFrom(own, GROWTH_DAYS[0]);
+      return { kind, created: dayStart(firstDayOf(created)), members, brought: own.length, stayed: cameBack(own, GROWTH_DAYS[0], today), knownFrom: known === null ? null : dayStart(known) };
+    });
 }

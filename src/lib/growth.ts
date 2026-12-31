@@ -15,15 +15,13 @@
 // makes one too long or short.
 
 import type { AdminCohort, AdminMonthSplit, AdminRate, AdminStaying } from "../../shared/api.ts";
-import { GROWTH_DAYS } from "../../shared/api.ts";
+import { GROWTH_DAYS, RATE_MIN } from "../../shared/api.ts";
 import { TIME_ZONE, zoneMidnight } from "./format.ts";
 import { NIGHT_STARTS_AT } from "./recap.ts";
 import { DAY_MS } from "./units.ts";
 
 /** How long people have to come back in, and how long a pause is before coming back is a return. */
 export const RETURN_DAYS = 30;
-/** Shares of fewer than this aren't given: one person would swing them, and they could tell of someone. */
-export const RATE_MIN = 5;
 /** Members with a drink on the same night that make a group active. */
 export const GROUP_NIGHT_MEMBERS = 2;
 
@@ -48,7 +46,7 @@ export function monthOf(day: number): number {
   const d = new Date(day * DAY_MS);
   return d.getUTCFullYear() * 12 + d.getUTCMonth();
 }
-const firstDayOf = (month: number) => Date.UTC(Math.floor(month / 12), month % 12, 1) / DAY_MS;
+export const firstDayOf = (month: number) => Date.UTC(Math.floor(month / 12), month % 12, 1) / DAY_MS;
 /** "2026-11", as account_deletions has it. */
 export const monthKey = (month: number) => `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, "0")}`;
 /** The Monday of a day's week. 1970-01-01 was a Thursday. */
@@ -78,6 +76,12 @@ const rate = (known: number, active: number): AdminRate => ({ known, active: kno
 export function cameBack(members: readonly Member[], after: number, today: number): AdminRate {
   const known = members.filter((m) => m.joined + after + RETURN_DAYS <= today);
   return rate(known.length, known.filter((m) => anyWithin(m.days, m.joined + after, m.joined + after + RETURN_DAYS - 1)).length);
+}
+
+/** The day from which cameBack gives a share, if nobody more joins; null when there are too few of them. */
+export function knownFrom(members: readonly Member[], after: number): number | null {
+  const last = members.map((m) => m.joined).sort((a, b) => a - b)[RATE_MIN - 1];
+  return last === undefined ? null : last + after + RETURN_DAYS;
 }
 
 /** How many were active in a later calendar month than they joined in, of those whose first such month is over. */
