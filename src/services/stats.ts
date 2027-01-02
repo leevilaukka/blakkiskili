@@ -59,6 +59,8 @@ export type Feature = "search" | "barcode";
 export type Surface = "telegram" | "discord" | "web" | "inline";
 export type FeatureUsage = AdminFeatureUsage;
 
+const yearReviewTable = (group: boolean) => (group ? "group_year_review_usage" : "year_review_usage");
+
 export class Stats {
   constructor(private readonly deps: Deps) {}
 
@@ -328,25 +330,25 @@ export class Stats {
     return { started: sum("started"), moved: sum("moved"), daily };
   }
 
-  /** Count one year review event today (Helsinki date): the year and what happened, never who. */
-  recordYearReview(year: number, event: YearReviewEvent): void {
+  /** Count one year review event today (Helsinki date): the year, what happened and whether it was a group's review, never who or which group. */
+  recordYearReview(year: number, event: YearReviewEvent, group = false): void {
     this.deps.db
       .query(
-        `INSERT INTO year_review_usage (year, day, event, uses) VALUES (?, ?, ?, 1)
+        `INSERT INTO ${yearReviewTable(group)} (year, day, event, uses) VALUES (?, ?, ?, 1)
          ON CONFLICT(year, day, event) DO UPDATE SET uses = uses + 1`,
       )
       .run(year, dayKey(this.deps.now()), event);
   }
 
-  /** The year review's totals per year reviewed, newest first. */
-  yearReviewUsage(): AdminView["yearReview"] {
+  /** The year review's totals per year reviewed, newest first: people's own, or the groups'. */
+  yearReviewUsage(group = false): AdminView["yearReview"] {
     return this.deps.db
       .query(
         `SELECT year,
                 SUM(CASE WHEN event = 'opened' THEN uses ELSE 0 END) AS opened,
                 SUM(CASE WHEN event = 'finished' THEN uses ELSE 0 END) AS finished,
                 SUM(CASE WHEN event = 'shared' THEN uses ELSE 0 END) AS shared
-         FROM year_review_usage GROUP BY year ORDER BY year DESC`,
+         FROM ${yearReviewTable(group)} GROUP BY year ORDER BY year DESC`,
       )
       .all() as AdminView["yearReview"];
   }

@@ -59,7 +59,7 @@ export const pageSpeedRequest = z
     cls: z.number().min(0).max(1_000_000).optional(),
   })
   .refine((load) => SPEED_METRICS.some((m) => load[m] !== undefined)) satisfies z.ZodType<PageSpeedRequest>;
-export const yearEventRequest = z.object({ event: oneOf<YearReviewEvent>(YEAR_REVIEW_EVENTS) });
+export const yearEventRequest = z.object({ event: oneOf<YearReviewEvent>(YEAR_REVIEW_EVENTS), group: z.boolean().optional() });
 
 export const codeRequest = z.object({ code: z.string().max(100) });
 export const screenOpenRequest = z.object({ token: z.string().max(200) });

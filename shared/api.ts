@@ -1384,6 +1384,7 @@ export interface AdminFeatureUsage {
 /**
  * POST /api/year/:year/event: the year review was opened, watched to its last card, or shared as a
  * picture. Counted per year and day without who; the browser sends each once per year (routes/year).
+ * `group`: it was a group's review, counted apart and once per year whichever group it was.
  */
 export const YEAR_REVIEW_EVENTS = ["opened", "finished", "shared"] as const;
 export type YearReviewEvent = (typeof YEAR_REVIEW_EVENTS)[number];
@@ -1682,6 +1683,8 @@ export interface AdminView {
   localAccounts: AdminLocalAccounts;
   /** The year review, per year reviewed (newest first): browsers that opened it, reached its last card and shared it. Totals without who. */
   yearReview: { year: number; opened: number; finished: number; shared: number }[];
+  /** The same of the groups' year reviews, all groups together. */
+  groupYearReview: AdminView["yearReview"];
   /**
    * Published announcements, newest first: the first line of each, the accounts registered before
    * it (`eligible`) and how many of them have been served it on any channel (`seen`).

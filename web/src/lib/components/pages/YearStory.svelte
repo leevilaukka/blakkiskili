@@ -137,17 +137,17 @@
   // Counted for the admin page as daily totals without who (POST /api/year/:year/event): once per
   // browser, year and event, which this browser remembers itself. Only years with drinks, and only
   // once the year is over: a look at it in December is a preview, and counting it would leave the
-  // browser uncounted when it comes back for the finished year. A group's isn't counted.
+  // browser uncounted when it comes back for the finished year. A group's review is counted apart,
+  // once whichever group it was: neither the server nor this browser notes which.
   function track(year: number, event: YearReviewEvent) {
-    if (group) return;
-    const key = `kili-year-${year}-${event}`;
+    const key = `kili-${group ? "group-year" : "year"}-${year}-${event}`;
     try {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, "1");
     } catch {
       return; // no storage: it would be counted on every visit
     }
-    api.yearEvent(year, event).catch(() => {});
+    api.yearEvent(year, event, !!group).catch(() => {});
   }
   $effect(() => {
     if (!review || review.drinks === 0 || slides.length < 2 || !yearOver(review.year, new Date())) return;

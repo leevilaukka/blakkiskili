@@ -288,6 +288,10 @@ const fi = {
     finished_sub: "{pct} avanneista",
     shared: "Jaettu kuvana",
     none: "Kukaan ei ole vielä avannut vuosikatsausta.",
+    own: "Omat",
+    groups: "Ryhmien",
+    groups_text: "Kaikki ryhmät yhdessä, laskettu tammikuusta 2027 alkaen. Selain lasketaan kerran, vaikka se avaisi usean ryhmän katsauksen.",
+    groups_none: "Kukaan ei ole vielä avannut ryhmän vuosikatsausta.",
   },
   announcements: {
     title: "Tiedotteiden tavoittavuus",
@@ -935,6 +939,10 @@ const en: typeof fi = {
     finished_sub: "{pct} of those who opened it",
     shared: "Shared as a picture",
     none: "Nobody has opened a year in review yet.",
+    own: "People's own",
+    groups: "Groups'",
+    groups_text: "All groups together, counted since January 2027. A browser counts once even if it opens several groups' reviews.",
+    groups_none: "Nobody has opened a group's year in review yet.",
   },
   announcements: {
     title: "Announcement reach",

@@ -168,6 +168,14 @@ describe("GET /api/year/:year", () => {
     ]);
     const rows = services.deps.db.query("SELECT * FROM year_review_usage ORDER BY year, day, event").all() as Record<string, unknown>[];
     expect(Object.keys(rows[0]!).sort()).toEqual(["day", "event", "uses", "year"]); // nothing about who
+
+    // A group's review is counted apart from people's own.
+    for (const event of ["opened", "finished"]) expect((await post("/api/year/2026/event", { event, group: true })).status).toBe(200);
+    expect((await post("/api/year/2026/event", { event: "opened", group: "a group's id" })).status).toBe(400);
+    expect(services.stats.yearReviewUsage(true)).toEqual([{ year: 2026, opened: 1, finished: 1, shared: 0 }]);
+    expect(services.stats.yearReviewUsage()[0]).toEqual({ year: 2026, opened: 2, finished: 2, shared: 1 });
+    const groupRow = services.deps.db.query("SELECT * FROM group_year_review_usage").get() as Record<string, unknown>;
+    expect(Object.keys(groupRow).sort()).toEqual(["day", "event", "uses", "year"]); // nor which group
   });
 });
 

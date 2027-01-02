@@ -960,6 +960,17 @@ export const MIGRATIONS: Migration[] = [
     PRIMARY KEY (joined, deleted)
   ) STRICT;
   `,
+
+  /* 72: how many open a group's year review */ `
+  -- As year_review_usage (39) counts people's own. Neither the user nor the group is stored.
+  CREATE TABLE group_year_review_usage (
+    year  INTEGER NOT NULL,
+    day   TEXT NOT NULL,                         -- Helsinki date, YYYY-MM-DD
+    event TEXT NOT NULL CHECK (event IN ('opened', 'finished', 'shared')),
+    uses  INTEGER NOT NULL CHECK (uses > 0),
+    PRIMARY KEY (year, day, event)
+  ) STRICT;
+  `,
 ];
 
 /** The encrypted columns when migration 58 was written, with what their rows are known by (as in SEALED, src/lib/sealed.ts). */

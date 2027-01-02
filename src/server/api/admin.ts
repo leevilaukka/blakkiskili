@@ -307,6 +307,7 @@ export function adminRoutes({ services, live, now, opts, limits, isAdminAccount 
       signupSources: services.stats.signupSources(),
       localAccounts: services.stats.localAccounts(),
       yearReview: services.stats.yearReviewUsage(),
+      groupYearReview: services.stats.yearReviewUsage(true),
       catalogue: { ready: services.products.ready, drinks: services.products.count },
       announcements: services.announcements.reach().map((a) => ({
         publishedAt: a.publishedAt,

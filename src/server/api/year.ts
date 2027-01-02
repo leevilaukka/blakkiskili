@@ -31,14 +31,15 @@ export function yearRoutes({ services, auth }: Api): Routes {
     },
 
     // Opened, watched to the end, shared: a count per year and day, never who. Local accounts'
-    // visitors count too when those are on (their review is worked out in the browser).
+    // visitors count too when those are on (their review is worked out in the browser). A group's
+    // review is counted apart from people's own, without telling which group.
     "/api/year/:year/event": {
       POST: userOrVisitor(auth.local)(async (c) => {
         const raw = c.param("year", /^\d{4}$/);
         const year = raw === null ? NaN : Number(raw);
         const data = await c.parse(yearEventRequest);
         if (!data || !(year >= 2000 && year <= yearOf(services.deps.now()))) return fail(400, "bad_request");
-        services.stats.recordYearReview(year, data.event);
+        services.stats.recordYearReview(year, data.event, data.group);
         return json({ ok: true });
       }),
     },

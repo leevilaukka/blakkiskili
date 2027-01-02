@@ -236,7 +236,7 @@ const server = {
   /** The year review (routes/year). */
   year: (year: number) => call("GET /api/year/:year", { params: { year } }),
   /** The year review's counts (opened, finished, shared): to the server for local accounts too. */
-  yearEvent: (year: number, event: YearReviewEvent) => call("POST /api/year/:year/event", { params: { year }, body: { event } }),
+  yearEvent: (year: number, event: YearReviewEvent, group = false) => call("POST /api/year/:year/event", { params: { year }, body: { event, ...(group && { group }) } }),
   products: (q: string) => call("GET /api/products", { query: { q } }),
   /** One drink by its number (a shared link, routes/share). */
   product: (id: string) => call("GET /api/products/:id", { params: { id } }),

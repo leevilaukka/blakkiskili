@@ -191,7 +191,7 @@ async function textOf(res: Response): Promise<string> {
 }
 
 /** Counters without anyone in them. */
-const COUNTERS = new Set(["account_deletions", "sqlite_sequence", "command_usage", "feature_usage", "app_install_usage", "year_review_usage", "signup_source_usage", "local_account_usage", "api_usage", "page_speed_usage"]);
+const COUNTERS = new Set(["account_deletions", "sqlite_sequence", "command_usage", "feature_usage", "app_install_usage", "year_review_usage", "group_year_review_usage", "signup_source_usage", "local_account_usage", "api_usage", "page_speed_usage"]);
 
 /** Every row in the database that isn't Bob's or his own group's. */
 function notBobs(w: World): string[] {

@@ -100,7 +100,7 @@ export interface Endpoints {
   "GET /api/dashboard": { res: Dashboard };
   "GET /api/offline": { res: OfflineCopy };
   "GET /api/year/:year": { res: YearReview };
-  "POST /api/year/:year/event": { body: { event: YearReviewEvent }; res: Ok };
+  "POST /api/year/:year/event": { body: { event: YearReviewEvent; group?: boolean }; res: Ok };
 
   // Drinks
   "POST /api/drinks": { body: LogDrinkRequest; res: DrinkItem };
