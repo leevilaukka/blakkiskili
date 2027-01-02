@@ -64,6 +64,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Shown with the version. The day in Finland, whatever the runner's time zone.
+      - name: Commit's date
+        id: commit
+        run: echo "date=$(TZ=Europe/Helsinki git log -1 --format=%cd --date=format-local:%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -101,6 +106,7 @@ jobs:
           tags: blakkiskili:check
           build-args: |
             GIT_COMMIT=${{ github.sha }}
+            GIT_COMMIT_DATE=${{ steps.commit.outputs.date }}
             GIT_REPO_URL=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
 
@@ -131,6 +137,7 @@ jobs:
           # Shown as the version (Config.version), linked to the commit's page.
           build-args: |
             GIT_COMMIT=${{ github.sha }}
+            GIT_COMMIT_DATE=${{ steps.commit.outputs.date }}
             GIT_REPO_URL=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

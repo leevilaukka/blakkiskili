@@ -42,5 +42,8 @@ export const dateClock = (ms: number, locale?: Locale) => ({
 /** 1764000000000 → "24.11.2025" ("24/11/2025" in English) */
 export const date = (ms: number) => new Date(ms).toLocaleDateString(intlLocale());
 
+/** "2027-01-02" → "2.1.2027": a day without a time, the same in every time zone. */
+export const isoDay = (day: string) => date(new Date(`${day}T12:00`).getTime());
+
 /** 4.6 → "4,6" ("4.6" in English): a number as it is, at most two decimals. */
 export const plainNumber = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigits: 2, useGrouping: false });

@@ -167,7 +167,8 @@ git merge --ff-only --quiet "$NEW"
 
 if [ "$BUILD" = 1 ]; then
   say "Building the image here"
-  docker compose build --pull --build-arg GIT_COMMIT="$NEW" kili
+  docker compose build --pull --build-arg GIT_COMMIT="$NEW" \
+    --build-arg GIT_COMMIT_DATE="$(TZ=Europe/Helsinki git log -1 --format=%cd --date=format-local:%Y-%m-%d "$NEW")" kili
   # CI checks its images the same way before publishing them.
   say "Checking that it starts as in production"
   if ! deploy/imagecheck.sh "$IMAGE"; then

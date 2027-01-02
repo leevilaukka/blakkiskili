@@ -10,6 +10,7 @@
   import { standalone } from "#lib/app/install.svelte.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import Sheet from "#lib/components/ui/Sheet.svelte";
+  import { isoDay } from "#lib/format.ts";
   import { LANGUAGE_NAMES, lang, T } from "#lib/i18n.svelte.ts";
   import { session } from "#lib/session.svelte.ts";
 
@@ -36,7 +37,7 @@
   let details = $state("");
   const describe = () =>
     [
-      version && `${t.detail_names.version}: ${version.commit.slice(0, 7)}`,
+      version && `${t.detail_names.version}: ${version.date ? `${isoDay(version.date)} (${version.commit.slice(0, 7)})` : version.commit.slice(0, 7)}`,
       `${t.detail_names.browser}: ${navigator.userAgent.slice(0, 300)}`,
       `${t.detail_names.screen}: ${innerWidth} × ${innerHeight}`,
       `${t.detail_names.language}: ${LANGUAGE_NAMES[lang.current]}`,

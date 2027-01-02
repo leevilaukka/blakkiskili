@@ -50,6 +50,11 @@ describe("build version", () => {
     expect(render({ version: { commit: sha } }).about).toContain("Versio: <code>1aa37a2</code>.");
   });
 
+  test("the commit's day, left out when it isn't a date", () => {
+    expect(buildVersion({ GIT_COMMIT: sha, GIT_COMMIT_DATE: "2027-01-02" })).toEqual({ commit: sha, date: "2027-01-02" });
+    for (const bad of ["", "2.1.2027", "2027-13-40"]) expect(buildVersion({ GIT_COMMIT: sha, GIT_COMMIT_DATE: bad })).toEqual({ commit: sha });
+  });
+
   test("no commit, or not a hash: no version at all", () => {
     expect(buildVersion({})).toBeUndefined();
     expect(buildVersion({ GIT_COMMIT: "" })).toBeUndefined();

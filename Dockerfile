@@ -52,9 +52,9 @@ RUN mkdir -p /app/data /app/backups && chown bun:bun /app/data /app/backups
 USER bun
 VOLUME ["/app/data", "/app/backups"]
 # The commit this image is of, shown in /about, help and the site's settings (Config.version).
-# Last, so a new commit only changes this layer. CI passes both; `deploy.sh --build` the commit.
-ARG GIT_COMMIT="" GIT_REPO_URL=""
-ENV GIT_COMMIT=$GIT_COMMIT GIT_REPO_URL=$GIT_REPO_URL
+# Last, so a new commit only changes this layer. CI passes all; `deploy.sh --build` the commit and its day.
+ARG GIT_COMMIT="" GIT_COMMIT_DATE="" GIT_REPO_URL=""
+ENV GIT_COMMIT=$GIT_COMMIT GIT_COMMIT_DATE=$GIT_COMMIT_DATE GIT_REPO_URL=$GIT_REPO_URL
 # The source and node_modules stay for the runbook's tools (`bun src/ops/perfcheck.ts`, `bun -e`)
 # and as a fallback: `command: ["bun", "src/index.ts"]` in docker-compose.yml runs the bot from source.
 CMD ["./kili"]

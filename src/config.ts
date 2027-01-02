@@ -224,12 +224,13 @@ export function parseAdminIds(raw: string): { telegram: number[]; discord: strin
  */
 export interface BuildVersion {
   commit: string; // full hash
+  date?: string; // the commit's day in Finland, YYYY-MM-DD
   url?: string; // the commit's page, when the repository is known
 }
 
 /**
- * The build's commit (GIT_COMMIT) and, with GIT_REPO_URL (or a GitHub SOURCE_URL), a link to it.
- * Both are baked into the image by its build (Dockerfile, .github/workflows/image.yml).
+ * The build's commit (GIT_COMMIT), its day (GIT_COMMIT_DATE) and, with GIT_REPO_URL (or a GitHub
+ * SOURCE_URL), a link to it. All are baked into the image by its build (Dockerfile, .github/workflows/image.yml).
  */
 export function buildVersion(env: Record<string, string | undefined>): BuildVersion | undefined {
   const commit = env.GIT_COMMIT?.trim().toLowerCase();
@@ -238,7 +239,9 @@ export function buildVersion(env: Record<string, string | undefined>): BuildVers
   const repo = [env.GIT_REPO_URL, env.SOURCE_URL]
     .map((u) => u?.trim().replace(/\/+$/, "").replace(/\.git$/, ""))
     .find((u) => u && github.test(u));
-  return { commit, ...(repo ? { url: `${repo}/commit/${commit}` } : {}) };
+  const date = env.GIT_COMMIT_DATE?.trim();
+  const dated = date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date));
+  return { commit, ...(dated ? { date } : {}), ...(repo ? { url: `${repo}/commit/${commit}` } : {}) };
 }
 
 function maintainer(): string | undefined {

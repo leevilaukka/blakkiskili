@@ -10,7 +10,7 @@
   import { api, ApiError, errorText } from "#lib/api.ts";
   import { saveBlob, saveFile } from "#lib/app/download.ts";
   import { cached, keep } from "#lib/cache.ts";
-  import { date } from "#lib/format.ts";
+  import { date, isoDay } from "#lib/format.ts";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { logout } from "#lib/auth/logout.ts";
   import { addToHomeScreen, haptic, type HomeScreen, watchHomeScreen } from "#lib/app/miniapp.ts";
@@ -774,14 +774,13 @@
   </section>
   <FeedbackSheet open={feedbackOpen} ondismiss={() => (feedbackOpen = false)} {version} />
 
+  {#snippet hash({ commit, url }: NonNullable<Config["version"]>)}
+    {#if url}<a href={url} target="_blank" rel="noopener"><code>{commit.slice(0, 7)}</code></a>{:else}<code>{commit.slice(0, 7)}</code>{/if}
+  {/snippet}
   {#if version}
     <p class="mt-6 text-center text-xs text-secondary">
       {T.settings.version}
-      {#if version.url}
-        <a href={version.url} target="_blank" rel="noopener"><code>{version.commit.slice(0, 7)}</code></a>
-      {:else}
-        <code>{version.commit.slice(0, 7)}</code>
-      {/if}
+      {#if version.date}{isoDay(version.date)} ({@render hash(version)}){:else}{@render hash(version)}{/if}
       · <a href="/changelog">{T.settings.changelog}</a>
     </p>
   {/if}

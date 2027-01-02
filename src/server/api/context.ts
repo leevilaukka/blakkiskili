@@ -109,8 +109,8 @@ export interface WebAppOptions {
   castAppId?: string;
   /** The Spotify test (Config.web.spotify): who has it and its client id; undefined when off. */
   spotify?: Config["web"]["spotify"];
-  /** The build's commit (Config.version), shown on the site; undefined when the build didn't say. */
-  version?: { commit: string; url?: string };
+  /** The build's commit and its day (Config.version), shown on the site; undefined when the build didn't say. */
+  version?: { commit: string; date?: string; url?: string };
   /**
    * The Discord bot (src/discord/bot.ts), when configured: Discord sends its interactions to
    * POST /api/discord/interactions. Also turns on the Discord Activity's endpoint.

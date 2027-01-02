@@ -1757,13 +1757,13 @@ describe("WEB_* config", () => {
 });
 
 describe("API: config", () => {
-  test("names the build's commit and its page, and null when the build didn't say", async () => {
+  test("names the build's commit, its day and its page, and null when the build didn't say", async () => {
     const w = setup();
     const sha = "1aa37a2e15b2e7c2c412dd75e776feab5b8c6c72";
     const url = `https://github.com/leevilaukka/blakkiskili/commit/${sha}`;
     for (const [version, expected] of [
-      [{ commit: sha, url }, { commit: sha, url }],
-      [{ commit: sha }, { commit: sha, url: null }],
+      [{ commit: sha, date: "2027-01-02", url }, { commit: sha, date: "2027-01-02", url }],
+      [{ commit: sha }, { commit: sha, date: null, url: null }],
       [undefined, null],
     ] as const) {
       const app = serveTestApp({ services: w.services, botToken: BOT_TOKEN, botUsername: "kili_bot", origin: ORIGIN, version });
