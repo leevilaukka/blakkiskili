@@ -154,13 +154,25 @@ describe("the machine", () => {
   test("the disk and the database's files, and the bot's own use", () => {
     const db = join(dir, "kili.sqlite");
     writeFileSync(db, new Uint8Array(3 * 2 ** 20));
+    // The share is compared with this process's own readings around the machine's, not with a fixed
+    // number: on a busy computer the bot gets only a part of a processor.
+    const reading = () => {
+      const { user, system } = process.cpuUsage();
+      return { at: performance.now(), usedMs: (user + system) / 1000 };
+    };
+    const before = reading();
     const machine = new Machine(db);
+    const started = reading();
     for (const end = performance.now() + 60; performance.now() < end; );
+    const ended = reading();
     const m = machine.look();
+    const after = reading();
     expect(m).toMatchObject({ dbMb: 3, walMb: 0 });
     expect(m.diskFreeMb).toBeGreaterThan(0);
     expect(m.diskUsed).toBeWithin(0, 100.1);
-    expect(m.botCpu).toBeGreaterThan(20);
+    // The machine's period is between the inner and the outer readings, and so is its share (rounded to tenths).
+    expect(m.botCpu).toBeGreaterThanOrEqual((100 * (ended.usedMs - started.usedMs)) / (after.at - before.at) - 0.1);
+    expect(m.botCpu).toBeLessThanOrEqual((100 * (after.usedMs - before.usedMs)) / (ended.at - started.at) + 0.1);
   });
 });
 
