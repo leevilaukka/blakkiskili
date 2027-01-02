@@ -19,12 +19,6 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-// SvelteKit's client root creates the route announcer (#svelte-announcer) from a template whose one
-// style attribute hides it. A hash only applies to style attributes with 'unsafe-hashes', so the
-// pair allows exactly that attribute and nothing else; app.css carries the same rule in case it is
-// still refused. Update the hash when a SvelteKit upgrade changes the announcer's style.
-const ANNOUNCER_STYLE = "'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='";
-
 // Telegram sign-in is a redirect to oauth.telegram.org and back (see web/src/routes/login), so no
 // page loads Telegram's widget script: it builds its callback with eval(), which this policy forbids.
 export function contentSecurityPolicy(
@@ -37,7 +31,7 @@ export function contentSecurityPolicy(
     // 'wasm-unsafe-eval' lets the barcode scanner compile its WebAssembly decoder (served from
     // here); it does not allow eval() or any other JavaScript from strings.
     `script-src 'self' ${scriptHashes.join(" ")} 'wasm-unsafe-eval' ${extra.script ?? ""}`.trim().replace(/ +/g, " "),
-    `style-src 'self' 'unsafe-hashes' ${ANNOUNCER_STYLE}`.replace(/ +/g, " "),
+    "style-src 'self'", // no style attributes: web/vite.config.ts takes SvelteKit's one out
     `img-src 'self' data: ${extra.img ?? ""}`.trim(), // Alko's photos come through our own /api (see photos.ts)
     `connect-src 'self' ${extra.connect ?? ""}`.trim(),
     `frame-src ${extra.frame ?? "'none'"}`,

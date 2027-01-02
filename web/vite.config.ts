@@ -35,12 +35,32 @@ function pagePreloads(): Plugin {
   };
 }
 
+/**
+ * SvelteKit's route announcer (#svelte-announcer) hides itself with a style attribute, which the
+ * site's Content-Security-Policy refuses: allowing it by its hash didn't work in every browser, and
+ * each refusal came to the admins as an error report. The attribute is taken out of the component
+ * before it is compiled; app.css hides the announcer. The build fails if an upgrade moves it.
+ */
+function plainAnnouncer(): Plugin {
+  return {
+    name: "kili-plain-announcer",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.endsWith("/@sveltejs/kit/src/runtime/components/root.svelte")) return;
+      const plain = code.replace(/(id="svelte-announcer"[^>]*?)\s+style="[^"]*"/, "$1");
+      if (plain === code) this.error("SvelteKit's route announcer has changed: see plainAnnouncer in vite.config.ts");
+      return { code: plain, map: null };
+    },
+  };
+}
+
 // In development the app runs on :5173 and forwards /api to the bot's web server. Set
 // WEB_ORIGIN=http://localhost:5173 in the bot's .env so its same-origin check accepts the browser.
 export default defineConfig({
   plugins: [
     tailwindcss(),
     pagePreloads(),
+    plainAnnouncer(),
     sveltekit({
       // A single-page app: the bot's web server answers every route with index.html (src/server/static.ts).
       adapter: adapter({ pages: "build", assets: "build", fallback: "index.html", strict: false }),
